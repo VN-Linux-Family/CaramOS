@@ -23,18 +23,18 @@ thì vẫn chờ. Kỹ là tốt, nhưng công sức phải đặt đúng chỗ.
 
 | Lỗi | Ví dụ | Thử tới đâu |
 | --- | --- | --- |
-| **Chặn người dùng** | mất dữ liệu, không vào được máy, không cài được, không cập nhật được, không gõ được tiếng Việt | Test riêng, test của gói, thử trên cả Cinnamon và Xfce, thử cả cách thoát ra cho máy đã dính |
+| **Chặn người dùng** (S1 trong qa.md) | mất dữ liệu, không vào được máy, không cài được, không cập nhật được, không gõ được tiếng Việt | Test riêng, test của gói, thử trên cả Cinnamon và Xfce, thử cả cách thoát ra cho máy đã dính |
 | **Khó chịu** | nút bấm không ăn, một tính năng hỏng nhưng còn cách khác | Test riêng, test của gói, nhìn một lần trên một máy |
 | **Nhỏ** | sai chữ, lệch hình, thiếu biểu tượng | Test riêng nếu viết được, nhìn một lần. Sửa chữ thì đọc lại là đủ |
 
-Đọc lại mã: lỗi nào cũng một người khác đọc **một** lần, đọc cả đợt cùng lúc. Chỉ đọc lần hai khi lần một thấy lỗi
-chặn người dùng, và chỉ đọc phần vừa sửa.
+Đọc lại mã: mỗi lỗi sửa xong cần một người khác đọc lại **một** lần, và đọc cả đợt cùng lúc. Chỉ đọc lần hai khi lần
+một thấy lỗi chặn người dùng, và chỉ đọc phần vừa sửa.
 
 ## Vòng rà toàn bộ gồm những gì
 
 Chạy **một lần cho mỗi bản phát hành**, trên đúng tệp sẽ phát hành:
 
-- cài mới, cả hai bản;
+- cài mới, cả hai bản Cinnamon và Xfce;
 - cập nhật từ bản liền trước và từ một bản cũ;
 - tắt điện giữa chừng một lần lúc cài gói;
 - đi qua những việc ai cũng làm: đăng nhập, gõ tiếng Việt, mở web, mở tệp, in, đổi giao diện, tắt máy;
@@ -45,7 +45,7 @@ Chạy **một lần cho mỗi bản phát hành**, trên đúng tệp sẽ phá
 - Không sửa một lỗi rồi thử lại tất cả.
 - Không thử lại phần không đụng tới. Đã đạt ở bản trước mà mã không đổi thì tính là đạt.
 - Không dựng ISO cho từng lỗi. Lỗi nằm trong gói thì cài thẳng gói đó vào máy đang có.
-- Không cài lại máy ảo khi quay về ảnh chụp cũ là đủ.
+- Không cài lại máy ảo khi quay về ảnh chụp cũ là đủ (trừ vòng rà cuối: luôn cài từ ISO mới nhất).
 - Không đi tìm trường hợp hiếm cho một lỗi nhỏ.
 - Không để máy "chạy thêm một đêm cho chắc" khi vòng rà đã đạt.
 - Không thêm việc vào một bản đã chốt danh sách. Chỉ lỗi chặn người dùng mới được chen vào.

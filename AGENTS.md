@@ -165,7 +165,7 @@ GitHub Actions chạy trên Ubuntu 24.04 runners:
 
 ### Kiểm tra sao cho đủ mà không phí
 
-Đọc [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md) trước khi sửa lỗi hay thử một bản. Tóm tắt: rà hết một lượt và ghi 20 đến 30 lỗi, sửa hết theo khu vực, dựng đúng một cặp ISO, rồi rà lại toàn bộ đúng **một** lần. Sửa lỗi nào thì chạy test của lỗi đó, không thử lại tất cả. Chỉ lỗi chặn người dùng (mất dữ liệu, không vào được máy, không cài hay cập nhật được, không gõ được tiếng Việt) mới giữ bản phát hành lại. Lỗi nhỏ quá một giờ chưa xong, hay phải thử tới vòng thứ ba, thì ghi lại rồi chuyển sang đợt sau.
+Đọc [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md) trước khi sửa lỗi hay thử một bản. Tóm tắt: rà hết một lượt và ghi 20 đến 30 lỗi, sửa hết theo khu vực, dựng đúng một cặp ISO, rồi rà lại toàn bộ đúng **một** lần. Sửa lỗi nào thì chạy test của lỗi đó, không thử lại tất cả. Chỉ lỗi chặn người dùng (mất dữ liệu, không vào được máy, không cài hay cập nhật được, không gõ được tiếng Việt) mới giữ bản phát hành lại. Lỗi nhỏ sửa quá một giờ chưa xong thì ghi lại rồi chuyển sang đợt sau. Một lỗi phải thử tới vòng thứ ba là dấu hiệu hỏng ở cách làm: dừng và đem ra bàn với cả nhóm.
 
 ### App Center (submodule)
 

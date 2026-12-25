@@ -175,6 +175,9 @@ class Popup(CardPopup):
             self.b.bluetooth.set_discovering(False)
 
     def _on_key(self, widget: Gtk.Widget, event: Gdk.EventKey) -> bool:
+        if event.keyval == Gdk.KEY_Escape and self.confirming:  # at "Tắt máy?" it is Cancel, as in the plugin
+            self._cancel_confirm()
+            return True
         if event.keyval == Gdk.KEY_Escape and self.inline.get_parent() is not None:
             self.close_inline()
             return True

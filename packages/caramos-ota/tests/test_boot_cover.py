@@ -57,6 +57,24 @@ class CoverTests(unittest.TestCase):
     def test_a_key_or_a_click_ends_it(self):
         self.assertIn("in (2, 4):  # KeyPress, ButtonPress", COVER.read_text(encoding="utf-8"))
 
+    def test_the_frames_take_a_small_share_of_the_x_server(self):
+        """cover-20: on 26.04 without a graphics card, 30 frames a second kept the login screen 4.7 s away."""
+        self.assertEqual(cover.pace([]), 1 / cover.FPS)
+        self.assertEqual(cover.pace([0.0005, 0.0005]), 1 / cover.FPS)  # a quick computer: 30 a second
+        self.assertAlmostEqual(cover.pace([0.004, 0.006]), 0.005 / cover.SHARE)  # a slow one: fewer
+        self.assertEqual(cover.pace([0.5]), cover.SLOWEST)  # a very slow one: still one a second
+        self.assertLessEqual(cover.SHARE, 0.1)
+        self.assertLessEqual(cover.SLOWEST, 1.0)
+
+    def test_it_waits_for_the_server_after_a_frame_and_raises_only_when_covered(self):
+        run = COVER.read_text(encoding="utf-8").split("    def run(self):")[1].split("\ndef main")[0]
+        self.assertEqual(run.count("XRaiseWindow"), 1)
+        self.assertLess(run.index("if above:"), run.index("XRaiseWindow"))
+        self.assertIn("kind in (19, 22, 26) and event[5] not in (self.w, self.root)", run)  # Map-, Configure-, CirculateNotify
+        draw = run.index("self.draw(int(")
+        self.assertLess(draw, run.index("XSync", draw))
+        self.assertIn("(1 << 17) | (1 << 19)", COVER.read_text(encoding="utf-8"))  # SubstructureNotify on the root
+
 
 class StartTests(unittest.TestCase):
     """LightDM gives the screen up when its script fails: whatever is missing, the script succeeds."""

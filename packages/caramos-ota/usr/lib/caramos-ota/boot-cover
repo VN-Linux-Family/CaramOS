@@ -23,6 +23,12 @@ import zlib
 
 SIZE = 240  # the frames are SIZE x SIZE, 32 bits, blue first, on black (tools/khe-frames.py --cover)
 FPS = 30
+# What a frame costs the X server is measured (drawing it and two round trips after it), and the frames take at most
+# SHARE of its time: 30 a second on a quick computer, fewer on a slow one, at least one every SLOWEST seconds. On
+# 26.04 without a graphics card a frame made the server wait 5 to 10 ms for the screen, and 30 a second sent without
+# waiting kept the login screen 4 to 7 s away (cover-20; on 24.04 a frame costs 0.2 ms).
+SHARE = 0.05
+SLOWEST = 1.0
 LIMIT = 60.0
 WM_LIMIT = 25.0  # a weak computer needs 15 s from its window manager to its desktop
 BAR_LIMIT = 8.0
@@ -61,6 +67,11 @@ def finished(now, started, wm_since, bar_since, ready_since, greeter):
     if bar_since is not None and now - bar_since > BAR_LIMIT:
         return True
     return wm_since is not None and now - wm_since > WM_LIMIT
+
+
+def pace(costs):
+    """Seconds from one frame to the next, by what the last frames cost the X server."""
+    return min(SLOWEST, max(1 / FPS, sum(costs) / len(costs) / SHARE)) if costs else 1 / FPS
 
 
 def desktop_ready(types, wm_name):
@@ -109,7 +120,8 @@ class Cover:
         dot, colour = x.XCreateBitmapFromData(self.d, self.root, b"\0", 1, 1), (C.c_ubyte * 64)()
         self.cursor = x.XCreatePixmapCursor(self.d, dot, dot, colour, colour, 0, 0)  # none to be seen
         self.w = self.window()
-        x.XSelectInput(self.d, self.root, 1 << 17)  # StructureNotify: the screen changes size
+        # StructureNotify: the screen changes size; SubstructureNotify: a window comes or moves, maybe above the cover
+        x.XSelectInput(self.d, self.root, (1 << 17) | (1 << 19))
         self.frames = []
         visual, step = x.XDefaultVisual(self.d, n), SIZE * SIZE * 4
         for at in range(0, len(frames), step):
@@ -235,21 +247,30 @@ class Cover:
 
     def run(self):
         x, event = self.x, (L * 24)()
-        started = asked = time.monotonic()
+        started = asked = due = time.monotonic()
         wm_since = drawing_since = bar_since = open_since = ready_since = None
-        again = list(REOPEN)
+        again, costs = list(REOPEN), []
         while True:
-            now = time.monotonic()
+            above = exposed = False
             while x.XPending(self.d):
                 x.XNextEvent(self.d, event)
-                if (C.cast(event, C.POINTER(I))[0] & 0x7F) in (2, 4):  # KeyPress, ButtonPress
+                kind = C.cast(event, C.POINTER(I))[0] & 0x7F
+                if kind in (2, 4):  # KeyPress, ButtonPress
                     return
+                if kind == 12:  # Expose: the server painted a part of the cover black again
+                    exposed = True
+                elif kind in (19, 22, 26) and event[5] not in (self.w, self.root):  # Map-, Configure-, CirculateNotify
+                    above = True
+            if above:  # only then, not five times a second
+                x.XRaiseWindow(self.d, self.w)
+            now = time.monotonic()
             if now - asked >= 0.2:
                 asked = now
                 if self.root_size() != self.size:
                     self.size, self.places = self.root_size(), self.screens()
                     x.XMoveResizeWindow(self.d, self.w, 0, 0, *self.size)
                     x.XClearWindow(self.d, self.w)
+                    exposed = True
                 name = self.window_manager()
                 if name is not None and wm_since is None:
                     wm_since = now
@@ -268,9 +289,17 @@ class Cover:
                     bar_since = now
                 if finished(now, started, wm_since, bar_since, ready_since, name is None and self.greeter()):
                     return
-                x.XRaiseWindow(self.d, self.w)
-            self.draw(int((now - started) * FPS))
-            select.select([x.XConnectionNumber(self.d)], [], [], 1 / FPS)
+            if now >= due:
+                begun = time.monotonic()
+                self.draw(int((begun - started) * FPS))
+                x.XSync(self.d, 0)
+                x.XSync(self.d, 0)  # the server puts the picture on the screen after its answer to the first
+                costs = (costs + [time.monotonic() - begun])[-5:]
+                due = begun + pace(costs)
+            elif exposed or above:
+                self.draw(self.last)
+            wait = min(due, asked + 0.2) - time.monotonic()
+            select.select([x.XConnectionNumber(self.d)], [], [], max(0.0, wait))
 
 
 def main(argv):

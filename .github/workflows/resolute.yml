@@ -31,8 +31,12 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: ubuntu:26.04
-      # strace, and the fake roots of the tests of the packages.
-      options: --cap-add SYS_PTRACE --security-opt seccomp=unconfined
+      # strace, and the fake roots of the tests of the packages. Two folders in memory: Docker's own /dev/shm is noexec and
+      # has 64 MB, so dpkg could run no package's script there; and its /tmp is an overlay, on which nobody can make the
+      # mark of another overlay for a deleted file, as the tests of caramos-convert do.
+      options: >-
+        --cap-add SYS_PTRACE --security-opt seccomp=unconfined --tmpfs /tmp:rw,exec,nosuid,size=8g,mode=1777
+        --tmpfs /dev/shm:rw,exec,nosuid,size=6g,mode=1777
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -72,7 +76,7 @@ jobs:
           fetch-depth: 0   # test_release_history_main.py reads main's history
       - name: Install what the suites use
         run: |
-          apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace patch \
+          apt-get install -y -qq --no-install-recommends build-essential curl debhelper dpkg-dev fakeroot strace patch \
             gettext python3 python3-apt python3-gi python3-pil gpg gpgv gpg-agent squashfs-tools xorriso nodejs gjs \
             gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-adw-1 adwaita-icon-theme librsvg2-common fonts-dejavu-core \
             x11-xserver-utils xsettingsd xauth xvfb dbus dconf-cli dconf-gsettings-backend libglib2.0-bin \
@@ -108,7 +112,9 @@ jobs:
           apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
           git config --global --add safe.directory '*'
           cd packages/caramos-ota
-          sed -i '1s/([^)]*) [a-z]*;/(1.7.0~test0-0caramos1+26.04.1) resolute;/' debian/changelog
+          # An entry of its own, as every test build on Launchpad has it: the entry of a release has notes, and a test
+          # build may have none.
+          python3 -I -B ../../tools/build/stamp_test_build.py --tree ../.. --n 0 --series resolute
           env -u CI dpkg-buildpackage -us -uc -b
           deb=$(printf '%s\n' ../caramos-ota_*_all.deb)
           dpkg-deb --fsys-tarfile "${deb}" | tar -xO ./etc/apt/sources.list.d/caramos-ppa.sources | grep -x 'Suites: resolute'

@@ -15,7 +15,6 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -24,7 +23,7 @@ import unittest
 from pathlib import Path
 
 from fakepkg import composed_deb, failpoints, maintscripts
-from harness import KILLED, UNATTENDED, FakeRoot, debs, ota_deb, require_tools
+from harness import KILLED, UNATTENDED, FakeRoot, debs, memory_folder, ota_deb, require_tools
 from realfiles import PRISTINE, apply_patch
 from test_divert import copy_of
 from test_user_steps import UID, USER, RunnerCase
@@ -310,9 +309,7 @@ class DconfCase(unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         # In memory where that is possible: a computer is thousands of files.
-        tmp = tempfile.TemporaryDirectory(
-            prefix="caramos-session-", dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else None
-        )
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-session-", dir=memory_folder())
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
 

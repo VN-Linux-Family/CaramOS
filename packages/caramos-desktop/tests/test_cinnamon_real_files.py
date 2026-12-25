@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -21,7 +20,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from fakepkg import SERIES, make_deb, recomposed, repacked, usurper
-from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
+from harness import UNATTENDED, FakeRoot, debs, memory_folder, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of, frozen_points
 from test_patches import watching_points, without_patches_sums
@@ -133,7 +132,7 @@ class CinnamonCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         # As in DivertCase: in memory where that is possible, but for the traced computers.
-        memory = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
+        memory = memory_folder()
         folders = [tempfile.TemporaryDirectory(prefix="caramos-cinnamon-", dir=place) for place in (memory, None)]
         for folder in folders:
             cls.addClassCleanup(folder.cleanup)

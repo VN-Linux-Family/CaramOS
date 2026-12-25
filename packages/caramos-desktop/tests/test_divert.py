@@ -25,7 +25,8 @@ from unittest import mock
 
 import fakepkg
 from fakepkg import LIB, Content, composed_deb, failpoints, make_deb
-from harness import ADMINDIR, FAKEROOT_INTERRUPTED, KILLED, SKELETON, UNATTENDED, FakeRoot, pool_workers, require_tools
+from harness import (ADMINDIR, FAKEROOT_INTERRUPTED, KILLED, SKELETON, UNATTENDED, FakeRoot, memory_folder, pool_workers,
+                     require_tools)
 
 HIDDEN = "/usr/share/x/a.conf"
 TOOL = "/usr/bin/tool"
@@ -149,7 +150,7 @@ class DivertCase(unittest.TestCase):
     maxDiff = None
     # In memory where that is possible: the library syncs every file it writes. Not the traced roots: the strace check
     # takes everything below /dev for devices.
-    MEMORY = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
+    MEMORY = memory_folder()
     made: dict[object, tuple[Path, object]]
 
     @classmethod

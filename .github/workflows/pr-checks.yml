@@ -302,7 +302,8 @@ jobs:
         # It takes modules, and the repositories of the tests, from caramos-convert and caramos-desktop beside it.
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg \
+            dconf-cli
           make -C packages/caramos-upgrade test
       - name: The .deb from the source package, as Launchpad builds it, and whether the program starts
         # The source has nothing beside it there, and git has only a link to caramos-convert's modules.

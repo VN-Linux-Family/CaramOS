@@ -374,6 +374,14 @@ def require_tools(*tools: str) -> None:
         skip_or_fail(f"not installed: {', '.join(missing)}")
 
 
+def memory_folder() -> str | None:
+    """/dev/shm when packages can be installed below it, else None, the usual place: dpkg syncs every file it writes. In
+    a container it is noexec unless `docker run` was told otherwise, and dpkg can run no package's script there."""
+    if not os.access("/dev/shm", os.W_OK) or os.statvfs("/dev/shm").f_flag & os.ST_NOEXEC:
+        return None
+    return "/dev/shm"
+
+
 def few_file_descriptors() -> None:
     """Lower the soft open-file limit of the dpkg process: faked closes every descriptor up to it when it starts, and
     with the limit of a desktop session (1048576) that takes seconds, about 40 of them under strace."""

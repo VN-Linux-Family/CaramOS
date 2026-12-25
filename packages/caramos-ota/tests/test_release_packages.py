@@ -8,6 +8,7 @@ import gzip
 import importlib.util
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -110,7 +111,13 @@ class LoaderTests(unittest.TestCase):
 
     def test_the_shipped_list_loads(self) -> None:
         packages = load()
-        for name in ("fcitx5", "xfdesktop4", "caramos-business"):
+        names = ["fcitx5", "xfdesktop4", "caramos-gtk-trim"]
+        # A test build for another series than noble starts with an empty list, and a package whose changelog says
+        # UNRELEASED does not go on it (stamp_test_build.py). Every other list has caramos-business since 1.7.0.
+        with (ROOT / "debian/changelog").open(encoding="utf-8") as changelog:
+            if not re.match(r"caramos-ota \(.+~test.+\) (?!noble;)", changelog.readline()):
+                names.append("caramos-business")
+        for name in names:
             self.assertIn(name, packages.versions)
         self.assertNotIn("caramos-ota", packages.versions)
         self.assertNotIn("caramos-app-center", packages.versions)

@@ -201,14 +201,15 @@ class ReleaseHistoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "stamped"
             stamp = subprocess.run(
-                [sys.executable, "-I", str(STAMP_TOOL), "--repo", str(ROOT), "--out", str(out),
+                # -B: it loads modules from this folder, and what it left there would go into the package that is built.
+                [sys.executable, "-I", "-B", str(STAMP_TOOL), "--repo", str(ROOT), "--out", str(out),
                  "--package", "caramos-ota", "--n", "0"],
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(0, stamp.returncode, stamp.stdout + stamp.stderr)
             stamped = out / "packages/caramos-ota"
             text = (stamped / "debian/changelog").read_text(encoding="utf-8")
-            self.assertRegex(text.splitlines()[0], r"^caramos-ota \([0-9.]+~test0-0caramos1\) ")
+            self.assertRegex(text.splitlines()[0], r"^caramos-ota \([0-9.]+~test0-0caramos1(\+26\.04\.1)?\) (noble|resolute); ")
             check = subprocess.run([sys.executable, "-I", str(stamped / "tools/release-history.py"), "--check"],
                                    capture_output=True, text=True, check=False)
             self.assertEqual(0, check.returncode, check.stdout + check.stderr)

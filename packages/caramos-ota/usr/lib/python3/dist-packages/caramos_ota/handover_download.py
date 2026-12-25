@@ -344,20 +344,33 @@ def _simulated(*arguments: str) -> own_apps.Simulation:
     return own_apps.read_simulation(result.stdout or "")
 
 
+def _kept_kernel() -> str:
+    """old_kernel.kept(), "" when it cannot be asked."""
+
+    try:
+        from . import old_kernel
+
+        return old_kernel.kept()
+    except Exception as error:  # noqa: BLE001 - as without such a kernel
+        log_warn(f"Cannot tell which kernel is kept for a driver ({error or type(error).__name__})")
+        return ""
+
+
 def _remove_old_kernels(who: str = "Handover") -> bool:
-    """Remove the kernels that autoremove names, never the running one; nothing when anything else would go or come
-    with them. Whether apt-get was told to. `who` begins the log lines: the system update calls it too, while a
-    handover has begun and its autoremove waits (caramos_ota.system_update.cleanup)."""
+    """Remove the kernels that autoremove names, never the running one, nor the one that the computer goes on starting
+    because of a driver (old_kernel.kept(); without it GRUB starts the newest one, in which that driver does not work);
+    nothing when anything else would go or come with them. Whether apt-get was told to. `who` begins the log lines: the
+    system update calls it too, while a handover has begun and its autoremove waits (system_update.cleanup)."""
 
     unneeded = _simulated("autoremove", "--yes")
     if not unneeded.ok:
         log_warn(f"{who}: apt-get autoremove cannot say which kernels are not needed")
         return False
-    running = KERNEL_RELEASE.match(os.uname().release)
+    stay = {found[0] for release in (os.uname().release, _kept_kernel()) if (found := KERNEL_RELEASE.match(release))}
     names = []
     for name in sorted(unneeded.removes):
         kernel = KERNEL.fullmatch(name)
-        if kernel and not (running and kernel[1] == running[0]):
+        if kernel and kernel[1] not in stay:
             names.append(name)
     if not names:
         return False

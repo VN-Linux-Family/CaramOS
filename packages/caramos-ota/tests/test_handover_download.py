@@ -857,6 +857,26 @@ class RoomTests(DownloadTestCase):
         world.call(handover_download.make_room)
         self.assertEqual([], [args for args in world.commands if "remove" in args])
 
+    def test_the_kernel_kept_for_a_driver_stays(self) -> None:
+        """A freed computer (old_kernel) whose person starts the newest kernel once: autoremove names the kernel that the
+        boot menu starts. Without it GRUB starts the newest one, in which the driver does not work."""
+
+        from caramos_ota import old_kernel
+
+        kept = ["linux-headers-6.14.0-29-generic", "linux-hwe-6.14-headers-6.14.0-29", self.KERNEL]
+        world = self.world()
+        world.autoremove = [*kept, "linux-image-6.11.0-26-generic"]
+        with mock.patch.object(old_kernel, "kept", return_value="6.14.0-29-generic"):
+            world.call(handover_download.make_room)
+        command = world.real("remove")[0]
+        self.assertEqual(["linux-image-6.11.0-26-generic"], command[command.index("--") + 1:])
+
+        world = self.world()
+        world.autoremove = [self.KERNEL]
+        with mock.patch.object(old_kernel, "kept", side_effect=ValueError("broken")):
+            world.call(handover_download.make_room)
+        self.assertEqual(1, len(world.real("remove")), "a broken module changes nothing")
+
     def test_kernels_only_when_clean_was_not_enough(self) -> None:
         world = self.world()
         world.autoremove = [self.KERNEL]

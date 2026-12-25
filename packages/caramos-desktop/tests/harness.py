@@ -828,14 +828,16 @@ class FakeRoot:
                 f"{' '.join(command)}\ndid not end within {CALL_LIMIT} s. Its processes, now ended:\n{stuck}\n"
                 + output
             ) from None
+        else:
+            # While the session is known: a process that is just starting its program has no environment to be found by.
+            left = self._left_running()
+            if left:
+                self._end_processes()
+                raise AssertionError(
+                    f"{' '.join(command)}\nended, but left these processes running, now ended:\n" + "\n".join(left)
+                )
         finally:
             self._session = 0
-        left = self._left_running()
-        if left:
-            self._end_processes()
-            raise AssertionError(
-                f"{' '.join(command)}\nended, but left these processes running, now ended:\n" + "\n".join(left)
-            )
         if any(NEEDRESTART_PROGRAM in hook for hook in dpkg_hook_commands(self.home)):
             stderr = NEEDRESTART_LINE_RE.sub("", stderr)
         stderr = stderr.replace(FAKEROOT_INTERRUPTED, "")

@@ -577,6 +577,7 @@ class World:
         yield stats, "today", lambda now=None: today(now or datetime.fromtimestamp(self.now, timezone.utc))
         number = trial.number
         yield trial, "number", lambda _root=None: number(self.root)
+        yield cli, "trial_number", lambda: number(self.root)
         yield stats, "place", lambda root=None: place(root or self.root)
         yield stats, "about_the_upgrade", lambda _root, now=None, look=None: upgrade(self.root, now, look)
         # The daily check asks for the edition whose packages to mark. A made-up computer without a base has none.

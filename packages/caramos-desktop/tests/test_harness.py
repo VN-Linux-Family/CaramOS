@@ -655,6 +655,15 @@ class NoCallWaitsForEverTests(unittest.TestCase):
             root.install(deb)
         self.assert_nothing_left(root)
 
+    def test_a_daemon_without_the_environment_fails_the_call_too(self) -> None:
+        # As any program looks for a moment, while it starts: /proc has no environment of it yet.
+        root = self.root("bare-daemon")
+        daemon = f"{self.WRITE_KEY}\nenv -i sleep 1000 < /dev/null > /dev/null 2>&1 8>&- &"
+        deb = build_deb(self.tmp, "bare-daemon", {"postinst": daemon})
+        with self.assertRaisesRegex(AssertionError, r"left these processes running(?s:.*)sleep 1000"):
+            root.install(deb)
+        self.assert_nothing_left(root)
+
     def test_an_interrupted_call_leaves_nothing(self) -> None:
         # Ctrl+C, while dpkg runs.
         def interrupt(*_: object) -> None:

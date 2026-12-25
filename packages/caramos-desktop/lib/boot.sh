@@ -24,11 +24,17 @@ caramos_boot_writable() {
     fi
 }
 
-# caramos_boot_menu: write /boot/grub/grub.cfg again.
+# caramos_boot_menu: write /boot/grub/grub.cfg again. Not while dpkg has a kernel that is not finished, as one for which
+# a driver does not build: it has no initrd, and the new menu would start it first. Its own script writes the menu, with
+# what CaramOS changed, once it is finished.
 caramos_boot_menu() {
     local menu
     if [ -n "$DPKG_ROOT" ]; then
         caramos_log "boot: would run update-grub"
+        return 0
+    fi
+    if dpkg-query -W -f '${db:Status-Status}\n' 'linux-image-*' 2>/dev/null | grep -qE '^(unpacked|half-configured)$'; then
+        caramos_log "boot: a kernel is not finished; it writes the boot menu when it is"
         return 0
     fi
     menu=$(caramos_real /boot/grub/grub.cfg) || return

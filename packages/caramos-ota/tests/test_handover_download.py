@@ -59,6 +59,7 @@ DOC = "usr/share/doc/caramos-artwork/copyright"
 PICTURES = {FIREFOX: b"<svg>firefox</svg>\n", CHROME: b"<svg>chrome</svg>\n", FONT: b"font\n", THEME: b"css\n",
             DOC: b"licence\n"}
 LINKS = {CHROME_LINK: "google-chrome.svg"}
+OLD_THEME = b"css of CaramOS 1.4.0, before the migrations that this computer still lacks\n"
 # As long as the package's own icon: only the content tells them apart.
 MINE = b"<svg>FIREFOX</svg>\n"
 
@@ -315,7 +316,8 @@ class DownloadTestCase(unittest.TestCase):
         cls.ppa = Path(tmp.name)
         adoption, patches = "usr/share/caramos/adoption", "usr/share/caramos/patches"
         make_deb(cls.ppa, "caramos-settings-common", VERSION, {
-            f"{adoption}/known-checksums.tsv": table(**{APPLET: KNOWN, REPORT: b"known\n", SEARCH: b"other\n"}),
+            f"{adoption}/known-checksums.tsv": table(**{APPLET: KNOWN, REPORT: b"known\n", SEARCH: b"other\n",
+                                                             "/" + THEME: OLD_THEME}),
             f"{patches}/caramos-settings-common/manifest": manifest(("mintreport-look", REPORT, "mintreport"))})
         make_deb(cls.ppa, "caramos-settings-cinnamon", VERSION, {
             f"{patches}/caramos-settings-cinnamon/manifest": manifest(
@@ -1110,6 +1112,21 @@ class ArtworkTests(DownloadTestCase):
         self.assertEqual({FIREFOX: MINE, FONT: b"my font\n"}, self.kept(world))
         self.assertEqual(MINE, (world.root / FIREFOX).read_bytes(), "it stays in use")
         self.assertFalse((world.aside / "artwork.txt").exists())
+
+    def test_what_1x_wrote_is_nobodys_work(self) -> None:
+        # A computer of 1.4.0 straight to 1.7.0.2: the download looks before the migrations that it still lacks run.
+        world = self.world()
+        world.pictures()
+        world.write(THEME, OLD_THEME)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertFalse(world.aside.exists())
+
+        world = self.world()
+        world.pictures()
+        world.write(THEME, OLD_THEME + b"my line\n")
+        world.write(FONT, OLD_THEME)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({THEME: OLD_THEME + b"my line\n", FONT: OLD_THEME}, self.kept(world))
 
     def test_links_count_too(self) -> None:
         # More than half of Tela's names are links: an icon put in the place of one would be lost as well.

@@ -758,7 +758,8 @@ def _keep_artwork(files: Files) -> None:
     changed = _changed_artwork(deb)
     if changed:
         owned = _owned(changed)
-        changed = [path for path in changed if path not in owned]
+        written = _written_by_1x(changed, files)
+        changed = [path for path in changed if path not in owned and path not in written]
     if changed:
         SET_ASIDE.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not _pack(changed):
@@ -767,6 +768,21 @@ def _keep_artwork(files: Files) -> None:
                      f"{ARTWORK_LIMIT // diskspace.MIB} MiB: only their names are in {SET_ASIDE / ARTWORK_NAMES}")
     ARTWORK_SEEN.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     replace_file(ARTWORK_SEEN, f"{version}\n".encode("utf-8"), ".tmp")
+
+
+def _written_by_1x(paths: Iterable[str], files: Files) -> set[str]:
+    """Those of these files that hold what CaramOS 1.x is known to have written there. The download comes before the
+    migrations that an old computer still lacks: Cinnamon's style sheet of 1.4.0 is not a person's work."""
+
+    table = _shipped(handover.COMMON, files, {CHECKSUMS}).get(CHECKSUMS, b"").decode("utf-8", "replace")
+    known = {tuple(line.split("\t")[:2]) for line in table.splitlines()}
+    written = set()
+    for path in paths:
+        file = ROOT / path
+        with contextlib.suppress(OSError):
+            if not file.is_symlink() and ("/" + path, hashlib.sha256(file.read_bytes()).hexdigest()) in known:
+                written.add(path)
+    return written
 
 
 def _changed_artwork(deb: Path) -> list[str]:

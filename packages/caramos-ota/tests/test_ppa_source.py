@@ -160,6 +160,27 @@ class EnableTests(unittest.TestCase):
         self.assertEqual(SHIPPED.read_bytes(), self.root.target.read_bytes())
         self.assertEqual(0o644, self.root.target.stat().st_mode & 0o7777)
 
+    def test_a_trial_version_turns_the_test_ppa_on(self) -> None:
+        """On a trial version (caramos_ota.trial) the test PPA is the source that the Update Center counts
+        (handover.source_state): the button turns it on, and the shipped copy, which names it, is no other archive."""
+
+        (self.root.path / "usr/share/caramos-ota/trial").write_text("2.0.0~test1\n", encoding="utf-8")
+        trial_copy = SHIPPED.read_text(encoding="utf-8").replace(OURS, TEST_PPA)
+        (self.root.path / ppa_source.SHIPPED).write_text(trial_copy, encoding="utf-8")
+        self.root.write("sources.list.d/caramos-ppa.sources", stanza(TEST_PPA, "no"))
+        self.assertEqual(ppa_source.ENABLED, ppa_source.enable(self.root.path))
+        self.assertEqual(stanza(TEST_PPA, "yes").encode(), self.root.target.read_bytes())
+        self.assertEqual(ppa_source.NOTHING, ppa_source.enable(self.root.path))
+
+        self.root.write("sources.list.d/caramos-ppa.sources", f"# deb {TEST_PPA} noble main\n")
+        self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
+        self.assertEqual(trial_copy.encode(), self.root.target.read_bytes())
+
+        self.root.target.unlink()
+        self.root.write("sources.list.d/caramos-ppa.sources.disabled", stanza(TEST_PPA, "no"))
+        self.root.write("sources.list.d/mine.list", f"deb {TEST_PPA} noble main\n")
+        self.assertEqual(ppa_source.NOTHING, ppa_source.enable(self.root.path), "on already")
+
     def test_a_commented_line(self) -> None:
         """#deb becomes deb on the line of the CaramOS PPA; deb-src, the test PPA and other lines stay as they are."""
 

@@ -39,7 +39,9 @@ class ProgramsOfMint27Tests(unittest.TestCase):
     def test_the_screenshot_of_the_control_center(self) -> None:
         text = (SHARE / "applets/caramos-control-center@caramos/applet.js").read_text(encoding="utf-8")
         line = re.sub(r"\s+", " ", text.partition("        screenshot: ")[2].partition(",\n")[0])
-        self.assertEqual(line, "commandExists('flameshot') ? 'flameshot gui' : commandExists('gnome-screenshot') ? "
+        # What Super+Shift+S runs comes first (caramos-settings-common, which also knows Flameshot from Flathub).
+        self.assertEqual(line, "commandExists('caramos-screenshot-area') ? 'caramos-screenshot-area' : "
+                               "commandExists('flameshot') ? 'flameshot gui' : commandExists('gnome-screenshot') ? "
                                "'gnome-screenshot -i' : 'cinnamon-screenshot --interactive'")
 
     def test_an_account_from_1x_gets_the_new_programs(self) -> None:

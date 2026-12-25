@@ -21,9 +21,9 @@ TEXTS = {
     "captain": 2, "catfish": 132, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3,
     "cinnamon-settings-daemon": 3, "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143,
     "light-locker-settings": 24, "mintreport": 2, "mintsysadm": 193, "mugshot": 39, "nemo": 55, "pavucontrol": 85,
-    "thingy": 40, "thunar-archive-plugin": 1, "thunar-volman": 38, "xfce4-appfinder": 33, "xfce4-dict": 18,
+    "thingy": 40, "thunar-archive-plugin": 1, "thunar-volman": 38, "udisks2": 67, "xfce4-appfinder": 33, "xfce4-dict": 18,
     "xfce4-notifyd": 121, "xfce4-power-manager": 97, "xfce4-pulseaudio-plugin": 1, "xfce4-screenshooter": 46, "xfce4-session": 41,
-    "xfce4-settings": 534, "xfce4-terminal": 291, "xfdesktop": 263,
+    "xfce4-settings": 534, "xfce4-terminal": 292, "xfdesktop": 263,
 }
 # The same word in both languages.
 SAME = re.compile(r"""[\W\d]*                                                  # a number, a sign
@@ -36,7 +36,8 @@ SAME = re.compile(r"""[\W\d]*                                                  #
 # A menu: the letters that words from elsewhere underline in it (the program's own Vietnamese, caramos-ota's), and ours.
 MENUS = (
     ("xfce4-terminal", "gms", ("_Open File Manager Here", "_Undo Close Tab", "Close T_ab", "Close Other Ta_bs", "Close _Window")),
-    ("xfce4-terminal", "cdt", ("Copy as _HTML", "Paste _Selection", "Select _All", "Copy _Input To All Tabs...")),
+    ("xfce4-terminal", "cdt", ("Copy as _HTML", "Paste _Selection", "Select _All", "Copy _Input To All Tabs...",
+                            "Pr_eferences...")),
     ("xfce4-terminal", "nms", ("Show _Toolbar", "Zoom _In", "Zoom _Out", "_Normal Size")),
     ("xfce4-terminal", "tu", ("Set Title Co_lor...", "_Find...", "Find Ne_xt", "Find Pre_vious", "Sa_ve Contents...",
                               "_Clear Scrollback and Reset", "_Read-Only", "Scroll on _Output")),
@@ -231,6 +232,18 @@ class DiskQuestionTests(unittest.TestCase):
         self.assertEqual(asked, {
             **{f"filesystem-mount{who}": mount for who in ("", "-system", "-other-seat", "-other-user")},
             **{f"encrypted-unlock{who}": unlock for who in ("", "-system", "-other-seat", "-crypttab")}})
+
+
+    def test_the_question_that_udisksd_asks_is_vietnamese_too(self) -> None:
+        """udisksd sends its own heading with the drive's name (polkit.message, domain udisks2), and polkit shows it in
+        place of the policy's: Ubuntu has no Vietnamese for it."""
+        for english, vietnamese in texts("udisks2").items():
+            with self.subTest(text=english):
+                self.assertEqual(vietnamese[0].count("$(drive)"), english.count("$(drive)"))
+                self.assertTrue(vietnamese[0].startswith("Bạn nhập mật khẩu để "))
+        self.assertEqual(texts("udisks2")["Authentication is required to mount $(drive)"], ["Bạn nhập mật khẩu để mở $(drive)"])
+        self.assertEqual(texts("udisks2")["Authentication is required to unlock the encrypted device $(drive)"],
+                         ["Bạn nhập mật khẩu để mở khóa ổ đĩa mã hóa $(drive)"])
 
 
 class FolderTests(unittest.TestCase):

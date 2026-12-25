@@ -386,7 +386,7 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
 # Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
-# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, và lời giải thích về Secure Boot.
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao".
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -432,6 +432,9 @@ new = f'''    {marker} has two answers that mean two things.
             'recovery_mismatch': 'Hai khóa không giống nhau',
             'disable_secureboot': 'Thiết lập Secure Boot',
             'secureboot_more_label': '<u>Xem thêm</u>',
+            # The box "Các tính năng nâng cao": its buttons have no template, so they stayed "Cancel" and "OK".
+            'advanced_features_cancelbutton': '_Hủy',
+            'advanced_features_okbutton': '_Đồng ý',
         }}
         word = words.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
@@ -742,10 +745,12 @@ WORDS = {
     # Hộp hỏi lần cuối trước khi ghi ổ đĩa
     "Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.":
         "Bấm Tiếp tục thì các thay đổi dưới đây được ghi vào ổ đĩa. Còn muốn sửa thì bấm Quay lại.",
-    # Trang tự chia ổ đĩa
+    # Trang tự chia ổ đĩa. Hộp giữ một phân vùng không định dạng có tiêu đề "Bạn có muốn quay lại trình phân vùng đĩa?" (hộp "phân
+    # vùng quá nhỏ" cũng dùng tiêu đề đó, nên tiêu đề giữ nguyên), nên câu giải thích nói luôn khi nào thì quay lại.
     "Phân vùng ${PARTITION} dùng để làm ${MOUNTPOINT} chưa được đánh dấu để format. Những thư mục đã tồn tại có tên như /etc, /lib, /usr, /var, ... "
     "sẽ bị xóa trong quá trình cài đặt.": "Phân vùng ${PARTITION} (${MOUNTPOINT}) sẽ không bị định dạng. Các thư mục hệ thống cũ trong đó như /etc, "
-                                          "/lib, /usr, /var bị xóa để cài mới, còn tài liệu trong /home vẫn giữ nguyên.",
+                                          "/lib, /usr, /var bị xóa để cài mới, còn tài liệu trong /home vẫn giữ nguyên. Muốn định dạng "
+                                          "phân vùng này thì bạn quay lại trình phân vùng.",
     "Tiếp tục lại cài đặt chứ ?": "Cài tiếp chứ?",
     "Chưa định thay đổi bảng phân vùng hoặc tạo hệ thống tập tin.": "Các phân vùng được giữ nguyên, không phân vùng nào bị định dạng.",
     "Nếu bạn định sử dụng hệ thống tập tin đã được tạo, hãy ghi chú rằng tập tin tồn tại có thể ngăn cản sự cài đặt hệ thống cơ bản thành công.":

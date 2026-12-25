@@ -135,6 +135,27 @@ class OldKernelTests(unittest.TestCase):
             old_kernel.look_again(self.run_)
             self.assertEqual("", old_kernel.kept())
 
+    def test_the_newest_kernel_started_by_hand_stands(self) -> None:
+        """rev-batch-1x: the driver does not build (its headers are missing), and the person picked the newest kernel
+        under "Advanced options" once. The old kernel went on starting at every later start; now the choice stands, and
+        DKMS's switch stays while the driver does not build."""
+
+        with patch.object(old_kernel, "_newest", return_value=NEW):
+            for keep in ("hold", "free"):
+                with self.subTest(keep):
+                    self.listed = STUCK
+                    self.assertTrue(self.hold() if keep == "hold" else self.free())
+                    old_kernel.look_again(self.run_, running=OLD)
+                    self.assertEqual(OLD, old_kernel.kept(), "started as the menu says: nothing changes")
+                    self.commands.clear()
+                    old_kernel.look_again(self.run_, running=NEW)
+                    self.assertEqual("", old_kernel.kept())
+                    self.assertFalse(self.there(old_kernel.GOING))
+                    self.assertEqual(["update-grub"], self.commands)
+                    self.assertEqual(keep == "free", self.there(old_kernel.SKIP))
+                    self.assertIn(f"Kernel {NEW} was started by hand without evdi/1.14", self.logs[-1])
+                    self.assertFalse(self.hold(NEW), "and it is not taken back")
+
     def test_hold_leaves_every_other_computer_as_it_is(self) -> None:
         with patch.object(old_kernel, "_newest", return_value=NEW):
             with self.subTest("started with the newest kernel already: no other kernel is chosen for the person"):

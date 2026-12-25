@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # The other buttons of the window, as Xfce's own catalog has them (xfce4-session 4.18.3).
-XFCES_OWN = ("Đăng _xuất", "Khởi động _lại", "_Tắt máy", "Tạm _dừng")
+XFCES_OWN = ("Đăng _xuất", "Khởi động _lại", "_Tắt máy")
 
 
 class XfceSessionWordsTests(unittest.TestCase):
@@ -22,12 +22,17 @@ class XfceSessionWordsTests(unittest.TestCase):
             subprocess.run(["msgfmt", "--check", "-o", str(compiled), str(ROOT / "po/xfce4-session/vi_VN.po")], check=True)
             with compiled.open("rb") as file:
                 words = gettext.GNUTranslations(file)
-        ours = [words.gettext(text) for text in ("Switch _User", "H_ybrid Sleep")]
-        self.assertEqual(["Chuyển _người dùng", "Ngủ _kết hợp"], ours)
+        ours = [words.gettext(text) for text in ("Switch _User", "H_ybrid Sleep", "_Suspend", "_Hibernate")]
+        self.assertEqual(["Chuyển _người dùng", "Ngủ _kết hợp", "N_gủ", "Ngủ _đông"], ours)
         keys = [text[text.index("_") + 1].lower() for text in (*XFCES_OWN, *ours)]
         self.assertEqual(len(keys), len(set(keys)), "a letter chooses one button")
         # The same words as in the Control Center.
         self.assertIn('msgstr "Chuyển người dùng…"', (ROOT / "po/caramos-control-center/vi.po").read_text(encoding="utf-8"))
+        # Suspend is one word, "Ngủ", in the Control Center and in Xfce's window (Cinnamon's question:
+        # test_series_words); "Ngủ đông" is only hibernate (first trial of 2.0: "Ngủ đông" beside "Ngưng").
+        text = (ROOT / "po/caramos-control-center/vi.po").read_text(encoding="utf-8")
+        self.assertIn('msgid "Suspend"\nmsgstr "Ngủ"\n', text)
+        self.assertIn('msgid "Hibernate"\nmsgstr "Ngủ đông"\n', text)
 
 
 if __name__ == "__main__":

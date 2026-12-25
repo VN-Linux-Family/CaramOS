@@ -1,0 +1,216 @@
+# udisks 2.10.91 of Ubuntu 26.04: the questions for the password that udisksd asks (polkit.message, domain udisks2),
+# which Ubuntu has in English only. Every message of upstream's src/*.c that starts "Authentication is required".
+# The English texts: Copyright 2007-2010 David Zeuthen and others (https://github.com/storaged-project/udisks), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: udisks 2.10.91\n"
+"PO-Revision-Date: 2026-12-26 10:00+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Authentication is required to abort a SMART self-test on $(drive)"
+msgstr "Bạn nhập mật khẩu để dừng việc tự kiểm tra SMART trên $(drive)"
+
+msgid "Authentication is required to abort a device self-test on $(drive)"
+msgstr "Bạn nhập mật khẩu để dừng việc tự kiểm tra của $(drive)"
+
+msgid "Authentication is required to activate swapspace on $(drive)"
+msgstr "Bạn nhập mật khẩu để bật vùng swap trên $(drive)"
+
+msgid "Authentication is required to add a device to a RAID array"
+msgstr "Bạn nhập mật khẩu để thêm một ổ đĩa vào mảng RAID"
+
+msgid "Authentication is required to add an entry to the /etc/crypttab file"
+msgstr "Bạn nhập mật khẩu để thêm một dòng vào tệp /etc/crypttab"
+
+msgid "Authentication is required to add an entry to the /etc/fstab file"
+msgstr "Bạn nhập mật khẩu để thêm một dòng vào tệp /etc/fstab"
+
+msgid "Authentication is required to cancel a job"
+msgstr "Bạn nhập mật khẩu để hủy một việc đang chạy"
+
+msgid "Authentication is required to change ownership of the filesystem on $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi chủ sở hữu hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to change the filesystem UUID on $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi UUID của hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to change the filesystem label on $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi tên của hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to check power state for $(drive)"
+msgstr "Bạn nhập mật khẩu để xem trạng thái nguồn của $(drive)"
+
+msgid "Authentication is required to check the filesystem on $(drive)"
+msgstr "Bạn nhập mật khẩu để kiểm tra hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to configure settings for $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi cài đặt của $(drive)"
+
+msgid "Authentication is required to configure the write-intent bitmap on a RAID array"
+msgstr "Bạn nhập mật khẩu để đặt bitmap ghi của mảng RAID"
+
+msgid "Authentication is required to connect to an NVMe over Fabrics controller"
+msgstr "Bạn nhập mật khẩu để kết nối tới một bộ điều khiển NVMe over Fabrics"
+
+msgid "Authentication is required to convert device $(drive) to a different LUKS version."
+msgstr "Bạn nhập mật khẩu để chuyển $(drive) sang phiên bản LUKS khác."
+
+msgid "Authentication is required to create a RAID array"
+msgstr "Bạn nhập mật khẩu để tạo một mảng RAID"
+
+msgid "Authentication is required to create a partition on $(drive)"
+msgstr "Bạn nhập mật khẩu để tạo phân vùng trên $(drive)"
+
+msgid "Authentication is required to deactivate swapspace on $(drive)"
+msgstr "Bạn nhập mật khẩu để tắt vùng swap trên $(drive)"
+
+msgid "Authentication is required to delete a RAID array"
+msgstr "Bạn nhập mật khẩu để xóa một mảng RAID"
+
+msgid "Authentication is required to delete the loop device $(drive)"
+msgstr "Bạn nhập mật khẩu để xóa thiết bị loop $(drive)"
+
+msgid "Authentication is required to disable SMART on $(drive)"
+msgstr "Bạn nhập mật khẩu để tắt SMART trên $(drive)"
+
+msgid "Authentication is required to disconnect a NVMe over Fabrics controller $(drive)"
+msgstr "Bạn nhập mật khẩu để ngắt kết nối bộ điều khiển NVMe over Fabrics $(drive)"
+
+msgid "Authentication is required to eject $(drive)"
+msgstr "Bạn nhập mật khẩu để đẩy $(drive) ra"
+
+msgid "Authentication is required to enable SMART on $(drive)"
+msgstr "Bạn nhập mật khẩu để bật SMART trên $(drive)"
+
+msgid "Authentication is required to format $(drive)"
+msgstr "Bạn nhập mật khẩu để định dạng $(drive)"
+
+msgid "Authentication is required to format a namespace on $(drive)"
+msgstr "Bạn nhập mật khẩu để định dạng một namespace trên $(drive)"
+
+msgid "Authentication is required to lock the encrypted device $(drive) unlocked by another user"
+msgstr "Bạn nhập mật khẩu để khóa ổ đĩa mã hóa $(drive) mà người dùng khác đã mở khóa"
+
+msgid "Authentication is required to modify the /etc/crypttab file"
+msgstr "Bạn nhập mật khẩu để sửa tệp /etc/crypttab"
+
+msgid "Authentication is required to modify the /etc/fstab file"
+msgstr "Bạn nhập mật khẩu để sửa tệp /etc/fstab"
+
+msgid "Authentication is required to modify the loop device $(drive)"
+msgstr "Bạn nhập mật khẩu để sửa thiết bị loop $(drive)"
+
+msgid "Authentication is required to modify the partition on device $(drive)"
+msgstr "Bạn nhập mật khẩu để sửa phân vùng trên $(drive)"
+
+msgid "Authentication is required to modify the system configuration"
+msgstr "Bạn nhập mật khẩu để sửa cấu hình hệ thống"
+
+msgid "Authentication is required to mount $(drive)"
+msgstr "Bạn nhập mật khẩu để mở $(drive)"
+
+msgid "Authentication is required to mount $(drive) referenced in the /etc/fstab file"
+msgstr "Bạn nhập mật khẩu để mở $(drive) có trong tệp /etc/fstab"
+
+msgid "Authentication is required to open $(drive) for benchmarking"
+msgstr "Bạn nhập mật khẩu để đo tốc độ $(drive)"
+
+msgid "Authentication is required to open $(drive) for reading"
+msgstr "Bạn nhập mật khẩu để đọc $(drive)"
+
+msgid "Authentication is required to open $(drive) for writing"
+msgstr "Bạn nhập mật khẩu để ghi lên $(drive)"
+
+msgid "Authentication is required to open $(drive)."
+msgstr "Bạn nhập mật khẩu để mở $(drive)."
+
+msgid "Authentication is required to perform a sanitize operation of $(drive)"
+msgstr "Bạn nhập mật khẩu để xóa sạch dữ liệu trên $(drive)"
+
+msgid "Authentication is required to perform a secure erase of $(drive)"
+msgstr "Bạn nhập mật khẩu để xóa an toàn toàn bộ $(drive)"
+
+msgid "Authentication is required to power off $(drive)"
+msgstr "Bạn nhập mật khẩu để tắt nguồn $(drive)"
+
+msgid "Authentication is required to put $(drive) in standby mode"
+msgstr "Bạn nhập mật khẩu để cho $(drive) nghỉ"
+
+msgid "Authentication is required to read system-level secrets"
+msgstr "Bạn nhập mật khẩu để đọc các mật khẩu của hệ thống"
+
+msgid "Authentication is required to remove a device from a RAID array"
+msgstr "Bạn nhập mật khẩu để gỡ một ổ đĩa khỏi mảng RAID"
+
+msgid "Authentication is required to remove an entry from /etc/fstab file"
+msgstr "Bạn nhập mật khẩu để xóa một dòng khỏi tệp /etc/fstab"
+
+msgid "Authentication is required to remove an entry from the /etc/crypttab file"
+msgstr "Bạn nhập mật khẩu để xóa một dòng khỏi tệp /etc/crypttab"
+
+msgid "Authentication is required to repair the filesystem on $(drive)"
+msgstr "Bạn nhập mật khẩu để sửa lỗi hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to rescan $(drive)"
+msgstr "Bạn nhập mật khẩu để quét lại $(drive)"
+
+msgid "Authentication is required to resize the encrypted device $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi kích thước ổ đĩa mã hóa $(drive)"
+
+msgid "Authentication is required to resize the filesystem on $(drive)"
+msgstr "Bạn nhập mật khẩu để đổi kích thước hệ thống tệp trên $(drive)"
+
+msgid "Authentication is required to set NVMe Host ID"
+msgstr "Bạn nhập mật khẩu để đặt NVMe Host ID"
+
+msgid "Authentication is required to set NVMe Host NQN"
+msgstr "Bạn nhập mật khẩu để đặt NVMe Host NQN"
+
+msgid "Authentication is required to set SMART data from a blob on $(drive)"
+msgstr "Bạn nhập mật khẩu để nạp dữ liệu SMART cho $(drive)"
+
+msgid "Authentication is required to set swapspace UUID on $(drive)"
+msgstr "Bạn nhập mật khẩu để đặt UUID của vùng swap trên $(drive)"
+
+msgid "Authentication is required to set swapspace label on $(drive)"
+msgstr "Bạn nhập mật khẩu để đặt tên của vùng swap trên $(drive)"
+
+msgid "Authentication is required to set up a loop device"
+msgstr "Bạn nhập mật khẩu để tạo một thiết bị loop"
+
+msgid "Authentication is required to start a RAID array"
+msgstr "Bạn nhập mật khẩu để chạy một mảng RAID"
+
+msgid "Authentication is required to start a SMART self-test on $(drive)"
+msgstr "Bạn nhập mật khẩu để bắt đầu tự kiểm tra SMART trên $(drive)"
+
+msgid "Authentication is required to start a device self-test on $(drive)"
+msgstr "Bạn nhập mật khẩu để bắt đầu tự kiểm tra $(drive)"
+
+msgid "Authentication is required to start/stop data scrubbing of a RAID array"
+msgstr "Bạn nhập mật khẩu để bắt đầu hay dừng việc rà dữ liệu của mảng RAID"
+
+msgid "Authentication is required to stop a RAID array"
+msgstr "Bạn nhập mật khẩu để dừng một mảng RAID"
+
+msgid "Authentication is required to unlock the encrypted device $(drive)"
+msgstr "Bạn nhập mật khẩu để mở khóa ổ đĩa mã hóa $(drive)"
+
+msgid "Authentication is required to unmount $(drive) mounted by another user"
+msgstr "Bạn nhập mật khẩu để tháo $(drive) mà người dùng khác đã mở"
+
+msgid "Authentication is required to unmount $(drive) referenced in the /etc/fstab file"
+msgstr "Bạn nhập mật khẩu để tháo $(drive) có trong tệp /etc/fstab"
+
+msgid "Authentication is required to update SMART data from $(drive)"
+msgstr "Bạn nhập mật khẩu để cập nhật dữ liệu SMART của $(drive)"
+
+msgid "Authentication is required to wake up $(drive) from standby mode"
+msgstr "Bạn nhập mật khẩu để đánh thức $(drive)"

@@ -447,6 +447,37 @@ class NetworkTests(unittest.TestCase):
                          [(p.uuid, p.name, p.kind, p.active) for p in profiles])
 
 
+@unittest.skipUnless(HAVE_GTK3, "needs Gtk 3")
+class EscapeTests(unittest.TestCase):
+    def test_escape_at_the_question_is_its_cancel(self) -> None:
+        """Escape at "Tắt máy?" closed the whole card (first trial of 2.0): it goes back to the power menu, as Hủy does."""
+        from types import SimpleNamespace
+
+        from caramos_xfce_cc.popup import Gdk, Popup
+
+        done = []
+        popup = SimpleNamespace(confirming="shutdown", inline=SimpleNamespace(get_parent=lambda: object()),
+                                _cancel_confirm=lambda: done.append("cancel"), close_inline=lambda: done.append("close"))
+        self.assertTrue(Popup._on_key(popup, None, SimpleNamespace(keyval=Gdk.KEY_Escape)))
+        self.assertEqual(["cancel"], done)
+        popup.confirming = ""
+        self.assertTrue(Popup._on_key(popup, None, SimpleNamespace(keyval=Gdk.KEY_Escape)))
+        self.assertEqual(["cancel", "close"], done)
+
+
+@unittest.skipUnless(HAVE_GTK3, "needs Gtk 3")
+class ScreenshotTests(unittest.TestCase):
+    def test_the_button_runs_what_super_shift_s_runs(self) -> None:
+        """caramos-screenshot-area also knows the Flameshot from Flathub, which has no command flameshot."""
+        from caramos_xfce_cc import util
+
+        for found, expected in (("/usr/bin/caramos-screenshot-area", ("caramos-screenshot-area",)), (None, ("flameshot", "gui"))):
+            with self.subTest(found=found), unittest.mock.patch.object(util.shutil, "which", return_value=found), \
+                    unittest.mock.patch.object(util, "spawn", return_value=True) as spawn:
+                self.assertTrue(util.spawn_named("screenshot"))
+                spawn.assert_called_once_with(expected)
+
+
 @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
 class PowerTests(unittest.TestCase):
     def test_battery_text(self) -> None:

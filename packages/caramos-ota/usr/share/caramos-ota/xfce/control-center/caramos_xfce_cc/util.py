@@ -46,8 +46,15 @@ def spawn(argv: Sequence[str]) -> bool:
         return False
 
 
+# The screenshot button does what Super+Shift+S does: this command of caramos-settings-common also knows the Flameshot
+# from Flathub, which has no command flameshot.
+SCREENSHOT_AREA = "caramos-screenshot-area"
+
+
 def spawn_named(command: str) -> bool:
     argv = COMMANDS.get(command)
+    if command == "screenshot" and shutil.which(SCREENSHOT_AREA):
+        argv = (SCREENSHOT_AREA,)
     return bool(argv) and spawn(argv)
 
 

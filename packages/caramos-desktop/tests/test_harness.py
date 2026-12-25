@@ -586,6 +586,9 @@ class NoCallWaitsForEverTests(unittest.TestCase):
 
     # Under fakeroot: the key of the server's queues, to look for them after the call.
     WRITE_KEY = 'echo "$FAKEROOTKEY" > "$DPKG_ROOT/tmp/key"'
+    # A daemon that is still starting when fakeroot ends dies by itself now and then, and then none is left to be found:
+    # libfakeroot ends a program whose server goes away in the middle of a question (seen on 26.04, 1 of 60 under load).
+    STARTED = "sleep 1"
 
     def setUp(self) -> None:
         needs_dpkg_tools()
@@ -649,8 +652,17 @@ class NoCallWaitsForEverTests(unittest.TestCase):
         # All its descriptors closed, as a daemon does: WAIT_FOR_ALL has nothing to wait for. A traced call needs no
         # check of its own: strace -f waits for the daemon, so CALL_LIMIT ends it.
         root = self.root("daemon")
-        daemon = f"{self.WRITE_KEY}\nsleep 1000 < /dev/null > /dev/null 2>&1 8>&- &"
+        daemon = f"{self.WRITE_KEY}\nsleep 1000 < /dev/null > /dev/null 2>&1 8>&- &\n{self.STARTED}"
         deb = build_deb(self.tmp, "daemon", {"postinst": daemon})
+        with self.assertRaisesRegex(AssertionError, r"left these processes running(?s:.*)sleep 1000"):
+            root.install(deb)
+        self.assert_nothing_left(root)
+
+    def test_a_daemon_without_the_environment_fails_the_call_too(self) -> None:
+        # Nothing in /proc but its session says that it is this call's.
+        root = self.root("bare-daemon")
+        daemon = f"{self.WRITE_KEY}\nenv -i sleep 1000 < /dev/null > /dev/null 2>&1 8>&- &\n{self.STARTED}"
+        deb = build_deb(self.tmp, "bare-daemon", {"postinst": daemon})
         with self.assertRaisesRegex(AssertionError, r"left these processes running(?s:.*)sleep 1000"):
             root.install(deb)
         self.assert_nothing_left(root)

@@ -24,6 +24,7 @@ from rebuild_alerts import Row
 
 REPO = Path(rebuild_alerts.__file__).resolve().parents[2]
 OPENSC = Row("opensc", ("opensc", "opensc-pkcs11"), "0.25.0~rc1-1ubuntu0.2", "packages/opensc/Makefile")
+DESKTOP_RESOLUTE = REPO / "packages/caramos-desktop/series/resolute"
 XFDESKTOP = Row("xfdesktop4", ("xfdesktop4", "xfdesktop4-data"), "4.18.1-1build3", "packages/xfdesktop4/Makefile")
 MINT_FIELDS = {"Origin": "linuxmint", "Label": "linuxmint", "Suite": "zena", "Codename": "zena"}
 PINS = rebuild_alerts.pins(rebuild_alerts.PREF.read_text(encoding="utf-8"))
@@ -118,6 +119,18 @@ class MintTest(unittest.TestCase):
         fields = {"o": "linuxmint", "c": "import"}
         self.assertEqual(rebuild_alerts.priority(pins, fields, "opensc-pkcs11"), 990)
         self.assertEqual(rebuild_alerts.priority(pins, fields, "xfdesktop4"), 500)
+
+    def test_the_pin_of_caramos_xfdesktop4(self) -> None:
+        """caramos-settings-xfce of 2.x: the PPA and the test PPA, not another archive whose name begins the same
+        (rev-join-4). apt reads a value between slashes as a regular expression, and this file must too."""
+        pref = DESKTOP_RESOLUTE / "payload/caramos-settings-xfce/etc/apt/preferences.d/caramos-xfdesktop4.pref"
+        pins = rebuild_alerts.pins(pref.read_text(encoding="utf-8"))
+        for archive, expected in (("caram-os", 701), ("caram-os-test", 701), ("caram-os-demo", 500),
+                                  ("caram-os-testing", 500)):
+            with self.subTest(archive):
+                fields = {"o": f"LP-PPA-vietnamlinuxfamily-{archive}"}
+                self.assertEqual(rebuild_alerts.priority(pins, fields, "xfdesktop4"), expected)
+        self.assertEqual(rebuild_alerts.priority(pins, {"o": "LP-PPA-vietnamlinuxfamily-caram-os"}, "xfdesktop4-data"), 701)
 
     def test_pin_of_another_kind_is_refused(self) -> None:
         with self.assertRaises(ValueError):

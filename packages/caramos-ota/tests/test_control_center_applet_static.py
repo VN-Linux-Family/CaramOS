@@ -27,6 +27,11 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
             self.skipTest("node is unavailable")
         subprocess.run([node, "--check", str(APPLET_JS)], check=True, capture_output=True, text=True)
 
+    def test_the_screenshot_button_runs_what_super_shift_s_runs(self) -> None:
+        """caramos-screenshot-area also knows the Flameshot from Flathub; the command flameshot is only Ubuntu's."""
+        self.assertIn("screenshot: commandExists('caramos-screenshot-area') ? 'caramos-screenshot-area'\n"
+                      "            : commandExists('flameshot') ? 'flameshot gui'", self.source)
+
     def test_each_slider_writes_its_value(self) -> None:
         # Ticket H-1228: "45%" beside the volume, microphone, brightness and monitor sliders. The slider's setValue
         # does not say value-changed, so every move made by the applet goes through setSliderValue.

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Xfce Terminal
+Name[vi]=Trình dòng lệnh
+GenericName=Terminal Emulator
+Exec=true
+Icon=org.xfce.terminal
+Categories=Office;
+Keywords=shell;prompt;command;commandline;cmd;

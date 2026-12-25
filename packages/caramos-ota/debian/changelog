@@ -3,6 +3,11 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * Release CaramOS 2.0.0.
   * CaramOS 2.0, on Linux Mint 27 and Ubuntu 26.04, for new installations
     only for now: a computer with CaramOS 1.x is not offered it.
+  * A trial version (2.0.0~testN) comes to the release on the CaramOS PPA,
+    also where somebody changed its source by hand, and the Update Center's
+    button for a source that is off turns its test PPA on.
+  * While the PPA has nothing for a computer's series yet, the Update Center
+    no longer says that the computer has no connection.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

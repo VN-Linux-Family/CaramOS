@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[vi]=Quản lý tác vụ
+Exec=true
+Icon=org.xfce.taskmanager
+Categories=Office;
+Keywords=system;process;

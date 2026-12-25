@@ -60,6 +60,11 @@ class SeriesWordsTests(unittest.TestCase):
         asked = self.catalog("polkit-gnome-1")["An application is attempting to perform an action that requires privileges. "
                                                "Authentication is required to perform this action."]
         self.assertTrue(asked.startswith("Một ứng dụng cần quyền quản trị"), asked)
+        # Cinnamon's question before a shutdown says what the Control Center says, "Ngủ"; Mint's "Ngưng" stood beside
+        # "Ngủ đông". After a wrong password, the words of Xfce's window, not Mint's "Xin lỗi, điều đó không hiệu quả…".
+        self.assertEqual(("Ngủ", "Ngủ đông"), (self.catalog("cinnamon")["Suspend"], self.catalog("cinnamon")["Hibernate"]))
+        self.assertEqual(self.catalog("polkit-gnome-1")["Your authentication attempt was unsuccessful. Please try again."],
+                         self.catalog("cinnamon")["Sorry, that didn't work. Please try again."])
 
     def test_the_words_of_every_series_stay(self) -> None:
         # The package has one file per domain: without the joining, the words of po/ would be gone on resolute.

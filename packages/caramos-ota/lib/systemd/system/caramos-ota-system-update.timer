@@ -1,5 +1,7 @@
 [Unit]
 Description=CaramOS system updates, daily
+# Not on the live USB: its session forgets every update at shutdown (as caramos-boot-success.timer).
+ConditionKernelCommandLine=!boot=casper
 # systemd orders this before the service, always, so at a shutdown it stops only after the service has ended. Nothing else
 # of the shutdown may wait for it then (the service says why): with the default dependencies sysinit.target would.
 DefaultDependencies=no

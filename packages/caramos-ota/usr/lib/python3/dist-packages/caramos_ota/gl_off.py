@@ -6,7 +6,10 @@ cairo. GDK_DEBUG=gl-disable makes GTK skip it, as the App Center does (caramos_a
 4 GB VM (2026-12-13, PSS of the first window): Driver Check 100 MB before, 64 MB after; Feedback & Help 92 and 55;
 Phòng máy 82 and 45; the Update Center 69 and 37; 7 threads instead of 12.
 
-Only while GTK opens the display (the import of Gtk): GTK reads GDK_DEBUG then. The programs these windows start
+GTK 4.22 (Mint 27) has the switch elsewhere: GDK_DISABLE=gl. GDK_DEBUG=gl-disable no longer keeps the driver out
+there. Each GTK passes over the switch it does not know, so both are set and neither depends on the version.
+
+Only while GTK opens the display (the import of Gtk): GTK reads both then. The programs these windows start
 afterwards (a browser, Driver Manager, the Update Manager) get the environment as it was.
 """
 
@@ -18,13 +21,21 @@ from contextlib import contextmanager
 
 from caramos_ota import session_env
 
-FLAG = "gl-disable"
+# The variable, and the flag in it, of GTK 4.14 and of GTK 4.22.
+SWITCHES = {"GDK_DEBUG": "gl-disable", "GDK_DISABLE": "gl"}
+
+
+def _with_flag(value: str | None, flag: str) -> str:
+    """The user's own flags, and this one."""
+
+    flags = [each for each in (value or "").split(",") if each.strip()]
+    return ",".join(flags if flag in flags else [*flags, flag])
 
 
 @contextmanager
 def while_gtk_opens(environ: MutableMapping[str, str] | None = None) -> Iterator[None]:
-    """Around the import of Gtk: no OpenGL when GSK_RENDERER is cairo; the user's own GDK_DEBUG flags stay, and
-    GDK_DEBUG is as it was afterwards. GSK_RENDERER goes back to the session's value when the first window shows
+    """Around the import of Gtk: no OpenGL when GSK_RENDERER is cairo; the user's own flags stay, and both variables are
+    as they were afterwards. GSK_RENDERER goes back to the session's value when the first window shows
     (session_env.py), for the programs the window starts."""
 
     own = environ is None
@@ -32,15 +43,15 @@ def while_gtk_opens(environ: MutableMapping[str, str] | None = None) -> Iterator
     if environ.get("GSK_RENDERER") != "cairo":
         yield
     else:
-        old = environ.get("GDK_DEBUG")
-        flags = [flag for flag in (old or "").split(",") if flag.strip()]
-        environ["GDK_DEBUG"] = ",".join([*flags, FLAG]) if FLAG not in flags else old
+        before = {name: environ.get(name) for name in SWITCHES}
+        environ.update({name: _with_flag(before[name], flag) for name, flag in SWITCHES.items()})
         try:
             yield
         finally:
-            if old is None:
-                environ.pop("GDK_DEBUG", None)
-            else:
-                environ["GDK_DEBUG"] = old
+            for name, value in before.items():
+                if value is None:
+                    environ.pop(name, None)
+                else:
+                    environ[name] = value
     if own:
         session_env.give_back_when_shown()

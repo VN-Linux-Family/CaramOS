@@ -22,7 +22,7 @@ from pathlib import Path
 
 import mint_archive
 import original_copies_check
-from original_copies_check import COPIES, GRUB_LINE, LOGO_DESTINATIONS, ORIGINALS, PACKAGE_DIR, UBUNTU
+from original_copies_check import COPIES, GRUB_LINE, GRUB_LINES, LOGO_DESTINATIONS, ORIGINALS, PACKAGE_DIR, UBUNTU
 
 # Path below payload/ (without ORIGINALS), md5 as dpkg records it on Mint 22.3, sha256. The two files of
 # /etc/linuxmint/info are one path with another content on each edition.
@@ -72,9 +72,41 @@ RECORDED = {
         "cfcd631e8190b886ea823f69ac4c0334a7d7b1d41bbd24c815469cbf2cfcb1dd",
     ),
 }
+# The same for Mint 27: the files of series/resolute/payload/.
+RECORDED_27 = {
+    "caramos-branding 27/etc/issue": (
+        "f7954e7dbdcf50fd94f6d32d623c338d",
+        "d77800da7d40b72078f086e6bac6728e4a11f5cde4042e8be248d6c47cd4aae3",
+    ),
+    "caramos-branding 27/etc/issue.net": (
+        "50f3d3a153e51b1fb47eabaa4d963c04",
+        "3e5d4f2538bf7c24de0c4c9716ff2aae082694030bec1531c4f04166529a7c52",
+    ),
+    "caramos-branding 27/etc/lsb-release": (
+        "c093062732dc5722785cdda25debeb9c",
+        "84703f458a17d13b5c50f4754341232be39e668f1be80b128488d8229887e045",
+    ),
+    "caramos-branding 27/usr/lib/os-release": (
+        "40d14bdb4205422215a8d1ce71ed7da4",
+        "6c48a977fd21832475baa022b8d4db12385d618704ce5d0d0e4f615b3a7f40c7",
+    ),
+    "caramos-branding 27-cinnamon/etc/linuxmint/info": (
+        "c130232298f0304a6f0f65180b8f09f4",
+        "6212640fad809c256f0b8ade8f1f0edd4864078ea3c2d425c32b5b844b679877",
+    ),
+    "caramos-branding 27-xfce/etc/linuxmint/info": (
+        "8eb0bf2ab2ec5dbf3e7c17b38494550f",
+        "ce86e9940740a3736118abcd703e5af1df59ebfb482cbe9b0ade0baaf8a25c7d",
+    ),
+    "caramos-settings-xfce 27/usr/share/nemo/actions/change-background.nemo_action": (
+        "760acd95008644afde1fa5f9c4c85b1d",
+        "f8fa270ecbb0a8f6b5589260c501dc1c4f97b22884fc9e4430a14912661d7f80",
+    ),
+}
 # Files of .originals and .replace lines without a row in COPIES, each with its reason. Every other one needs a row.
 NEVER_EDITED = {
     "/usr/bin/mint-remove-application": "CaramOS only diverts it and never edited it, so it needs no copy either",
+    "/usr/share/backgrounds/linuxmint/default_background.jpg": "the same; the file is a link",
 }
 NOT_COMPARED = {
     "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json": (
@@ -367,10 +399,12 @@ class AddTest(TempCase):
 
 class CommittedCopiesTest(unittest.TestCase):
     def test_copies_have_the_recorded_md5(self) -> None:
-        for name, (md5, sha256) in RECORDED.items():
+        places = {name: PACKAGE_DIR / "payload" for name in RECORDED}
+        places |= {name: PACKAGE_DIR / "series/resolute/payload" for name in RECORDED_27}
+        for name, (md5, sha256) in (RECORDED | RECORDED_27).items():
             binary, path = name.split(" ", 1)
             with self.subTest(name):
-                copy = PACKAGE_DIR / "payload" / binary / ORIGINALS / path
+                copy = places[name] / binary / ORIGINALS / path
                 self.assertFalse(copy.is_symlink())
                 data = copy.read_bytes()
                 self.assertEqual((hashlib.md5(data).hexdigest(), hashlib.sha256(data).hexdigest()), (md5, sha256))
@@ -380,15 +414,20 @@ class CommittedCopiesTest(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(copy.stat().st_mode) & 0o111, 0)
 
     def test_every_recorded_copy_is_checked_daily(self) -> None:
-        checked = {
-            str(path.relative_to(PACKAGE_DIR / "payload")).replace(f"/{ORIGINALS}/", " ", 1)
-            for copy in COPIES
-            for path in original_copies_check.copies_of(copy, PACKAGE_DIR)
-        }
-        self.assertLessEqual(set(RECORDED), checked)
+        for series, recorded in (("noble", RECORDED), ("resolute", RECORDED | RECORDED_27)):
+            checked = {
+                path.as_posix().split("/payload/", 1)[1].replace(f"/{ORIGINALS}/", " ", 1)
+                for copy in COPIES
+                for path in original_copies_check.copies_of(copy, PACKAGE_DIR, series=series)
+            }
+            with self.subTest(series):
+                self.assertLessEqual(set(recorded), checked)
+                self.assertEqual(checked & set(RECORDED_27), set(recorded) & set(RECORDED_27))
 
     def test_every_put_back_has_a_copy(self) -> None:
-        self.assertEqual(not_covered(PACKAGE_DIR), [])
+        for series in ("noble", "resolute"):
+            with self.subTest(series):
+                self.assertEqual(not_covered(PACKAGE_DIR, series), [])
 
     def test_a_put_back_without_a_copy_or_a_row_is_seen(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -430,26 +469,28 @@ class CommittedCopiesTest(unittest.TestCase):
     def test_every_copy_names_its_holder(self) -> None:
         """Third-party text in a public repository: a Files: stanza of debian/copyright.d/ covers each copy."""
         patterns = []
-        for area in sorted((PACKAGE_DIR / "debian/copyright.d").glob("[0-9][0-9]-*")):
+        for area in sorted(PACKAGE_DIR.glob("**/debian/copyright.d/[0-9][0-9]-*")):
             for stanza in re.split(r"\n\s*\n", area.read_text(encoding="utf-8")):
                 fields = dict(re.findall(r"^([A-Z][\w-]*):((?:.*\n?)(?:[ \t].*\n?)*)", stanza, re.MULTILINE))
                 if "Files" in fields:
                     self.assertTrue(fields.get("Copyright", "").strip() and fields.get("License", "").strip(), stanza)
                     patterns += fields["Files"].split()
-        copies = [path for path in PACKAGE_DIR.glob(f"payload/*/{ORIGINALS}/**/*") if path.is_file()]
-        self.assertGreaterEqual(len(copies), len(RECORDED))
+        copies = [path for path in PACKAGE_DIR.glob(f"**/payload/*/{ORIGINALS}/**/*") if path.is_file()]
+        self.assertGreaterEqual(len(copies), len(RECORDED | RECORDED_27))
         for copy in copies:
             path = copy.relative_to(PACKAGE_DIR).as_posix()
             named = any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
             self.assertTrue(named, f"{path}: no Files: stanza")
 
 
-def not_covered(package_dir: Path) -> list[str]:
+def not_covered(package_dir: Path, series: str = "noble") -> list[str]:
     """One line per file that a CaramOS package puts back (.originals and .replace of debian/<binary>.d/) and that has
     fewer reference copies in that package than it has owners, or an owner without a row in COPIES."""
     rows = {(copy.package, copy.path, copy.binary) for copy in COPIES}
     found = []
-    for area in sorted(package_dir.glob("debian/*.d/*")):
+    places = [package_dir, package_dir / "series" / series]
+    areas = {area.relative_to(place): area for place in places for area in place.glob("debian/*.d/*")}
+    for _, area in sorted(areas.items()):
         if area.suffix not in (".originals", ".replace"):
             continue
         binary = area.parent.name.removesuffix(".d")
@@ -459,7 +500,7 @@ def not_covered(package_dir: Path) -> list[str]:
             path, owners = line.split()[0], line.split()[1].split("|")
             if path in NEVER_EDITED:
                 continue
-            copies = len(list((package_dir / "payload" / binary).glob(f"{ORIGINALS}/*{path}")))
+            copies = sum(len(list((place / "payload" / binary).glob(f"{ORIGINALS}/*{path}"))) for place in places)
             if copies < len(owners):
                 found.append(f"{area.name}: {path} has {copies} of {len(owners)} copies")
             if path not in NOT_COMPARED:
@@ -481,15 +522,17 @@ class SameAsThePackageTest(unittest.TestCase):
         return (PACKAGE_DIR / path).read_text(encoding="utf-8")
 
     def test_grub_line(self) -> None:
-        lines = self.read(
-            "debian/caramos-branding.d/20-boot.line-back",
-            "Task 6 (Boot menu and boot screen)",
-            "debian/caramos-branding.d/*boot*",
-            "payload/caramos-branding/boot/*",
-            "payload/caramos-branding/etc/default/*",
-        ).splitlines()
-        rows = [line.split("\t") for line in lines if line.strip() and not line.startswith("#")]
-        self.assertEqual([row[2] for row in rows if row[0] == "/etc/default/grub"], [GRUB_LINE])
+        for series, folder in (("noble", ""), ("resolute", "series/resolute/")):
+            lines = self.read(
+                f"{folder}debian/caramos-branding.d/20-boot.line-back",
+                "Task 6 (Boot menu and boot screen)",
+                "debian/caramos-branding.d/*boot*",
+                "payload/caramos-branding/boot/*",
+                "payload/caramos-branding/etc/default/*",
+            ).splitlines()
+            rows = [line.split("\t") for line in lines if line.strip() and not line.startswith("#")]
+            with self.subTest(series):
+                self.assertEqual([row[2] for row in rows if row[0] == "/etc/default/grub"], [GRUB_LINES[series]])
 
     def test_logo_destinations(self) -> None:
         lines = self.read(
@@ -737,6 +780,8 @@ class CrashTest(unittest.TestCase):
         qa.mkdir(parents=True)
         (qa / "original_copies_check.py").write_bytes(Path(original_copies_check.__file__).read_bytes())
         (qa / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
+        ota = original_copies_check.OTA
+        shutil.copytree(ota / "caramos_ota", temp / ota.relative_to(PACKAGE_DIR.parents[1]) / "caramos_ota")
         return subprocess.run(
             [sys.executable, "-I", "-B", str(qa / "original_copies_check.py")],
             capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},

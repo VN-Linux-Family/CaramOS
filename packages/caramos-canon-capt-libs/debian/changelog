@@ -1,0 +1,7 @@
+caramos-canon-capt-libs (1.0) resolute; urgency=medium
+
+  * The two libraries of Ubuntu 24.04 that the 32-bit status monitors of Canon's CAPT driver 2.71 need and Ubuntu
+    26.04 no longer has: libxml2 2.9.14+dfsg-1.3ubuntu3.10 and libicu74 74.2-1ubuntu3.3 (i386), in a folder that
+    only Canon's daemon reads.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:10:00 +0700

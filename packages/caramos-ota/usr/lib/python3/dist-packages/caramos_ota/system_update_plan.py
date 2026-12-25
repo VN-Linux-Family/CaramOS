@@ -26,8 +26,9 @@ The kernel group
     left dpkg broken (ticket H-1094). The group waits (and the Update Center says why) when an NVIDIA DKMS driver
     (nvidia-dkms-*, the only DKMS package with prebuilt modules) is installed and has no prebuilt modules for the new
     kernel: the computer would start without its graphics driver. Other DKMS modules (Realtek/Broadcom Wi-Fi,
-    v4l2loopback, VirtualBox) do not count: DKMS rebuilds them for the new kernel as usual, and the kernel never waits
-    for them. The group is the last in the order, and when it is in, the computer only says that it needs a restart
+    v4l2loopback, VirtualBox) are rebuilt by DKMS for the new kernel as usual. Where that does not work the runner says
+    so (dkms_trial, kernel_waits_for) and the group waits too: dpkg would stay broken. It also waits while /boot has no
+    room for it. The group is the last in the order, and when it is in, the computer only says that it needs a restart
     (reboot_needed_if_installed); nothing restarts by itself.
 
 How many
@@ -40,6 +41,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+
+from . import series
 
 PHASE_SECURITY = "security"
 PHASE_REST = "rest"
@@ -56,6 +59,9 @@ PROTECTED = "protected"
 CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
 WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of the CaramOS PPA's, or break (Pkg.removes)
 DKMS_NO_PREBUILT = "dkms-no-prebuilt"
+DKMS_FAILS = "dkms-does-not-build"   # with the modules: "dkms-does-not-build: evdi/1.14.2"
+DKMS_NOT_TRIED = "dkms-not-tried"    # the modules could not be tried (no network), with why: for the log
+NO_ROOM = "no-room"                  # with the place and the MiB that are missing: "no-room: /boot 120"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
 # Never installed by this run: the OTA path and Driver Check look after them.
@@ -64,9 +70,14 @@ PROTECTED_PATTERNS = ("nvidia-*", "libnvidia-*", "xserver-xorg-video-nvidia*")
 
 # The kernel group. linux-modules-nvidia-* is in linux-modules-*: it is no "nvidia-*" for PROTECTED_PATTERNS (those
 # match from the start of the name), so the prebuilt NVIDIA modules go with the kernel and never alone.
-KERNEL_NAMES = frozenset({"linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04",
-                          "linux-headers-generic-hwe-24.04"})
-KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*")
+# The meta packages are those of the computer's series (series.kernel), and those of Ubuntu's other lists: a computer that
+# came from CaramOS 1.x has linux-generic-hwe-26.04 where the ISO of 2.x may have the -edge one.
+KERNEL_NAMES = frozenset((*(f"{kind}-{series.here().kernel}" for kind in ("linux", "linux-image", "linux-headers")),
+                          "linux-generic"))
+# Every metapackage that needs a kernel's image, of Ubuntu's first list (6.8), OEM and lowlatency too: one that went in as
+# an ordinary package would bring the kernel along although the group waits.
+KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*", "linux-generic*",
+                   "linux-lowlatency*", "linux-oem-*", "linux-virtual*")
 
 
 @dataclass(frozen=True)
@@ -140,13 +151,15 @@ def _blocker(pkg: Pkg) -> str | None:
     return None
 
 
-def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packages: int = MAX_PACKAGES) -> Plan:
+def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packages: int = MAX_PACKAGES,
+         kernel_waits_for: str = "") -> Plan:
     """The packages to install in this run.
 
     packages: every installed package that has a candidate or is a DKMS package (the DKMS rule looks at all of them,
     upgrade or not); only the upgrades (installed and candidate differ) are planned. phase: "security" or "rest".
     running_kernel: the release now running (uname -r); no rule uses it yet, as the kernel packages are named by
-    release and the adapter has already compared the DKMS modules with the candidate kernel.
+    release and the adapter has already compared the DKMS modules with the candidate kernel. kernel_waits_for: why the
+    kernel group stays out of this run, as the runner has found (DKMS_FAILS, NO_ROOM).
     """
 
     if phase not in PHASES:
@@ -177,8 +190,8 @@ def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packag
     # origin: splitting it by phase would put a kernel in without its modules.
     group: list[str] = []
     if kernel and any(is_security(pkg) for pkg in kernel) == wanted_security:
-        if dkms_blocks_kernel:
-            result.skipped.update({pkg.name: DKMS_NO_PREBUILT for pkg in kernel})
+        if dkms_blocks_kernel or kernel_waits_for:
+            result.skipped.update({pkg.name: kernel_waits_for or DKMS_NO_PREBUILT for pkg in kernel})
         else:
             reasons = {pkg.name: reason for pkg in kernel if (reason := _blocker(pkg))}
             if reasons:

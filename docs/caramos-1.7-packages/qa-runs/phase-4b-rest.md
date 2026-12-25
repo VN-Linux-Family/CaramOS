@@ -4,7 +4,7 @@ Ngày 23/12/2026, giờ Việt Nam, 18:20 tới 22:00. Đây là các case của
 
 **Kết quả: 11 case đạt, 2 case trượt:** case a (F2, F3) và ổ đầy cả phần của root (F5). Tổng cộng có 7 lỗi (F1 đến F7) và 2 điểm nhỏ (N1, N2). Hai lỗi nặng của gói Xfce là F2 và F3, cả hai nằm ở đường gỡ rồi cài lại của #445. Lỗi nặng thứ ba là F5: ổ đầy và mất điện lúc bàn giao để lại một file `.pyc` hỏng, rồi file đó chặn bàn giao mãi mãi.
 
-**Sau đợt chạy:** F1, F2, F3, F5, F6 và N2 đã sửa, mỗi lỗi có test. F4, F7 và N1 để lại như giới hạn đã biết.
+**Sau đợt chạy:** F1, F2, F3, F5, F6, F7 và N2 đã sửa, mỗi lỗi có test (F7 sửa sau cùng, ngày 24/12). F4 và N1 để lại như giới hạn đã biết.
 
 ## Sau đợt chạy: lỗi nào đã sửa, lỗi nào còn
 
@@ -16,7 +16,7 @@ Ngày 23/12/2026, giờ Việt Nam, 18:20 tới 22:00. Đây là các case của
 | F4 | còn, giới hạn đã biết | không |
 | F5 | đã sửa | `caramos-ota/tests/test_byte_code.py` |
 | F6 | đã sửa | `caramos-ota/tests/test_boot_update.py`: lớp `FullDriveTests` |
-| F7 | còn, giới hạn đã biết | không |
+| F7 | đã sửa | `test_cinnamon_removal`, `test_cinnamon_set_aside` |
 | N1 | còn, không phải code của CaramOS | không |
 | N2 | đã sửa | `caramos-ota/tests/test_handover_step.py`: `test_the_note_of_a_repair_that_hung_goes_with_the_record` |
 
@@ -44,7 +44,7 @@ Trên máy đó còn 182 file `.pyc` từ những lần root chạy trước đ�
 | Chuẩn bị | caramos-ota 1.6.0 và plugin 2.20.0 của tag v1.6.0, `--upgrade` lên 1.6.0, tiếng Việt, Full HD, thêm tài khoản `lan` (mật khẩu thử lấy từ file, không in ra), lan đăng nhập lần đầu và nhận giao diện mới | như bên trái, không có plugin; lần kiểm hằng ngày lúc khởi động tự đưa máy lên 1.6.0 |
 | Case | a, b, c, d, e | b |
 
-Gói được dựng hai lượt trên devp, không tải lên đâu cả:
+Gói được dựng hai lượt trên máy chủ dựng, không tải lên đâu cả:
 
 - Lượt đầu lúc 18:40, từ `81a23ddf`: `911` là cây như hiện có, `912` thêm bước bàn giao 1.7.0.1 (như commit `cb8d7acb` của lab), `915` có danh sách ghi caramos-business 0.4.4, fcitx5 `+caramos3` và captdriver `-0caramos2`.
 - Lượt hai lúc 20:00, từ `49ec0e42` (đã có #455, #461, #462): `921`, `922` và `925`, tương ứng với ba bản trên.
@@ -145,7 +145,7 @@ Lỗi còn nguyên cả khi ổ đã có chỗ trống lại, cả khi bấm t�
 - **Đề xuất:** chạy các dịch vụ root với `PYTHONDONTWRITEBYTECODE=1` (helper pkexec và các lệnh `python3 -I -m` của postinst thì thêm `-B`). Hoặc dịch sẵn các module một lần trong postinst (`py3compile -p caramos-ota`) và giữ bước dọn của prerm. Cách nào cũng nên kèm một test: có một file `.pyc` cụt cạnh `leftovers.py` thì `caramos-ota-update` vẫn phải chạy được.
 - **Đã sửa:** không chương trình nào của caramos-ota chạy bằng root còn ghi `.pyc`: `caramos-ota`, `caramos-ota-update`, các helper gọi qua pkexec, `engine.py system` và các lệnh `python3` trong script của gói. Ngoài ra `caramos-ota` và `caramos-ota-update` xóa mọi `__pycache__` của gói trước khi nạp module đầu tiên, nên máy đã có file cụt cũng tự qua được.
   - Không đặt biến môi trường trong unit, vì `python3 -I` bỏ qua `PYTHONDONTWRITEBYTECODE`, và người chạy bằng `sudo` không đi qua unit. Không dùng `py3compile` lúc cài, vì nó ghi file theo đúng cách bị lỗi ở trên.
-  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn. Đo trên máy i9: phần chạy trước khi màn hình nền hiện ra thêm khoảng 10 mili giây, cửa sổ Trung tâm cập nhật và Driver Check thêm khoảng 30, lệnh `caramos-ota` thêm 46 tới 61.
+  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn. Đo trên một máy bàn mạnh: phần chạy trước khi màn hình nền hiện ra thêm khoảng 10 mili giây, cửa sổ Trung tâm cập nhật và Driver Check thêm khoảng 30, lệnh `caramos-ota` thêm 46 tới 61.
   - Các gói khác: chương trình root của caramos-desktop và caramos-convert vốn đã chạy với `-B`. caramos-business (`caramos-business-helper`, `caramos-business-server`) hết lỗi này từ bản 0.4.3.
   - **Còn một giới hạn:** máy ở 1.6.0 trở về trước mà đã có sẵn file cụt thì có thể không tự nhận được 1.7.0, vì bản cũ hỏng ngay lúc bắt đầu kiểm tra. `sudo apt update && sudo apt upgrade` đưa caramos-ota lên bản mới, sau đó máy tự chạy tiếp.
 
@@ -162,14 +162,19 @@ Icon là Mint-Y, panel vẫn nhắc tới applet của CaramOS. Trong dconf củ
 
 - **Cách thấy lại:** máy Cinnamon có gói 921, lan đang đăng nhập. Chạy `tools/purgeall.sh cinnamon`, đăng xuất, đăng nhập lại.
 - **Đề xuất:** làm cho Cinnamon như #445 đã làm cho Xfce. Lúc purge, với tài khoản nào có giá trị trỏ tới theme, icon, font, hình nền hay applet của các gói CaramOS thì `dconf reset` các khóa đó. Hoặc ghi vào TC-PKG-09 rằng tài khoản như vậy giữ giao diện hỏng, và đó là chủ ý.
-- **Giới hạn đã biết của 1.7.0.** Sửa lỗi này không gọn được như trên Xfce:
-  - Xfce giữ cài đặt trong file, nên cất file đi rồi đặt lại là đủ. Cinnamon giữ trong dconf, nên phải đọc và ghi từng khóa bằng tài khoản đó, qua D-Bus của phiên đang mở hoặc một D-Bus riêng: theme, icon, con trỏ, font, hình nền, extension, applet và các khóa của panel.
-  - Phải lưu giá trị cũ ở đâu đó và trả lại lúc cài lại. Nếu chỉ xóa thì mất luôn điều hôm nay vẫn đúng: khóa còn nguyên trong dconf nên cài lại thì giao diện có chỗ để trở về.
-  - Đổi theme và applet trong lúc Cinnamon đang chạy thì panel dựng lại ngay trước mắt người dùng.
-
-  Như vậy vượt xa khoảng 60 dòng, và cần một đợt thử riêng trên máy thật.
-  - **Người dùng thấy gì:** màn hình nền đen, panel không có nút Start, icon Mint-Y. Cửa sổ, chương trình, file và gõ tiếng Việt vẫn dùng được. Khởi động lại máy không hết.
-  - **Cách gỡ:** cài lại các gói CaramOS. Hoặc về giao diện của Mint bằng cách mở Terminal (Ctrl+Alt+T), chạy `dconf reset -f /org/cinnamon/`, rồi đăng xuất và đăng nhập lại. Lệnh này đưa mọi cài đặt của Cinnamon về mặc định, cả những gì người dùng tự chỉnh. Cả hai cách chưa được thử trong đợt này.
+- **Đã sửa (24/12).** Lúc trước ghi là giới hạn đã biết, vì tưởng phải ghi từng khóa qua D-Bus của phiên đang mở. Thật ra không cần D-Bus: `dconf` đọc được riêng file cài đặt của tài khoản, và dựng lại được cả file đó trong một bước.
+  - **Lúc gỡ hẳn (purge)**, `caramos-settings-cinnamon` xem từng tài khoản, bằng quyền của chính tài khoản đó. Giá trị nào trỏ tới thứ đã đi theo gói (theme, icon, con trỏ, font, hình nền, applet, extension) thì bỏ, để Mint dùng mặc định của nó. Mọi giá trị khác giữ nguyên. Tài khoản không có giá trị nào như vậy thì không bị đụng tới.
+  - **Ai đang đăng nhập** thì màn hình không đổi. Việc này đợi tới lúc họ đăng xuất hoặc tắt máy.
+  - **Không mất gì:** những giá trị đã bỏ nằm ở `~/.config/dconf/user.caramos-removed`. Cài lại CaramOS thì lần đăng nhập Cinnamon kế tiếp trả giao diện về như cũ, trừ chỗ người dùng đã tự đổi trong lúc dùng Mint.
+  - **Đã thấy trên máy thử (24/12, máy Cinnamon, gói dựng từ nhánh sửa).** lan dùng giao diện Windows sáng, có hình nền riêng, đồng hồ hiện giây và hiện file ẩn. mai dùng giao diện CaramOS tối, đúng trường hợp của F7.
+    - lan đang đăng nhập lúc gỡ: màn hình giữ nguyên (chữ trên panel thành ô vuông, là F4). Đăng xuất rồi đăng nhập lại thì vào màn hình của Mint, có nút Start, menu mở được. Hình nền riêng, giây trên đồng hồ và file ẩn vẫn còn.
+    - lan khởi động lại máy thay vì đăng xuất: kết quả như trên.
+    - mai không đăng nhập lúc gỡ: đăng nhập vào màn hình của Mint, có nút Start và hình nền của Mint.
+    - Cài lại CaramOS, sau khi cả hai đã dùng qua màn hình của Mint: đăng nhập là có lại đúng giao diện cũ của từng người.
+  - **Giới hạn còn lại:**
+    - Panel có một applet của CaramOS thì cả panel về mặc định của Mint, kể cả applet người dùng tự thêm vào đó. Cài lại CaramOS thì có lại.
+    - Mất điện sau khi gỡ mà chưa kịp đăng xuất, thư mục nhà đang khóa mã hóa, hoặc ổ đầy: tài khoản đó vẫn gặp màn hình đen như trước. Cài lại CaramOS thì hết. Bản Xfce cũng vậy.
+    - `apt remove` (không phải `purge`) không đụng tới cài đặt của ai, như trước.
 
 ### N1 (điểm nhỏ, không phải code của CaramOS): câu polkit dưới tiêu đề cửa sổ mật khẩu dịch chưa hay
 
@@ -241,7 +246,7 @@ Câu đó là "Một ứng dụng là cố gắng thực hiện một hành đ�
 
 ### e. Rút dây mạng giữa lúc tải (PR #446)
 
-- **Cách dựng.** Kho thử chạy trên máy laptop ở 192.168.122.1:8019 (`tools/hostppa.py`, gói `.deb` đi ra khoảng 150 KB/s, tự tắt sau 10 phút). Proxy apt của máy ảo trỏ về đó. "Dây mạng" là link của chính máy ảo này, rút và cắm lại bằng `virsh domif-setlink`.
+- **Cách dựng.** Kho thử chạy trên máy laptop, trong mạng ảo của máy thử (`tools/hostppa.py`, gói `.deb` đi ra khoảng 150 KB/s, tự tắt sau 10 phút). Proxy apt của máy ảo trỏ về đó. "Dây mạng" là link của chính máy ảo này, rút và cắm lại bằng `virsh domif-setlink`.
 - **Rút lúc đang tải engine, trong 150 giây:** lần kiểm thoát với mã 5 ("OTA self-update failed"). Máy vẫn ở 1.6.0, không đổi gì, trên màn hình không hiện gì. systemd hẹn lần kiểm thử lại sau một giờ.
 - **Rút lúc đang tải `caramos-artwork`:**
   - Log ghi "Handover: apt-get --download-only failed … Connection timed out", rồi "waits: not-downloaded (the handover); the next daily check tries again".

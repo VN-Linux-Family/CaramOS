@@ -315,6 +315,11 @@ packages/
 │   ├── Makefile
 │   ├── debian/
 │   └── src/
+├── xfce4-panel/
+│   ├── README.md
+│   ├── Makefile
+│   ├── debian/
+│   └── tests/
 ├── xfdesktop4/
 │   ├── README.md
 │   ├── Makefile
@@ -371,6 +376,16 @@ Tài liệu chi tiết:
 
 - [caramos-convert/README.md](./caramos-convert/README.md)
 
+### `caramos-upgrade/`
+
+Đưa máy CaramOS 1.x (Linux Mint 22.3) lên CaramOS 2.x (Linux Mint 27) mà không cần cài lại máy. Mới có phần xem trước:
+`caramos-upgrade --check` nói máy có lên được không, tải bao nhiêu, gói nào tới, gói nào đi và điều gì đang cản. Đang
+làm, chưa phát hành. Test: `make test`; dựng: `make deb`.
+
+Tài liệu chi tiết:
+
+- [caramos-upgrade/README.md](./caramos-upgrade/README.md)
+
 ### `caramos-gtk-trim/`
 
 Một module GTK 3 viết bằng C. Mọi chương trình GTK 3 của phiên làm việc nạp nó qua `GTK_MODULES`
@@ -388,6 +403,21 @@ Ký số CaramOS: hai công cụ "Kiểm tra chữ ký PDF" và "Ký PDF" (ký b
 Tài liệu chi tiết:
 
 - [caramos-ky-so/README.md](./caramos-ky-so/README.md)
+
+### `fcitx5-lotus/`
+
+Lotus dựng lại cho CaramOS 2.x, số cao hơn bản noble; không dựng cho 1.x. Chi tiết: [fcitx5-lotus/README.md](fcitx5-lotus/README.md).
+
+### `broadcom-sta/`, `evdi/` và `caramos-canon-capt-libs/`
+
+Ba gói chỉ cho CaramOS 2.x (Ubuntu 26.04), không dựng cho 1.x:
+
+- `broadcom-sta/`: driver Wi-Fi `wl` của Broadcom, bản `-33` của Debian (bản của Ubuntu 26.04 không dựng được cho nhân
+  7.3), thêm lại trường `Modaliases` để Kiểm tra driver tự đề nghị cài. Phần nhị phân là của Broadcom: không có tệp nào
+  của nó trong kho mã. [broadcom-sta/README.md](./broadcom-sta/README.md)
+- `evdi/`: module của màn hình DisplayLink, bản 1.15.1 của Debian dựng lại không vá. [evdi/README.md](./evdi/README.md)
+- `caramos-canon-capt-libs/`: `libxml2` và ICU của Ubuntu 24.04 (i386) trong một thư mục riêng, cho driver CAPT 2.71 của
+  Canon mà Kiểm tra driver tải từ Canon. [caramos-canon-capt-libs/README.md](./caramos-canon-capt-libs/README.md)
 
 ### `opensc/`
 
@@ -412,6 +442,18 @@ Tài liệu chi tiết:
 - [xfce4-docklike-plugin/README.md](./xfce4-docklike-plugin/README.md)
 - [xfce4-caramos-plugin/README.md](./xfce4-caramos-plugin/README.md)
 
+### `xfce4-panel/`
+
+Thanh tác vụ của bản Xfce: xfce4-panel 4.18.4 của Ubuntu 24.04 (gói nguồn 4.18.4-1ubuntu0.1, SHA-256 ghim trong
+`Makefile`) thêm một bản vá của chính Xfce (có từ 4.20.4), để biểu tượng khay kiểu cũ (XEmbed: chương trình chạy bằng
+Wine như LINE, IBus, ứng dụng đời cũ) hiện ra khi khay chạy trong thanh tác vụ như trên CaramOS. Dựng ISO, phát hành và
+tới máy như `xfdesktop4/`. Khi Ubuntu ra bản xfce4-panel mới hơn, phải dựng lại gói trên bản đó; khi CaramOS dùng nền có
+xfce4-panel từ 4.20.4 thì bỏ gói. Test: `make deb`, rồi `make test` (cần Docker).
+
+Tài liệu chi tiết:
+
+- [xfce4-panel/README.md](./xfce4-panel/README.md)
+
 ### `xfdesktop4/`
 
 Màn hình nền của bản Xfce: xfdesktop 4.18.1 của Ubuntu 24.04 (gói nguồn `xfdesktop4` 4.18.1-1build3, SHA-256 ghim
@@ -429,6 +471,42 @@ Tài liệu chi tiết:
 ### `caram-os-demo/`
 
 Package demo dùng để kiểm thử PPA/build/install flow. Không phải package vận hành chính của distro.
+
+### Hai series: noble (CaramOS 1.x) và resolute (CaramOS 2.x)
+
+Mỗi gói có một nguồn, dựng được cho cả hai: `make source` cho noble, `make source SERIES=resolute` cho resolute (ra
+`build/resolute/`). `series.mk` giữ phần chung. Gói là nguồn của Ubuntu hay Mint cộng bản vá thì dùng thêm
+`ubuntu-source.mk`, và phần riêng của resolute (phiên bản gốc, SHA-256, bản vá đã chuyển) nằm trong
+`series/resolute/` của gói. Changelog trong git luôn ghi noble; bản dựng cho resolute đóng số trong bản sao dưới `build/`.
+
+Một PPA chỉ nhận một số phiên bản của một nguồn một lần, dù là series nào, nên bản cho resolute phải có số riêng:
+
+| Loại gói | noble | resolute | Vì sao |
+| --- | --- | --- | --- |
+| Nguồn của mình | `2.21.0` | `2.21.0+26.04.1` | Cao hơn bản noble nên máy nâng cấp nhận nó; thấp hơn `2.21.1` |
+| Nguồn của mình, dựng lại riêng cho resolute | `2.21.0` | `2.21.0+26.04.2` | `SERIES_BUILD=2` |
+| Nguồn của Ubuntu cộng bản vá | `5.1.7-1build3+caramos2` | `5.1.19-1caramos1` | Cao hơn `5.1.19-1` và `5.1.19-1build1`; thấp hơn `5.1.19-1ubuntu0.1`, nên bản vá bảo mật của Ubuntu vẫn tới máy |
+| Nguồn của Mint cộng bản vá | `4.18.1-1build3+caramos1` | `4.20.1-1ubuntu3+mint27+caramos1` | Cao hơn bản của Mint |
+| Lotus | của Lotus: `7.1.2-1` | `7.1.2-1+26.04.1` | [fcitx5-lotus/README.md](fcitx5-lotus/README.md) |
+| Nguồn của Debian, chỉ cho resolute | không có | `6.30.223.271-33caramos1` | Cao hơn `-33` và `-33build1`; thấp hơn `-33ubuntu1` và `-34`, nên bản sửa của Ubuntu vẫn tới máy ([broadcom-sta/README.md](broadcom-sta/README.md)) |
+| Gói của mình, chỉ cho resolute | không có | `1.0` | Changelog ghi thẳng `resolute`, không có bản noble để xếp trên ([caramos-canon-capt-libs/README.md](caramos-canon-capt-libs/README.md)) |
+
+Đuôi `~...` thì sai: nó xếp thấp hơn bản noble, và máy nâng cấp giữ bản cũ. Hai bản của cùng một changelog đi lên PPA
+cùng một đợt: để noble đi trước một số thì máy nâng cấp lại có số cao hơn bản resolute. Máy 1.x không bao giờ nhận bản
+resolute, vì mỗi series có một mục riêng trong PPA. `tests/test_series.py` thử các số này bằng `dpkg --compare-versions`:
+
+```bash
+python3 -B -m unittest discover -s packages/tests
+```
+
+Dựng thử như Launchpad (không mạng, không HOME, chạy cả test, rồi lintian), series đọc từ gói nguồn:
+
+```bash
+make -C packages/opensc source SERIES=resolute
+LINTIAN=errors .github/scripts/launchpad-like-build.sh packages/opensc/build/resolute/opensc_*.dsc /tmp/opensc-debs
+```
+
+`veyon/` (4.7.5) và `caram-os-demo/` chỉ có cho noble: gói đầu đã được `veyon/4.11/` thay, gói sau chỉ để thử PPA.
 
 ### Output build
 

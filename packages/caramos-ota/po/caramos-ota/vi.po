@@ -186,6 +186,40 @@ msgstr ""
 "Bản vá bảo mật và bản sửa lỗi của Ubuntu, Firefox, kernel. Cài ở nền khi máy "
 "cắm sạc."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
+#, python-format
+msgid ""
+"The new kernel waits until this computer's own drivers work with it: %s. "
+"Other fixes still install as usual."
+msgstr ""
+"Kernel mới chưa cài vì driver %s trên máy này chưa chạy được với nó. Các bản "
+"vá khác vẫn cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+msgid ""
+"The new kernel waits until this computer's own drivers have been tried with "
+"it. Other fixes still install as usual."
+msgstr ""
+"Kernel mới chưa cài vì chưa thử được driver trên máy này với nó. Các bản vá "
+"khác vẫn cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
+msgid ""
+"The boot partition (/boot) has no room for the new kernel. Other fixes still "
+"install as usual."
+msgstr ""
+"Phân vùng khởi động (/boot) không đủ chỗ cho kernel mới. Các bản vá khác vẫn "
+"cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
+#, python-format
+msgid ""
+"System fixes need about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder; they then install by themselves."
+msgstr ""
+"Ổ đĩa sắp đầy nên bản vá hệ thống chưa cài được. Bạn xóa bớt khoảng %s MB là "
+"được, chẳng hạn trong thư mục Tải về và Thùng rác. Sau đó máy sẽ tự cài."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:295
 msgid ""
 "The CaramOS update source is on again. The computer is checking for updates "
@@ -3319,6 +3353,28 @@ msgstr "Mở Veyon Master"
 msgid "Open Epoptes"
 msgstr "Mở Epoptes"
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:273
+msgid ""
+"This version of CaramOS no longer has Epoptes, so your lab needs Veyon. "
+"Change this computer first, then open Computer Lab on each student's "
+"computer and choose “Pair again”."
+msgstr ""
+"Bản CaramOS này không còn Epoptes, nên phòng máy của bạn cần chuyển sang "
+"Veyon. Bạn chuyển máy này trước, rồi mở Phòng máy trên từng máy học sinh và "
+"chọn “Ghép nối lại”."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:291
+msgid "Change to Veyon"
+msgstr "Chuyển sang Veyon"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:307
+msgid ""
+"This version of CaramOS no longer has Epoptes, so your lab needs Veyon. Once"
+" the teacher's computer has Veyon, choose “Pair again” here."
+msgstr ""
+"Bản CaramOS này không còn Epoptes, nên phòng máy của bạn cần chuyển sang "
+"Veyon. Máy giáo viên chuyển xong thì bạn chọn “Ghép nối lại” ở đây."
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:279
 #, python-brace-format
 msgid ""
@@ -3427,6 +3483,18 @@ msgstr "Đang thiết lập…"
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:400
 msgid "Cancelled"
 msgstr "Đã hủy"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:434
+msgid "Epoptes cannot be installed"
+msgstr "Không cài được Epoptes"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:435
+msgid ""
+"This version of CaramOS no longer has it. Set up the teacher's computer with"
+" Veyon, then pair the students' computers."
+msgstr ""
+"Bản CaramOS này không còn Epoptes. Bạn thiết lập máy giáo viên với Veyon, "
+"rồi ghép nối các máy học sinh."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:401
 msgid "The password window was closed, so nothing was changed."
@@ -3577,6 +3645,20 @@ msgstr "Gõ địa chỉ dạng 192.168.1.15."
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:297
 msgid "Connect"
 msgstr "Kết nối"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:683
+msgid "This lab still uses Epoptes"
+msgstr "Phòng này còn dùng Epoptes"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:684
+msgid ""
+"Your computer can only join a lab with Veyon. On the teacher's computer open"
+" Computer Lab, choose “Stop being the teacher's computer”, then set it up "
+"again with Veyon. After that, search again here."
+msgstr ""
+"Máy này chỉ vào được phòng dùng Veyon. Trên máy giáo viên, bạn mở Phòng máy,"
+" chọn “Thôi làm máy giáo viên” rồi thiết lập lại với Veyon. Xong thì bấm "
+"“Tìm lại” ở đây."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:638
 msgid "No teacher's computer found"

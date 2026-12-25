@@ -123,8 +123,8 @@ download by hand in step 8, which nobody has done yet.
    own, gdebi on its first page with "Reinstall Package".
    - **The refusal as a person sees it** (a machine whose `/etc/linuxmint/info` says MATE; `reset` afterwards). The
      window of Captain and of gdebi says only "Hoạt động gói thất bại. Việc cài đặt hoặc gỡ bỏ một gói phần mềm đã thất
-     bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which leaves
-     the screen after about five seconds. After the error window is closed, gdebi can be used again; Captain's window
+     bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which
+     stays until somebody closes it. After the error window is closed, gdebi can be used again; Captain's window
      stays grey, its Close too.
      (Ubuntu's own gdebi in a container opened its terminal by itself and showed them; Mint's does not.)
 9. **Back to clean.** `make-vm.sh reset m223c clean` (waits for ssh and sets the clock, because apt refuses repositories

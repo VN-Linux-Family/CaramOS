@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import series
 from .constants import EXIT_REPO, KEYRING_FILE, PPA_PATTERN
 from .logging_utils import log_error, log_info, print_ok
 
@@ -47,7 +48,7 @@ def verify_repo() -> None:
         print("Error: CaramOS repository not found.")
         print("The CaramOS PPA should be pre-configured in /etc/apt/sources.list.d/.")
         print("\nExpected repository:")
-        print(f"  deb [signed-by={KEYRING_FILE}] https://{PPA_PATTERN}/ubuntu/ noble main")
+        print(f"  deb [signed-by={KEYRING_FILE}] https://{PPA_PATTERN}/ubuntu/ {series.here().ppa_suite} main")
         log_error("CaramOS PPA not found in APT sources")
         raise SystemExit(EXIT_REPO)
 

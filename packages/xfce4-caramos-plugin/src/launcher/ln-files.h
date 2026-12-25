@@ -33,6 +33,8 @@ G_BEGIN_DECLS
 #define LN_FILES_KEEP 200        /* names found before the walk stops */
 #define LN_FILES_SHOW 6          /* shown */
 #define LN_FILES_BATCH 64        /* names read at a time */
+#define LN_FILES_HOLD 50         /* ms between two looks at a mouse button that is down */
+#define LN_FILES_GAP 200         /* ms at least between two reports: the tiles are drawn again at each */
 
 /* A file found (or a recent file): what the menus draw and open. Reference counted. */
 typedef struct
@@ -64,7 +66,9 @@ char **ln_files_words (const char *query);
 typedef struct _LnFiles LnFiles;
 
 /* ITEMS (LnFile, at most LN_FILES_SHOW, in the order to show; the walk's: take a reference to keep them) found so
- * far for the search under way; DONE once the walk is over. Never called for a query that was replaced or stopped. */
+ * far for the search under way, each time they change; DONE once the walk is over. Never called for a query that was
+ * replaced or stopped, nor while a mouse button is down: a tile drawn again between the press and the release of the
+ * button loses the click. */
 typedef void (*LnFilesFunc) (GPtrArray *items, gboolean done, gpointer data);
 
 LnFiles *ln_files_new (LnFilesFunc func, gpointer data);
@@ -74,6 +78,9 @@ void ln_files_free (LnFiles *files);
 void ln_files_search (LnFiles *files, const char *query);
 /* The walk and the timer stop; the next search starts again. */
 void ln_files_stop (LnFiles *files);
+/* HOLD: a report waits as while a button is down, since a menu that draws its tiles again would close the small menu
+ * open on one of them. It comes once HOLD is FALSE. */
+void ln_files_hold (LnFiles *files, gboolean hold);
 /* What was found for the query under way (LnFile, at most LN_FILES_SHOW; empty before the first report). */
 GPtrArray *ln_files_get_found (LnFiles *files);
 /* Whether QUERY (as typed) is the one searched for. */
@@ -85,6 +92,8 @@ guint ln_files_get_kept (LnFiles *files);
 guint ln_files_get_folders (LnFiles *files);
 guint ln_files_get_names (LnFiles *files);
 gboolean ln_files_is_walking (LnFiles *files);
+/* For the tests: DOWN says whether the mouse button is down (NULL: the display's pointer says). */
+void ln_files_set_button_hook (gboolean (*down) (void));
 
 /* Opens URI with the program the account opens it with, on WIDGET's display (may be NULL). */
 void ln_files_open (GtkWidget *widget, const char *uri);

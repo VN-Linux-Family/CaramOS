@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -20,8 +19,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from fakepkg import make_deb, recomposed, repacked, usurper
-from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
+from fakepkg import SERIES, make_deb, recomposed, repacked, usurper
+from harness import UNATTENDED, FakeRoot, debs, memory_folder, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of, frozen_points
 from test_patches import watching_points, without_patches_sums
@@ -49,6 +48,13 @@ CARAMOS_XML = "/usr/share/cinnamon-background-properties/caramos.xml"
 # The names in the order of the lines of 20-code.patches, which is the order of the log.
 NAMES = ["running-dot", "wallpaper-collection", "lunar", "hidden-password", "tray-order", "taskbar-room",
          "nemo-menu-spaces"]
+# The packages for resolute have more lines, for files that only a patch for Mint 27 changes: here they wait for it, diverted
+# and without a patch. The menu files are of programs that Mint 22.3 does not have. test_mint_27.py has the files of 6.8.
+WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-fcitx",
+           "/usr/share/cinnamon/js/ui/main.js": "driver-notice",
+           "/usr/share/applications/cinnamon-screenshot.desktop": "vietnamese-screenshot",
+           "/usr/share/applications/org.x.superlight.desktop": "vietnamese-superlight",
+           "/usr/share/applications/org.x.velocitty.desktop": "vietnamese-velocitty"} if SERIES == "resolute" else {}
 # The window list's settings as the overlay of the 1.5.4 ISO wrote them, a diff from Mint's file.
 OVERLAY_SCHEMA = REPOSITORY / "tools/build/adoption/forms" / f"{SCHEMA.strip('/').replace('/', '__')}/2c0ca9ce.patch"
 OVERLAY_SCHEMA_SHA256 = "2c0ca9ce7556a3e948ac5eba139f9237551d7651b180faf88cc4420500ece460"
@@ -80,8 +86,9 @@ def states() -> dict[str, dict[str, bytes | None]]:
     schema = apply_patch(OVERLAY_SCHEMA, CONTENTS[SCHEMA])
     if schema is None or sha256(schema) != OVERLAY_SCHEMA_SHA256:
         raise AssertionError(f"{OVERLAY_SCHEMA} does not give the overlay's file")
-    iso: dict[str, bytes | None] = {path: patched(path) for path in (WINDOWS, BACKGROUNDS, CALENDAR_APPLET, PASSWORD)}
-    iso |= {TRAY: form["a0b92d13"], CALENDAR: calendar, SCHEMA: schema, MINT_XML: None}
+    iso: dict[str, bytes | None] = {path: patched(path) for path in (BACKGROUNDS, PASSWORD)}
+    iso |= {WINDOWS: form["413b18bf"], TRAY: form["a0b92d13"], CALENDAR: calendar, CALENDAR_APPLET: form["b5942de4"]}
+    iso |= {SCHEMA: schema, MINT_XML: None}
     ota = iso | {path: patched(path) for path in (PANEL, NEMO)}
     lines = calendar.splitlines(True)
     lines[2] = lines[2].rstrip(b"\n") + b" // by hand\n"
@@ -125,7 +132,7 @@ class CinnamonCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         # As in DivertCase: in memory where that is possible, but for the traced computers.
-        memory = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
+        memory = memory_folder()
         folders = [tempfile.TemporaryDirectory(prefix="caramos-cinnamon-", dir=place) for place in (memory, None)]
         for folder in folders:
             cls.addClassCleanup(folder.cleanup)
@@ -248,7 +255,7 @@ class CinnamonCase(unittest.TestCase):
         return {path: renamed for path, (renamed, package) in root.diversions().items() if package == PACKAGE}
 
     def assertDiverts(self, root: FakeRoot) -> None:
-        expected = {path: f"{path}.real" for path in TARGETS}
+        expected = {path: f"{path}.real" for path in (*TARGETS, *WAITING)}
         self.assertEqual(self.diverted(root), expected | {MINT_XML: f"{MINT_XML}.distrib"})
 
     def assertBothInstalled(self, root: FakeRoot, *packages: str) -> None:
@@ -256,7 +263,9 @@ class CinnamonCase(unittest.TestCase):
             self.assertEqual(root.status(package), "ii", package)
 
     def install(self, root: FakeRoot, *packages: Path) -> str:
-        return root.install(*UNATTENDED, *packages).stdout
+        """What it printed, but for the line about the patch that waits for Cinnamon 6.8 (WAITING): Mint 22.3 has that file."""
+        output = root.install(*UNATTENDED, *packages).stdout
+        return output.replace("patch: skipped driver-notice, using upstream\n", "") if WAITING else output
 
     def lines(self, output: str) -> list[str]:
         return [line for line in output.splitlines() if line.startswith("patch: ")]
@@ -420,8 +429,8 @@ class LaterVersionTests(CinnamonCase):
             for name in sorted(NAMES)
             for path in (self.LUNAR if name == "lunar" else [path for path in TARGETS if TARGETS[path].patch == name])
             if path not in but
-        ]
-        self.assertEqual(text.splitlines(), expected)
+        ] + [f"{name} upstream {path} .real" for path, name in WAITING.items()]
+        self.assertEqual(text.splitlines(), sorted(expected, key=lambda line: line.split()[0]))
 
     def assertNeverBroken(self, root: FakeRoot) -> None:
         looks, broken = (root.base / "tmp" / name for name in ("caramos-qa-looks", "caramos-qa-broken"))
@@ -557,7 +566,7 @@ class OtaTests(CinnamonCase):
         # The one that the other calls comes first: written first, given back last.
         self.assertEqual([line[1] for line in manifest if line[0] == "lunar"], [CALENDAR, CALENDAR_APPLET])
         answer = self.restore(root)
-        self.assertEqual(sorted(line[1] for line in manifest), sorted(answer["targets"]))
+        self.assertEqual(sorted(line[1] for line in manifest if line[1] not in WAITING), sorted(answer["targets"]))
         self.assertEqual(answer["calls"], [])
         self.assertEqual(len(answer["lines"]), 1, answer)
         line = rf"^{PACKAGE} makes the CaramOS changes to Cinnamon \(/usr/share/.* is diverted\)$"

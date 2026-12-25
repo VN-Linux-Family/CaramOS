@@ -1,0 +1,69 @@
+#!/usr/bin/perl
+# symbolic-icons FOLDER: in every *-symbolic.svg below FOLDER, the transform of a group goes to the elements in it.
+#
+# GTK 4.22 (Ubuntu 26.04) has a reader of its own for symbolic icons. Where the shapes of an icon lie outside the page
+# until the transform of their group moves them in, it draws nothing: the screen and the printer in Driver Check were
+# empty places. With the same transform on each shape it draws them. An SVG means the same either way, so GTK 3, Qt and
+# Cinnamon show what they showed.
+#
+# debian/rules runs it for the 26.04 build alone. A link is followed: printer-symbolic.svg is printer.svg.
+use strict;
+use warnings;
+use Cwd 'realpath';
+use File::Find;
+
+die "usage: symbolic-icons FOLDER\n" unless @ARGV == 1 && -d $ARGV[0];
+my $top = realpath($ARGV[0]);
+
+# Elements that draw nothing where they stand: a transform means nothing there.
+my %still = map { $_ => 1 } qw(defs style title desc metadata clipPath mask filter linearGradient radialGradient marker
+                               pattern symbol script);
+
+sub moved {
+    my ($text) = @_;
+    my @open;    # per open element: the transform its children take, or undef
+    my $out = '';
+    while ($text =~ /\G(<!--.*?-->|<!\[CDATA\[.*?\]\]>|<[?!][^>]*>|<[^>]*>|[^<]+)/gcs) {
+        my $token = $1;
+        if ($token =~ m{^</}) {
+            pop @open;
+        }
+        elsif ($token =~ /^<([A-Za-z][^\s\/>]*)/) {
+            my $name  = $1;
+            my $given = @open ? $open[-1] : undef;
+            if (defined $given && $name !~ /:/ && !$still{$name}) {
+                $token =~ s/(\stransform=")/$1$given / or $token =~ s/^(<[^\s\/>]+)/$1 transform="$given"/;
+            }
+            my $gives;
+            # A clip, mask or filter of the group is placed by the group's transform: such a group stays as it is.
+            if ($name eq 'g' && $token !~ m{/>$} && $token !~ /\b(?:clip-path|mask|filter)\b/) {
+                $gives = $1 if $token =~ s/\stransform="([^"]*)"//;
+            }
+            push @open, $gives unless $token =~ m{/>$};
+        }
+        $out .= $token;
+    }
+    die "not read to its end\n" if (pos($text) // 0) != length $text || @open;
+    return $out;
+}
+
+my %files;
+find({ no_chdir => 1, wanted => sub {
+    return unless /-symbolic\.svg$/;
+    my $file = realpath($_);
+    $files{$file} = 1 if defined $file && -f $file && index($file, "$top/") == 0;
+} }, $top);
+
+my $changed = 0;
+for my $file (sort keys %files) {
+    open my $in, '<:raw', $file or die "$file: $!\n";
+    my $text = do { local $/; <$in> };
+    close $in;
+    my $new = eval { moved($text) } // die "$file: $@";
+    next if $new eq $text;
+    open my $to, '>:raw', $file or die "$file: $!\n";
+    print $to $new;
+    close $to or die "$file: $!\n";
+    $changed++;
+}
+print "symbolic-icons: $changed of ", scalar(keys %files), " files\n";

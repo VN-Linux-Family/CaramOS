@@ -1124,6 +1124,25 @@ class XfceTests(RestoreCase):
                          contents(self.home / ".config/xfce4/panel"))
         self.assertEqual(channels, {path.stem: path.read_bytes() for path in (self.home / CHANNELS).iterdir()})
 
+    def test_what_comes_back_has_the_rights_of_a_file_the_person_makes(self) -> None:
+        # Task 10b-3: the launchers came back 0600 where they had been 0664. The copy keeps no rights (it is the
+        # person's alone), so what comes back gets those of a new file of the person: their umask, as Xfce gave them.
+        self.mint_account()
+        self.login("xfce")
+        self.environ["XDG_CURRENT_DESKTOP"] = "XFCE"
+        self.ask_for_mints_look()
+        before = os.umask(0o002)
+        self.addCleanup(os.umask, before)
+        self.display_manager_login()
+        self.assert_done("caramos")
+        for folder in (self.home / ".config/xfce4/panel", self.home / CHANNELS):
+            rights = {name: (kind, mode) for name, (kind, mode, _) in tree(folder).items()
+                      if name != "." and not stat.S_ISLNK(kind)}   # a link has no rights of its own
+            self.assertTrue(rights)
+            for name, (kind, mode) in rights.items():
+                with self.subTest(folder=folder.name, name=name):
+                    self.assertEqual(0o775 if stat.S_ISDIR(kind) else 0o664, mode)
+
     def test_running_xfconfd_is_stopped_first(self) -> None:
         # One of the session before keeps its values in memory and would go on giving them.
         self.mint_account()
@@ -1342,6 +1361,29 @@ class InputMethodTests(RestoreCase):
                     self.assertEqual("fcitx", self.types_with())
                 self.assert_done("caramos")
                 self.assertEqual(values, self.user_dconf())
+
+    def test_ibus_filled_its_list_by_itself(self) -> None:
+        # Another account of the computer installed ibus-bamboo. IBus then writes it into the list of every account at the
+        # first start (seen on Mint 22.3, 24/12), and Cinnamon, which switches by its own list, never reaches it.
+        self.mint_account()
+        engines = "['xkb:us::eng', 'Bamboo', 'Bamboo::Candy', 'Bamboo::Us', 'Bamboo::Flag']"
+        self.dconf_values(user={**self.user_dconf(), ENGINES: engines, SOURCES: "[('xkb', 'us')]"})
+        self.assertEqual(CARAMOS, self.display_manager_login())
+        self.assertEqual("none", self.info()["input_method"])
+        self.ask_for_mints_look()
+        for _ in range(2):
+            self.assertEqual(CARAMOS, self.display_manager_login())
+            self.assert_lotus()
+        self.assert_done("caramos")
+
+    def test_a_chinese_engine_beside_cinnamons_list_stays_ibus(self) -> None:
+        # The conversion leaves such an account its IBus, and so does the way back.
+        self.mint_account()
+        self.dconf_values(user={**self.user_dconf(), ENGINES: "['xkb:us::eng', 'libpinyin']", SOURCES: "[('xkb', 'us')]"})
+        self.assertEqual(IBUS, self.display_manager_login())
+        self.ask_for_mints_look()
+        self.assertEqual(IBUS, self.display_manager_login())
+        self.assert_done()
 
     def test_ibus_in_cinnamons_list_comes_back(self) -> None:
         self.mint_account()

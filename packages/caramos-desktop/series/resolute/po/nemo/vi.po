@@ -1,0 +1,193 @@
+# cinnamon-l10n 6.8.3 of Linux Mint 27: the texts of nemo that Mint leaves in English, in Vietnamese.
+# The English texts: Copyright 2013-2014 Clement Lefebvre (https://github.com/linuxmint/cinnamon-translations), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: nemo 6.8.3\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%.4g fps"
+msgstr "%.4g hình/giây"
+
+#, c-format
+msgid "%d channel"
+msgid_plural "%d channels"
+msgstr[0] "%d kênh"
+
+#, c-format
+msgid "%d kbps"
+msgstr "%d kbps"
+
+#, c-format
+msgid "%d of %d"
+msgstr "%d trên %d"
+
+#, c-format
+msgid "%g kHz"
+msgstr "%g kHz"
+
+#, c-format
+msgid "%g mm"
+msgstr "%g mm"
+
+#, c-format
+msgid "%g s"
+msgstr "%g giây"
+
+#, c-format
+msgid "%s (ejecting...)"
+msgstr "%s (đang đẩy ra…)"
+
+#, c-format
+msgid "1/%.0f s"
+msgstr "1/%.0f giây"
+
+msgid "Album:"
+msgstr "Album:"
+
+msgid "Artist:"
+msgstr "Nghệ sĩ:"
+
+msgid "Audio:"
+msgstr "Âm thanh:"
+
+msgid "By _Extension"
+msgstr "Theo phần _mở rộng"
+
+msgid "Camera:"
+msgstr "Máy ảnh:"
+
+msgid "Change the visibility of the preview pane"
+msgstr "Hiện hoặc ẩn khung xem trước"
+
+msgid "Could not play file"
+msgstr "Chưa phát được tệp này"
+
+msgid "Date Taken:"
+msgstr "Ngày chụp:"
+
+msgid "Dimensions:"
+msgstr "Kích thước:"
+
+msgid "Duration:"
+msgstr "Thời lượng:"
+
+#, c-format
+msgid "Ejecting %s. Do not unplug it yet."
+msgstr "Đang đẩy %s ra. Bạn đừng rút vội nhé."
+
+msgid "Exposure:"
+msgstr "Phơi sáng:"
+
+msgid "Extension"
+msgstr "Phần mở rộng"
+
+msgid "Format:"
+msgstr "Định dạng:"
+
+msgid "Frame Rate:"
+msgstr "Tốc độ khung hình:"
+
+msgid "Genre:"
+msgstr "Thể loại:"
+
+msgid "Hide the Preview Pane (F7)"
+msgstr "Ẩn khung xem trước (F7)"
+
+#, c-format
+msgid "ISO %d"
+msgstr "ISO %d"
+
+msgid "Keep icons sorted by extension in rows"
+msgstr "Luôn xếp biểu tượng theo phần mở rộng, thành từng hàng"
+
+msgid "Missing Codecs:"
+msgstr "Thiếu bộ giải mã:"
+
+msgid "Mono"
+msgstr "Đơn âm"
+
+msgid "Multiple files selected"
+msgstr "Đang chọn nhiều tệp"
+
+msgid "Mute"
+msgstr "Tắt tiếng"
+
+msgid "Name:"
+msgstr "Tên:"
+
+msgid "No file selected"
+msgstr "Chưa chọn tệp nào"
+
+msgid "No icon available"
+msgstr "Không có biểu tượng"
+
+msgid "No matching files"
+msgstr "Không có tệp nào phù hợp"
+
+msgid "Not available on network locations"
+msgstr "Không dùng được với thư mục mạng"
+
+msgctxt "shortcut window"
+msgid "Open in Terminal"
+msgstr "Mở trong Trình dòng lệnh"
+
+msgid "Play automatically when selected"
+msgstr "Tự phát khi được chọn"
+
+msgid "Restore last window tabs on startup"
+msgstr "Khi mở, mở lại các tab của cửa sổ lần trước"
+
+msgid "Run Nemo with elevated privileges"
+msgstr "Chạy Nemo với quyền quản trị"
+
+msgid "Show the Preview Pane (F7)"
+msgstr "Hiện khung xem trước (F7)"
+
+msgctxt "shortcut window"
+msgid "Show/hide preview pane"
+msgstr "Hiện/ẩn khung xem trước"
+
+msgid "Stereo"
+msgstr "Âm thanh nổi"
+
+msgid "The extension of the file."
+msgstr "Phần mở rộng của tệp."
+
+msgid "Title:"
+msgstr "Tiêu đề:"
+
+msgid "Track:"
+msgstr "Bài số:"
+
+msgid "Unable to load image"
+msgstr "Chưa mở được ảnh này"
+
+msgid "Unable to read media information"
+msgstr "Chưa đọc được thông tin tệp nhạc hoặc video"
+
+msgid "Video Codec:"
+msgstr "Bộ mã hóa video:"
+
+msgid "Year:"
+msgstr "Năm:"
+
+msgid "_Follow link to original file"
+msgstr "Tới tệp _gốc"
+
+msgid "_Preview Pane"
+msgstr "Khung _xem trước"
+
+msgid "_Restore to original location"
+msgstr "_Khôi phục về chỗ cũ"
+
+msgid "by _Extension"
+msgstr "theo phần _mở rộng"

@@ -28,10 +28,11 @@ from tests import test_upload as base
 TOP = base.TOP
 KEY = "someone@example.invalid"
 MAIN_PPA, TEST_PPA = "ppa:vietnamlinuxfamily/caram-os", "ppa:vietnamlinuxfamily/caram-os-test"
-PACKAGES = ("caramos-artwork", "caramos-business", "caramos-desktop", "caramos-gtk-trim", "caramos-ky-so", "caramos-ota",
-            "fastfetch", "fcitx5", "opensc", "printer-driver-captdriver", "veyon", "veyon/4.11", "xfce4-caramos-plugin",
-            "xfce4-docklike-plugin", "xfdesktop4")
-COPIED = (".gitignore", "tools/release/ppa.py", "tools/release/upload.py",
+PACKAGES = ("broadcom-sta", "caramos-artwork", "caramos-business", "caramos-canon-capt-libs", "caramos-desktop",
+            "caramos-gtk-trim", "caramos-ky-so", "caramos-ota", "evdi", "fastfetch", "fcitx5", "fcitx5-lotus", "opensc", "printer-driver-captdriver", "veyon", "veyon/4.11", "xfce4-caramos-plugin",
+            "xfce4-docklike-plugin", "xfce4-panel", "xfdesktop4")
+COPIED = (".gitignore", "tools/release/ppa.py", "tools/release/upload.py", "packages/series.mk",
+          "packages/ubuntu-source.mk",
           *(f"packages/{folder}/Makefile" for folder in PACKAGES))
 
 # dput is given the .changes in a folder that is gone afterwards: keep what lies beside it.
@@ -72,7 +73,7 @@ sys.exit(upload.main(sys.argv[2:]))
 # A `make source` that writes another source or version than the changelog says.
 ANOTHER_BUILD = """#!/bin/bash
 printf 'dpkg-buildpackage\\n' >> "$NOTES/calls"
-printf 'Format: 1.8\\nSource: %s\\nVersion: %s\\n' > ../x_1_source.changes
+printf 'Format: 1.8\\nSource: %s\\nVersion: %s\\nDistribution: noble\\n' > ../x_1_source.changes
 """
 RULES = "#!/usr/bin/make -f\n%:\n\t@true\n"
 TESTKIT = "#!/bin/bash\nif [[ $1 == build-source ]]; then dpkg-buildpackage -S -us -uc -d; fi\n"
@@ -280,7 +281,7 @@ class DesktopToTheTestPpa(Recipe):
                                 ("caramos-ota", "1.7.0~test3-0caramos1")):
             with self.subTest(source=source, version=version):
                 self.stand_in("dpkg-buildpackage", ANOTHER_BUILD.replace("$NOTES", str(self.notes)) % (source, version))
-                self.assert_refused(*self.run_make("upload-test", "N=3"), f"{source} {version}, not", "not signed")
+                self.assert_refused(*self.run_make("upload-test", "N=3"), f"{source} {version} noble, not", "not signed")
                 self.assertEqual(self.calls(), ["dpkg-buildpackage"])
 
     def test_debsign_knows_the_terminal(self):

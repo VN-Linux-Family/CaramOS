@@ -1,0 +1,7 @@
+--- a/usr/share/captain/deb_package.ui
++++ b/usr/share/captain/deb_package.ui
+@@ -25,3 +25,3 @@
+               <object class="GtkButton" id="button1">
+-                <property name="label">Close</property>
++                <property name="label" translatable="yes">Close</property>
+                 <property name="visible">True</property>

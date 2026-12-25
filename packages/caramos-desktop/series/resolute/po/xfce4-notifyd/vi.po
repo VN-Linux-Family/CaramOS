@@ -1,0 +1,400 @@
+# xfce4-notifyd 0.9.7 of Ubuntu 26.04: the texts that Xfce leaves in English, in Vietnamese.
+# The English texts: Copyright 2008 Brian Tarricone (https://gitlab.xfce.org/apps/xfce4-notifyd), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-notifyd 0.9.7\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "10"
+msgstr "10"
+
+msgid "<b>Animations</b>"
+msgstr "<b>Hiệu ứng</b>"
+
+msgid "<b>Behavior</b>"
+msgstr "<b>Cách hoạt động</b>"
+
+msgid "<b>Currently only urgent notifications are shown.</b>"
+msgstr "<b>Lúc này máy chỉ hiện thông báo khẩn cấp.</b>"
+
+#, c-format
+msgid ""
+"<b>Currently only urgent notifications are shown.</b>\n"
+"Notification logging is %s."
+msgstr ""
+"<b>Lúc này máy chỉ hiện thông báo khẩn cấp.</b>\n"
+"Việc ghi nhật ký thông báo đang %s."
+
+msgid "<b>Per-application notification settings</b>"
+msgstr "<b>Cài đặt cho từng ứng dụng</b>"
+
+msgid "<b>_Do not disturb</b>"
+msgstr "<b>_Không làm phiền</b>"
+
+msgid ""
+"<big><b>Currently there are no known applications.</b></big>\n"
+"As soon as an application sends a notification\n"
+"it will appear in this list."
+msgstr ""
+"<big><b>Chưa có ứng dụng nào.</b></big>\n"
+"Khi một ứng dụng gửi thông báo,\n"
+"ứng dụng đó sẽ hiện trong danh sách này."
+
+msgid ""
+"<big><b>Empty log</b></big>\n"
+"No notifications have been logged yet."
+msgstr ""
+"<big><b>Nhật ký trống</b></big>\n"
+"Chưa có thông báo nào được ghi lại."
+
+msgid "After showing the menu"
+msgstr "Sau khi mở menu"
+
+msgid "All notifications"
+msgstr "Mọi thông báo"
+
+msgid "Allow urgent notifications"
+msgstr "Cho phép thông báo khẩn cấp"
+
+msgid "Always show percent-value notifications"
+msgstr "Luôn hiện thông báo dạng phần trăm"
+
+msgid "Another notification daemon is running, exiting\n"
+msgstr "Một dịch vụ thông báo khác đang chạy nên dừng lại\n"
+
+msgid "Appearance"
+msgstr "Hiển thị"
+
+msgid "Applications"
+msgstr "Ứng dụng"
+
+#, c-format
+msgid "Are you sure you want to delete notification settings for application \"%s\"?"
+msgstr "Bạn muốn xóa cài đặt thông báo của \"%s\"?"
+
+msgid "Behavior"
+msgstr "Cách hoạt động"
+
+msgid "Bottom center"
+msgstr "Giữa phía dưới"
+
+msgid "By default the notification bubbles will be shown on the display on which the mouse pointer is located."
+msgstr "Bình thường, thông báo hiện trên màn hình có con trỏ chuột."
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Clear"
+msgstr "Xóa"
+
+msgid "Clear notification log"
+msgstr "Xóa nhật ký thông báo"
+
+msgid "Clear the notification log"
+msgstr "Xóa nhật ký thông báo"
+
+msgid "Copyright © 2017 Simon Steinbeiß\n"
+msgstr "Bản quyền © 2017 Simon Steinbeiß\n"
+
+msgid "Custom"
+msgstr "Tự đặt"
+
+msgid "Date/time _format"
+msgstr "Kiểu _ngày giờ"
+
+msgid "Default Action"
+msgstr "Mở"
+
+msgid "Default _position"
+msgstr "_Vị trí mặc định"
+
+msgid "Delete"
+msgstr "Xóa"
+
+msgid "Do not disturb"
+msgstr "Không làm phiền"
+
+msgid "Do nothing"
+msgstr "Không làm gì"
+
+msgid "Do you really want to clear the notification log?"
+msgstr "Bạn muốn xóa hết nhật ký thông báo?"
+
+msgid "Fade out"
+msgstr "Mờ dần"
+
+#, c-format
+msgid "Failed to create 'notifications' table: %s"
+msgstr "Chưa tạo được bảng 'notifications': %s"
+
+#, c-format
+msgid "Failed to create DB is_read index: %s"
+msgstr "Chưa tạo được chỉ mục is_read: %s"
+
+#, c-format
+msgid "Failed to create DB timestamp index: %s"
+msgstr "Chưa tạo được chỉ mục thời gian: %s"
+
+#, c-format
+msgid "Failed to open notification log: %s"
+msgstr "Chưa mở được nhật ký thông báo: %s"
+
+#, c-format
+msgid "Failed to prepare SQL statement: %%s (%s)"
+msgstr "Chưa chuẩn bị được câu lệnh SQL: %%s (%s)"
+
+msgid "Forget Application"
+msgstr "Xóa ứng dụng khỏi danh sách"
+
+msgid "General"
+msgstr "Chung"
+
+msgid "Hide 'Clear log' confirmation dialog"
+msgstr "Không hỏi lại khi xóa nhật ký"
+
+msgid "Hide panel button when no unread notifications"
+msgstr "Ẩn nút trên thanh tác vụ khi không có thông báo chưa đọc"
+
+msgid "Honor app-requested \"Disappear after\" time"
+msgstr "Theo thời gian ứng dụng yêu cầu"
+
+msgid "ISO8601"
+msgstr "ISO8601"
+
+msgid "Include in log"
+msgstr "Ghi vào nhật ký"
+
+msgid "Loading more log entries..."
+msgstr "Đang mở thêm nhật ký…"
+
+msgid "Locale default"
+msgstr "Theo ngôn ngữ"
+
+msgid "Log"
+msgstr "Nhật ký"
+
+msgid "Log applications"
+msgstr "Ghi nhật ký ứng dụng"
+
+msgid "Log entry not found"
+msgstr "Không tìm thấy thông báo này trong nhật ký"
+
+msgid "Log is unavailable"
+msgstr "Chưa đọc được nhật ký"
+
+msgid "Log notifications"
+msgstr "Ghi nhật ký thông báo"
+
+msgid "Mark All Read"
+msgstr "Đánh dấu đã đọc hết"
+
+msgid "Mark all log entries read"
+msgstr "Đánh dấu mọi thông báo là đã đọc"
+
+msgid "Mark all unread notifications as read"
+msgstr "Đánh dấu mọi thông báo chưa đọc là đã đọc"
+
+msgid "Mark shown log entries read"
+msgstr "Đánh dấu các thông báo đã hiện là đã đọc"
+
+msgid "Mute application"
+msgstr "Tắt thông báo của ứng dụng"
+
+msgid "No notifications"
+msgstr "Chưa có thông báo"
+
+msgid "No unread notifications"
+msgstr "Không có thông báo chưa đọc"
+
+msgid "Notification Plugin"
+msgstr "Thông báo"
+
+msgid "Notification Plugin Settings"
+msgstr "Cài đặt phần thông báo"
+
+msgid "Notification plugin for the Xfce panel"
+msgstr "Phần thông báo trên thanh tác vụ Xfce"
+
+msgid "Now"
+msgstr "Vừa xong"
+
+msgid "Number of notifications to show"
+msgstr "Số thông báo hiện ra"
+
+msgid "Only show notifications from today"
+msgstr "Chỉ hiện thông báo hôm nay"
+
+msgid "Refresh"
+msgstr "Làm mới"
+
+msgid "Refresh the notification log"
+msgstr "Làm mới nhật ký thông báo"
+
+msgid "Relative times"
+msgstr "Cách đây bao lâu"
+
+msgid "SOCKET_ID"
+msgstr "SOCKET_ID"
+
+msgid "Settings daemon is unavailable"
+msgstr "Dịch vụ cài đặt chưa chạy"
+
+msgid "Settings manager socket"
+msgstr "Socket của trình quản lý cài đặt"
+
+msgid "Show _Preview"
+msgstr "_Xem thử"
+
+msgid "Show in menu"
+msgstr "Hiện trong menu"
+
+msgid "Show notifications on"
+msgstr "Hiện thông báo trên"
+
+msgid "Show text with percent _values"
+msgstr "Hiện chữ kèm _phần trăm"
+
+msgid "Show the notification summary and body when the notification is a percent value, such as audio volume or screen brightness"
+msgstr "Hiện cả tiêu đề và nội dung với thông báo dạng phần trăm, như âm lượng hoặc độ sáng màn hình"
+
+msgid "The \"Enable event sounds\" setting in the Appearance Settings dialog must be checked to hear notification sounds"
+msgstr "Muốn nghe âm thanh thông báo, bạn cần bật \"Bật âm thanh báo sự kiện\" trong phần cài đặt Giao diện"
+
+msgid "The maximum number of entries to be retained in the log."
+msgstr "Số thông báo nhiều nhất được giữ trong nhật ký."
+
+#, c-format
+msgid "The notification log directory (%s) is not a directory"
+msgstr "Chỗ lưu nhật ký thông báo (%s) không phải là thư mục"
+
+msgid "The notification service is not running. No notifications will be shown."
+msgstr "Dịch vụ thông báo chưa chạy. Bạn sẽ không thấy thông báo nào."
+
+msgid "This is the notification plugin"
+msgstr "Đây là phần thông báo trên thanh tác vụ"
+
+msgid "Top center"
+msgstr "Giữa phía trên"
+
+msgid "Unable to open notification log"
+msgstr "Chưa mở được nhật ký thông báo"
+
+#, c-format
+msgid "Unable to open the following url: %s"
+msgstr "Chưa mở được địa chỉ này: %s"
+
+msgid "Unread notifications"
+msgstr "Thông báo chưa đọc"
+
+msgid "Unspecified applications"
+msgstr "Ứng dụng không rõ tên"
+
+msgid "When creating a notification, applications can request how long they'd like the notification remain on screen. This setting controls whether or not that request is honored."
+msgstr "Khi gửi thông báo, ứng dụng có thể xin thời gian thông báo ở lại trên màn hình. Lựa chọn này quyết định có làm theo hay không."
+
+msgid "When displaying notifications, show"
+msgstr "Mỗi thông báo hiện"
+
+msgid "Xfce Notification Daemon"
+msgstr "Dịch vụ thông báo Xfce"
+
+msgid "Yesterday and before"
+msgstr "Hôm qua và trước đó"
+
+msgid "Your Wayland compositor does not support required protocol wlr-layer-shell."
+msgstr "Trình ghép hình Wayland của bạn chưa hỗ trợ giao thức wlr-layer-shell."
+
+msgid "_Clear log"
+msgstr "_Xóa nhật ký"
+
+msgid "_Close"
+msgstr "Đón_g"
+
+msgid "_Disappear after"
+msgstr "_Biến mất sau"
+
+msgid "_Help"
+msgstr "_Trợ giúp"
+
+msgid "_Mark all read"
+msgstr "Đánh _dấu đã đọc hết"
+
+msgid "_Minimum notification width"
+msgstr "Bề _rộng tối thiểu"
+
+msgid "_Mute sounds"
+msgstr "_Tắt âm thanh"
+
+msgid "_Notification settings…"
+msgstr "_Cài đặt thông báo…"
+
+msgid "_Opacity"
+msgstr "Độ đậ_m nhạt"
+
+msgid "_Slide out"
+msgstr "_Trượt ra ngoài"
+
+msgid "_Theme"
+msgstr "_Chủ đề"
+
+msgid "all"
+msgstr "tất cả"
+
+msgid "all except blocked"
+msgstr "tất cả trừ ứng dụng bị chặn"
+
+msgid "all monitors"
+msgstr "mọi màn hình"
+
+msgid "always"
+msgstr "luôn luôn"
+
+msgid "disabled"
+msgstr "tắt"
+
+msgid "enabled"
+msgstr "bật"
+
+msgid "icon and application name"
+msgstr "biểu tượng và tên ứng dụng"
+
+msgid "icon and summary"
+msgstr "biểu tượng và tiêu đề"
+
+msgid "icon, summary, and body"
+msgstr "biểu tượng, tiêu đề và nội dung"
+
+msgid "include icon cache"
+msgstr "xóa cả biểu tượng đã lưu"
+
+msgid "monitor with mouse pointer"
+msgstr "màn hình có con trỏ chuột"
+
+msgid "only blocked"
+msgstr "chỉ ứng dụng bị chặn"
+
+msgid "only during \"Do not disturb\", or when notification bodies are not shown"
+msgstr "chỉ khi bật \"Không làm phiền\" hoặc khi không hiện nội dung thông báo"
+
+msgid "primary monitor"
+msgstr "màn hình chính"
+
+msgid "trailing characters at end of statement"
+msgstr "có ký tự thừa ở cuối câu lệnh"
+
+msgid "xfce4-notifyd was built without support for your windowing system."
+msgstr "Bản xfce4-notifyd này chưa hỗ trợ hệ thống cửa sổ của bạn."
+
+msgid "Log size limit"
+msgstr "Giới hạn của nhật ký"
+
+msgid "Notification icon size"
+msgstr "Cỡ biểu tượng thông báo"

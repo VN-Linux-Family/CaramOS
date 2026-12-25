@@ -147,12 +147,16 @@ jobs:
           fi
 
       # scripts/local_debs.sh takes these .deb files instead of the PPA's. Launchpad can take hours to build a new version,
-      # and the ISO must have the one of this commit (it stops on an older one).
+      # and the ISO must have the one of this commit (it stops on an older one). Released ones too: without its own .deb
+      # the public 1.7.0 ISO took xfce4-docklike-plugin 0caramos2 from the PPA instead of 0caramos3.
       - name: Build the packages of the Xfce edition that change with it
         if: matrix.edition == 'xfce'
         run: |
           make -C packages/xfce4-caramos-plugin deb
           make -C packages/caramos-gtk-trim deb
+          make -C packages/xfce4-docklike-plugin deb
+          make -C packages/xfce4-panel deb
+          make -C packages/xfdesktop4 deb
 
       - name: The caramos-artwork .deb of this commit
         id: artwork

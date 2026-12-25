@@ -1,4 +1,4 @@
-"""The patch files of patches/ on the real files of Mint 22.3 (design 4.4).
+"""The patch files on the real files of Mint 22.3 and of Mint 27 (design 4.4).
 
 Each one gives the bytes caramos-ota's function gives today (tests/data/mint-22.3/index.tsv holds the checksums), and
 each older form found on a 1.x machine goes back to the bytes dpkg records for Mint's package.
@@ -19,9 +19,14 @@ import unittest
 from pathlib import Path
 
 import realfiles
-from realfiles import FORMS, MINT, PATCHES, PRISTINE, MintFile, apply_patch, form_bytes, run_patch
+from realfiles import (
+    FORMS, MINT, MINT_27, PATCH_FOLDERS, PATCHES, PRISTINE, PRISTINE_27, PRISTINE_XFCE, XFCE, MintFile, apply_patch,
+    form_bytes, run_patch,
+)
 
+WORDS = ("captain-buttons", "mintsysadm-menu")  # test_vietnamese_words.py has these
 PATCHED = [item for item in PRISTINE if item.patch is not None]
+PATCHED_27 = [item for item in PRISTINE_27 if item.patch is not None and item.patch not in WORDS]
 APPLETS = "/usr/share/cinnamon/applets"
 CALENDAR = f"{APPLETS}/calendar@cinnamon.org/calendar.js"
 # "<file name>.patch", or "<file name>.1x-<first 8 of the form's sha256>.patch".
@@ -65,26 +70,27 @@ def mint_file(path: str) -> MintFile:
 class MintFilesTest(unittest.TestCase):
     def test_data_is_mints(self) -> None:
         """Every file is the one dpkg installed: its md5 is the one of the package's md5sums."""
-        for item in PRISTINE:
-            with self.subTest(path=item.path):
+        for item in (*PRISTINE, *PRISTINE_27, *PRISTINE_XFCE):
+            with self.subTest(path=item.path, version=item.version):
                 self.assertEqual(md5(item.file.read_bytes()), item.md5)
 
     def test_every_file_is_in_the_index(self) -> None:
-        on_disk = {path for path in MINT.rglob("*") if path.is_file()}
-        self.assertEqual(on_disk, {item.file for item in PRISTINE} | {MINT / "index.tsv"})
+        for folder, items in ((MINT, PRISTINE), (MINT_27, PRISTINE_27), (XFCE, PRISTINE_XFCE)):
+            on_disk = {path for path in folder.rglob("*") if path.is_file()}
+            self.assertEqual(on_disk, {item.file for item in items} | {folder / "index.tsv"})
 
 
 class PatchFilesTest(unittest.TestCase):
     def test_each_patch_gives_the_known_result(self) -> None:
-        self.assertEqual(len(PATCHED), 10)
-        for item in PATCHED:
-            with self.subTest(patch=item.patch, path=item.path):
+        self.assertEqual((len(PATCHED), len(PATCHED_27)), (10, 29))
+        for item in (*PATCHED, *PATCHED_27):
+            with self.subTest(patch=item.patch, path=item.path, version=item.version):
                 self.assertEqual(sha256(patched(item)), item.patched_sha256)
 
     def test_a_patched_file_is_refused(self) -> None:
         """patch exits 1 on a file that has the patch already and leaves it as it is, never takes the patch out."""
-        for item in PATCHED:
-            with self.subTest(patch=item.patch, path=item.path), tempfile.TemporaryDirectory() as folder:
+        for item in (*PATCHED, *PATCHED_27):
+            with self.subTest(patch=item.patch, path=item.path, version=item.version), tempfile.TemporaryDirectory() as folder:
                 content, source = patched(item), Path(folder, "source")
                 source.write_bytes(content)
                 self.assertFalse(run_patch(item.patch_file, source, Path(folder, "result")))
@@ -93,24 +99,27 @@ class PatchFilesTest(unittest.TestCase):
 
     def test_one_target_per_file(self) -> None:
         targets: dict[str, str] = {}
-        for patch in sorted(PATCHES.rglob("*.patch")):
-            name = patch.relative_to(PATCHES).parts[0]
-            with self.subTest(patch=str(patch.relative_to(PATCHES))):
+        for folder, patch in ((folder, patch) for folder in PATCH_FOLDERS for patch in sorted(folder.rglob("*.patch"))):
+            name = patch.relative_to(folder).parts[0]
+            with self.subTest(patch=str(patch.relative_to(PATCHES.parent))):
                 self.assertEqual(len(labels(patch)), 1)
                 old, new = labels(patch)[0]
                 self.assertTrue(old.startswith("a/") and new.startswith("b/"), (old, new))
                 path = old.removeprefix("a")
                 self.assertEqual(new.removeprefix("b"), path)
                 self.assertEqual(PATCH_NAME_RE.fullmatch(patch.name)["target"], Path(path).name)
-                self.assertEqual(targets.setdefault(path, name), name, "two patches change this file")
+                if name != "mintreport-name":  # Mint 27's, in the place of mintreport-look
+                    self.assertEqual(targets.setdefault(path, name), name, "two patches change this file")
         for item in PATCHED:
             with self.subTest(path=item.path):
                 self.assertEqual(targets.get(item.path), item.patch)
 
     def test_every_patch_file_is_in_an_index(self) -> None:
         """A file under a name of the index that neither index lists would ship without a test."""
-        known = {item.patch_file for item in PATCHED} | {form.diff for form in FORMS}
-        on_disk = {path for item in PATCHED for path in (PATCHES / item.patch).rglob("*") if path.is_file()}
+        every = [*PATCHED, *PATCHED_27, *(item for item in PRISTINE_XFCE if item.patch is not None)]
+        known = {item.patch_file for item in every} | {form.diff for form in FORMS}
+        known |= {item.patch_file for item in PRISTINE_27 if item.patch in WORDS}
+        on_disk = {path for folder in PATCH_FOLDERS for path in folder.glob("*/*/*")}
         self.assertEqual(on_disk, known)
 
     def test_python_targets_still_parse(self) -> None:
@@ -127,6 +136,13 @@ class PatchFilesTest(unittest.TestCase):
         self.assertIn("this.actor.height = 40 * global.ui_scale;", app_group)
         calendar = patched(mint_file(f"{APPLETS}/calendar@cinnamon.org/calendar.js")).decode()
         self.assertIn("// CARAMOS_LUNAR_START", calendar)
+
+    def test_a_taskbar_icon_fits_its_button_at_any_scale(self) -> None:
+        """St.Icon multiplies its size by the scale itself, Clutter's heights are pixels of the screen. With the scale in
+        both, an icon at 200 % was 128 pixels in a button of 80: the classic layout lost its top and bottom."""
+        app_group = patched(mint_file(f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js")).decode()
+        self.assertIn("this.iconSize = this.state.isHorizontal ? 32 : iconSize;", app_group)
+        self.assertIn("this.actor.height = 40 * global.ui_scale;", app_group)
 
     def test_one_line_patches_ignore_their_neighbours(self) -> None:
         """The three patches without context replace single lines (two in app.py), wherever Mint moves them."""
@@ -179,6 +195,43 @@ class FormsTest(unittest.TestCase):
         for checksum in listed:
             self.assertRegex(checksum, r"^[0-9a-f]{64}$")
         self.assertNotIn(realfiles.STAND_IN_SHA256, listed)
+
+
+class CalendarClientTest(unittest.TestCase):
+    """The calendar applet's watch over the computer waking up. Cinnamon makes its UPower client with `new`, which leaves
+    it without its connection: libupower-glib 1.90 crashed Cinnamon when the client was freed, as the applet went off the
+    bar (24/12; `gjs` alone does the same)."""
+
+    def run_js(self, client: str) -> str:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        applet = patched(mint_file(f"{APPLETS}/calendar@cinnamon.org/applet.js")).decode("utf-8")
+        begin = applet.index("// https://bugzilla.gnome.org/show_bug.cgi?id=655129")
+        lines = applet[begin:applet.index("// Change the format string if the mouse is over the calender")]
+        script = f"""
+            const Lang = {{ bind: (self, f) => f.bind(self) }};
+            const said = [];
+            class Client {{
+                constructor() {{ said.push('new Client()'); }}
+                static new() {{ return {client}; }}
+                connect(signal) {{ if (signal === 'notify-resume') throw new Error('no such signal'); said.push(signal); }}
+            }}
+            Client.whole = () => Object.create(Client.prototype);
+            const UPowerGlib = {{ Client }};
+            (function () {{ {lines} }}).call({{ _updateClockAndDate() {{}} }});
+            process.stdout.write(said.join(' '));
+        """
+        done = subprocess.run([node, "-"], input=script, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_the_client_has_its_connection(self) -> None:
+        self.assertEqual(self.run_js("Client.whole()"), "notify::resume")
+
+    def test_without_upower_the_calendar_still_loads(self) -> None:
+        """UPowerGlib.Client.new() gives null when UPower does not answer."""
+        self.assertEqual(self.run_js("null"), "")
 
 
 class LunarCalendarTest(unittest.TestCase):

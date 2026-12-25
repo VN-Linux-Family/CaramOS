@@ -233,6 +233,38 @@ def uri_path(uri: str) -> Path | None:
     return Path(unquote(parsed.path))
 
 
+# One entry of picture-uri-list as gsettings prints it, and the picture in it. A text with an apostrophe is printed in
+# double quotes.
+_LISTED = re.compile(r"""\{(?=')(?:[^{}'"]|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")*\}""")
+_LISTED_URI = re.compile(r"""'picture-uri': <('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")>""")
+
+
+def listed_uris(text: str) -> list[str]:
+    """The pictures in `gsettings get org.cinnamon.desktop.background picture-uri-list`, one per entry.
+
+    Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) shows what this list says: one entry per monitor, or one for all. Its
+    Backgrounds page writes the list alone, so picture-uri keeps an older picture, or the default, and says nothing
+    about the desktop; only a program's "set as wallpaper" writes picture-uri, which Cinnamon carries into the list and
+    empties. Cinnamon 6.6 (CaramOS 1.x) has no such key: gsettings prints nothing and this gives []."""
+
+    found = (_LISTED_URI.search(entry) for entry in _LISTED.findall(text))
+    return [re.sub(r"\\(.)", r"\1", match.group(1)[1:-1]) if match else "" for match in found]
+
+
+def follow_in_list(text: str, folder: Path, uri: str) -> str:
+    """picture-uri-list with uri in every entry that shows a picture of folder. The other monitors, and an entry that
+    plays a slideshow (Cinnamon changes its picture by itself), stay as they are."""
+
+    def entry(match: re.Match[str]) -> str:
+        shown = listed_uris(match.group())
+        path = uri_path(shown[0]) if shown else None
+        if path is None or path.parent != folder or "'slideshow': <true>" in match.group():
+            return match.group()
+        return _LISTED_URI.sub(lambda _: f"'picture-uri': <'{uri}'>", match.group(), count=1)
+
+    return _LISTED.sub(entry, text)
+
+
 def file_uri(path: Path) -> str:
     return "file://" + quote(str(path))
 

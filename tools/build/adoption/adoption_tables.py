@@ -98,8 +98,8 @@ def _is_mint(seed: seed_pack.Seed) -> bool:
 
 
 def branch_label(repo: Path = REPO) -> str:
-    """How the sources name the caramos-ota of this checkout: the version at the top of its changelog, and a +."""
-    first = (repo / OTA / "debian/changelog").read_text(encoding="utf-8").partition("\n")[0]
+    """How the sources name the caramos-ota of this checkout: the newest version of 1.x in its changelog, and a +."""
+    first = releases.changelog_of_1x((repo / OTA / "debian/changelog").read_text(encoding="utf-8")).partition("\n")[0]
     found = re.match(r"^\S+ \(([^)]+)\)", first)
     if not found:
         raise TableError(f"{OTA}/debian/changelog: no version in its first line")

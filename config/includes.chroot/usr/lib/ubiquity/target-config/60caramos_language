@@ -5,9 +5,14 @@
 #
 # - LANGUAGE=vi_VN:vi comes with the Cinnamon image and wins over the LANG the person chose: up to CaramOS 1.5.4, choosing
 #   English still gave a Vietnamese desktop. It goes when the language is not Vietnamese.
+# - LANG=vi_VN becomes LANG=vi_VN.UTF-8. glibc takes both for the same, the X library does not: vi_VN alone is the old
+#   TCVN to it (/usr/share/X11/locale/locale.alias), and an old program without a toolkit then shows no Vietnamese.
 # - The Vietnamese input method starts switched off (Ctrl+Shift turns it on) when the "CaramOS (English)" boot entry was
 #   chosen, or when neither the language nor the time zone is Vietnamese. English in Vietnam keeps it on: the Xfce edition
 #   is in English for school labs, and pupils type Vietnamese.
+
+# Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see above).
+exec >&2
 
 TARGET=${CARAMOS_TARGET:-/target}
 CMDLINE=${CARAMOS_CMDLINE:-/proc/cmdline}
@@ -18,7 +23,15 @@ rm -f "$TARGET/usr/lib/ubiquity/target-config/60caramos_language"
 locale=$TARGET/etc/default/locale
 [ -f "$locale" ] || exit 0
 lang=$(sed -n 's/^LANG=//p' "$locale" | tr -d '"' | tail -n 1)
-case "$lang" in vi*|'') exit 0 ;; esac
+case "$lang" in
+    vi_VN)
+        for file in "$locale" "$TARGET/etc/locale.conf"; do
+            [ ! -f "$file" ] || [ -L "$file" ] || sed -i -E 's/^((LANG|LC_[A-Z]+)="?vi_VN)("?)$/\1.UTF-8\3/' "$file"
+        done
+        echo "CaramOS: LANG is vi_VN.UTF-8" >&2
+        exit 0 ;;
+    vi*|'') exit 0 ;;
+esac
 
 # The language the person chose, kept where the system reads it. On Mint /etc/default/locale is a link to
 # /etc/locale.conf, but the installer's localechooser-apply edits it with sed -i, which leaves a file in place of the link

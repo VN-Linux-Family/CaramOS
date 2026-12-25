@@ -24,7 +24,7 @@ from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
 from .texts import FULL
-from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
+from .view import CARAMOS, LEFTOVERS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
 
 log = logging.getLogger("caramos_convert")
 
@@ -35,9 +35,6 @@ OWNERS = {
     Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): "caramos-settings-common",
     Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): "caramos-settings-common",
 }
-# With one of them there the new caramos-ota does not seed its ledger, and refuses every later update or runs the
-# migrations of 1.x over the packages.
-LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations.json"))
 # What moves right before the packages come. MINT is not in it: with the list of the older release a computer that runs
 # 22.3 by now would get no more updates, and nobody would be told.
 ASIDE = {OWN, CARAMOS, STATE}
@@ -57,11 +54,13 @@ BEFORE = "packages-before"
 TO_COME, END = "packages-to-come", "# end"
 # Nothing is wrong with the app, and another try can help: another program installs something, the file is not in the cache,
 # or the disk is full (FULL).
-PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by another process"
+PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by "
                      rf"|E: Unable to fetch some archives|{FULL.pattern}")
 # With each of these dpkg turns to a package: what follows is said by this one's scripts.
 TURNS = re.compile(r"\(Reading database |Selecting previously |Preparing to unpack |Unpacking |Setting up |Removing |Purging "
                    r"|Processing triggers ")
+# dpkg's line about a package behind the unfinished one of a script, which ended without a line break.
+GLUED = re.compile(r"(?<=[^\n])(?=dpkg: error processing (?:archive|package) \S+ \(--[a-z-]+\):$)", re.MULTILINE)
 # What `dpkg --verify` says of a file with other bytes: `??5?????? c /etc/x`. The letter stands for a configuration file.
 OTHER_BYTES = re.compile(r"^\S{9} +(?:[a-z] )?(/\S+)", re.MULTILINE)
 
@@ -83,7 +82,7 @@ def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict 
     if upgrade is not None:
         items |= {path: MINT for path in MINT_LISTS if _there(root, path)}
     made = Journal(id=str(uuid.uuid4()), stage=CARAMOS_STAGE if upgrade is None else MINT_STAGE, edition=edition,
-                   names=names, upgrade=upgrade, moves=sources.plan(root, list(items.items())))
+                   names=names, upgrade=upgrade, moves=sources.plan(root, list(items.items())), accounts=accounts.names(root))
     # Not when the journal was lost: packages may have come since the first list.
     if not os.path.lexists(root / JOURNAL):
         there = [name for name in states if not _is_gone(states, name)]
@@ -114,7 +113,7 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
         journal.stage = CARAMOS_STAGE
         write_journal(root, journal)
         sources.move(root, journal, ASIDE)
-        accounts.write(root, journal.id)
+        accounts.write(root, journal.id, journal.accounts)
         if _install(view, journal, root, progress):
             return "converted" if _bring_again(view, journal, root) and _mark(view, journal.edition, root) else "half"
     except (OSError, ViewError):
@@ -197,7 +196,7 @@ def renew(view: View, broken: Journal, root: Path) -> bool:
     except (OSError, ViewError):
         log.exception("no new journal")
         return False
-    for field in ("id", "stage", "edition", "names", "upgrade", "moves"):
+    for field in ("id", "stage", "edition", "names", "upgrade", "moves", "accounts"):
         setattr(broken, field, getattr(again, field))
     return True
 
@@ -308,7 +307,7 @@ def _reason(said: str) -> str:
 
     A line counts as passing only when it is apt's or dpkg's own, or of the package that failed. Every program that a script
     or the person's settings of apt start can say the same, and an apt in there gets no lock at any try."""
-    lines = [line.strip() for line in said.splitlines()]
+    lines = [line.strip() for line in GLUED.sub("\n", said).splitlines()]
     passing, after, errors = [], [], []
     # The lines since dpkg has turned to this package. apt's own trouble with a lock or a file comes before the first one.
     block: list[str] = []

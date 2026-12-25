@@ -1,0 +1,9 @@
+#!/bin/sh
+# At every login (etc/xdg/autostart/caramos-lab-session.desktop): `caramos-lab --session` (caramos_lab/awake.py), but only
+# where it has something to do. That is on a computer that is in a lab (its state file is there), or for an account that
+# has its own settings to get back after the computer left one. Everywhere else a login costs two tests of a file, no
+# Python program while the desktop is being drawn.
+if [ -e /var/lib/caramos-ota/lab/state.json ] ||
+    [ -e "${XDG_STATE_HOME:-$HOME/.local/state}/caramos-lab/desktop-settings.json" ]; then
+    exec /usr/bin/caramos-lab --session
+fi

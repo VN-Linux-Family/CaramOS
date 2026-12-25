@@ -28,7 +28,7 @@ from pathlib import Path
 
 from coverage_tables import (AREA_2D, DOCS, Deb, PACKAGE_DIR, expand, explained_by, folder_of, golden_patterns,
                              golden_rule_fault, hidden_by, known_contents, known_paths, leftover_paths, matcher,
-                             rows_of_plan, takeover_paths, tsv_blocks, unchanged_records)
+                             of_series, rows_of_plan, takeover_paths, tsv_blocks, unchanged_records)
 from harness import debs, ota_deb, require_tools
 
 COVERAGE = PACKAGE_DIR / "tests/data/coverage-2c.tsv"
@@ -82,9 +82,13 @@ STAYS = {
 LIVE_SESSION = {"/etc/systemd/system/multi-user.target.wants/caramos-live-english.service",
                 "/usr/lib/caramos/live-english", "/usr/lib/caramos/typing-off.sh",
                 "/usr/lib/systemd/system/caramos-live-english.service"}
-# Files of the three packages that need no row: what every package has, and the tools of 2b's Tasks 7, 8 and 11.
+# Files of the three packages that need no row: what every package has, and the tools of 2b's Tasks 7, 8 and 11;
+# the Vietnamese of Mint 27's programs, which test_vietnamese.py knows file by file.
 EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**",
-             "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps")
+             "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps",
+             "/usr/share/locale-langpack/vi/LC_MESSAGES/*.mo",
+             # resolute only, no path of 1.x: caramos-ota's GTK 4 rule before Mint 27's 01mint (test_mint_27_cures.py)
+             "/etc/X11/Xsession.d/00caramos-gtk4-renderer")
 
 # Records of the golden comparison (`kind:key`, tools/qa/README.md, section 5) that are the same on the old and the new
 # ISO, or that a person sees: a rule that matches one of them can hide a loss. The second kind are the bold lines of
@@ -129,6 +133,7 @@ KEPT_RECORDS = tuple(record for text in (
     # line 2
     "files:/usr/share/linuxmint/{mintchat/mintchat,mintdrivers/main,mintupdate/main,mintwelcome/mintwelcome}.ui",
     "files:/usr/share/linuxmint/{locale,mintreport/reports}/**",
+    # line 14: Copy path gives every file name whole, one or several files
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action",
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh",
     "files:/usr/share/pixmaps/caramos-logo.png",
@@ -351,7 +356,7 @@ class BuiltPackagesTests(unittest.TestCase):
         cls.packages = {**cls.debs, "caramos-artwork": Artwork()}
         cls.scripts = "\n".join(cls.debs[name].scripts["postinst"].replace("\\\n", " ")
                                 for name in ("caramos-settings-common", "caramos-branding"))
-        cls.rows = table()
+        cls.rows = of_series("2c", table())
         cls.old = sorted({*takeover_paths(), *known_paths()})
         cls.leftovers = leftover_paths()
         # What the rows say that a package ships: a file that another row's pattern matches too is explained by these.

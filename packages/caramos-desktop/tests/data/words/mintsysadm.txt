@@ -1,0 +1,221 @@
+# The texts of mintsysadm 1.1.4 of Linux Mint 27 (test_vietnamese_words.py): "mint" are those that Mint has in Vietnamese,
+# "ours" those that series/resolute/po/mintsysadm/vi.po has. Line ends and quotes are written as in JSON. Seven of them are
+# only in the program's code (the strength of a password, the window that asks for a picture), not in its translations.
+ours	%d packages removed
+ours	(manually tracked)
+ours	, %d skipped
+ours	0
+ours	A password is needed to encrypt the home directory. Make sure to communicate it to the user.
+mint	About
+ours	Accessing the webcam...
+ours	Account Details
+ours	Account details
+ours	Active
+ours	Active kernel:
+ours	Active, protected
+ours	Add
+mint	Add a boot argument
+ours	Add a new user...
+ours	Add an environment variable
+ours	Add or remove users
+ours	Administrator
+ours	All
+ours	All kernels
+ours	Allowed sleep modes
+ours	An error occurred. The password was not changed.
+ours	An error occurred. Your password was not changed.
+ours	Are you sure you want to permanently delete %s and all the files associated with this user?
+ours	Automatic cleanup
+ours	Available
+ours	Available sleep modes
+mint	Boot Menu
+mint	Boot arguments cannot include space characters.
+mint	Boot menu
+mint	Boot parameters
+ours	Browse for more pictures...
+ours	Bug reports
+ours	Cancel
+ours	Capture
+ours	Change
+ours	Change Password
+ours	Changelog
+ours	Choose the sleep modes you want to allow.
+ours	Clean up
+ours	Clean up now
+ours	Cleaning up kernels
+ours	Cleanup runs weekly.
+mint	Close
+mint	Configure the system
+ours	Confirm password
+ours	Current password
+ours	Current state
+ours	Default
+ours	Default — %s
+mint	Delay before booting the default selection (seconds)
+ours	Edge
+ours	Encrypted Home Directory
+ours	Enter the variable in NAME=VALUE format.
+ours	Environment Variables
+ours	Environment variables
+ours	Environment variables must use the NAME=VALUE format.
+mint	Error
+ours	Fair
+ours	Fix any detected issues to make allowed sleep modes available.
+ours	Flavor
+ours	Full Name
+ours	Generate a password
+ours	Good
+ours	Hardware Enablement
+ours	Hibernate
+ours	Hibernation method
+ours	Hide password
+ours	History
+ours	Hybrid sleep
+mint	If the argument is not recognized by the kernel it will be ignored.
+ours	Images
+mint	In addition to the system configuration you can set your own parameters in the list below
+ours	Install
+ours	Installed
+ours	Installed kernels: %d
+ours	Installed, protected
+ours	Internal Error
+ours	Invalid username. Only lowercase letters, numbers, hyphens and underscores are allowed.
+ours	Keeps the session in memory (RAM). The computer is still running but uses only a bit of power.
+ours	Kernel cleanup history
+ours	Kernel series
+ours	Kernel support
+ours	Kernel version
+ours	Kernels
+ours	LTS
+ours	Last Login
+ours	Links
+ours	Log out and log back in for changes to take effect.
+ours	Long Term Support
+ours	Manually tracked
+ours	Mark as tracked
+ours	Mark as untracked
+ours	Mark the %s series as tracked?
+ours	Mirror Picture
+ours	Never
+ours	New password
+ours	No cleanup has run yet.
+ours	No kernel series are tracked. This computer may not receive kernel security updates.\n
+ours	No password set
+ours	No problems detected
+ours	No resume device is set.
+ours	No swap partition or swap file is in use.
+ours	None
+ours	Number of installed kernels to keep in each tracked series
+ours	Open
+ours	Package name
+ours	Packages to keep
+ours	Packages to remove
+ours	Password
+ours	Passwords do not match
+ours	Platform (the firmware powers off)
+mint	Press Save and reboot the computer for changes to take effect.
+mint	Processing...
+ours	Protect
+ours	Protected kernels are never removed during cleanup.
+mint	Quit
+mint	Remember the last selected choice as the default
+ours	Remove
+ours	Remove kernel %s?
+ours	Remove older kernels automatically
+ours	Remove older kernels?
+ours	Remove picture
+ours	Remove this user...
+mint	Result:
+ours	Resume device
+mint	Running update-grub...\n\n
+mint	Save
+ours	Saves the session to disk (Swap). Shuts down the computer.
+ours	Secure Boot
+ours	Secure Boot is disabled.
+ours	Secure Boot is enabled and the kernel lockdown prevents hibernation.
+ours	Secure Boot is enabled but the kernel lockdown is not active.
+ours	Series
+ours	Set as resume device
+ours	Set at login
+ours	Set system-wide environment variables using the NAME=VALUE format.
+mint	Set the delay to -1 if you want the menu to show indefinitely.
+ours	Shallow (S1)
+ours	Show password
+mint	Show the menu
+ours	Shutdown (the kernel powers off)
+ours	Sleep Modes
+ours	Starting kernel cleanup...\n\n
+ours	Status
+ours	Stop tracking the %s series?
+ours	Strong
+mint	Success
+ours	Suspend
+ours	Suspend method
+ours	Suspend then hibernate
+ours	Suspend-to-RAM (S3)
+ours	Suspend-to-idle (s2idle)
+ours	Suspends but also saves the session to disk (Swap).
+ours	Suspends for a while (systemd decides how long, based on battery power), then hibernates.
+ours	Swap
+ours	Swap area in %s
+mint	System Administration
+ours	Take a Picture
+ours	Take a photo...
+ours	The active kernel and tracked metapackages are always protected.
+ours	The boot arguments (%s) do not match any swap partition or swap file in use.
+mint	The computer booted with the following parameters:
+ours	The following packages will be removed. The active kernel and tracked metapackages are protected.
+ours	The following packages will be removed:\n%s
+ours	The kernel does not support hibernation.
+ours	The kernel does not support suspend.
+ours	The kernel supports hibernation.
+ours	The kernel supports suspend.
+ours	The kernel supports suspend. Method in use: %s.
+mint	The menu will always be shown if multiple operating systems are installed.
+ours	The noresume kernel argument is set, which prevents hibernation.
+ours	The password must be at least 8 characters long.
+ours	The resume device (%(major)d:%(minor)d) does not match any swap partition or swap file in use.
+ours	The resume device is set to %s.
+ours	The resume device is set to the swap file %(path)s (offset %(offset)d).
+ours	The resume device will be set to %s upon reboot.
+ours	The resume offset (%(current)d) does not match the start of %(path)s (%(expected)d).
+ours	The swap area (%(swap)s) is at least as large as the memory (%(ram)s).
+ours	The swap area (%(swap)s) is smaller than the memory (%(ram)s).
+ours	The system could not be asked which sleep modes are available.
+ours	The user's home directory is encrypted. To preserve access to the encrypted directory, only the user should change this password.
+ours	The webcam couldn't be accessed.
+ours	There are no older kernels to remove.
+ours	These sleep modes should work right now.
+ours	This computer looks ready for the sleep modes above.
+ours	This is method used to power off the computer during hibernation.
+ours	This is the method used to suspend the computer. Only the methods offered by your BIOS/firmware can be chosen.
+ours	This is the most stable series. Recommended for most users.
+ours	This kernel cannot be removed.
+ours	This series is not officially supported.
+ours	This series is recommended for newer hardware.
+ours	This series sometimes provides newer kernels than the HWE series but without support for proprietary drivers.
+ours	This series will be considered manually tracked. It is your responsibility to ensure that an appropriate metapackage is installed or that kernel updates are handled another way.
+ours	This user is currently logged in.
+ours	This username is already taken.
+ours	Too short
+ours	Track
+ours	Tracked
+ours	Tracked series:
+ours	Unknown
+ours	Unknown date
+ours	Unprotect
+ours	Untrack
+mint	Updating the boot menu
+ours	User account and password
+ours	Username
+ours	Users
+ours	Version
+ours	Versions kept per tracked series:
+ours	View all kernels
+ours	Weak
+ours	Without tracking, this computer will no longer receive security updates for this kernel series.
+ours	Wrong password
+ours	Zoom:
+ours	system;administration;boot;grub;kernel;environment;variables;sleep;suspend;hibernate;hybrid;swap;resume;
+ours	user;account;password;avatar;
+ours	users;accounts;

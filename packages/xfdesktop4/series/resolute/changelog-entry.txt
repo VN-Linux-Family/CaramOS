@@ -1,0 +1,10 @@
+  * The desktop's right-click menu has one "New" submenu where "Create
+    Folder..." was: "Folder" first, then the documents that "Create
+    Document" had (templates, "Empty File"), as in Files (Nemo) and in the
+    steps of the Tin học textbooks. The labels are new messages with a
+    Vietnamese translation in po/vi.po.
+  * The built-in wallpaper is CaramOS's.
+  * A Vietnamese session has no English words left on the desktop, in its
+    right-click menu, its messages and its settings window.
+  * The Vietnamese words of the patches are compiled: Mint's source has a
+    compiled file, which the build took as it was.

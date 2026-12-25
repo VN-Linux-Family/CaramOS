@@ -1,0 +1,19 @@
+Linux Mint 27 has other programs for the terminal, the system monitor and the screenshot (velocitty, superlight,
+cinnamon-screenshot): what people type for them has to find these.
+
+--- a/5.8/caramosSearch.js
++++ b/5.8/caramosSearch.js
+@@ -280,10 +280,10 @@
+     'cinnamon-network-panel.desktop': 'wifi, internet, mạng không dây, lan',
+     'cinnamon-settings-sound.desktop': 'loa, âm lượng, micro, tai nghe, volume',
+     'cinnamon-display-panel.desktop': 'màn hình, độ phân giải, máy chiếu, projector, resolution',
+-    'org.gnome.Screenshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
++    'cinnamon-screenshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
+     'org.flameshot.Flameshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
+-    'org.gnome.Terminal.desktop': 'cmd, command prompt, dòng lệnh, powershell',
+-    'org.gnome.SystemMonitor.desktop': 'task manager, quản lý tác vụ, tiến trình, ctrl alt del',
++    'org.x.velocitty.desktop': 'cmd, command prompt, dòng lệnh, powershell',
++    'org.x.superlight.desktop': 'task manager, quản lý tác vụ, tiến trình, ctrl alt del',
+     'org.gnome.Calculator.desktop': 'calculator, tính toán',
+     'org.x.editor.desktop': 'notepad, soạn thảo, ghi chép',
+     'xreader.desktop': 'pdf, đọc pdf, adobe reader',

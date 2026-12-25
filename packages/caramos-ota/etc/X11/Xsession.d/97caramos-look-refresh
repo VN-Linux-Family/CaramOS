@@ -10,6 +10,9 @@
 # The same run puts back what a purge of CaramOS took out of the account's settings (~/.config/dconf/
 # user.caramos-removed), also of an account that never chose a look: at the first Cinnamon login with CaramOS's settings
 # there, whatever was refreshed before, and again when it failed.
+# An Xfce installed beside CaramOS Cinnamon, without CaramOS's own bars (of 1.x, of caramos-settings-xfce): the same run
+# gives an account Xfce's bars back where CaramOS 1.6.0 laid out a look's (~/.local/share/caramos/look/xfce-panels). It
+# takes that file away, so it is once.
 # Any other login only runs shell tests; a step that hangs is stopped and the login goes on. (dash's -nt is false when
 # the second file is missing, hence the test for a look never refreshed.)
 CARAMOS_LOOK_MARK=/var/lib/caramos-ota/look-sources-changed
@@ -17,7 +20,10 @@ CARAMOS_LOOK_DONE="$HOME/.local/share/caramos/look/refreshed"
 if { [ -e "$HOME/.config/caramos/look/active.json" ] && [ -e "$CARAMOS_LOOK_MARK" ] && \
     { [ ! -e "$CARAMOS_LOOK_DONE" ] || [ "$CARAMOS_LOOK_MARK" -nt "$CARAMOS_LOOK_DONE" ]; }; } || \
     { [ -e "$HOME/.config/dconf/user.caramos-removed" ] && [ -d /usr/share/cinnamon/applets/Cinnamenu@json ] && \
-    [ "${XDG_CURRENT_DESKTOP#*Cinnamon}" != "${XDG_CURRENT_DESKTOP-}" ]; }; then
+    [ "${XDG_CURRENT_DESKTOP#*Cinnamon}" != "${XDG_CURRENT_DESKTOP-}" ]; } || \
+    { [ -e "$HOME/.local/share/caramos/look/xfce-panels" ] && [ "${XDG_CURRENT_DESKTOP-}" = XFCE ] && \
+    [ ! -e /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ] && \
+    [ ! -e /usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ]; }; then
   timeout 30 python3 -I /usr/share/caramos-ota/customize/engine.py refresh </dev/null || true
 fi
 unset CARAMOS_LOOK_MARK CARAMOS_LOOK_DONE

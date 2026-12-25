@@ -1,0 +1,7 @@
+--- a/usr/share/captain/apt_url.ui
++++ b/usr/share/captain/apt_url.ui
+@@ -130,3 +130,3 @@
+               <object class="GtkButton" id="cancel_button">
+-                <property name="label">Cancel</property>
++                <property name="label" translatable="yes">Cancel</property>
+                 <property name="visible">True</property>

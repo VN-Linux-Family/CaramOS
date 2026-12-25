@@ -2,6 +2,12 @@
 
 include /usr/share/dpkg/default.mk
 
+# The first build of ours, on each series, that reads the tokens of the Vietnamese CAs (packages/opensc). An entry still
+# UNRELEASED is built for noble.
+OPENSC_noble := 0.25.0~rc1-1ubuntu0.2+caramos1
+OPENSC_resolute := 0.27.0~rc1-1caramos1
+OPENSC := $(or $(OPENSC_$(DEB_DISTRIBUTION)),$(OPENSC_noble))
+
 # Pure Python and data. pyHanko is vendored under usr/lib/caramos-ky-so/vendor (pure Python; see VENDOR.md), and the
 # build needs no network.
 %:
@@ -22,6 +28,9 @@ endif
 override_dh_auto_install:
 	mkdir -p debian/caramos-ky-so/usr/share/locale
 	cp -r build/locale/. debian/caramos-ky-so/usr/share/locale/
+
+override_dh_gencontrol:
+	dh_gencontrol -- -V'caramos:opensc=$(OPENSC)'
 
 override_dh_auto_clean:
 	rm -rf build

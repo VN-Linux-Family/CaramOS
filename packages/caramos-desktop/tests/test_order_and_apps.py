@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fakepkg import UNIT, buildpackage, whole_source
+from fakepkg import SERIES, UNIT, buildpackage, whole_source
 from harness import FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -38,6 +38,11 @@ EXTRA_APPS = ("hw-probe", "xclip", "fastfetch", "copyq-plugins")
 # The same for Xfce: CaramOS Looks' "Hot corner" shows every window with it. In 1.6.0 only xfce4-caramos-plugin
 # recommends it.
 XFCE_EXTRA_APPS = ("xfdashboard",)
+if SERIES == "resolute":
+    # Mint 27 opens archives with Unfold. The others are what it has dropped and CaramOS keeps (dropped-packages.tsv).
+    XFCE_APPS = ("nemo", "unfold", "cinnamon-l10n", "xcape")
+    EXTRA_APPS += ("baobab", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
+    XFCE_EXTRA_APPS += ("mugshot",)
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
 
@@ -119,6 +124,11 @@ class AppTests(unittest.TestCase):
         xfce_only = self.apps("Xfce") - self.apps("Cinnamon")
         cinnamon = names_in(field(found["caramos-desktop-cinnamon"], "Recommends"))
         self.assertEqual(xfce_only & cinnamon, set())
+
+    def test_one_program_for_archives(self) -> None:
+        """Two of them would put their entries into the menu of Files twice."""
+        xfce = names_in(field(by_name()["caramos-desktop-xfce"], "Recommends"))
+        self.assertEqual(xfce & {"nemo-fileroller", "unfold"}, {"unfold" if SERIES == "resolute" else "nemo-fileroller"})
 
     def test_frontends_are_required(self) -> None:
         found = by_name()

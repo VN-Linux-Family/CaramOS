@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "ln-window.h"
+#include "test-app-menu.h"
 #include "ln-winstart.h"
 
 #ifndef FIXTURES_DIR
@@ -724,6 +725,163 @@ test_flyouts (Fixture *f, gconstpointer data)
   g_assert_cmpstr (f->command, ==, "xflock4");
 }
 
+/* The menu's shadow is gone where its window ends (24/12/2026: a faint straight edge 32 px from the menu). GTK 3 blurs
+ * twice as wide as CSS and Cinnamon for the same number, so the numbers here are half of Cinnamon's. */
+static void
+test_shadow (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+
+  open_it (f);
+  for (int dark = 0; dark < 2; dark++)
+    {
+      cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 400, 400);
+      cairo_t *cr = cairo_create (surface);
+      const guint32 *pixels;
+      int stride = cairo_image_surface_get_stride (surface) / 4;
+
+      ln_winstart_set_look (f->ws, dark, FALSE);
+      gtk_render_background (gtk_widget_get_style_context (card), cr, 100, 100, 200, 200);
+      cairo_surface_flush (surface);
+      pixels = (const guint32 *) (gpointer) cairo_image_surface_get_data (surface);
+#define ALPHA(x, y) (pixels[(y) * stride + (x)] >> 24)
+      g_assert_cmpuint (ALPHA (98, 200), >, 8); /* there is one */
+      g_assert_cmpuint (ALPHA (100 - LN_WS_SHADOW_X, 200), <=, 2);
+      g_assert_cmpuint (ALPHA (299 + LN_WS_SHADOW_X, 200), <=, 2);
+      g_assert_cmpuint (ALPHA (200, 100 - LN_WS_SHADOW_TOP), <=, 2);
+      g_assert_cmpuint (ALPHA (200, 299 + LN_WS_SHADOW_BOTTOM), <=, 2);
+#undef ALPHA
+      cairo_destroy (cr);
+      cairo_surface_destroy (surface);
+    }
+}
+
+/* A right click (or the Menu key) on an app (a teacher, 24/12/2026: how to get an app onto the desktop here): its icon on
+ * the desktop, offered once, and Mint's program to uninstall it. The Start stays open but for the latter; a press
+ * beside the menu, Esc and a scrolled list only close the menu. */
+static void
+test_app_menu (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws), *tile;
+  g_autofree char *want = g_strdup_printf ("mint-remove-application %s", ln_model_lookup (f->model, "firefox.desktop")->path);
+  Account a;
+
+  account_init (&a);
+  set (f, "pins", "firefox.desktop,nemo.desktop,thunar.desktop,caramos-app-center.desktop,"
+                  "xfce-settings-manager.desktop,calc.desktop", 0);
+  open_it (f);
+  /* On the first tile, and on the last of the row, where the menu has no room to its right. */
+  tile = ln_winstart_get_rows (f->ws)->pdata[ln_winstart_get_rows (f->ws)->len - 1];
+  mouse (tile, GDK_BUTTON_SECONDARY, gtk_widget_get_allocated_width (tile) - 3);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  ln_winstart_key (f->ws, GDK_KEY_Escape, 0);
+  g_assert_null (ln_winstart_get_flyout (f->ws));
+  tile = ln_winstart_get_rows (f->ws)->pdata[0];
+  mouse (tile, GDK_BUTTON_SECONDARY, 5);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  press_beside (tile, card); /* the app does not start */
+  g_assert_null (ln_winstart_get_flyout (f->ws));
+  g_assert_null (f->launched);
+  g_assert_true (ln_winstart_is_open (f->ws));
+
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_flyout (f->ws)->pdata[0]));
+  g_assert_null (ln_winstart_get_flyout (f->ws));
+  g_assert_true (ln_winstart_is_open (f->ws));
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  flush ();
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Uninstall", card);
+  account_take_icon (&a, "firefox.desktop");
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_flyout (f->ws)->pdata[0]));
+  g_assert_cmpstr (f->command, ==, want);
+  g_assert_false (ln_winstart_is_open (f->ws));
+
+  /* A line of "All" and of a search too; an app still in the App Center has none. */
+  open_it (f);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_header_button (f->ws, 0)));
+  flush ();
+  mouse (ln_winstart_get_rows (f->ws)->pdata[0], GDK_BUTTON_SECONDARY, 40);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (f->ws)), "calc"); /* typing closes it with the list */
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  g_assert_null (ln_winstart_get_flyout (f->ws));
+  mouse (ln_winstart_get_rows (f->ws)->pdata[0], GDK_BUTTON_SECONDARY, 40);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  ln_winstart_hide (f->ws);
+  g_assert_null (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
+/* Lotus holds the word typed until the next key: the first arrow key and the Menu key count, though they also bring the
+ * word into the box. */
+static void
+test_commit (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_winstart_get_entry (f->ws);
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "te");
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  commit (entry, "te");
+  ln_winstart_flush_search (f->ws);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 1);
+
+  g_signal_emit_by_name (entry, "preedit-changed", "m"); /* "tem": another search */
+  ln_winstart_flush_search (f->ws);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", " ");
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  commit (entry, "te ");
+  ln_winstart_flush_search (f->ws);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
+/* REVIEW: the menu the Menu key opened, used with the keys: Return should not start the app behind it. */
+static void
+test_review_menu_keys (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  flush ();
+  g_test_message ("launched: %s", f->launched);
+  g_assert_null (f->launched);
+  account_clear (&a);
+}
+
+/* REVIEW: the Start freed with an app's menu open (the panel restarts, the plugin goes). */
+static void
+test_review_free_with_menu (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -764,6 +922,11 @@ main (int argc, char **argv)
       ADD ("keys", test_keys);
       ADD ("recommended", test_recommended);
       ADD ("flyouts", test_flyouts);
+      ADD ("shadow", test_shadow);
+      ADD ("app-menu", test_app_menu);
+      ADD ("commit", test_commit);
+      ADD ("review-menu-keys", test_review_menu_keys);
+      ADD ("review-free-with-menu", test_review_free_with_menu);
     }
   status = g_test_run ();
   return status;

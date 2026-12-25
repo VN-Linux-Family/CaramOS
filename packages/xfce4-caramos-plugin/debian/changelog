@@ -1,3 +1,86 @@
+xfce4-caramos-plugin (2.23.1) UNRELEASED; urgency=medium
+
+  * Control Center: a sound key pressed in the very moment when the
+    Control Center takes the place of an older one shows its bar too.
+  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
+    Mint 27 (Xfce 4.20). On CaramOS 1.x this changes nothing.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:20:00 +0700
+
+xfce4-caramos-plugin (2.23.0) noble; urgency=medium
+
+  * Launcher: an app whose icon lies in /usr/share/pixmaps has its own icon,
+    not the generic one. Programs from outside Ubuntu often put it there.
+  * Launcher: the files found by a search are drawn again at most every
+    200 ms, and still never between the press and the release of the mouse
+    button. Drawn more often, a tile could change just before a press and
+    the click on a found file was lost.
+  * Launcher: an app's name typed without its spaces finds it ("maytinh"
+    finds "Máy tính", "giaodien" finds "Giao diện").
+  * Launcher: the small menu of a right click is used with the keys: Up and
+    Down choose an entry, Enter runs it, any other key closes it. Before,
+    the keys moved the choice among the apps behind it. The same in the
+    small menus of Windows 11 Start and Launchpad. Shift or Ctrl alone, as
+    in the Ctrl+Shift that switches the input method, leaves it open.
+  * Launcher: "Add to the desktop" closes the menu, so the new icon can be
+    seen, and an icon that could not be put on the desktop is told in a
+    notification instead of nothing.
+  * Launcher: the first click in a menu opened with the Windows key starts
+    the app also when the mouse has not moved. The button had seen no
+    pointer come in and took the release for one outside it.
+  * Windows 11 Start and Launchpad: a right click on an app (or the Menu
+    key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
+    does since 2.22.0 and the old menu did. The menu stays open after the
+    first, for the next app. A press beside the small menu only closes it.
+  * A search that still looks through the home folder waits while that small
+    menu is open, or the app under it would be drawn again and the menu gone.
+  * All three menus: after a word typed with Vietnamese typing on, the first
+    press of an arrow key moves the choice, and the first press of the Menu
+    key opens its menu. That press also hands the word to the search box,
+    which searched for it again and forgot the press.
+  * Windows 11 Start: the shadow of the account and power menus no longer
+    stays on the card after they close.
+  * Windows 11 Start: its shadow is as wide as on Cinnamon and fades out;
+    it ended in a faint straight edge. GTK 3 blurs twice as wide as CSS.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 16:30:00 +0700
+
+xfce4-caramos-plugin (2.22.0) noble; urgency=medium
+
+  * Launcher: a right click on an app (or the Menu key) offers "Add to the
+    desktop" and "Uninstall" again, as the old menu did, beside "Pin to the
+    top" (H-1290, H-1291). Uninstalling goes through Mint's own window, which
+    names the packages first and which CaramOS guards.
+  * Launcher: a power button at the right end of the search box: Sleep,
+    Restart, Shut down and Log out; the last three ask first, and the second
+    click of a double click on one of them is no answer. Not where the menu
+    has its own row of power buttons, and not in the square frame.
+  * Launcher: the menu of a right click also opens on the apps of the last
+    column. GTK did not show it where it had no room to its right. A press
+    beside it only closes it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 12:30:00 +0700
+
+xfce4-caramos-plugin (2.21.2) noble; urgency=medium
+
+  * Launcher: a click on a file found by a search opens it, also while the
+    search still looks through the home folder. The menus drew the files'
+    tiles again each time more were found, and a tile drawn again between
+    the press and the release of the mouse button lost the click. What is
+    found meanwhile now waits for the release, and nothing is drawn again
+    when the files shown stay the same.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 11:45:00 +0700
+
+xfce4-caramos-plugin (2.21.1) noble; urgency=medium
+
+  * Launcher: Software Sources, the login window's settings and the other apps
+    that ask for the administrator's password themselves (Exec=pkexec) open.
+    Nothing happened when somebody pressed them: the launcher started them
+    through a process that ends at once, and pkexec refuses to work then.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 04:40:00 +0700
+
 xfce4-caramos-plugin (2.21.0) noble; urgency=medium
 
   * Launcher: the icons of its home view are read in time before the first

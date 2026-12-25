@@ -1,0 +1,33 @@
+# <path>TAB<sha256 of the file at the same path outside series/ that this series' file was last compared with>
+# <path>TAB<path of another file, outside series/, that it stands for>TAB<sha256 of that one>        (series/README.md)
+debian/caramos-branding.d/20-boot.line-back	ce69c6eb2db41d7292b4eec704dee00ab899d241bd3f6e3c1c33317e3f175f0d
+debian/caramos-desktop-xfce.d/10-apps.recommends	c97029af35b18856c2248af48535deffa39e552647fffb8b2a6c020a566d31c7
+debian/caramos-settings-common.d/40-system.originals	66ae390bb6c63e1ba140a9b9eb3caf937c43fc4bcd2a527ea51ba6234927db70
+debian/caramos-settings-common.d/60-mintreport.patches	a8af2cef2269979740751658e76347037bb1d136fb4acaf3c16ecdf981e9480d
+payload/caramos-settings-common/etc/apt/sources.list.d/fcitx5-lotus.list	4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d
+payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml	c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3
+patches/captain-buttons/1.1/apt_url.ui.patch	tests/data/mint-27/captain/usr/share/captain/apt_url.ui	c713e5c4a83136240094b586901e8040085462e8b4fe83eb337d9cace9f90326
+patches/captain-buttons/1.1/deb_package.ui.patch	tests/data/mint-27/captain/usr/share/captain/deb_package.ui	898c5afbcdfd7f899ccee7cd717d1606fff2b2f2735166bd7eb26d72dfdab820
+patches/mintsysadm-menu/1.1/mintsysadm.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm.desktop	e0382ff6fcefd3bb76888efef205168df1fd084c9dc274a0b38a8b55caf5d7aa
+patches/driver-notice/6.8/main.js.patch	tests/data/mint-22.3/cinnamon-common/usr/share/cinnamon/js/ui/main.js	652cff7340132feaa8a3f36396b60b0aa4e564da01289c238c6b9554df50314d
+patches/hidden-password-fcitx/6.8/fcitxInputMethod.js.patch	patches/hidden-password/6.6/inputMethod.js.patch	4a980855c531cd962b1f515b697c1a47486a11741c60c39e108148a8d9b1acf8
+patches/mintreport-name/1.6/app.py.patch	patches/mintreport-look/1.6/app.py.patch	72d985367c78944de2e09e99ba38f01108365d2cab11c7fb8e97f1391bd19d96
+patches/lunar/6.8/applet.js.patch	patches/lunar/6.6/applet.js.patch	6974f16d47c84334c133f7f52374e38a5da5a9ffd23839af9c213259f328714f
+patches/lunar/6.8/calendar.js.patch	patches/lunar/6.6/calendar.js.patch	05f1738bdd980ab4c5e97276af9e08dde44a1090a7c495250f7a0a25e2f09602
+patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	123dc343d56423f9da1973c107bbf6e243824461cfd2e4f3f367ee6fc7f47da9
+patches/mintreport-name/1.6/mintreport.ui.patch	patches/mintreport-look/1.6/mintreport.ui.patch	762525c66ad60ec70c46a84ea09bc851cd4e06013153836002cb958d20e6abbe
+patches/taskbar-room/6.8/panel.js.patch	patches/taskbar-room/6.6/panel.js.patch	83a0a8f0bb2d4db8c8a1d4dd80d0e5e6ffc8d075b9aaba2e023687681e9f6034
+patches/vietnamese-calendar/2.0/org.x.clockenstein.Calendar.desktop.patch	tests/data/mint-27/clockenstein-calendar/usr/share/applications/org.x.clockenstein.Calendar.desktop	ee50007c2c139bf0a11b3ab36275b2afae835e1a51f947242d6473b733f58a69
+patches/vietnamese-clocks/2.0/org.x.clockenstein.Clocks.desktop.patch	tests/data/mint-27/clockenstein-clocks/usr/share/applications/org.x.clockenstein.Clocks.desktop	f5a7b902bef2e6decd3b4d2b9256875a199b968ebd93148b4c149f26d4b8df72
+patches/vietnamese-unfold/1.0/org.x.unfold.desktop.patch	tests/data/mint-27/unfold/usr/share/applications/org.x.unfold.desktop	f774f40d1ea112ca3565e6d57a8c9eff97cf03a61635219b2fec52854757079b
+patches/vietnamese-unfold/1.0/unfold-compress.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-compress.nemo_action	5003390967a5f1220518cc08523aba56feb6b664dd19597e5a042094040ca49f
+patches/vietnamese-unfold/1.0/unfold-extract-here.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-extract-here.nemo_action	fce5a75478ce8ac683c90792de4b8c62642ac3c9296f0fad54bf51fabd49b957
+patches/vietnamese-unfold/1.0/unfold-extract-to.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-extract-to.nemo_action	d562eb80fb548b57404a30f1221bcd3e2ecf3bfe23bf8706fdf6a9f69d5f70ef
+patches/vietnamese-xepub/1.0/org.x.Xepub.desktop.patch	tests/data/mint-27/xepub/usr/share/applications/org.x.Xepub.desktop	ff49f4844cb5b462772ee74ca4d734c92dab83421ee434b10d5aaed946e61320
+patches/vietnamese-velocitty/1.1/org.x.velocitty.desktop.patch	tests/data/mint-27/velocitty/usr/share/applications/org.x.velocitty.desktop	aa60fd5e4702b6dd7448fcaf471292e516998a16e5d866a5407d9aca6403fe21
+patches/vietnamese-superlight/1.0/org.x.superlight.desktop.patch	tests/data/mint-27/superlight/usr/share/applications/org.x.superlight.desktop	a705f0eac06421dc3fd85bab562d8765a086ea52a748066afe691349de9639d9
+patches/vietnamese-screenshot/6.8/cinnamon-screenshot.desktop.patch	tests/data/mint-27/cinnamon-common/usr/share/applications/cinnamon-screenshot.desktop	2e89638d4d37f9d85e69165958ac6e942c2bf4a2ad4eba436aed412856a3c71c
+patches/vietnamese-xfce4-terminal/1.1/xfce4-terminal.desktop.patch	tests/data/mint-27/xfce4-terminal/usr/share/applications/xfce4-terminal.desktop	bc64b57ec722816d4e128a63f5e2af36a924fa3878f93572e05d5b6cb011ffe4
+patches/vietnamese-mintsysadm/1.1/mintsysadm-settings-user.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-settings-user.desktop	85978c9954f4c5b4f8b24c4619ddcccd3bac578c543db64819fa69f7f1435af4
+patches/vietnamese-mintsysadm/1.1/mintsysadm-users.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-users.desktop	9d005a04128c2489e9b63403d7b87df6ff2138c49fa96435c8267d17c2ae32b1
+patches/mintsysadm-password/1.1/page_users.py.patch	tests/data/mint-27/mintsysadm/usr/lib/linuxmint/mintsysadm/page_users.py	ee8b9581dcfc86922aac084ae06d34a45be93bd284451c9de3f72375757b85a0

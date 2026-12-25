@@ -27,6 +27,9 @@ from pathlib import Path
 
 from harness import FakeRoot, debs, ota_deb, require_tools
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import series  # noqa: E402
+
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 DATA = PACKAGE_DIR / "tests/data"
 FRAGMENTS = PACKAGE_DIR / "gschema"
@@ -61,11 +64,23 @@ def rows(table: Path) -> list[tuple[str, str, str, str]]:
     return found
 
 
+def built_fragments() -> dict[str, Path]:
+    """Name without .override -> fragment, of the series under test: gschema/ and series/<codename>/gschema/."""
+    return {Path(name).stem: path for name, path in series.entries(PACKAGE_DIR, "gschema").items()}
+
+
+def every_fragment() -> set[str]:
+    """The names of the fragments of all series."""
+    places = [FRAGMENTS, *(PACKAGE_DIR / series.FOLDER / name / "gschema" for name in series.known(PACKAGE_DIR))]
+    return {path.stem for place in places if place.is_dir() for path in place.iterdir()}
+
+
 def expected(desktop: str) -> dict[Key, str]:
-    """What every table together says for one desktop."""
+    """What every table of the series under test together says for one desktop."""
     return {
         (schema, key): value
         for table in sorted(TABLES.glob("*.tsv"))
+        if table.stem in built_fragments()
         for row_desktop, schema, key, value in rows(table)
         if row_desktop == desktop
     }
@@ -203,8 +218,8 @@ class ValuesTests(DefaultsCase):
             folder = self.schemas(edition)
             self.compile(folder)
             known |= self.values(folder, desktop).keys()
-        fragments = {path.stem: path for path in FRAGMENTS.iterdir()}
-        self.assertEqual(sorted(fragments), sorted(path.stem for path in TABLES.iterdir()))
+        fragments = built_fragments()
+        self.assertEqual(sorted(every_fragment()), sorted(path.stem for path in TABLES.iterdir()))
         for name, fragment in sorted(fragments.items()):
             in_table = {(schema, key) for _, schema, key, _ in rows(TABLES / f"{name}.tsv")}
             keys = fragment_keys(fragment)

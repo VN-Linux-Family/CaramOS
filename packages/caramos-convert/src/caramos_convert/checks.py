@@ -18,7 +18,7 @@ from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
 # With one of these the person may go on. Every other code stops: the window has no "Bắt đầu" then.
-WARNINGS = ("foreign-source", "battery", "metered", "home-unseen")
+WARNINGS = ("foreign-source", "battery", "metered", "home-unseen", "home-untried")
 MIB = 1024 * 1024
 # What the install needs beyond the files: dpkg's own data, logs, the copy of the old sources.
 SPARE = 1024 * MIB
@@ -29,8 +29,8 @@ OFFICIAL_HOST = re.compile(
     r"\w+://(?:packages\.linuxmint\.com|security\.ubuntu\.com|(?:[\w.-]+\.)?archive\.ubuntu\.com)(?:[:/]|$)"
 )
 LOW_BATTERY = 50
-# NetworkManager's answers "yes" and "guess yes".
-METERED = ("u 1", "u 3")
+# NetworkManager's answers "yes" and "guess yes", "no" and "guess no". 0 is "unknown".
+METERED, NOT_METERED = ("u 1", "u 3"), ("u 2", "u 4")
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,8 @@ class Problem:
                      what is locked in a tree after it (`:<path>` each, or `:*`), one space between them
                      (texts.home_detail); one problem for all accounts
     home-unseen      the accounts whose home nobody can read now, one space between them
+    home-untried     those whose home is on a drive that the rehearsal's copy does not have, such as a network drive
+    home-none        no account can be tried at all: `closed:<user>` or `drive:<user>` for each, one space between them
     """
 
     code: str
@@ -164,15 +166,22 @@ def _examine(view: View, edition: str, codename: str = "") -> _Found:
 
 def _homes(root: Path, edition: str, found: _Found) -> None:
     """Every account that the conversion converts, only read (Task 15). One that stops is named with the place; one
-    whose home is encrypted and closed now is named and checked at its first login."""
-    findings = homes.look(root, edition)
+    that the rehearsal cannot try is named too, and checked at its first login. When that is every one of them, nothing
+    begins: a trial of nobody is none."""
+    findings, people = homes.examine(root, edition)
     stopping = [(item.user, item.code, item.path, item.inside, item.many) for item in findings
-                if item.code != homes.UNSEEN]
-    unseen = [texts.printable(item.user) for item in findings if item.code == homes.UNSEEN]
+                if item.code not in homes.CANNOT_BE_TRIED]
+    untried = {code: list(dict.fromkeys(texts.printable(item.user) for item in findings if item.code == code))
+               for code in homes.CANNOT_BE_TRIED}
     if stopping:
         found.add("home", texts.home_detail(stopping))
-    if unseen:
-        found.add("home-unseen", " ".join(dict.fromkeys(unseen)))
+    if people and len({item.user for item in findings if item.code in homes.CANNOT_BE_TRIED}) == people:
+        found.add("home-none", " ".join(f"{word}:{user}" for word, code in (("closed", homes.UNSEEN), ("drive", homes.UNTRIED))
+                                        for user in untried[code]))
+        return
+    for code, users in untried.items():
+        if users:
+            found.add(f"home-{code}", " ".join(users))
 
 
 def _packages(view: View, edition: str, codename: str, found: _Found) -> None:
@@ -333,14 +342,20 @@ def _word(path: Path) -> str:
 
 def _metered(root: Path) -> bool:
     """Whether NetworkManager says that somebody pays for this connection by the megabyte."""
+    return bool(metered(root))
+
+
+def metered(root: Path) -> bool | None:
+    """The same, and None when nobody could say so: caramos-upgrade tells the person."""
     socket = root / "run/dbus/system_bus_socket"
     if not socket.exists():
-        return False
+        return None
     name = "org.freedesktop.NetworkManager"
     command = ["busctl", f"--address=unix:path={socket}", "--timeout=5", "get-property", name, f"/{name.replace('.', '/')}",
                name, "Metered"]
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.stdout.strip() in METERED
+        return None
+    answer = result.stdout.strip()
+    return True if answer in METERED else False if answer in NOT_METERED else None

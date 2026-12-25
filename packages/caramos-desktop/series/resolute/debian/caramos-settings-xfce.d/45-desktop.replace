@@ -1,0 +1,4 @@
+# The picture xfdesktop shows on a screen without a setting, which is built into the program. xfdesktop 4.20 keeps the
+# setting by the name of the screen (monitorHDMI-1), so no default file can hold it, and it takes over the older form
+# of ours (monitor0) only at its first start, when it may not know the screens yet.
+/usr/share/backgrounds/linuxmint/default_background.jpg mint-artwork /usr/share/caramos/xfce/default-background.jpg

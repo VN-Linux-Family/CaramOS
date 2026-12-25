@@ -4,7 +4,26 @@ SHELL := /usr/bin/env bash
 PACKAGE := xfdesktop4
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
+
+.PHONY: help upload upload-test clean
+
+help:
+	@printf '%s\n' 'xfdesktop4: the Xfce desktop, with "New > Folder" and the documents in its right-click menu' '' \
+	  '  make orig         Download the pinned upstream tarball from Launchpad (build/*.orig.tar.bz2)' \
+	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
+	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
+	  '  make deb          Build the .debs in a container (build/*.deb)' \
+	  '  make test         Check that a Vietnamese session has no English words left (needs gettext, dpkg-dev)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
+	  '  make clean        Remove build/'
+
+ifneq ($(SERIES),noble)
+# Resolute has this package itself: its source, with our patch.
+include series/$(SERIES)/recipe.mk
+include $(TOP)/packages/ubuntu-source.mk
+else
 
 # Ubuntu 24.04's source package xfdesktop4 4.18.1-1build3 on Launchpad, pinned by the SHA-256s in its .dsc. debian/ here
 # is its debian/ (no patches of its own) plus debian/patches and the changelog entry of this package; `make ubuntu-diff`
@@ -18,29 +37,19 @@ UBUNTU_DSC_SHA256 := beabdfb25f178ccf2a4dfc11a3f7573c48386b6180e0ac679b68c483837
 
 VERSION := $(shell dpkg-parsechangelog -S Version)
 UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
-BUILD := build
+BUILD := $(SERIES_BUILD_DIR)
 ORIG := $(BUILD)/$(PACKAGE)_$(UPSTREAM_VERSION).orig.tar.bz2
 UBUNTU_DEBIAN := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).debian.tar.xz
 UBUNTU_DSC := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).dsc
 TREE := $(BUILD)/xfdesktop-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help orig ubuntu-diff tree source deb upload upload-test clean
-
-help:
-	@printf '%s\n' 'xfdesktop4: the Xfce desktop, with "New > Folder" and the documents in its right-click menu' '' \
-	  '  make orig         Download the pinned upstream tarball from Launchpad (build/*.orig.tar.bz2)' \
-	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
-	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb          Build the .debs in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
-	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
-	  '  make clean        Remove build/'
+.PHONY: orig ubuntu-diff tree source deb test
 
 # fetch(file, sha256)
 define fetch
 mkdir -p $(BUILD)
-curl -fsSL -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
 echo '$(2)  $(1).part' | sha256sum -c --quiet
 mv '$(1).part' '$(1)'
 endef
@@ -82,6 +91,12 @@ deb: tree
 	    "/build/xfdesktop-$(UPSTREAM_VERSION)/debian/control" >/dev/null; \
 	  cd "/build/xfdesktop-$(UPSTREAM_VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/*_$(VERSION)_*.deb
+
+test: tree
+	cd '$(TREE)' && dpkg-source --before-build .
+	python3 -B tests/test_vietnamese.py '$(TREE)'
+
+endif
 
 # HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:

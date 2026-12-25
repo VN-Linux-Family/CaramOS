@@ -23,7 +23,7 @@ import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from fakepkg import make_deb
+from fakepkg import SERIES, make_deb
 from harness import FakeRoot, debs, require_tools
 from test_defaults import DATA, rows
 
@@ -40,12 +40,14 @@ FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 # Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
 # caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). One is no longer the
-# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut).
+# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut), and
+# xfce4-power-manager.xml, whose monitor sleeps after 15 minutes since 1.7.0
+# (test_screen_dark_after_15_and_locked_after_30_minutes).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
     f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "82ee7375910951cfdd7ab93469dea8a16d75be7f291bccf5d002e4b872335e7c",
     f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
-    f"{CHANNELS}/xfce4-power-manager.xml": "c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074",
+    f"{CHANNELS}/xfce4-power-manager.xml": "c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3",
     f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
     f"{CHANNELS}/xsettings.xml": "ca3b74f96b98f44376ba87fa57dd0cea5b537dd61a0e8ee4458097d99f388349",
     "autostart/org.fcitx.Fcitx5.desktop": "7471252d168baf8e8e3b6a6b77e318d337df8543f520fe46cde2592fc979d029",
@@ -61,6 +63,19 @@ FROM_MIGRATIONS = {
     "autostart/print-applet.desktop": "9f7bb7e169619e6bf6b6aec9b87679d73ed36eada56f22ac22a455bb4754fa79",
     "autostart/xiccd.desktop": "c0299212ba33817f79f6e56548402deb3962432c11e7714372f5e43e9fc6db8c",
 }
+# Xfce 4.20 (series/resolute/): the power manager's settings without the two of the blank screen, and the entry that
+# sets the time of the X server in their place, which has to run at login.
+SCREEN_BLANK = "autostart/caramos-screen-blank.desktop"
+INTO_ARTWORK: dict[str, str] = {}
+IN_ETC = {SNIPPET, FALLBACK}
+if SERIES == "resolute":
+    FROM_OVERLAY |= {
+        f"{CHANNELS}/xfce4-power-manager.xml": "68d8cf8adcb8de783e02af8f84d6854b1bbf169af656c9e598e09b2a534a9306",
+        SCREEN_BLANK: "18bd05b9c755db1c7d5d96302865fdde172f9a9a640814526b2e88dfb539d2ce",
+    }
+    # The picture of xfdesktop for a screen without a setting: caramos-artwork's.
+    INTO_ARTWORK["default-background.jpg"] = "../../backgrounds/CaramOS/03-sage-mist-2k.jpg"
+    IN_ETC |= {"/etc/apt/preferences.d/caramos-xfdesktop4.pref"}
 # The 1.x entry with only the wrapper's folder changed: entry -> (its wrapper, sha256 of the 1.x entry).
 OLD_WRAPPERS, WRAPPERS = "/usr/local/libexec/", "/usr/libexec/caramos/"
 WRAPPED = {
@@ -128,10 +143,15 @@ class FilesTests(XfceCase):
     def test_files_by_checksum(self) -> None:
         wanted = {**FROM_OVERLAY, **FROM_MIGRATIONS}
         found = files_below(self.tree / OURS[1:])
-        self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS]))
+        self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS, *INTO_ARTWORK]))
         for name, target in LINKS.items():
             self.assertEqual(os.readlink(found[name]), target)
             self.assertTrue(found[name].is_file())
+        for name, target in INTO_ARTWORK.items():
+            self.assertEqual(os.readlink(found[name]), target)
+            # caramos-artwork's file: the one that the channel gives a screen, too.
+            self.assertIn(f'value="{os.path.normpath(f"{OURS}/{target}")}"',
+                          found[f"{CHANNELS}/xfce4-desktop.xml"].read_text(encoding="utf-8"))
         for name, expected in wanted.items():
             with self.subTest(name):
                 self.assertEqual(sha256(found[name].read_bytes()), expected,
@@ -159,7 +179,7 @@ class FilesTests(XfceCase):
 
     def test_the_other_login_entries_are_off(self) -> None:
         entries = {name for name in files_below(self.tree / OURS[1:]) if name.startswith("autostart/")}
-        for name in sorted(entries - WRAPPED.keys()):
+        for name in sorted(entries - WRAPPED.keys() - {SCREEN_BLANK}):
             with self.subTest(name):
                 parser = configparser.RawConfigParser(strict=True, delimiters=("=",), comment_prefixes=("#",))
                 parser.optionxform = str
@@ -168,9 +188,9 @@ class FilesTests(XfceCase):
 
     def test_files_in_etc(self) -> None:
         # dpkg puts a conffile that somebody deleted on a 1.x machine back at the first installation. For these two that
-        # is right: the first is new, and nothing reads the second while a folder of CaramOS's is in front. A third
-        # one has to be thought about.
-        self.assertEqual(sorted(files_below(self.tree / "etc")), sorted([SNIPPET[5:], FALLBACK[5:]]))
+        # is right: the first is new, and nothing reads the second while a folder of CaramOS's is in front. The pin of
+        # Mint 27 is no file of 1.x. Another one has to be thought about.
+        self.assertEqual({f"/etc/{name}" for name in files_below(self.tree / "etc")}, IN_ETC)
 
     def test_no_old_folder_shipped(self) -> None:
         for package, tree in self.trees.items():
@@ -431,6 +451,21 @@ class ValuesTests(SessionCase):
         root = self.fake_root()
         root.install(self.debs[PACKAGE])
         self.assertEqual(self.channel(root, "xfce4-keyboard-shortcuts")["/commands/default/<Alt>F1"], "caramos-launcher")
+
+    def test_screen_dark_after_15_and_locked_after_30_minutes(self) -> None:
+        """REG-10, migration 20261125130000: dark after 15 minutes, locked after half an hour. light-locker counts its
+        900 s from the moment the monitor goes to sleep, and the power manager's own display sleep was 10 minutes:
+        dark after 10 and locked after 25 on an installed Xfce machine (the gate of phase 2, 24/12). The four display
+        times are the blank's 15 minutes, on mains power and on battery."""
+        root = self.fake_root()
+        root.install(self.debs[PACKAGE])
+        values = self.channel(root, "xfce4-power-manager")
+        keys = ["dpms-on-ac-sleep", "dpms-on-ac-off", "dpms-on-battery-sleep", "dpms-on-battery-off"]
+        if SERIES == "noble":
+            keys += ["blank-on-ac", "blank-on-battery"]
+        else:  # Xfce 4.20 has no such settings: SCREEN_BLANK sets the same 15 minutes at login
+            self.assertRegex(root.read(f"{OURS}/{SCREEN_BLANK}"), r"\nExec=.*\b900\b")
+        self.assert_holds(values, {f"/xfce4-power-manager/{key}": "15" for key in keys})
 
     def test_edited_values_keep_winning(self) -> None:
         whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")

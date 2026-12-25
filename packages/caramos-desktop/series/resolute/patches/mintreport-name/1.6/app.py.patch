@@ -1,0 +1,23 @@
+--- a/usr/lib/linuxmint/mintreport/app.py
++++ b/usr/lib/linuxmint/mintreport/app.py
+@@ -29,6 +29,14 @@
+ 
+ setproctitle.setproctitle("mintreport")
+ _ = xapp.util.l10n("mintreport")
++# CARAMOS_VIETNAMESE_START: two rows that Mint has no Vietnamese for yet; Mint's own words win once it has them.
++_mint = _
++def _(text, _vi={"Storage": "Ổ cứng", "Desktop Environment": "Môi trường đồ họa"}):
++    done = _mint(text)
++    if done == text and text in _vi and str(GLib.get_language_names()[0]).startswith("vi"):
++        return _vi[text]
++    return done
++# CARAMOS_VIETNAMESE_END
+ 
+ TMP_DIR = "/tmp/mintreport"
+ TMP_INFO_DIR = os.path.join(TMP_DIR, "reports")
+@@ -177 +185 @@
+-                background-color: @theme_selected_bg_color;
++                background-color: shade(@theme_bg_color, 0.96);
+@@ -366 +374 @@
+-        distribution = "Linux Mint"
++        distribution = "CaramOS"

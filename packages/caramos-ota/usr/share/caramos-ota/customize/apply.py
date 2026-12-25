@@ -25,6 +25,9 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# The heights of the look's bars on Cinnamon are the look's or the person's, not Cinnamon's own (engine.heights_again):
+# looked at once, or a look set since set_bars() writes them first.
+HEIGHTS_SEEN = STATE / "bar-heights-seen"
 # CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
 # busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
 # Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.
@@ -271,7 +274,18 @@ NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
              ("org.nemo.window-state", "side-pane-view", "places"))
 
 
-def caramos(orig):
+def caramos(orig, own=None, dark=False, picture=None):
+    """CaramOS's own look, "CaramOS cổ điển". own: its themes, icons and pointer in light or dark (engine.own_set());
+    picture: the URI of CaramOS's own wallpaper of that half, in place of the other half's (engine.own_half_uri())."""
+    own = own or {"theme": "Cinnamon-Delight", "icons": "Tela-circle-light", "cursor": own_cursor()}
+    gs = dict(orig["gs"])
+    for key in ("org.x.apps.portal color-scheme", "org.gnome.desktop.interface color-scheme"):
+        if dark:
+            gs[key] = "'prefer-dark'"
+        elif "prefer-dark" in str(gs.get(key)):  # the account was dark before its first look
+            gs[key] = "'default'"
+    if picture:
+        gs["org.cinnamon.desktop.background picture-uri"] = f"'{picture}'"
     return {
         "panels-enabled": ["1:0:bottom"],
         "enabled-applets": ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1"]
@@ -279,21 +293,64 @@ def caramos(orig):
         "panels-height": ["1:48"],
         "panels-autohide": ["1:false"],
         "zones": [(1, 32, 32, 18, 20, 20, 16)],
-        "theme": "Cinnamon-Delight",
-        "icons": "Tela-circle-light",
-        "cursor": own_cursor(),
+        "theme": own["theme"],
+        "icons": own["icons"],
+        "cursor": own["cursor"],
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
         "gwl": orig.get("gwl", {}),
-        "gs": orig["gs"],
+        "gs": gs,
         **({"shadows": orig["shadows"]} if "shadows" in orig else {}),
     }
 
 
 def run(*args, **kw):
+    if args[0] == "gsettings":
+        gs_settle()
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
+
+
+BACKGROUND = "org.cinnamon.desktop.background"
+
+
+def listed_wallpapers():
+    """The pictures of Cinnamon 6.8's picture-uri-list (Linux Mint 27, CaramOS 2.x), one per entry; [] on Cinnamon 6.6
+    (CaramOS 1.x), which has no such key, and before Cinnamon 6.8 has started once. The list says what is on screen:
+    Cinnamon's Backgrounds page writes it alone, and picture-uri keeps an older picture, or the default. Only a
+    program's "set as wallpaper" writes picture-uri; Cinnamon carries it into the list and empties it."""
+    text = run("gsettings", "get", BACKGROUND, "picture-uri-list")
+    # A text with an apostrophe is printed in double quotes.
+    found = re.findall(r"""'picture-uri': <('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")>""", text)
+    return [re.sub(r"\\(.)", r"\1", uri[1:-1]) for uri in found]
+
+
+def gs_shown(schema, key):
+    """`gsettings get`, but for the wallpaper what the desktop shows: on Cinnamon 6.8 the first picture of its list."""
+    if (schema, key) == (BACKGROUND, "picture-uri"):
+        shown = next((uri for uri in listed_wallpapers() if uri), None)
+        if shown:
+            return "'" + shown.replace("'", "%27") + "'"  # the same URI, and every reader strips the quotes
+    return run("gsettings", "get", schema, key)
+
+
+def before_wallpaper(value):
+    """Before a write of picture-uri: on Cinnamon 6.8 the key can still hold this very value while the desktop shows
+    another picture (listed_wallpapers), and writing the same value again tells Cinnamon nothing. '' tells it nothing
+    either, and makes the write that follows a change."""
+    if listed_wallpapers() and run("gsettings", "get", BACKGROUND, "picture-uri").strip("'\"") == value.strip("'\""):
+        subprocess.run(["gsettings", "set", BACKGROUND, "picture-uri", "''"], check=False)
+
+
+def wallpaper_taken(seconds=3.0):
+    """After a write of picture-uri: until Cinnamon 6.8 has carried it into its list (it empties the key then), so that
+    gs_shown() says the new picture. Nothing to wait for on Cinnamon 6.6."""
+    if not LIVE or not listed_wallpapers():
+        return
+    end = time.monotonic() + seconds
+    while run("gsettings", "get", BACKGROUND, "picture-uri") not in ("", "''") and time.monotonic() < end:
+        time.sleep(0.05)
 
 
 WM = "org.cinnamon.desktop.wm.preferences"
@@ -536,7 +593,7 @@ def set_desktop(look):
     every = look.get("slideshow")
     folder = None
     if every:
-        uri = run("gsettings", "get", bg, "picture-uri").strip("'")
+        uri = gs_shown(bg, "picture-uri").strip("'")
         folder = "directory://" + uri[len("file://"):].rsplit("/", 1)[0] if uri.startswith("file://") else None
     for key, want in (("image-source", folder), ("delay", str(every) if folder else None),
                       ("slideshow-enabled", "true" if folder else None)):
@@ -585,9 +642,25 @@ def set_mono_font(family):
                 write, MONO_MARK)
 
 
+GS_ON_THE_WAY = False  # settings gs_write has handed to dconf without waiting for them
+
+
+def gs_settle():
+    """Wait until the settings written before the desktop starts are on the disk, once for all of them. dconf-service
+    makes two fsync calls for every change it is asked to finish. Eight changes of a first login on Xfce, one after
+    the other, held it for 0.2 s on a quiet disk and for up to 30 s on one that others kept busy (24/12)."""
+    global GS_ON_THE_WAY
+    if GS_ON_THE_WAY:
+        from gi.repository import Gio
+        Gio.Settings.sync()
+        GS_ON_THE_WAY = False
+
+
 def gs_write(schema, key, value):
     """gset in-process (engine.py's runs): no gsettings to start, ~60 ms each on a slow machine. False when the value
-    does not parse for the key's type: gsettings then, as before."""
+    does not parse for the key's type: gsettings then, as before. Before the desktop starts nobody but this run reads
+    the settings: they wait for the disk at its end, and before a gsettings that reads one (gs_settle)."""
+    global GS_ON_THE_WAY
     try:
         from gi.repository import Gio, GLib
         source = Gio.SettingsSchemaSource.get_default()
@@ -605,7 +678,10 @@ def gs_write(schema, key, value):
         settings = Gio.Settings.new(schema)
         if not settings.set_value(key, v):
             return False
-        Gio.Settings.sync()  # written before the next step, as gsettings would have
+        if LIVE:
+            Gio.Settings.sync()  # written before the next step, as gsettings would have
+        else:
+            GS_ON_THE_WAY = True
         return True
     except Exception:
         return False
@@ -615,6 +691,8 @@ def gset(schema, key, value):
     if gs_same(schema, key, value):
         return
     trace(f"gset {schema} {key}")
+    if schema == "org.cinnamon" and key in ("enabled-applets", "panels-enabled"):
+        calendar_can_go()
     if SKIP_SAME and LIVE and gs_write(schema, key, value):
         return
     if not isinstance(value, str):
@@ -647,11 +725,26 @@ def gwl_labels():
         return dict.fromkeys(GWL_KEYS)
 
 
+def write_whole(path, text):
+    """text into the file at path, all of it or none: a full disk or a crash in the middle leaves the file as it was.
+    For what the account cannot get back any other way (ORIG: its own wallpaper, menu and pinned apps)."""
+    new = path.with_name(path.name + ".new")
+    try:
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except OSError:
+        new.unlink(missing_ok=True)
+        raise
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
-        missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
+        missing = {f"{s} {k}": gs_shown(s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
         missing_cal = {k: applet_value(*CAL, k) for k in CAL_KEYS if k not in orig["calendar"]}
         new_shadows = "shadows" not in orig and LIVE  # no look had touched the shadows before this key came
@@ -666,19 +759,19 @@ def save_orig():
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             orig["calendar"].update(missing_cal)
-            ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+            write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
         "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
-        "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
+        "gs": {f"{s} {k}": gs_shown(s, k) for s, k in GS},
         **({"shadows": get_shadows()} if LIVE else {}),
         "lotus-icons": lotus_icons(),
         "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+    write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
@@ -697,11 +790,15 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
-GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# CaramOS's line of the stock taskbar, as caramos-settings-cinnamon writes it now (Cinnamon 6.6 and 6.8), and as 1.x,
+# 1.7.0 and 1.7.0.1 did (its icons were cut off at 200 %).
+GWL_FIXED = ("this.iconSize = this.state.isHorizontal ? 32 : iconSize;",
+             "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;")
 # The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
 # the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
-GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
-GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
+# iconNaturalSize up to Cinnamon 6.6, iconWidth in 6.8.
+GWL_WIDTH = "alloc.natural_size = %s + 16 * global.ui_scale;"
+GWL_GAP = "alloc.natural_size = %s + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
 # A button the icon and 14 px tall, as the stock taskbar's 40 px for its 26 px icons; owner (17/12): with 40 px icons on
 # the Windows look's 52 px bar it was 54 px and the 4 px above and below the bars' CSS gives it, taller than the bar,
 # so the whole middle row (the Start button too) sat 6 px low. No taller than the bar less those 8 px and its 1 px
@@ -727,9 +824,12 @@ def gwl_copy(on):
         f = GWL_USER / "appGroup.js"
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
-        assert GWL_FIXED in t and fixed_height in t
+        fixed_size = next((line for line in GWL_FIXED if line in t), None)
+        assert fixed_size and fixed_height in t
+        t = t.replace(fixed_size, "this.iconSize = iconSize;")
         # Without the width line (a later Cinnamon), only the gap stays as it is.
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
+        for icon in ("iconNaturalSize", "iconWidth"):
+            t = t.replace(GWL_WIDTH % icon, GWL_GAP % icon)
         f.write_text(t.replace(fixed_height, GWL_HEIGHT))
 
 
@@ -860,6 +960,30 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+# The Windows key stays with the menu while its applet loads again (menukey.js says why).
+KEY_KEPT = [
+    ("const {Display} = require('./display');",
+     "const {Display} = require('./display');\nconst {takeKey, leaveKey} = require('./menukey');"),
+    ("""            Main.keybindingManager.addHotKey(
+                'overlay-key-' + this.instance_id,
+                this.settings.overlayKey,
+                () => {
+""",
+     """            takeKey(
+                this,
+                () => {
+"""),
+    ("        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);", "        leaveKey(this);"),
+]
+
+
+def sleep_icon():
+    """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
+    themes have none."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")
+
+
 def launcher_options(options, path=None):
     """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none. The same
     for Launchpad's (LP_OPTIONS) and the Windows 11 Start's (WS_OPTIONS) with path."""
@@ -917,15 +1041,17 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
         copy_in(HERE / "winstart.js", d / "winstart.js")
-        STATE.mkdir(parents=True, exist_ok=True)
-        copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
+        sleep_icon()
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     if launcher:
         copy_in(HERE / "launcher.js", d / "launcher.js")
         copy_in(HERE / "recent.js", d / "recent.js")  # its "Mở gần đây" row
+        sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    copy_in(HERE / "menukey.js", d / "menukey.js")
+    patch("applet.js", KEY_KEPT)
     if launchpad or winstart or launcher:
         # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
@@ -933,6 +1059,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
         # and the files of the home folder (owner 20/12)
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
+        # the small menu of a right click on an app: its keys, and its entries but for launcher.js, which has its own
+        copy_in(HERE / "appmenu.js", d / "appmenu.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 
@@ -1452,19 +1580,15 @@ CAL_USER = HOME / ".local/share/cinnamon/applets/calendar@cinnamon.org"
 # The date pill of the new look (clock "date-lunar"): CaramOS's lunar calendar, its applet a pill (.caramos-pill, the
 # shelf's CSS) that shows the date and the lunar day after it, lighter; mùng 1 and rằm in orange there and in the
 # month grid. It needs CaramOS's lunar block (calendar.js, CARAMOS_LUNAR_START): without it no copy, the stock clock.
-CAL_APPLET = [
-    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
-     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
-     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
-    ("        this.set_applet_label(label_string);\n",
-     """        this.set_applet_label(label_string);
-        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
+# The words of the clock, then the lunar day after them; %s is the label they stand in: CAL_LABELS says which one the
+# installed Cinnamon has, by the line that writes it.
+CAL_LUNAR = """        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
         // orange.
         if (typeof Calendar.caramosLunar === 'function') {
             let now = new Date();
             let l = Calendar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
             let vi = String(GLib.get_language_names()[0]).startsWith('vi');
-            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%"';
+            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%%"';
             // On a bar down the side the lunar day goes under the date, without "âm": in one line it was wider than
             // the bar, cut at both ends ("8/12 10/1…", owner's machine, 18/12).
             let vertical = this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT;
@@ -1472,10 +1596,18 @@ CAL_APPLET = [
             // Twice: the first, right after set_applet_label changed the words, draws them without the span's alpha
             // or colour (Cinnamon 6.6, VM 20/12: the lunar date as dark as the date every minute, mùng 1 and rằm not
             // orange); the same markup again keeps them.
-            this._applet_label.clutter_text.set_markup(markup);
-            this._applet_label.clutter_text.set_markup(markup);
+            %s.clutter_text.set_markup(markup);
+            %s.clutter_text.set_markup(markup);
         }
-"""),
+"""
+CAL_LABELS = [
+    ("        this.set_applet_label(label_string);\n", "this._applet_label"),    # up to Cinnamon 6.6
+    ("            this._clockLabel.set_text(label_string);\n", "this._clockLabel"),  # Cinnamon 6.8: a label of its own
+]
+CAL_APPLET = [
+    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
+     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
+     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
     ("        this._calendar.setDate(new Date(), true);\n",
      """        // CaramOS Looks: the month grid is drawn again only when the day changed since it was drawn (or another day
         // is selected): drawing its 42 days with their lunar dates holds Cinnamon for about 100 ms on a 2016 laptop.
@@ -1548,13 +1680,15 @@ def cal_copy(on):
         return existed
     src = CAL_JS.parent
     texts = {name: (src / name).read_text() for name in ("applet.js", "calendar.js")}
-    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and \
+    label = [(a, a + CAL_LUNAR % (name, name)) for a, name in CAL_LABELS if texts["applet.js"].count(a) == 1]
+    applet = CAL_APPLET + label
+    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and len(label) == 1 and \
         all(texts["applet.js"].count(a) == 1 for a, _ in CAL_APPLET) and \
         all(texts["calendar.js"].count(a) == 1 or texts["calendar.js"].count(b) == 1 for a, b in CAL_CALENDAR)
     if not fits:
         return existed
     copy_in(src, CAL_USER)
-    for name, patches in (("applet.js", CAL_APPLET), ("calendar.js", CAL_CALENDAR)):
+    for name, patches in (("applet.js", applet), ("calendar.js", CAL_CALENDAR)):
         t = texts[name]
         for a, b in patches:
             t = t.replace(a, b)
@@ -1766,6 +1900,8 @@ def cinnamon_call(method, sig, args):
 
 def dbus(method, sig, args):
     if LIVE:
+        if method == "ReloadXlet" and args[0] == CAL[0]:
+            calendar_can_go()
         cinnamon_call(method, sig, args)
 
 
@@ -1774,6 +1910,62 @@ def cinnamon_eval(js):
     if not ok:
         raise RuntimeError(out)
     return json.loads(out) if out else None
+
+
+# Cinnamon 6.8 loads an applet through `imports[uuid]`, and that keeps the folder it found first. A look moves applets
+# between the package's copy and one in the user's folder, so the applet was looked for in the folder it had left
+# ("No JS module 'applet' found in search path"): a change of look ended without a clock, or without a taskbar. Before
+# each load the importer is pointed at the folder of today (forgetting it does not do: `delete` and clearCache leave it).
+# Once per start of Cinnamon; up to 6.6 there is no such function.
+FRESH_IMPORTS = """
+(function() {
+    const ext = imports.ui.extension;
+    if (!ext.installXletImporter || ext.caramosFreshImports) return false;
+    const point = (importer, dir) => {
+        if (importer.searchPath[0] === dir.get_path()) return;
+        importer.searchPath = [dir.get_path()];
+        Object.getOwnPropertyNames(importer).filter(name => !/^(__.*|searchPath|toString|clearCache)$/.test(name))
+            .forEach(name => importer.clearCache(name));
+    };
+    const install = ext.installXletImporter;
+    ext.installXletImporter = function(xlet) {
+        const top = /^[0-9]/.test(xlet.dir.get_basename()) ? xlet.dir.get_parent() : xlet.dir;
+        if (Object.getOwnPropertyNames(imports).includes(top.get_basename())) point(imports[top.get_basename()], top);
+        install(xlet);
+        point(xlet.imports, xlet.dir);
+    };
+    ext.caramosFreshImports = true;
+    return true;
+})()"""
+
+
+def fresh_imports():
+    """Before the applets of a look load; not a reason to stop the look when Cinnamon refuses it."""
+    if not LIVE:
+        return
+    from gi.repository import GLib
+    try:
+        cinnamon_eval(FRESH_IMPORTS)
+    except (GLib.Error, RuntimeError, ValueError) as e:
+        trace(f"fresh imports: {e}")
+
+
+def calendar_can_go():
+    """Before Cinnamon puts its calendar applet away: finish the applet's UPowerGlib.Client. The applet makes it with
+    `new`, which leaves it without its connection to UPower, and libupower-glib 1.90 reads that when the client is
+    freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
+    Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
+    connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
+    the lid) crashed Cinnamon then. An init() that fails is enough too."""
+    if not LIVE:
+        return
+    try:
+        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+                      " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
+                      " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
+                      " try { c.init(null); } catch (e) {} }); 1")
+    except Exception as e:  # no Cinnamon, or it is starting again: the change goes on as before
+        trace(f"calendar_can_go: {e}")
 
 
 SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]
@@ -2785,6 +2977,7 @@ def set_bars(look):
 def apply(look):
     zones = look["zones"]
     trace("apply")
+    fresh_imports()
     # Lotus draws its V once, from the icon theme and the mode it finds then: after a light/dark change it kept the
     # V of the other mode (black on the dark Windows bar) until fcitx5 started again.
     drawn_with = [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]
@@ -2937,6 +3130,8 @@ def apply(look):
             if k in CLOCK_GS:
                 continue  # only if a look changed them (set_clock_gs)
             cmd = ["gsettings", "reset", s, k] if v == "RESET" else ["gsettings", "set", s, k, v]
+            if (s, k) == (BACKGROUND, "picture-uri"):
+                before_wallpaper(v)
             subprocess.run(cmd, check=False)
         set_clock_gs({})
     else:
@@ -2947,12 +3142,15 @@ def apply(look):
         if look.get("keep-bg"):  # changed by hand (engine.by_hand)
             pass
         elif look.get("bg"):
+            before_wallpaper((wallpapers() / look["bg"]).as_uri())
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
         elif look.get("own-bg"):  # CaramOS's own wallpaper in the look's half (engine.own_half_uri)
+            before_wallpaper(look["own-bg"])
             gset("org.cinnamon.desktop.background", "picture-uri", look["own-bg"])
         else:  # the user's own wallpaper
-            subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
-                            save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)
+            own = save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]
+            before_wallpaper(own)
+            subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", own], check=False)
         walls_folder(True)
         for (sch, key), val in look.get("nemo", {}).items():
             gset(sch, key, val)
@@ -2963,6 +3161,8 @@ def apply(look):
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    if not look.get("keep-bg"):
+        wallpaper_taken()
     trace("fonts, desktop, follow settings")
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))

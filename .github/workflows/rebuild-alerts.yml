@@ -1,5 +1,5 @@
-# Every day: has Ubuntu noble or Mint a version of a package CaramOS rebuilds (opensc, xfdesktop4, Veyon) that apt would
-# take instead of CaramOS's build (tools/qa/rebuild_alerts.py, design 4.1.2)? Mint's upstream component (pinned at 700)
+# Every day: has Ubuntu or Mint a version of a package CaramOS rebuilds (opensc, xfdesktop4, xfce4-panel, Veyon) that apt
+# would take instead of CaramOS's build (tools/qa/rebuild_alerts.py, design 4.1.2)? Mint's upstream component (pinned at 700)
 # wins at any version; elsewhere a version above the build's base wins. One opens an issue, or adds a comment to the
 # open one when the report is new. Nothing is rebuilt by itself. GitHub runs a schedule only from the default branch,
 # so until 1.7.0 a copy of this file lives on main and checks out caramos-1.7-packages; fcitx5 has its own weekly run.
@@ -29,8 +29,14 @@ jobs:
         id: check
         run: |
           set +e
-          python3 -I tools/qa/rebuild_alerts.py > report.txt 2>&1
-          status=$?
+          # Mint 22 (zena, on noble) and Mint 27 (adrien, on resolute) in one report; the worst exit code counts.
+          status=0
+          for dist in zena adrien; do
+            echo "== Mint's ${dist}"
+            python3 -I tools/qa/rebuild_alerts.py --dist "${dist}"
+            one=$?
+            [ "${one}" -le "${status}" ] || status=${one}
+          done > report.txt 2>&1
           cat report.txt
           echo "status=${status}" >> "${GITHUB_OUTPUT}"
           [ "${status}" -le 1 ]

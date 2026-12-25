@@ -219,6 +219,22 @@ class SelfUpdateTests(Computer):
         self.assertTrue(self.restarted)
         self.assertNotIn("self_update_unanswered_since", self.state())
 
+    def test_a_failed_install_of_the_engine_is_in_the_daily_count(self) -> None:
+        """caramos-ota's own install fails (its preinst, say): the daily count says "failed" while that version is newer
+        than this computer's, as for a failed automatic update; not once a later try put it in (task 10b-7)."""
+
+        no_try = self.folder / "state.json"
+        self.apt_works = False
+        self.decide(GO, GO)
+        self.assertEqual(EXIT_APT, self.update())
+        self.assertEqual("failed", stats.waiting("1.7.0.1", no_try, self.state_file))
+        self.assertIsNone(rollout.waiting(), "it does not wait for its turn")
+        self.assertIsNone(stats.waiting(RELEASE, no_try, self.state_file), "the version itself is in")
+        self.apt_works = True
+        self.assertIsNone(self.update())
+        self.assertIsNone(stats.waiting("1.7.0.1", no_try, self.state_file))
+        self.assertNotIn("failed", self.state())
+
     def test_installed_though_another_package_is_unfinished(self) -> None:
         """apt-get fails for the other package, but caramos-ota is in: up to date, and the restart as ever."""
 
@@ -677,7 +693,8 @@ class WholeCheckTests(Computer):
                                            or (found, {})), \
                             mock.patch.object(cli, "update_installed_own_apps",
                                               side_effect=lambda **_options: steps.append("packages")), \
-                            mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
+                            mock.patch.object(cli, "update_look_sets",
+                                              side_effect=lambda **_options: steps.append("look sets")):
                         self.main(argv, own_apps=False,
                                   record=lambda name: (lambda *_a, **_k: steps.append(name)))
                     expected = [("repair", True), "verify repo", "apt update"]
@@ -706,6 +723,7 @@ class WholeCheckTests(Computer):
                 mock.patch.object(cli, "update_installed_own_apps", functools.partial(
                     own_apps.update_installed_own_apps, is_root=lambda: True, find=lambda allowed: found,
                     engine=lambda: NEW, install=mock.Mock(side_effect=AssertionError("installed")))):
+            self.enterContext(mock.patch.object(cli, "in_terminal", return_value=False))
             for name in ("PKEXEC_UID", "SUDO_UID"):
                 os.environ.pop(name, None)
             self.main(["--check"], own_apps=False)
@@ -789,7 +807,7 @@ for target, name, new in (
         (cli, "update_installed_app_center", lambda: None),
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
-        (cli, "update_look_sets", lambda: None),
+        (cli, "update_look_sets", lambda **_options: None),
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),
@@ -824,6 +842,9 @@ class StartTests(unittest.TestCase):
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
+    # The one newer module that the start cannot do without: a table, by which the engine knows whether this is a
+    # CaramOS at all. Its only code that runs then, here(), has an answer for any computer (test_series.py).
+    NEEDED = {"caramos_ota.series"}
 
     def check(self, names: tuple[str, ...], how: str = "missing") -> list:
         """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
@@ -859,10 +880,11 @@ class StartTests(unittest.TestCase):
         inside, and what an install that fails needs."""
 
         loaded = set(self.check(())[3])
-        self.assertEqual(set(), loaded - self.OF_1_6 - set(self.NEW),
+        self.assertEqual(set(), loaded - self.OF_1_6 - self.NEEDED - set(self.NEW),
                          "a new module loads before caramos-ota can update itself. When it is broken, its fix cannot "
                          "come: import it where it is used and guard that, then add it to NEW, which breaks it here")
-        self.assertEqual(set(), self.OF_1_6 - loaded, "no longer loaded before the self-update: take it off the list")
+        self.assertEqual(set(), (self.OF_1_6 | self.NEEDED) - loaded,
+                         "no longer loaded before the self-update: take it off the list")
 
 
 if __name__ == "__main__":

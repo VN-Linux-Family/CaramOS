@@ -20,7 +20,11 @@ from .support import require_tools
 
 REPO = Path(__file__).resolve().parents[3]
 BUILD = REPO / ".github/workflows/build.yml"
-# sha256sum.txt of Linux Mint 22.3.
+# sha256sum.txt of Linux Mint 27 and, the one that is built without a word, 22.3.
+MINT_27_HASHES = {
+    "cinnamon": "ec7a7bf20016d2fcc571f3ab677a153086d190c2a956fd15d85e822f48aabbec",
+    "xfce": "fe25a1fd43be35ca11634d9c4f351900d5dabc31599d89924eada674b9b8ff25",
+}
 MINT_HASHES = {
     "cinnamon": "a081ab202cfda17f6924128dbd2de8b63518ac0531bcfe3f1a1b88097c459bd4",
     "xfce": "45a835b5dddaf40e84d776549e0b19b3fbd49673b6cc6434ebddbfcd217df776",
@@ -80,6 +84,20 @@ class MintIsoTests(ScriptTests):
             with self.subTest(edition=edition):
                 self.assertEqual(self.bash('echo "$MINT_ISO_SHA256"', edition=edition).stdout, value + "\n")
 
+        for edition, value in MINT_27_HASHES.items():
+            with self.subTest(edition=edition, mint="27"):
+                result = self.bash('echo "$MINT_ISO_NAME $MINT_ISO_SHA256"', edition=edition, MINT_VERSION="27")
+                self.assertEqual(result.stdout, f"linuxmint-27-{edition}-64bit.iso {value}\n")
+
+    def test_the_series_of_each_mint(self) -> None:
+        # What config.sh says is what the table of the series says.
+        table = REPO / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py"
+        for version in ("22.3", "27"):
+            with self.subTest(mint=version):
+                result = self.bash(f'python3 -IB {shlex.quote(str(table))} mint_name "$UBUNTU_SERIES"', MINT_VERSION=version)
+                self.assertEqual(result.stdout, f"Linux Mint {version}\n")
+        self.assertEqual(self.bash('echo "$MINT_VERSION $UBUNTU_SERIES"').stdout, "22.3 noble\n")
+
     def test_edition_without_a_hash_stops(self) -> None:
         (self.folder / "mate.iso").write_bytes(ISO)
         result = self.bash('resolve_iso mate.iso; echo "MINT_ISO=$MINT_ISO"', edition="mate")
@@ -90,11 +108,8 @@ class MintIsoTests(ScriptTests):
     def test_nothing_is_downloaded_without_a_hash(self) -> None:
         # An edition that config.sh does not know, and a new MINT_VERSION whose hashes nobody has entered yet.
         (self.folder / "served").write_bytes(ISO)
-        config = (REPO / "scripts/config.sh").read_text(encoding="utf-8")
-        newer = self.folder / "config.sh"
-        newer.write_text(config.replace('MINT_VERSION="22.3"', 'MINT_VERSION="22.9"'), encoding="utf-8")
-        script = f'{self.WGET}\n[ -z "$NEWER" ] || source "$NEWER"\nresolve_iso ""\necho "MINT_ISO=$MINT_ISO"'
-        for case in ({"edition": "mate"}, {"NEWER": str(newer)}):
+        script = f'{self.WGET}\nresolve_iso ""\necho "MINT_ISO=$MINT_ISO"'
+        for case in ({"edition": "mate"}, {"MINT_VERSION": "22.9"}):
             with self.subTest(**case):
                 result = self.bash(script, **case)
                 self.assertNotEqual(result.returncode, 0, result.stdout)

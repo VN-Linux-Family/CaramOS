@@ -27,6 +27,7 @@ typedef struct
   char *icon;     /* icon name or absolute path; may be NULL */
   char *path;     /* the .desktop file, for launching */
   char *hay;      /* ln_fold of the name, generic name, keywords and id: what the search looks in */
+  char *tight;    /* the folded names without spaces: "maytinh" finds "Máy tính" */
   char *folded;   /* ln_fold of the name alone */
   char *folded_own; /* ln_fold of the app's own name when a Vietnamese one of CaramOS's replaces it (ln-names.c), so
                      * that name ranks as a name too; NULL otherwise */

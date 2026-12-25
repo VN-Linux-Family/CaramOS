@@ -1,0 +1,93 @@
+# <both|cinnamon|xfce> TAB <package, or a pattern> TAB <where it went, or why nobody misses it>
+# What the last image of CaramOS 1.x had (last-1.x.tsv) and an image of 2.x does not. `iso_image.py check-root` and `lost` say FAIL
+# for every other package that is missing. A program that a person used and that has no other in its place does not belong
+# here: it belongs in packages/caramos-desktop/series/resolute/debian/caramos-desktop-<edition>.d/.
+# Patterns: names with a number in them, which every Ubuntu release changes.
+both	lib*[0-9]	a library: it comes with the program that needs it, and Ubuntu 26.04 has the next one under another name
+both	lib*[0-9]t64	a library: it comes with the program that needs it, and Ubuntu 26.04 has the next one under another name
+both	linux-*6.14.0-*	the kernel of Ubuntu 24.04; image-versions.tsv asks for the one of 26.04
+both	linux-*-hwe-24.04	the kernel of Ubuntu 24.04; image-versions.tsv asks for the one of 26.04
+both	cpp-13*	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	g++-13*	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	gcc-13*	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	gcc-14-base	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	libgcc-13-dev	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	libstdc++-13-dev	the compiler of Ubuntu 24.04; 26.04 has the next one
+both	python3.12*	the Python of Ubuntu 24.04; 26.04 has 3.14
+both	libpython3.12-*	the Python of Ubuntu 24.04; 26.04 has 3.14
+both	perl-modules-5.38	the Perl of Ubuntu 24.04; 26.04 has 5.40
+# Programs that a person sees.
+cinnamon	cinnamon-screensaver	the lock screen is a part of Cinnamon 6.8 now
+both	file-roller	archives open in Unfold, with its own entries in the menu of Files
+both	nemo-fileroller	archives open in Unfold, with its own entries in the menu of Files
+both	gnome-calendar	the calendar is clockenstein-calendar
+cinnamon	gnome-screenshot	screenshots: Flameshot as in 1.x, and cinnamon-screenshot
+cinnamon	gnome-system-monitor	the system monitor is Superlight
+cinnamon	gnome-terminal	the terminal is Velocitty
+cinnamon	gnome-terminal-data	the terminal is Velocitty
+cinnamon	gnome-power-manager	the graphs of the battery, in English only; the battery itself is in System Settings
+cinnamon	gnome-settings-daemon-common	the settings of gnome-settings-daemon and mutter, which Cinnamon does not use; on 1.x gnome-power-manager pulled it in
+both	neofetch	gone from Ubuntu; our fastfetch brings the command
+# Parts that no person sees.
+both	aptdaemon	aptkit has its place in Mint's programs
+both	aptdaemon-data	aptkit has its place in Mint's programs
+both	python3-aptdaemon	aptkit has its place in Mint's programs
+both	python3-aptdaemon.gtk3widgets	aptkit has its place in Mint's programs
+both	policykit-1	an empty package that only named polkitd and pkexec, which are there
+cinnamon	policykit-1-gnome	the window that asks for the password is mate-polkit's, as on Mint 27; the Xfce edition keeps polkit-gnome
+both	grub-common	its files are in grub2-common
+both	isc-dhcp-common	NetworkManager asks for the address by itself
+both	wireless-tools	gone from Ubuntu; iw has its place
+both	xserver-xorg-video-vmware	the kernel and the driver of the X server itself draw in VMware
+both	mesa-va-drivers	a part of mesa-libgallium
+both	libglapi-mesa	a part of the other Mesa libraries
+both	dmraid	gone from Ubuntu; mdadm reads the RAID of Intel boards
+both	kpartx-boot	gone from Ubuntu; mdadm reads the RAID of Intel boards
+both	reiserfsprogs	gone from Ubuntu, as ReiserFS is from the kernel
+both	kerneloops	gone from Ubuntu; it sent faults of the kernel to the kernel's developers
+both	mousetweaks	gone from Ubuntu
+both	packagekit-tools	gone from Ubuntu; a command that nothing of ours calls
+both	p7zip	empty packages that only named 7zip, which is there
+both	p7zip-full	empty packages that only named 7zip, which is there
+both	pinentry-curses	the password of a key is asked for in a window (pinentry-gnome3)
+both	keyboxd	the package gpg of Ubuntu 26.04 has it
+both	cpdb-backend-cups	for the print window of GTK 4 programs, which talks to CUPS itself
+both	evolution-data-server	the calendars of gnome-calendar and of the panel; Clockenstein has a store of its own
+both	geoclue-2.0	the weather and the place of gnome-calendar
+both	geocode-glib-common	the weather and the place of gnome-calendar
+both	libgweather-4-common	the weather and the place of gnome-calendar
+both	libgdata-common	Google's files in Files, which Ubuntu 26.04 no longer builds
+both	ubuntu-mono	icons for the panel of Unity; caramos-artwork has ours
+both	qt5-gtk2-platformtheme	gone from Ubuntu; qt5-gtk-platformtheme draws Qt 5 programs like the others
+both	qt5-style-plugin-*	gone from Ubuntu; qt5-gtk-platformtheme draws Qt 5 programs like the others
+both	qt5-style-plugins	gone from Ubuntu; qt5-gtk-platformtheme draws Qt 5 programs like the others
+both	fonts-mathjax	only for the EPUB pages of Xreader; EPUB opens in Xepub
+both	libjs-mathjax	only for the EPUB pages of Xreader; EPUB opens in Xepub
+cinnamon	gir1.2-camel-1.2	only for the event server of the panel calendar in Cinnamon 6.6
+cinnamon	gir1.2-caribou-1.0	only for Cinnamon 6.6 and its lock screen
+cinnamon	gir1.2-ecal-2.0	only for the event server of the panel calendar in Cinnamon 6.6
+cinnamon	gir1.2-edataserver-1.2	only for the event server of the panel calendar in Cinnamon 6.6
+cinnamon	gir1.2-gkbd-3.0	only for Cinnamon 6.6 and its lock screen
+cinnamon	libcaribou-common	only for Cinnamon 6.6 and its lock screen
+both	gir1.2-girepository-2.0	nothing in the image pulls it in; a program from the archive that needs it brings it along
+both	libkf5*-data	only for libraries of KDE 5 that nothing here needs any more
+both	libproxy1-plugin-gsettings	a library under its old name; the new name is there, or nothing needs it
+both	libproxy1-plugin-networkmanager	a library under its old name; the new name is there, or nothing needs it
+both	libtag1v5-vanilla	a library under its old name; the new name is there, or nothing needs it
+both	libwmf0.2-7-gtk	a library under its old name; the new name is there, or nothing needs it
+both	libxmlsec1t64-nss	a library under its old name; the new name is there, or nothing needs it
+xfce	libcanberra-gtk-module	gone from Ubuntu; sounds of GTK 2 programs
+both	python3-brotli	nothing in the image needs this Python library any more
+both	python3-colorama	nothing in the image needs this Python library any more
+both	python3-ldb	nothing in the image needs this Python library any more
+both	python3-markdown	nothing in the image needs this Python library any more
+both	python3-png	nothing in the image needs this Python library any more
+both	python3-samba	nothing in the image needs this Python library any more
+both	python3-talloc	nothing in the image needs this Python library any more
+both	python3-tdb	nothing in the image needs this Python library any more
+cinnamon	python3-pyasyncore	nothing in the image needs this Python library any more
+cinnamon	python3-pyinotify	nothing in the image needs this Python library any more
+cinnamon	python3-tz	nothing in the image needs this Python library any more
+both	systemd-dev	files for building packages
+both	casper	only for the live session: the installer of 2.0 removes it (filesystem.manifest-remove)
+both	finalrd	only for the live session: the installer of 2.0 removes it (filesystem.manifest-remove)

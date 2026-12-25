@@ -21,6 +21,7 @@ from .store import read_json, write_json
 
 REGISTER = "licences.json"
 CLASSES = ("free", "freeware", "commercial", "unknown")
+# In the exported report, a Vietnamese document; the window has not_a_proof().
 DISCLAIMER = ("Báo cáo này liệt kê phần mềm tìm thấy trên các máy; nó không xác nhận việc sử dụng đã đủ bản "
               "quyền.")
 
@@ -42,6 +43,12 @@ FREE = {
     "gpl-2+", "gpl-3+", "lgpl-2+", "lgpl-2.1+", "lgpl-3+", "agpl-3+", "mpl-2.0+", "apache-2.0+",
 }
 NOT_IDS = {"and", "or", "with", "and/or"}
+
+
+def not_a_proof() -> str:
+    """DISCLAIMER in the language of the window."""
+
+    return _("This report lists the software found on the machines. It does not prove that every use is licensed.")
 
 
 def licence_ids(expression: str) -> list[str]:

@@ -35,6 +35,54 @@ exit 137
 """
 
 
+# `docker build` writes what it was given; anything else does nothing.
+RECORDING_DOCKER = """#!/bin/bash
+[ "$1" = build ] || exit 0
+{ echo "== $*"; cat; } >> "${DOCKER_LOG}"
+"""
+
+
+class ImageTests(unittest.TestCase):
+    """The image of a .dsc has only what Launchpad's chroot has before `apt-get build-dep`: build-essential and
+    fakeroot (rebuilds-review.md, Minor 1). The tree form keeps the tools that its packages need."""
+
+    def images(self, form: str) -> str:
+        folder = Path(tempfile.mkdtemp(prefix="launchpad-like-build-"))
+        self.addCleanup(shutil.rmtree, folder)
+        docker, log = folder / "bin/docker", folder / "docker.log"
+        docker.parent.mkdir()
+        docker.write_text(RECORDING_DOCKER, encoding="utf-8")
+        docker.chmod(0o755)
+        if form == "dsc":
+            (folder / "x_1.dsc").write_text("Source: x\nFiles:\n d41d8cd98f00b204e9800998ecf8427e 0 x_1.tar.xz\n",
+                                            encoding="utf-8")
+            (folder / "x_1.tar.xz").write_text("", encoding="utf-8")
+            (folder / "x_1_source.changes").write_text("Distribution: resolute\n", encoding="utf-8")
+            command = [str(SCRIPT), str(folder / "x_1.dsc")]
+        else:
+            changelog = folder / "tree/packages/caramos-ota/debian/changelog"
+            changelog.parent.mkdir(parents=True)
+            changelog.write_text("caramos-ota (1) noble; urgency=medium\n", encoding="utf-8")
+            command = [str(SCRIPT), str(folder / "tree")]
+        env = dict(os.environ, PATH=f"{docker.parent}:{os.environ.get('PATH', '/usr/bin:/bin')}", DOCKER_LOG=str(log))
+        result = subprocess.run(command, capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return log.read_text(encoding="utf-8")
+
+    def test_a_dsc_starts_from_build_essential_alone(self) -> None:
+        text = self.images("dsc")
+        self.assertIn("--no-install-recommends build-essential fakeroot >/dev/null", text)
+        self.assertIn("caramos-lp-resolute-bare ", text)
+        self.assertIn("apt-get build-dep", text)
+        for tool in ("gettext", "debhelper", "python3", "gpg"):
+            self.assertNotIn(tool, text)
+
+    def test_a_tree_keeps_its_tools(self) -> None:
+        text = self.images("tree")
+        self.assertIn("build-essential debhelper dpkg-dev fakeroot gettext gpg gpg-agent gpgv python3", text)
+        self.assertNotIn("-bare", text)
+
+
 class CutShortTests(unittest.TestCase):
     def test_a_build_cut_short_leaves_nothing_behind(self) -> None:
         folder = Path(tempfile.mkdtemp(prefix="launchpad-like-build-"))

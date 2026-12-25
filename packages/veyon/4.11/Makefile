@@ -4,14 +4,14 @@ SHELL := /usr/bin/env bash
 PACKAGE := veyon
 TOP := $(abspath $(CURDIR)/../../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
 # `make deb` installs the build dependencies into this local image (with network), then builds the binary packages
 # from the source package in it with --network none, as a non-root user whose home does not exist, in C.UTF-8: as on
 # Launchpad.
-DEPS_IMAGE ?= caramos-veyon-builddeps:noble
-DEPS_CONTAINER := caramos-veyon-builddeps
+DEPS_IMAGE ?= caramos-veyon-builddeps:$(SERIES)
+DEPS_CONTAINER := caramos-veyon-builddeps-$(SERIES)
 
-VERSION := $(shell dpkg-parsechangelog -l debian/changelog -S Version)
+VERSION := $(shell dpkg-parsechangelog -l debian/changelog -S Version)$(SERIES_SUFFIX)
 UPSTREAM_VERSION := $(shell dpkg-parsechangelog -l debian/changelog -S Version | sed 's/+repack[0-9]*-[^-]*$$//')
 ORIG_VERSION := $(UPSTREAM_VERSION)+repack1
 
@@ -22,17 +22,22 @@ UPSTREAM_TARBALL := $(PACKAGE)-$(UPSTREAM_VERSION)-src.tar.bz2
 UPSTREAM_URL := https://github.com/veyon/veyon/releases/download/v$(UPSTREAM_VERSION)/$(UPSTREAM_TARBALL)
 UPSTREAM_SHA256 := 11681e56533544d4e8c3b4a2db724c73356df6159abd4bfb6986c1ebac1d6628
 
-BUILD := build
-DOWNLOAD := $(BUILD)/upstream/$(UPSTREAM_TARBALL)
-ORIG := $(BUILD)/$(PACKAGE)_$(ORIG_VERSION).orig.tar.xz
+BUILD := $(SERIES_BUILD_DIR)
+# One orig tarball for every series: the PPA takes one file of that name, so it lies in build/ and is always made with
+# the same tools.
+DOWNLOAD := build/upstream/$(UPSTREAM_TARBALL)
+ORIG := build/$(PACKAGE)_$(ORIG_VERSION).orig.tar.xz
+ORIG_IMAGE := ubuntu:24.04
+PACKAGING := $(BUILD)/packaging
 DSC := $(BUILD)/$(PACKAGE)_$(VERSION).dsc
 DEBS := $(BUILD)/debs
 UID_GID := $(shell id -u):$(shell id -g)
 # e.g. DEB_BUILD_EXTRA=nocheck for a quicker build without upstream's unit tests (Launchpad runs them)
 DEB_BUILD_EXTRA ?=
 CARAMOS_OTA := $(abspath ../../caramos-ota)
-# tests/install-test.sh: plain noble; upgrade from Ubuntu's 4.7.5; upgrade from the Veyon the PPA has now
-SCENARIOS ?= fresh from-ubuntu from-ppa
+# tests/install-test.sh: plain Ubuntu; upgrade from Ubuntu's Veyon (noble 4.7.5, resolute 4.9.7); upgrade from the
+# Veyon the PPA has now. No computer on resolute had one from the PPA before the first upload for it.
+SCENARIOS ?= fresh from-ubuntu $(if $(filter noble,$(SERIES)),from-ppa)
 # apt in the containers: a failed install runs again with a fresh index, up to three times a minute apart. Ubuntu's
 # mirrors can list a new security update before they serve its file (404 for libasound2 in GitHub Actions, 2026-11-26).
 APT_RETRY := apt_retry() { for try in 1 2 3; do apt-get update -qq && "$$@" && return 0; [ $$try = 3 ] || sleep 60; done; return 1; };
@@ -42,7 +47,7 @@ MIRROR_ERRORS := Failed to fetch|Unable to fetch some archives|Hash Sum mismatch
 .PHONY: help orig source deps-image deps-image-build deb test upload upload-test clean check-upstream bump test-tools
 
 help:
-	@printf '%s\n' 'veyon: Veyon $(UPSTREAM_VERSION) for Ubuntu 24.04 (CaramOS Phòng máy), packaging from Debian' '' \
+	@printf '%s\n' 'veyon: Veyon $(UPSTREAM_VERSION) for CaramOS Phòng máy, packaging from Debian' '' \
 	  '  make orig        Download the pinned upstream tarball and repack it (build/*.orig.tar.xz)' \
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from that source package as Launchpad does (build/debs/)' \
@@ -65,8 +70,8 @@ orig: $(ORIG)
 # Made once: the PPA keeps the first upload's orig tarball, and a different one under the same name is refused.
 # mk-origtargz repacks reproducibly (sha256 52f69bbc… for 4.11.5+repack1); a change of Files-Excluded needs +repack2.
 $(ORIG): | $(DOWNLOAD)
-	docker run --rm -v '$(CURDIR)/debian/copyright:/tmp/copyright:ro' -v '$(CURDIR)/$(BUILD):/build' \
-	  $(BUILD_IMAGE) bash -euo pipefail -c '\
+	docker run --rm -v '$(CURDIR)/debian/copyright:/tmp/copyright:ro' -v '$(CURDIR)/build:/build' \
+	  $(ORIG_IMAGE) bash -euo pipefail -c '\
 	  trap "chown -R $(UID_GID) /build" EXIT; \
 	  export DEBIAN_FRONTEND=noninteractive; \
 	  $(APT_RETRY) apt_retry apt-get install -y -qq --no-install-recommends devscripts xz-utils bzip2 >/dev/null; \
@@ -77,17 +82,21 @@ $(ORIG): | $(DOWNLOAD)
 
 # dpkg-source applies debian/patches and packs debian/ (-nc: the fresh tree needs no clean).
 source: $(ORIG)
-	docker run --rm -v '$(CURDIR)/debian:/tmp/debian:ro' -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) \
+	rm -rf '$(PACKAGING)'; mkdir -p '$(PACKAGING)'; cp -a debian '$(PACKAGING)/'
+	$(call stamp-series,$(PACKAGING))
+	docker run --rm -v '$(CURDIR)/$(PACKAGING)/debian:/tmp/debian:ro' -v '$(CURDIR)/$(ORIG):/tmp/orig.tar.xz:ro' \
+	  -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) \
 	  bash -euo pipefail -c '\
 	  trap "chown -R $(UID_GID) /build" EXIT; \
 	  export DEBIAN_FRONTEND=noninteractive; \
 	  $(APT_RETRY) apt_retry apt-get install -y -qq --no-install-recommends dpkg-dev xz-utils >/dev/null; \
-	  mkdir -p /tmp/area/src; cp /build/$(notdir $(ORIG)) /tmp/area/; \
+	  mkdir -p /tmp/area/src; cp /tmp/orig.tar.xz /tmp/area/$(notdir $(ORIG)); \
 	  tar -xJf /tmp/area/$(notdir $(ORIG)) -C /tmp/area/src --strip-components=1; \
 	  cp -a /tmp/debian /tmp/area/src/; cd /tmp/area/src; \
 	  test "$$(dpkg-parsechangelog -S Version)" = "$(VERSION)"; \
 	  dpkg-buildpackage -S -sa -d -us -uc -nc > /build/source.log 2>&1 || { tail -30 /build/source.log; exit 1; }; \
-	  cp ../$(PACKAGE)_$(VERSION).dsc ../$(PACKAGE)_$(VERSION).debian.tar.xz ../$(PACKAGE)_$(VERSION)_source.* /build/'
+	  cp ../$(PACKAGE)_$(VERSION).dsc ../$(PACKAGE)_$(VERSION).debian.tar.xz ../$(PACKAGE)_$(VERSION)_source.* /build/; \
+	  [ -e /build/$(notdir $(ORIG)) ] || cp /tmp/orig.tar.xz /build/$(notdir $(ORIG))'
 	@ls -1 $(BUILD)/$(PACKAGE)_$(VERSION)*
 
 # Rebuilt only when debian/control changed (the image carries the checksum of the control file it was made from).
@@ -126,7 +135,7 @@ deb: deps-image
 	  cp /build-area/*.ddeb /build/debs/ 2>/dev/null || true'
 	@ls -1 $(DEBS)
 
-# Each test starts from a fresh ubuntu:24.04 container (with network, for the archive and the PPA).
+# Each test starts from a fresh container of the series (with network, for the archive and the PPA).
 test:
 	test -n "$$(ls $(DEBS)/*.deb 2>/dev/null)" || { echo 'Run: make deb' >&2; exit 1; }
 	for scenario in $(SCENARIOS); do \

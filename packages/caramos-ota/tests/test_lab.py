@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
+from html import unescape
 from pathlib import Path
 from unittest import mock
 
@@ -178,6 +179,7 @@ class HelperTests(unittest.TestCase):
             mock.patch.object(system, "local_ip", lambda *a: "192.168.1.2"),
             mock.patch.object(system, "mac_of", lambda ip, links=None: "52:54:00:00:00:02"),
             mock.patch.object(helper.addresses, "HOSTS", self.root / "hosts"),
+            mock.patch.object(system, "epoptes_gone", lambda: False),
         ]
         (self.root / "hosts").write_text("127.0.0.1\tlocalhost\n", encoding="utf-8")
         (self.root / "schemas").mkdir()
@@ -298,6 +300,61 @@ class HelperTests(unittest.TestCase):
         self.assertGreater(self.fake.calls.index(["systemctl", "disable", "--now", "veyon.service"]), last_config,
                            "veyon-cli enables veyon.service again when it saves its configuration")
 
+    def error_of_main(self, *args: str) -> dict:
+        with mock.patch.object(helper.os, "geteuid", lambda: 0):
+            self.assertEqual(1, helper.main(list(args)))
+        return self.events[-1]
+
+    def test_epoptes_that_the_archive_no_longer_has(self) -> None:
+        """Ubuntu 26.04 dropped it. Its old packages can still lie on a computer that came up from 24.04."""
+
+        with mock.patch.object(system, "epoptes_gone", lambda: True):
+            error = self.error_of_main("teacher", "--backend", EPOPTES, "--room", "Phòng máy 2")
+        self.assertEqual(("error", "epoptes-gone"), (error["event"], error["reason"]))
+        self.assertEqual([], self.fake.calls, "nothing was installed or changed")
+        self.assertFalse((self.root / "state.json").exists())
+
+    def test_epoptes_that_is_missed_only_after_the_lists_are_read(self) -> None:
+        """A new computer has no lists: apt-get install fails, apt-get update brings them, and it fails again."""
+
+        cert = self.root / "teacher.crt"
+        cert.write_bytes(KEY.replace(b"PUBLIC KEY", b"CERTIFICATE"))
+        student = ("student", "--backend", EPOPTES, "--room", "P", "--teacher-host", "192.168.1.2", "--teacher-name",
+                   "maygv", "--key", str(cert))
+        for answers, reason in (([False, True], "epoptes-gone"), ([False, False], None)):
+            with self.subTest(reason=reason), \
+                    mock.patch.object(helper, "apt_install", side_effect=helper.HelperError("apt-get install failed")), \
+                    mock.patch.object(system, "epoptes_gone", side_effect=answers):
+                error = self.error_of_main(*student)
+                self.assertEqual(("error", reason), (error["event"], error.get("reason")))
+
+    def test_veyon_does_not_ask_for_epoptes(self) -> None:
+        with mock.patch.object(system, "epoptes_gone", side_effect=AssertionError):
+            helper.teacher(VEYON, "Phòng máy 1")
+
+    def test_a_room_that_changes_to_veyon_stops_epoptes(self) -> None:
+        key = self.root / "teacher.pem"
+        key.write_bytes(KEY)
+        for role, unit, change in (
+                (TEACHER, "epoptes.service", lambda: helper.teacher(VEYON, "Phòng máy 1")),
+                (STUDENT, "epoptes-client.service",
+                 lambda: helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", key))):
+            with self.subTest(role=role):
+                stop = ["systemctl", "disable", "--now", unit]
+                helper.write_state({"role": role, "backend": EPOPTES, "room": "Phòng máy 1"})
+                (self.root / "epoptes-client").write_text("SERVER=192.168.1.2\n", encoding="utf-8")
+                with mock.patch.object(helper, "apt_install", side_effect=helper.HelperError("apt-get install failed")), \
+                        self.assertRaises(helper.HelperError):
+                    change()
+                self.assertNotIn(stop, self.fake.calls, "Veyon did not install: the room goes on with Epoptes")
+                self.assertEqual(EPOPTES, system.read_state(self.root / "state.json")["backend"])
+                change()
+                self.assertIn(stop, self.fake.calls)
+                self.assertEqual(role == TEACHER, (self.root / "epoptes-client").exists())
+                self.fake.calls.clear()
+                change()
+                self.assertNotIn(stop, self.fake.calls, "a room with Veyon has nothing to stop")
+
     def test_epoptes_has_no_veyon_check(self) -> None:
         helper.teacher(EPOPTES, "Phòng máy 2")
         self.assertNotIn("caramos-lab-veyon-check.timer", [call[-1] for call in self.fake.calls])
@@ -309,6 +366,66 @@ class HelperTests(unittest.TestCase):
             self.assertEqual(1, helper.main(["teacher", "--backend", VEYON, "--room", "x;y"]))
             self.assertEqual(1, helper.main(["student", "--backend", VEYON, "--room", "P", "--teacher-host",
                                              "8.8.8.8", "--teacher-name", "maygv", "--key", "/dev/null"]))
+
+
+class ArchiveTests(unittest.TestCase):
+    """Whether Epoptes can be installed is a question to apt, not to the number of the release. The answers are those of
+    apt-cache policy in containers of 24.04 and 26.04 (December 2026)."""
+
+    NEEDED = """x11vnc:
+  Installed: (none)
+  Candidate: 0.9.17-2
+  Version table:
+     0.9.17-2 500
+        500 http://archive.ubuntu.com/ubuntu resolute/universe amd64 Packages
+"""
+    NOBLE = """epoptes:
+  Installed: (none)
+  Candidate: 23.08-1
+  Version table:
+     23.08-1 500
+        500 http://archive.ubuntu.com/ubuntu noble/universe amd64 Packages
+"""
+    KEPT = """epoptes:
+  Installed: 23.08-1
+  Candidate: 23.08-1
+  Version table:
+ *** 23.08-1 100
+        100 /var/lib/dpkg/status
+"""
+    NAME_ONLY = """epoptes:
+  Installed: (none)
+  Candidate: (none)
+  Version table:
+"""
+
+    def gone(self, answer: str) -> bool:
+        done = subprocess.CompletedProcess([], 0, answer, "")
+        with mock.patch.object(system.subprocess, "run", return_value=done) as run:
+            result = system.epoptes_gone()
+        self.assertEqual(["apt-cache", "policy", "epoptes", "x11vnc"], run.call_args[0][0])
+        return result
+
+    def test_the_archive_has_it(self) -> None:
+        self.assertFalse(self.gone(self.NOBLE + self.NEEDED))
+        self.assertFalse(self.gone(self.NOBLE.replace("(none)", "23.08-1").replace("     23", " *** 23") + self.NEEDED))
+        ppa = "        500 https://ppa.launchpadcontent.net/epoptes/ppa/ubuntu resolute/main amd64 Packages\n"
+        self.assertFalse(self.gone(self.KEPT + ppa + self.NEEDED), "a source that the school has added counts too")
+
+    def test_the_archive_no_longer_has_it(self) -> None:
+        self.assertTrue(self.gone(self.NEEDED))
+        self.assertTrue(self.gone(self.NAME_ONLY + self.NEEDED))
+        self.assertTrue(self.gone(self.KEPT + self.NEEDED), "the package of 24.04 is still here, and its window does not open")
+
+    def test_nobody_knows(self) -> None:
+        """A computer that has not read its lists yet. The helper reads them and asks again."""
+
+        for answer in ("", self.NAME_ONLY, self.KEPT, self.KEPT + self.NEEDED.split("  Version")[0]):
+            self.assertFalse(self.gone(answer), answer)
+        for error in (FileNotFoundError("apt-cache"), subprocess.TimeoutExpired("apt-cache", 30)):
+            with mock.patch.object(system.subprocess, "run", side_effect=error):
+                self.assertFalse(system.epoptes_gone())
+
 
 class FakeDesktop:
     """gsettings, dconf and xfconf-query of one account: schemas with defaults, the account's own values."""
@@ -636,6 +753,10 @@ class WindowTests(unittest.TestCase):
         if not self.result.get("gtk"):
             self.skipTest("needs GTK 4 and libadwaita with a display")
 
+    def rows(self, page: str) -> list[str]:
+        """Their titles as a person reads them: they are markup."""
+        return [unescape(title) for title in self.result[page]["rows"]]
+
     def test_first_page(self) -> None:
         from xml.sax.saxutils import escape
 
@@ -654,6 +775,37 @@ class WindowTests(unittest.TestCase):
         self.assertEqual([_("Pair again"), _("Leave the computer lab")], self.result["student"]["rows"])
         self.assertEqual("student-code", self.result["student_code"]["tag"])
         self.assertEqual([_("Pair")], self.result["student_code"]["main"])
+
+    def test_the_choice_of_software(self) -> None:
+        self.assertEqual(["Veyon", "Epoptes"], self.result["teacher_setup"]["rows"])
+        for when in ("before", "while"):
+            setup = self.result[f"teacher_setup_gone_{when}"]
+            self.assertEqual([], setup["rows"], f"one program is no choice (apt answers {when} the page is open)")
+            self.assertEqual([_("Set up as the teacher's computer")], setup["main"])
+        self.assertEqual({"there": ["epoptes", "veyon"], "gone": ["veyon", "veyon"]}, self.result["chosen"])
+
+    def test_a_room_with_epoptes(self) -> None:
+        teacher, student = self.result["epoptes_teacher"], self.result["epoptes_student"]
+        self.assertEqual([_("Open Epoptes")], teacher["main"])
+        self.assertIn(_("Pair students' computers"), self.rows("epoptes_teacher"))
+        self.assertEqual([_("Pair again"), _("Leave the computer lab")], student["rows"])
+        self.assertNotIn("Veyon", " ".join(teacher["labels"] + student["labels"]))
+        self.assertEqual("student-code", self.result["found_epoptes"]["tag"])
+
+    def test_a_room_with_epoptes_where_it_is_gone(self) -> None:
+        teacher, student = self.result["epoptes_teacher_gone"], self.result["epoptes_student_gone"]
+        self.assertEqual([_("Change to Veyon")], teacher["main"])
+        self.assertEqual([_("Stop being the teacher's computer")], self.rows("epoptes_teacher_gone"),
+                         "no student can be paired: its window does not open any more")
+        for page in (teacher, student):
+            self.assertTrue([text for text in page["labels"] if "Epoptes" in text and "Veyon" in text], page["labels"])
+        self.assertEqual([_("Pair again"), _("Leave the computer lab")], student["rows"])
+        self.assertEqual(["home", "teacher-setup"], self.result["change"]["stack"])
+        self.assertEqual("Phòng máy 1", self.result["change"]["room"], "the room keeps its name")
+        found = self.result["found_epoptes_gone"]
+        self.assertEqual("student-find", found["tag"], "no code is asked for a room that this computer cannot enter")
+        self.assertIn("Veyon", found["status"][0][1])
+        self.assertEqual([_("Search again")], found["main"])
 
     def test_nothing_found_offers_the_teachers_address(self) -> None:
         none = self.result["student_none"]
@@ -680,7 +832,8 @@ class PackagingTests(unittest.TestCase):
         for line in ("usr/bin/caramos-lab usr/bin/", "usr/share/caramos-ota/lab usr/share/caramos-ota/",
                      "usr/share/applications/caramos-lab.desktop usr/share/applications/"):
             self.assertIn(line, install)
-        for path in (ROOT / "usr/bin/caramos-lab", LAB / "caramos-lab-helper", LAB / "caramos-lab-veyon-check"):
+        for path in (ROOT / "usr/bin/caramos-lab", LAB / "caramos-lab-helper", LAB / "caramos-lab-login",
+                     LAB / "caramos-lab-veyon-check"):
             self.assertTrue(path.stat().st_mode & 0o111, path)
         for line in ("etc/xdg/autostart/caramos-lab-session.desktop etc/xdg/autostart/",
                      "usr/lib/systemd/system/caramos-lab-veyon-check.service usr/lib/systemd/system/",
@@ -703,7 +856,7 @@ class PackagingTests(unittest.TestCase):
         entry.optionxform = str
         entry.read(ROOT / "etc/xdg/autostart/caramos-lab-session.desktop", encoding="utf-8")
         desktop = entry["Desktop Entry"]
-        self.assertEqual("/usr/bin/caramos-lab --session", desktop["Exec"])
+        self.assertEqual("/usr/share/caramos-ota/lab/caramos-lab-login", desktop["Exec"])  # test_login_steps.py
         self.assertEqual("X-Cinnamon;XFCE;", desktop["OnlyShowIn"])
         self.assertEqual("true", desktop["NoDisplay"])
 

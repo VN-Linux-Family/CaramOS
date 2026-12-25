@@ -46,11 +46,12 @@ class Launchpad(base.Launchpad):
         self.course: dict[str, str] = {}  # source -> what goes wrong with its next upload
         self.silent: tuple[datetime, datetime] | None = None
 
-    def upload(self, archive: str, source: str, version: str, commit: str | None = None) -> None:
+    def upload(self, archive: str, source: str, version: str, commit: str | None = None, series: str = "noble") -> None:
         course = self.course.get(source, "")
         if course == "never accepted":
             return
-        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": commit, "offered": False}
+        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": commit, "offered": False,
+                 "series": series}
 
         def appear() -> None:
             self.number += 1
@@ -65,7 +66,8 @@ class Launchpad(base.Launchpad):
         def offered() -> None:
             if entry["build"] == "Successfully built":
                 for older in self.entries[(archive, source)][1:]:
-                    older.update(status="Superseded", offered=False)
+                    if older["series"] == series:   # Launchpad keeps the newest of each series
+                        older.update(status="Superseded", offered=False)
                 entry.update(offered=True, lacks=self.binaries[source][-1] if course == "one binary late" else None)
 
         self.after(3, appear)
@@ -78,11 +80,11 @@ class Launchpad(base.Launchpad):
     def after(self, minutes: float, what: object) -> None:
         self.later.append((self.clock[0] + timedelta(minutes=minutes), what))
 
-    def _index(self, archive: str) -> bytes:
+    def _index(self, archive: str, series: str) -> bytes:
         stanzas = [base.stanza(name, "1.0", name) for name in self.others]
         for (where, source), entries in self.entries.items():
             for entry in entries if where == archive else ():
-                if entry["offered"]:
+                if entry["offered"] and entry["series"] == series:
                     stanzas += [base.stanza(name, entry["version"], source) for name in self.binaries[source]
                                 if name != entry.get("lacks")]
         return gzip.compress("\n".join(stanzas).encode())
@@ -171,7 +173,7 @@ class Case(base.Case):
     def _send(self, job: upload.Job, changes: Path, world: upload.World) -> None:
         self.assertEqual(changes.read_text(), job.version)
         self.sent.append((job.ppa, job.source, job.version))
-        self.launchpad.upload(job.ppa, job.source, job.version, job.commit)
+        self.launchpad.upload(job.ppa, job.source, job.version, job.commit, job.series.ubuntu)
         if job.source == self.cut_in_dput:
             self.cut_in_dput = None
             raise KeyboardInterrupt
@@ -235,7 +237,7 @@ class Case(base.Case):
 class Order(Case):
     def groups(self) -> list[list[str]]:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            groups = release.chain(self.repo, release.OnPpa(ppa.MAIN, self.launchpad))
+            groups = release.chain(self.repo, release.OnPpa(ppa.MAIN, self.launchpad, ppa.OLDEST))
         self.printed = out.getvalue()
         return groups
 
@@ -515,6 +517,28 @@ class Stops(Case):
         self.assertGreater(self.clock[0] - start, timedelta(hours=23))
         self.assertLess(out.count("not Published yet"), 3, "one line for one state")
 
+    def test_a_server_that_does_not_know_the_upload_yet(self):
+        """24 December 2026: seen once, then not there again, because the next answer came from a server that is behind."""
+
+        for upload_it, archive in ((self.upload_test, ppa.TEST), (self.upload, ppa.MAIN)):
+            with self.subTest(archive):
+                self.setUp()
+                self.launchpad.course["caramos-desktop"] = "no builder"
+                launchpad, asked = self.launchpad, [0]
+
+                def behind(url: str) -> bytes:
+                    if f"/{archive}?" in url and "getPublishedSources" in url and "source_name=caramos-desktop" in url:
+                        asked[0] += 1
+                        if asked[0] > 9 and asked[0] % 5 == 0:
+                            return json.dumps({"entries": [], "total_size": 0}).encode()
+                    return launchpad(url)
+                self.world = dataclasses.replace(self.world, launchpad=behind)
+                start = self.clock[0]
+                code, out = upload_it()
+                self.assertEqual(code, 1, out)
+                self.assertNotIn("did not take it", out)
+                self.assertGreater(self.clock[0] - start, timedelta(hours=23))
+
     def test_no_answer_while_waiting(self):
         self.launchpad.silent = (THURSDAY + timedelta(minutes=2), THURSDAY + timedelta(minutes=25))
         code, out = self.upload()
@@ -764,12 +788,14 @@ class Questions(Case):
         vietnam = timezone(timedelta(hours=7))
         for when, goes, words in (
                 (datetime(2026, 12, 24, 11, 59, tzinfo=vietnam), True, ""),
-                (datetime(2026, 12, 24, 12, 1, tzinfo=vietnam), False, "Monday 28/12/2026 08:00"),
-                (datetime(2026, 12, 25, 9, 0, tzinfo=vietnam), False, "Monday 28/12/2026 08:00"),
+                (datetime(2026, 12, 25, 9, 0, tzinfo=vietnam), True, ""),        # Friday, Saturday, Sunday
+                (datetime(2026, 12, 26, 9, 0, tzinfo=vietnam), True, ""),
+                (datetime(2026, 12, 27, 9, 0, tzinfo=vietnam), True, ""),
                 (datetime(2026, 12, 23, 7, 59, tzinfo=vietnam), False, "Wednesday 23/12/2026 08:00"),
-                (datetime(2026, 12, 23, 13, 0, tzinfo=vietnam), False, "Thursday 24/12/2026 08:00"),
+                (datetime(2026, 12, 25, 12, 0, tzinfo=vietnam), False, "Saturday 26/12/2026 08:00"),
+                (datetime(2026, 12, 31, 13, 0, tzinfo=vietnam), False, "Friday 01/01/2027 08:00"),
                 (datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc), True, ""),   # 08:00 in Vietnam
-                (datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc), False, "Monday 28/12/2026 08:00")):
+                (datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc), False, "Friday 25/12/2026 08:00")):
             with self.subTest(when):
                 self.setUp()
                 self.only_ota_is_left()
@@ -781,6 +807,17 @@ class Questions(Case):
                     self.assertEqual((self.built, self.questions), ([], []))
                     code, out = self.upload("--any-hour")
                     self.assertEqual((code, self.sources(), len(self.questions)), (0, ["caramos-ota"], 1), out)
+
+    def test_the_hours_are_the_same_on_every_day(self):
+        vietnam = timezone(timedelta(hours=7))
+        for day in range(21, 28):  # Monday to Sunday
+            with self.subTest(day):
+                at = datetime(2026, 12, day, tzinfo=vietnam)
+                today, tomorrow = at.replace(hour=8), at.replace(hour=8) + timedelta(days=1)
+                self.assertEqual(release.next_opening(at.replace(hour=7, minute=59)), today)
+                self.assertIsNone(release.next_opening(today))
+                self.assertIsNone(release.next_opening(at.replace(hour=11, minute=59)))
+                self.assertEqual(release.next_opening(at.replace(hour=12)), tomorrow)
 
     def test_the_last_question_waits_for_what_comes_before(self):
         """caramos-ota is all that is left to send, and a computer cannot install caramos-desktop yet."""
@@ -820,7 +857,7 @@ class Questions(Case):
         self._build = late
         code, out = self.upload()
         self.assertEqual((code, self.sent), (1, []), out)
-        self.assertIn("Monday 28/12/2026 08:00", out)
+        self.assertIn("Friday 25/12/2026 08:00", out)
         code, out = self.upload("--any-hour")
         self.assertEqual((code, self.sources()), (0, ["caramos-ota"]), out)
 
@@ -1165,6 +1202,25 @@ class Tag(Case):
         self.assertIn("connection closed", out)
 
 
+class NumberAt(unittest.TestCase):
+    """The number of a package at the last tag, read in an export of that commit (I-2 of rebuilds-review.md)."""
+
+    def test_a_makefile_that_includes_the_shared_files(self):
+        with tempfile.TemporaryDirectory(prefix="caramos-release-test-") as folder:
+            repo = base.make_repo(Path(folder), "1.6.0-0caramos1")
+            commit = base.change(repo, {
+                "packages/series.mk": "print-version:\n\t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'\n",
+                "packages/ubuntu-source.mk": "source:\n\techo $(VERSION)\n",
+                "packages/fcitx5/Makefile": "PACKAGE := fcitx5\nVERSION := 5.1.7-1build3+caramos2\n"
+                                            "TOP := $(abspath $(CURDIR)/../..)\ninclude $(TOP)/packages/series.mk\n"
+                                            "print-version:\ninclude $(TOP)/packages/ubuntu-source.mk\n"})
+            base.change(repo, {"packages/fcitx5/Makefile": base.FCITX5_MAKEFILE})
+            world = upload.World(launchpad=None, github=None, git=upload._git_in(repo), run=None, now=None, ask=None)
+            run = mock.Mock(top=repo, world=world, series=ppa.OLDEST)
+            self.assertEqual(release._number_at(run, "fcitx5", commit), "5.1.7-1build3+caramos2")
+            self.assertEqual(release._number_at(run, "caramos-ky-so", commit), "0.1.1")
+
+
 class Makefile(unittest.TestCase):
     def run_make(self, *args: str) -> list[str]:
         result = subprocess.run(["make", "--no-print-directory", "-n", "-C", str(TOP), *args], capture_output=True,
@@ -1212,17 +1268,7 @@ RECORDED = {
 }
 
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
-_NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
-OPEN: dict[tuple[str, str], str] = {
-    ("number", "caramos-ota"): _NUMBER,
-    ("list", "caramos-ota"): _NUMBER,
-    # 1.6.0.1-0caramos2 has no tag of its own, so caramos-ota counts as something to upload.
-    ("8", "caramos-ota"): _NUMBER,
-    ("9", "caramos-ota"): _NUMBER,
-    ("12", "caramos-ota"): _NUMBER,
-    ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
-    ("check-release", "caramos-ota"): _NUMBER,
-}
+OPEN: dict[tuple[str, str], str] = {}
 
 
 def verdict(number: str, tagged: bool, found: set[tuple[str, str]], open_: set[tuple[str, str]]) -> str | None:
@@ -1296,7 +1342,7 @@ class ThisRepository(unittest.TestCase):
             git = upload._git_in(clone)
             launchpad = self.recorded(clone, git, git("rev-parse", "HEAD").strip(), FIRST,
                                       Path(folder) / "recorded").world.launchpad
-            index.write_bytes(launchpad(ppa.INDEX.format(ppa=ppa.MAIN)))
+            index.write_bytes(launchpad(ppa.index_url(ppa.MAIN)))
             sources = {name: source for name, (_, source) in ppa.index(ppa.MAIN, launchpad).items()}
             known = {*RECORDED, *upload.STAMPED, *(entry.source for entry in ppa._list_tool.package_folders(clone))}
             self.assertEqual(set(sources.values()) - known, set(), "recorded, but not on the real PPA: no list of "

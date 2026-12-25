@@ -34,6 +34,9 @@ FOLDERS = ("etc/firefox/policies", "etc/firefox", "var/lib/caramos")
 KEY = "AutoLaunchProtocolsFromOrigins"
 TEMPORARY = ".caramos-new"
 BOM = b"\xef\xbb\xbf"
+# No policy goes deeper than ten. The text that is written grows with the square of the depth, and Python 3.14 reads as
+# deep as the stack is large: 100,000 brackets, a file of 200 KB, would become 20 GB.
+DEEPEST = 100
 SAME = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns", "st_mode")
 
 
@@ -193,9 +196,21 @@ def text_of(document, bom: bool) -> bytes:
     return (BOM if bom else b"") + data
 
 
+def too_deep(document) -> bool:
+    level = [document]
+    for _ in range(DEEPEST):
+        level = [below for node in level if isinstance(node, (dict, list))
+                 for below in (node.values() if isinstance(node, dict) else node)]
+        if not level:
+            return False
+    return True
+
+
 def parse(data: bytes):
     try:
         document = json.loads(data.decode("utf-8-sig"))
+        if too_deep(document):
+            raise NotPolicies
         json.dumps(document, allow_nan=False)  # NaN, and 1e999, which would be written as Infinity
         return document
     except ValueError:  # UnicodeDecodeError and JSONDecodeError too

@@ -9,6 +9,7 @@ checks 5 and 6, the clock and the terminal are fakes. No test reaches a server.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import gzip
 import io
 import json
@@ -196,19 +197,21 @@ class Launchpad:
         self.number = 1000
 
     def put(self, archive: str, source: str, version: str, *, status: str = "Published",
-            build: str = "Successfully built", commit: str | None = None, offered: bool = True) -> None:
+            build: str = "Successfully built", commit: str | None = None, offered: bool = True,
+            series: str = "noble") -> None:
         self.number += 1
         self.entries.setdefault((archive, source), []).insert(0, {
             "number": self.number, "version": version, "status": status, "build": build, "commit": commit,
+            "series": series,
             "offered": offered and status == "Published" and build == "Successfully built"})
 
-    def _index(self, archive: str) -> bytes:
+    def _index(self, archive: str, series: str) -> bytes:
         stanzas = []
         for (where, source), entries in self.entries.items():
             if where != archive:
                 continue
             for entry in entries:
-                if entry["offered"]:
+                if entry["offered"] and entry["series"] == series:
                     stanzas += [stanza(name, entry["version"], source) for name in self.binaries[source]]
         stanzas += [stanza(name, "1.0", name) for name in self.others]
         return gzip.compress("\n".join(stanzas).encode())
@@ -218,8 +221,9 @@ class Launchpad:
         if self.dead:
             raise ppa.PpaError(f"{url}: no answer after 2 tries (HTTP 503)")
         for archive in (ppa.MAIN, ppa.TEST):
-            if url == ppa.INDEX.format(ppa=archive):
-                return self._index(archive)
+            for series in ppa.BY_UBUNTU.values():
+                if url == ppa.index_url(archive, series):
+                    return self._index(archive, series.ubuntu)
             prefix = API + archive
             match = re.fullmatch(re.escape(prefix) + r"\?ws\.op=getPublishedSources&source_name=([^&]+)"
                                  r"&exact_match=true&ws\.size=300", url)
@@ -228,6 +232,7 @@ class Launchpad:
                 return json.dumps({"total_size": len(entries), "entries": [{
                     "self_link": f"{prefix}/+sourcepub/{entry['number']}", "status": entry["status"],
                     "source_package_name": match[1], "source_package_version": entry["version"],
+                    "distro_series_link": f"https://api.launchpad.net/1.0/ubuntu/{entry['series']}",
                 } for entry in entries]}).encode()
             for (where, source), entries in self.entries.items():
                 for entry in entries:
@@ -1187,7 +1192,7 @@ caramos-ky-so (0.1.2) noble; urgency=medium
 
 
 STAMP_FILES = ("tools/build/stamp_test_build.py", "packages/caramos-ota/tools/ppa-packages.py",
-               OTA_LIB + "release_packages.py")
+               OTA_LIB + "release_packages.py", OTA_LIB + "series.py")
 
 
 def with_the_stamp(repo: Path) -> dict[str, str]:
@@ -1235,12 +1240,13 @@ class Sending:
             if self.codes.get("make"):
                 return self.codes["make"]
             entry = text.split("\n -- ")[0]
-            source, version = re.match(r"(\S+) \((\S+)\)", entry).groups()
+            source, version, series = re.match(r"(\S+) \((\S+)\) (\S+);", entry).groups()
             urgency = self.fields.get("Urgency", "Urgency: medium\n")
             for number in range(self.how_many):
                 changes = out / f"{source}_{version}{'.' * number}_source.changes"
                 changes.write_text(f"Format: 1.8\nSource: {self.fields.get('Source', source)}\n"
-                                   f"Version: {self.fields.get('Version', version)}\n{urgency}Changes:\n"
+                                   f"Version: {self.fields.get('Version', version)}\n"
+                                   f"Distribution: {self.fields.get('Distribution', series)}\n{urgency}Changes:\n"
                                    + "".join(f" {line or '.'}\n" for line in entry.splitlines()))
             return 0
         if program == "dput":
@@ -1404,6 +1410,7 @@ class SendSingle(Sending, TestPpaSingle):
     def test_another_changes_file_is_not_signed(self):
         for name, fields, how_many, word in (
                 ("version", {"Version": "0.1.3"}, 1, "0.1.3"), ("source", {"Source": "caramos-ota"}, 1, "caramos-ota"),
+                ("series", {"Distribution": "resolute"}, 1, "0.1.2 resolute, not caramos-ky-so 0.1.2 noble"),
                 ("none", {}, 0, "no *_source.changes"), ("two", {}, 2, "2 *_source.changes")):
             with self.subTest(name):
                 self.did.clear()
@@ -1646,7 +1653,7 @@ class SendToMain(Sending, Case):
 
         self.answer = "0.1.2"
         committed = ("tools/release/upload.py", "packages/caramos-ota/tools/ppa-packages.py",
-                     OTA_LIB + "release_packages.py")  # ppa-packages.py loads it: the rules of check 8 and of versions
+                     OTA_LIB + "release_packages.py", OTA_LIB + "series.py")  # what ppa-packages.py loads
         change(self.repo, {name: "# a check\n" for name in (*committed, "tools/release/README.md")})
         self.set_up_world()
         for name in (*committed, "tools/release/new.py"):
@@ -1704,6 +1711,18 @@ class Mark(unittest.TestCase):
         for text in ("  * The tray.\n    - more\n", "  * The tray.\n    - more", "  * The tray.\n    - more\n\n"):
             self.assertEqual(self.marked("changelog-entry.txt", text), "  * The tray.\n    - more\n" + line)
 
+    def test_a_source_of_its_own_for_another_series(self):
+        for noble in ("debian/changelog", "changelog-entry.txt"):
+            with self.subTest(noble), tempfile.TemporaryDirectory() as folder:
+                there = Path(folder) / "packages/x" / noble
+                own = Path(folder) / "packages/x/series/resolute/changelog-entry.txt"
+                for path in (there, own):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(BULLETS, encoding="utf-8")
+                upload.mark(Path(folder), "x", self.SHA, ppa.BY_UBUNTU["resolute"])
+                self.assertEqual((BULLETS, True), (there.read_text(encoding="utf-8"),
+                                                   self.SHA in own.read_text(encoding="utf-8")))
+
     def test_a_second_mark_is_refused(self):
         # ppa.py refuses a .changes with two such lines, so nobody could say what was tested.
         old = f"  * Commit: {'a' * 40}\n"
@@ -1748,7 +1767,9 @@ class SourceLines(unittest.TestCase):
             self.assertNotIn(unexpected, joined)
 
 
-class SourceChanged(unittest.TestCase):
+class _Repository(unittest.TestCase):
+    """A repository of its own for each test, and git in it as upload.World asks."""
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="caramos-upload-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -1762,6 +1783,8 @@ class SourceChanged(unittest.TestCase):
             return result.stdout
         self.world = upload.World(launchpad=None, github=None, git=run_git, run=None, now=None, ask=None)
 
+
+class SourceChanged(_Repository):
     def changed(self, folder: str, files: dict[str, str | None]) -> list[str]:
         after = change(self.repo, files)
         return upload.source_changed(self.world, folder, self.before, after)
@@ -1810,6 +1833,123 @@ class SourceChanged(unittest.TestCase):
     def test_a_makefile_that_comes_or_goes(self):
         self.assertEqual(self.changed("caramos-ky-so", {"packages/caramos-ky-so/Makefile": "source:\n\techo\n"}),
                          ["packages/caramos-ky-so/Makefile"])
+
+
+SHARED_RECIPE = "# The recipe that more packages share.\nsource:\n\techo the shared recipe of $(VERSION)\n"
+SHARED_MAKEFILE = "PACKAGE := {0}\nVERSION := 1-1caramos1\nTOP := $(abspath $(CURDIR)/../..)\n" \
+                  "include $(TOP)/packages/series.mk\ninclude $(TOP)/packages/ubuntu-source.mk\n"
+
+
+class SharedMakefilesAndSeries(_Repository):
+    """packages/*.mk count for every package whose Makefile includes them (I-3 of rebuilds-review.md); a file below
+    series/<s>/ counts for that series only."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.before = change(self.repo, {
+            "packages/series.mk": "SERIES ?= noble\nprint-version:\n\t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'\n",
+            "packages/ubuntu-source.mk": SHARED_RECIPE,
+            "packages/fcitx5/Makefile": SHARED_MAKEFILE.format("fcitx5"),
+            "packages/opensc/Makefile": SHARED_MAKEFILE.format("opensc"),
+            "packages/xfdesktop4/Makefile": "PACKAGE := xfdesktop4\ninclude ../series.mk\nsource:\n\techo\n"})
+
+    def test_a_change_of_the_shared_recipe_counts_for_each_that_includes_it(self):
+        after = change(self.repo, {"packages/ubuntu-source.mk": SHARED_RECIPE.replace("echo", "echo -n")})
+        for folder in ("fcitx5", "opensc"):
+            self.assertEqual(upload.source_changed(self.world, folder, self.before, after),
+                             ["packages/ubuntu-source.mk"], folder)
+        self.assertEqual(upload.source_changed(self.world, "caramos-ky-so", self.before, after), [])
+
+    def test_through_another_shared_file(self):
+        after = change(self.repo, {"packages/series.mk": "include $(TOP)/packages/stamp.mk\n",
+                                   "packages/stamp.mk": "STAMP := 1\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, after),
+                         ["packages/series.mk", "packages/stamp.mk"])
+        later = change(self.repo, {"packages/stamp.mk": "STAMP := 2\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", after, later), ["packages/stamp.mk"])
+
+    def test_a_comment_of_the_shared_file_does_not_count(self):
+        after = change(self.repo, {"packages/ubuntu-source.mk": "# Said otherwise.\n\n" + SHARED_RECIPE})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, after), [])
+
+    def test_a_shared_file_that_a_makefile_begins_to_include(self):
+        text = SHARED_MAKEFILE.format("fcitx5") + "include $(TOP)/packages/other.mk\n"
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before,
+                                               change(self.repo, {"packages/fcitx5/Makefile": text})),
+                         ["packages/fcitx5/Makefile"])
+
+    def test_a_file_of_another_series(self):
+        after = change(self.repo, {"packages/opensc/series/resolute/patches/one.patch": "x\n",
+                                   "packages/opensc/series/resolute/recipe.mk": "VERSION := 2-1caramos1\n"})
+        self.assertEqual(upload.source_changed(self.world, "opensc", self.before, after), [])
+        self.assertEqual(upload.source_changed(self.world, "opensc", self.before, after, "resolute"),
+                         ["packages/opensc/series/resolute/patches/one.patch",
+                          "packages/opensc/series/resolute/recipe.mk"])
+        noble = change(self.repo, {"packages/opensc/series/noble/recipe.mk": "VERSION := 1-1caramos2\n"})
+        self.assertEqual(upload.source_changed(self.world, "opensc", after, noble),
+                         ["packages/opensc/series/noble/recipe.mk"])
+        self.assertEqual(upload.source_changed(self.world, "opensc", after, noble, "resolute"), [])
+
+
+class RecordedRefactor(_Repository):
+    """upload.REFACTORS: a range proven by content does not count for its folders, until they change again."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.start = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 0\n"})
+        self.end = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include x.mk\n",
+                                      "packages/caramos-ky-so/payload/ky.py": "print('ky 2')\n"})
+        self.refactor = upload.Refactor(start=self.start, end=self.end, series="noble", proven=("fcitx5",),
+                                        renumber=(("caramos-ky-so", "0.1.2"),), proof="the same .dsc")
+        patcher = mock.patch.object(upload, "REFACTORS", (self.refactor,))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_the_range_does_not_count(self):
+        head = change(self.repo, {"packages/fcitx5/README.md": "x\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head), [])
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, head),
+                         ["packages/fcitx5/caramos-tray-icon-without-focus.patch"], "what came before the range")
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head, "resolute"),
+                         ["packages/fcitx5/Makefile"], "proven for noble only")
+        self.assertEqual(upload.source_changed(self.world, "caramos-ky-so", self.start, head),
+                         ["packages/caramos-ky-so/payload/ky.py"], "not proven")
+
+    def test_a_change_after_the_range_counts(self):
+        head = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 2\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head),
+                         ["packages/fcitx5/caramos-tray-icon-without-focus.patch"])
+        head = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include x.mk\ninclude y.mk\n"})
+        self.assertIn("packages/fcitx5/Makefile", upload.source_changed(self.world, "fcitx5", self.start, head))
+
+    def test_a_release_beside_the_branch(self):
+        """1.7.0 and its hotfixes come from another line than the branch of 2.0, which merges them: their tag is no
+        ancestor of the range. What they changed is in both and does not count."""
+
+        git(self.repo, "checkout", "-q", "-b", "line-1x", self.start)
+        released = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 1.x\n"})
+        git(self.repo, "checkout", "-q", "-b", "line-2x", self.end)
+        git(self.repo, "merge", "-q", "--no-edit", "line-1x")
+        head = git(self.repo, "rev-parse", "HEAD")
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", released, head), [])
+        git(self.repo, "checkout", "-q", "line-1x")
+        other = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include z.mk\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", other, head), ["packages/fcitx5/Makefile"],
+                         "a release whose recipe is not the one of the range's start")
+
+    def test_a_range_that_is_not_in_the_history(self):
+        git(self.repo, "checkout", "-q", "-b", "other", self.start)
+        other = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include y.mk\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, other), ["packages/fcitx5/Makefile"])
+        self.refactor = dataclasses.replace(self.refactor, end="f" * 40)
+        with mock.patch.object(upload, "REFACTORS", (self.refactor,)):
+            self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, self.end),
+                             ["packages/fcitx5/Makefile"], "an end that is not in this clone: fail closed")
+
+    def test_the_number_it_asks_for(self):
+        self.assertEqual(upload.number_needed(self.world, "caramos-ky-so", self.end), ("0.1.2", self.refactor))
+        self.assertIsNone(upload.number_needed(self.world, "caramos-ky-so", self.start))
+        self.assertIsNone(upload.number_needed(self.world, "fcitx5", self.end))
 
 
 class LocalGitSettings(unittest.TestCase):

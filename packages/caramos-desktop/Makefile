@@ -14,6 +14,9 @@ TEST_FILE_TIMEOUT ?= 1500
 TEST_DEBS_DIR ?= $(CURDIR)/dist
 # TEST_PART: K/N runs only part K of N of the test files, for N runners side by side (pr-checks.yml: 1/2 and 2/2).
 TEST_PART ?= 1/1
+# SERIES: the Ubuntu series that `make test` and `make test-debs` build for: this machine's, because the tests use its
+# dpkg, patch and apt (tools/series.py). The other targets build what the changelog says.
+SERIES ?= $(shell python3 -I tools/series.py here)
 TEST_JOBS ?= $(shell n=$$(nproc); echo $$((n < 4 ? n : 4)))
 
 .PHONY: help lp-build build test-debs test source upload upload-test clean
@@ -55,7 +58,7 @@ test-debs:
 	rm -rf '$(TEST_DEBS_DIR)' && mkdir -p '$(TEST_DEBS_DIR)'
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
 	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) \
-	    $(if $(OTA_DEB_GIVEN),,--package caramos-ota) --auto && \
+	    $(if $(OTA_DEB_GIVEN),,--package caramos-ota) --auto --series '$(SERIES)' && \
 	  cd "$$tree/packages/$(PACKAGE)" && \
 	  version=$$(dpkg-parsechangelog -S Version) && \
 	  dpkg-buildpackage -us -uc -b && \
@@ -69,7 +72,7 @@ test-debs:
 test: test-debs
 	ota_deb='$(OTA_DEB_GIVEN)' && \
 	  if [ -z "$$ota_deb" ]; then ota_deb=$$(printf '%s\n' '$(CURDIR)'/dist/ota/caramos-ota_*_all.deb); fi && \
-	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B tools/run_tests.py --jobs $(TEST_JOBS) --file-timeout $(TEST_FILE_TIMEOUT) --part $(TEST_PART)
+	  CARAMOS_SERIES='$(SERIES)' CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B tools/run_tests.py --jobs $(TEST_JOBS) --file-timeout $(TEST_FILE_TIMEOUT) --part $(TEST_PART)
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).

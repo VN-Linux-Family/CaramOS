@@ -264,6 +264,7 @@ class ProgramTests(unittest.TestCase):
             ("not UTF-8", b'{"policies": {"X": "\xff"}}'),
             ("empty", ""),
             ("deeply nested", '{"policies": {"X": ' + "[" * 100000 + "]" * 100000 + "}}"),
+            ("deeper than any policy", '{"policies": {"X": ' + "[" * 200 + "]" * 200 + "}}"),
             ("policies not an object", '{"policies": []}'),
             ("our key not a list", '{"policies": {"%s": {}}}' % KEY),
         ):
@@ -377,7 +378,7 @@ class ProgramTests(unittest.TestCase):
         # new one at every moment. A cut merge is finished by the next merge; a cut removal by the merge of
         # `dpkg --configure -a` or abort-remove (the state file and the entries agree), then by the next removal.
         require_strace()
-        calls = ("write", "rename", "link", "unlink")
+        calls = ("write", "rename", "link,linkat", "unlink")  # os.link is linkat with the libraries of 26.04
         situations = (
             ("merge", COMPANY, with_ours(COMPANY)),
             ("merge", None, SHIPPED.read_text(encoding="utf-8")),

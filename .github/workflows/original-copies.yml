@@ -17,7 +17,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    # A run takes under a minute (about 40 MB from the Mint mirror and Ubuntu's archive); a mirror that hangs must not
+    # A run takes under a minute (about 80 MB from the Mint mirror and Ubuntu's archive); a mirror that hangs must not
     # hold the job for 6 hours.
     timeout-minutes: 15
     steps:
@@ -31,8 +31,14 @@ jobs:
         id: check
         run: |
           set +e
-          python3 -I tools/qa/original_copies_check.py > report.txt 2>&1
-          status=$?
+          # Mint 22 (zena, on noble) and Mint 27 (adrien, on resolute) in one report; the worst exit code counts.
+          status=0
+          for dist in zena adrien; do
+            echo "== Mint's ${dist}"
+            python3 -I tools/qa/original_copies_check.py --dist "${dist}"
+            one=$?
+            [ "${one}" -le "${status}" ] || status=${one}
+          done > report.txt 2>&1
           cat report.txt
           echo "status=${status}" >> "${GITHUB_OUTPUT}"
           [ "${status}" -le 1 ]
@@ -63,7 +69,7 @@ jobs:
             echo
             echo "1. Tạo nhánh mới từ \`${branch:-main}\`, rồi chạy:"
             echo "   \`\`\`"
-            echo "   python3 -I tools/qa/original_copies_check.py --add"
+            echo "   python3 -I tools/qa/original_copies_check.py --add --dist <zena hoặc adrien, theo dòng == trong báo cáo>"
             echo "   \`\`\`"
             echo "   Lệnh tải lại gói, kiểm chữ ký, đọc file mới rồi ghi vào đúng các chỗ ở cuối báo cáo trên. Đừng sửa hay xóa bản cũ: máy chưa cập nhật vẫn cần nó."
             echo "2. So file mới với bản cũ bằng \`git diff --no-index <bản cũ> <bản mới>\`. Có cài đặt mới nào đụng tới CaramOS thì nêu trong PR."
@@ -71,7 +77,7 @@ jobs:
             echo "**Dòng khác:**"
             echo
             echo "- \`has the word mint\`: file mẫu cho tài khoản mới nay có chữ Mint. Xem dòng \`/etc/skel\` ở mục 4.1.1 của \`docs/caramos-1.7-packages/design.vi.md\`."
-            echo "- \`GRUB_DISTRIBUTOR\`: chép dòng mới vào \`debian/caramos-branding.d/20-boot.line-back\` và vào \`GRUB_LINE\` của công cụ."
+            echo "- \`GRUB_DISTRIBUTOR\`: chép dòng mới vào \`debian/caramos-branding.d/20-boot.line-back\` và vào \`GRUB_LINES\` của công cụ."
             echo "- \`new destination\` hoặc \`is gone\`: sửa danh sách logo trong \`20-caramos.overwrite\` của \`caramos-branding\` và \`LOGO_DESTINATIONS\` của công cụ."
             echo "- Dòng của \`mint-common\`: lệnh gỡ ứng dụng từ menu Start đã đổi chỗ, nên có thể không còn qua bước kiểm tra của CaramOS. Sửa đường dẫn trong \`debian/caramos-settings-common.d/50-menu.replace\`, rồi sửa \`UNINSTALL\` và \`MENU_UNINSTALL\` của công cụ."
             echo "- \`not a file of this package any more\` ở các gói khác: tìm gói nào giữ file đó, rồi sửa \`COPIES\` của công cụ và dòng khai báo của file trong \`debian/*.d/\`. Không gói nào giữ nữa thì bỏ cả hai."

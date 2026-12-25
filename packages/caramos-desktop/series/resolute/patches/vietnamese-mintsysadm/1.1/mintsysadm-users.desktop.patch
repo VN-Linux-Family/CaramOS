@@ -1,0 +1,14 @@
+--- a/usr/share/applications/mintsysadm-users.desktop
++++ b/usr/share/applications/mintsysadm-users.desktop
+@@ -2,2 +2,3 @@
+ Name=Users
++Name[vi]=Người dùng
+ Name[bg]=Потребители
+@@ -42,2 +43,3 @@
+ Comment=Add or remove users
++Comment[vi]=Thêm hoặc xóa tài khoản trên máy
+ Comment[bg]=Добави или премахни потребители
+@@ -82,2 +84,3 @@
+ Keywords=users;accounts;
++Keywords[vi]=users;accounts;người dùng;tài khoản;nguoi dung;tai khoan;
+ Keywords[bg]=потребители;акаунти;

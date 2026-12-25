@@ -24,7 +24,7 @@ from pathlib import Path
 
 from coverage_tables import (AREA_2D, DOCS, Deb, PACKAGE_DIR, expand, explained_by, folder_of, golden_patterns,
                              golden_rule_fault, hidden_by, known_on_1_5_4, leftover_paths, matcher, rows_of_plan,
-                             takeover_paths, tsv_blocks, unchanged_records)
+                             of_series, takeover_paths, tsv_blocks, unchanged_records)
 from harness import debs, ota_deb, require_tools
 
 COVERAGE = PACKAGE_DIR / "tests/data/coverage-2d.tsv"
@@ -230,7 +230,7 @@ class BuiltPackagesTests(unittest.TestCase):
         missing = sorted({*PACKAGE_OF_TASK.values(), "caramos-branding"} - set(cls.debs))
         if missing:
             raise FileNotFoundError(f"not built: {missing}")
-        cls.paths, _ = table()
+        cls.paths = of_series("2d", table()[0])
 
     def shipped_anywhere(self, path: str) -> list[str]:
         return [name for name, deb in self.debs.items() if deb.has_below(path)]
@@ -306,7 +306,7 @@ class BuiltPackagesTests(unittest.TestCase):
             ["/x", "ship", "/etc/xdg/xfce4/panel/docklike-9.rc", "7"],
             ["/x", "moved", "/usr/share/caramos/xfce", "6"],
             ["/x", "dconf", "/etc/dconf/db/local.d/02-caramos-screenshot-keys", "6"],
-            ["/usr/share/cinnamon/js/ui/main.js", "patch", "same path", "3"],
+            ["/usr/share/cinnamon/js/ui/appletManager.js", "patch", "same path", "3"],
             ["/usr/share/xfce4/panel/plugins/whiskermenu.desktop", "patch", "same path", "3"],
             ["/x", "ship", "/etc/xdg/xfce4/panel/whiskermenu-1.rc", "6"],
             ["/usr/share/cinnamon-background-properties/linuxmint.xml.distrib", "hide",

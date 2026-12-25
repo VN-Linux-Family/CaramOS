@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from fakepkg import LIB, PACKAGE_DIR, composed_deb, failpoints, maintscripts, make_deb
-from harness import KILLED, FakeRoot, debs, require_tools
+from harness import FAKEROOT_INTERRUPTED, KILLED, FakeRoot, debs, require_tools
 
 CONF, TAKEN, THEIRS = "/etc/t.conf", "/etc/taken.conf", "/etc/theirs.conf"
 # What CaramOS wrote there, what the package ships in its versions 1 and 2, and a person's content.
@@ -748,7 +748,7 @@ class FunctionTests(RootCase):
     def sh(self, code: str, *args: str, **options: str | bool) -> str:
         """The same for code that has to succeed; return what it printed."""
         result = self.run_sh(code, *args, **options)
-        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual((result.returncode, result.stderr.replace(FAKEROOT_INTERRUPTED, "")), (0, ""))
         return result.stdout
 
     def programs(self, **scripts: str) -> str:

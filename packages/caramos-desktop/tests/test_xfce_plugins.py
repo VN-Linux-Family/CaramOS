@@ -100,6 +100,12 @@ def with_a_translation(path: str) -> bytes:
     return CONTENTS[path].replace(b"\nIcon=", b"\nName[xx]=A new language\nIcon=", 1)
 
 
+def diverting(output: str) -> list[str]:
+    """What the scripts say about diversions of the files here. (The wallpaper of Mint 27 is another matter: its picture is
+    caramos-artwork's, which these machines do not have.)"""
+    return [line for line in output.splitlines() if line.startswith("divert: ") and "default-background.jpg" not in line]
+
+
 def problems(files: Snapshot) -> list[str]:
     """What a person would miss at this very moment, or could lose for good."""
     found = []
@@ -200,7 +206,7 @@ class PluginTests(XfceCase):
         for path in PLUGINS:
             series = ITEMS[path].patch_file.parent.name
             self.assertIn(f"patch: applied {ITEMS[path].patch} ({series})\n", output)
-        self.assertNotIn("divert: ", output)
+        self.assertEqual(diverting(output), [])
         self.assertInside(root)
         for path in PLUGINS:
             self.assertEqual((root.base / path.lstrip("/")).stat().st_mode & 0o777, 0o644, path)
@@ -231,7 +237,7 @@ class PluginTests(XfceCase):
                 output = self.install(root)
                 taken = re.findall(r"^divert: took over the local diversion of (.*)$", output, re.MULTILINE)
                 self.assertEqual(sorted(taken), sorted(diverted))
-                self.assertEqual(output.count("divert: "), len(diverted), output)
+                self.assertEqual(len(diverting(output)), len(diverted), output)
                 self.assertInside(root)
                 for path in PATHS:
                     self.assertEqual(md5(self.content(root, f"{path}.distrib")), ITEMS[path].md5, path)
@@ -256,7 +262,7 @@ class PluginTests(XfceCase):
                     self.assertEqual(root.status(PACKAGE), "ii")
                     for path in held:
                         self.assertEqual(output.count(f"divert: {path} is already diverted by {by}, left alone\n"), 1)
-                    self.assertEqual(output.count("divert: "), 2, output)
+                    self.assertEqual(len(diverting(output)), 2, output)
                     names = [ITEMS[path].patch for path in held if path != GOA]
                     left = {f"patch: {name} failed, its files stay as they are" for name in names}
                     self.assertEqual({line for line in output.splitlines() if " failed, " in line}, left)
@@ -409,9 +415,11 @@ class LaterVersionTests(XfceCase):
         return recomposed(self.ours_deb, PACKAGE, self.folder("next"), later, *without, points=points)
 
     def recorded(self, root: FakeRoot) -> list[str]:
+        """The recorded lines of these files; on resolute the package patches the terminal's entry too, which this
+        machine does not have."""
         sum_, _, text = root.read(f"/var/lib/caramos/patches/{PACKAGE}").partition("\n")
         self.assertEqual(sum_, md5(text.encode()))
-        return without_patches_sums(text).splitlines()
+        return [line for line in without_patches_sums(text).splitlines() if line.split(" ")[2] in PATHS]
 
     def test_lines_dropped_and_back(self) -> None:
         # Every name in alphabetical order.
@@ -422,7 +430,9 @@ class LaterVersionTests(XfceCase):
         for path in (WHISKER, GOA):
             self.assertEqual(self.content(root, path), CONTENTS[path], path)
             self.assertMissing(root, f"{path}.distrib")
-        self.assertEqual(root.diversions(), {path: OURS[path] for path in (DOCKLIKE, TRAY)})
+        # On resolute the package diverts more files than these (the terminal's entry, the autostart of xfce-polkit).
+        mine = {path: by for path, by in root.diversions().items() if path in PATHS}
+        self.assertEqual(mine, {path: OURS[path] for path in (DOCKLIKE, TRAY)})
         self.assertEqual(self.recorded(root), [line for line in lines if WHISKER not in line])
         self.install(root)  # the downgrade
         self.assertInside(root)

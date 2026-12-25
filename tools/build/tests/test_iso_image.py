@@ -63,8 +63,7 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
                f"caramos-settings-{edition} (= 1.0), caramos-branding (= 1.0), caramos-ota (>= 1.0~), fcitx5, fcitx5-lotus, "
                "gone | im-config"),
         stanza(f"mint-meta-{edition}"),
-        stanza("fcitx5"),
-        stanza("fcitx5-lotus"),
+        stanza("fcitx5"), stanza("fcitx5-lotus"),
         stanza("im-config"),
         stanza(f"caramos-settings-{edition}"),
         stanza("caramos-settings-common", Recommends="earlyoom"),
@@ -78,16 +77,20 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
         stanza("fcitx5-modules", "5.1.7-1build3+caramos2"),
         stanza("fastfetch", "2.9.0-1caramos1"),
         stanza("thunderbird-locale-vi"),
+        stanza("linux-generic-hwe-24.04"), stanza("linux-image-6.14.0-37-generic"),
     ]
     if edition == "xfce":
         stanzas += [
             stanza("xfdesktop4", "4.18.1-1build3+caramos1"),
             stanza("xfdesktop4-data", "4.18.1-1build3+caramos1"),
-            stanza("xfce4-caramos-plugin", iso_image.plugin_version()),
+            stanza("xfce4-panel", "4.18.4-1ubuntu0.1+caramos1"),
+            stanza("libxfce4panel-2.0-4", "4.18.4-1ubuntu0.1+caramos1"),
+            stanza("xfce4-caramos-plugin", iso_image.changelog_version("xfce4-caramos-plugin")),
             stanza("xfce4-docklike-plugin"),
         ]
     write_status(root, stanzas)
     write(root, "var/lib/caramos-ota/migrations.json", '{"schema": 1, "seeded": {"by": "caramos-settings-common"}}')
+    write(root, "etc/os-release", 'NAME="CaramOS"\nUBUNTU_CODENAME=noble\n')
     write(root, "etc/caramos-release", f'NAME="CaramOS"\nVERSION="{version}"\n')
     for rel in ("etc/dconf/db/local", "usr/lib/locale/locale-archive", "etc/caramos-app-center/first-run",
                 "etc/apt/sources.list.d/caramos-ppa.sources", "etc/apt/sources.list.d/fcitx5-lotus.list",
@@ -146,6 +149,14 @@ class RecommendedTests(Tmp):
             stanza("caramosfoo", Recommends="not-ours-either"),
         )
         self.assertEqual(iso_image.recommended(root), ["curl", "earlyoom", "systemd-zram-generator", "xfdashboard"])
+
+    def test_the_installer_leaves_what_ours_ask_for(self) -> None:
+        root = self.status(stanza("caramos-desktop-xfce", Depends="sudo", Recommends="mta | postfix, fdisk (>= 2), libx"),
+                           stanza("live", Depends="casper"))
+        remove = self.dir / "filesystem.manifest-remove"
+        remove.write_text("casper\nfdisk\nlibx:amd64\npostfix\nwngerman\n", encoding="utf-8")
+        code, out = run_cli("removes", str(root), "--manifest-remove", str(remove))
+        self.assertEqual((code, out), (0, "casper\nwngerman\n"))
 
     def test_not_installed_packages_recommend_nothing(self) -> None:
         root = self.status(stanza("caramos-x", status="deinstall ok config-files", Recommends="a"))
@@ -210,7 +221,7 @@ class CheckRootTests(Tmp):
 
     def test_old_version_is_named(self) -> None:
         root = good_root(self.dir / "x", "xfce")
-        plugin = iso_image.plugin_version()
+        plugin = iso_image.changelog_version("xfce4-caramos-plugin")
         older = "1.0.0" if plugin != "1.0.0" else "0.1"
         text = (root / "var/lib/dpkg/status").read_text().replace(f"Version: {plugin}", f"Version: {older}")
         write(root, "var/lib/dpkg/status", text)
@@ -228,6 +239,37 @@ class CheckRootTests(Tmp):
         self.assertEqual(len(lines), 2)
         self.assertIn("fcitx5-modules", lines[0])
         self.assertIn("fastfetch", lines[1])
+
+    def test_the_kernel_is_the_one_that_updates_follow_and_the_only_one(self) -> None:
+        root = good_root(self.dir)
+        text = (root / "var/lib/dpkg/status").read_text()
+        write(root, "var/lib/dpkg/status", text.replace("Package: linux-generic-hwe-24.04", "Package: linux-generic")
+              + "\n" + stanza("linux-image-6.8.0-31-generic"))
+        self.assertEqual(only(check(root), "kernel"), [
+            "FAIL kernel: linux-generic-hwe-24.04 is not installed",
+            "FAIL kernel: more than one: linux-image-6.14.0-37-generic, linux-image-6.8.0-31-generic"])
+        write(root, "etc/os-release", "UBUNTU_CODENAME=resolute\n")
+        self.assertRegex(only(check(root), "kernel")[0], r"linux-generic-hwe-26\.04\S* is not installed")
+
+    def test_the_programs_of_1_x_are_counted_on_every_series_but_noble(self) -> None:
+        """Mint's next series gets the check of lost programs too (plan-m27/gaps-review.md, M3)."""
+        root = good_root(self.dir)
+        self.assertEqual(only(check(root), "lost"), [])
+        for series in ("resolute", "stonking"):
+            write(root, "etc/os-release", f"UBUNTU_CODENAME={series}\n")
+            self.assertIn("FAIL lost: fdisk was in CaramOS 1.x, is not here, and has no row in dropped-packages.tsv",
+                          only(check(root), "lost"), series)
+
+    def test_what_the_installer_removes_is_lost_on_the_computer(self) -> None:
+        """The check holds the installed computer against an installed 1.x computer, not the live image (I1)."""
+        root = good_root(self.dir)
+        write(root, "etc/os-release", "UBUNTU_CODENAME=resolute\n")
+        text = (root / "var/lib/dpkg/status").read_text()
+        write(root, "var/lib/dpkg/status", text + "\n" + stanza("fdisk"))
+        self.assertNotIn("fdisk", " ".join(only(check(root), "lost")))
+        write(root.parent / "casper", "filesystem.manifest-remove", "ubiquity\nfdisk\n")
+        self.assertIn("FAIL lost: fdisk was in CaramOS 1.x, is not here, and has no row in dropped-packages.tsv",
+                      only(check(root), "lost"))
 
     def test_half_configured_is_named(self) -> None:
         root = good_root(self.dir)
@@ -442,6 +484,20 @@ class CheckMediumTests(Tmp):
     def test_a_good_medium_passes(self) -> None:
         medium, root = self.medium()
         self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+
+    def test_the_kernel_of_the_medium_is_the_one_of_its_initrd(self) -> None:
+        import hashlib
+        medium, root = self.medium()
+        write(root, "boot/vmlinuz-6.8.0-9-generic", b"")
+        write(root, "boot/vmlinuz-6.8.0-10-generic", b"")
+        write(medium, "casper/vmlinuz", b"")
+        with (medium / "md5sum.txt").open("a") as sums:
+            sums.write(f"{hashlib.md5(b'').hexdigest()}  ./casper/vmlinuz\n")
+        self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+        write(medium, "casper/vmlinuz", b"of Mint's own ISO")
+        self.assertIn("FAIL medium: casper/vmlinuz is not vmlinuz-6.8.0-10-generic", iso_image.check_medium(medium, root, "cinnamon"))
+        (medium / "casper/vmlinuz").unlink()
+        self.assertIn("FAIL medium: casper/vmlinuz is not there", iso_image.check_medium(medium, root, "cinnamon"))
 
     def test_medium_block_size(self) -> None:
         medium, root = self.medium(1048576)

@@ -1,0 +1,2 @@
+# None: systemd-zram-generator 1.2 has no /etc/systemd/zram-generator.conf any more. CaramOS's settings are a drop-in,
+# which counts without that file too.

@@ -65,6 +65,10 @@ class NotifierPackagingTests(unittest.TestCase):
         self.assertEqual(["\tchmod 0644 debian/install", "\tdh_install",
                           "\tinstall -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources "
                           "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources",
+                          "\tsuite='$(SUITE)'; test -n \"$$suite\" && "
+                          "sed -i \"s/^Suites: .*/Suites: $$suite/\" $(PPA_SOURCES)",
+                          "\tif [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi",
+                          "\t./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota",
                           "\t! find debian/caramos-ota \\( -name __pycache__ -o -name '*.pyc' \\) -print | grep ."],
                          recipe.splitlines())
 

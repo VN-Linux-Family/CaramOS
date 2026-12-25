@@ -13,6 +13,7 @@ here.
 """
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import threading
@@ -479,7 +480,8 @@ class Window(Adw.ApplicationWindow):
     # ------------------------------------------------------------ state
     def _initial_state(self):
         try:
-            a = engine.classic(engine.without_gone_picture(json.loads(engine.ACTIVE.read_text(encoding="utf-8"))))
+            a = engine.as_shown(engine.classic(engine.without_gone_picture(
+                json.loads(engine.ACTIVE.read_text(encoding="utf-8")))))
             p = self.presets.get(a.get("preset") or "")
             variant = a.get("variant", "light")
             if a.get("restore"):  # CaramOS's own look (a record of an older engine may hold other parts)
@@ -495,8 +497,8 @@ class Window(Adw.ApplicationWindow):
                     "auto": None if a.get("restore") else autodark.settings(engine.CONF)}
         except (OSError, ValueError, KeyError):
             p = self.presets[engine.CLASSIC]
-            return {"preset": engine.CLASSIC, "variant": p["variant"], "modules": engine.own_modules(p["modules"]),
-                    "pins": p.get("pins"), "edited": False, "auto": None}
+            return {"preset": engine.CLASSIC, "variant": engine.as_shown(engine.OWN)["variant"],
+                    "modules": engine.own_modules(p["modules"]), "pins": p.get("pins"), "edited": False, "auto": None}
 
     def _sel(self):
         return engine.resolve(self.mods, self.state["modules"], self.state["variant"])
@@ -741,7 +743,7 @@ class Window(Adw.ApplicationWindow):
             self.active_timer = GLib.timeout_add(500, self._follow_active)
             return False
         try:
-            now = engine.on_screen(self.mods, json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
+            now = engine.on_screen(self.mods, engine.as_shown(json.loads(engine.ACTIVE.read_text(encoding="utf-8"))))
         except (OSError, ValueError):
             return False  # half written: another change event comes
         if now != engine.on_screen(self.mods, self.applied):
@@ -2449,9 +2451,9 @@ class Window(Adw.ApplicationWindow):
 
     def _active_record(self):
         try:
-            return json.loads(engine.ACTIVE.read_text(encoding="utf-8"))
+            return engine.as_shown(json.loads(engine.ACTIVE.read_text(encoding="utf-8")))
         except (OSError, ValueError):
-            return dict(engine.OWN)
+            return dict(engine.as_shown(engine.OWN))
 
     @staticmethod
     def _file_json(look):
@@ -2856,6 +2858,20 @@ def side_scroll(sidebar):
     return Gtk.ScrolledWindow(child=sidebar, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
 
+class Beside(Adw.ApplicationWindow):
+    """In place of CaramOS Looks in an Xfce that is not CaramOS's own (engine.xfce_beside()): why nothing can be changed
+    here, and where it can."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=560, default_height=400)
+        title, why, cinnamon = engine.beside_words()
+        if shutil.which("cinnamon-session"):
+            why += " " + cinnamon
+        view = Adw.ToolbarView(content=Adw.StatusPage(icon_name=ICON, title=title, description=why))
+        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
+        self.set_content(view)
+
+
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
@@ -2905,7 +2921,7 @@ class App(Adw.Application):
             prov.load_from_data(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            win = firstrun.Chooser(self) if self.first_run else Window(self)
+            win = Beside(self) if engine.xfce_beside() else firstrun.Chooser(self) if self.first_run else Window(self)
             if self.page and isinstance(win, Window):
                 win.show_page(self.page)
             self.page = None
@@ -2914,7 +2930,7 @@ class App(Adw.Application):
     def do_open(self, files, *_hint):
         """caramos-customize FILE.caramos-look (double-click in the file manager): the window, with the file."""
         self.activate()
-        if files and files[0].get_path():
+        if files and files[0].get_path() and isinstance(self.props.active_window, Window):
             self.props.active_window.open_file(files[0].get_path())
 
 

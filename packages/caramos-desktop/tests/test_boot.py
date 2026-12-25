@@ -19,7 +19,7 @@ import unittest
 from collections.abc import Callable
 from pathlib import Path
 
-from fakepkg import LIB, failpoints, make_deb, write_files
+from fakepkg import LIB, failpoints, make_deb, series, write_files
 from harness import KILLED, FakeRoot, debs, ota_deb
 from test_originals import GRUB_BACK, GRUB_NOW, grub_file
 
@@ -241,10 +241,13 @@ class DebTests(DebCase):
         dual_boot = today.replace("GRUB_TIMEOUT=0", "GRUB_TIMEOUT=10")
         nomodeset = today.replace('GRUB_CMDLINE_LINUX=""', 'GRUB_CMDLINE_LINUX="nomodeset"')
         lans = grub_file('GRUB_DISTRIBUTOR="Lan"')
+        # The checksums are of Mint 22.3's file. Mint 27's has another line there: that of the package's series.
+        self.assertEqual([md5(text.replace(GRUB_NOW, GRUB_BACK)) for text in (today, dual_boot)],
+                         ["2dd326fda84206926add7d39ebbf6c24", "b5a62cb14febe19b7194cbadb196d14e"])
+        line = series.source(PACKAGE_DIR, "debian/caramos-branding.d/20-boot.line-back").read_text(encoding="utf-8")
+        back = line.rstrip("\n").split("\t")[2]
         for content, expected in (
-            (today, "2dd326fda84206926add7d39ebbf6c24"),
-            (dual_boot, "b5a62cb14febe19b7194cbadb196d14e"),
-            (nomodeset, md5(nomodeset.replace(GRUB_NOW, GRUB_BACK))),
+            *((text, md5(text.replace(GRUB_NOW, back))) for text in (today, dual_boot, nomodeset)),
             (lans, md5(lans)),
         ):
             with self.subTest(expected=expected):

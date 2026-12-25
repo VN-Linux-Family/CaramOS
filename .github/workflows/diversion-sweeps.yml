@@ -10,7 +10,7 @@ name: diversion sweeps
 
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/diversion-sweeps.yml
       - packages/caramos-desktop/lib/common.sh
@@ -33,7 +33,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/ledger.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/version_metadata.py
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/diversion-sweeps.yml
       - packages/caramos-desktop/lib/common.sh

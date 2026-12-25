@@ -87,7 +87,10 @@ sys.exit(trial.enter(sys.argv[2], sys.argv[3:]))
 
 CALLS = Path("run/caramos-convert/stand-ins")
 # What each program of the boot loader answers in the copy.
-STAND_INS = {"/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/sbin/grub-probe": "ext2", "/usr/bin/efibootmgr": ""}
+# grub-multi-install belongs to the signed GRUB of a computer with UEFI. It looks for the partition that the
+# computer starts from, and the copy has no disks: the package would fail on every such computer.
+STAND_INS = {"/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/lib/grub/grub-multi-install": "",
+             "/usr/sbin/grub-probe": "ext2", "/usr/bin/efibootmgr": ""}
 STAND_IN = """\
 #!/bin/sh
 # A rehearsal of caramos-convert: the boot loader of the computer stays as it is.
@@ -384,21 +387,22 @@ def enter(stage: str, command: list[str]) -> int:
 
 
 # -- the end -----------------------------------------------------------------------------------------------------------
-def make_folder(root: Path) -> Path:
-    """The empty folder of a new rehearsal: nobody but root looks into it, for the settings of every account are in there."""
-    folder = root / FOLDER
+def make_folder(root: Path, name: Path = FOLDER) -> Path:
+    """The empty folder of a new rehearsal: nobody but root looks into it, for the settings of every account are in there.
+    `name`: caramos-upgrade has one of its own."""
+    folder = root / name
     folder.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     folder.mkdir(mode=0o700)
     return folder
 
 
-def clean(root: Path, seconds: float = GONE_SECONDS) -> bool:
+def clean(root: Path, seconds: float = GONE_SECONDS, name: Path = FOLDER) -> bool:
     """Delete what a rehearsal has left, whenever and however it ended. False when its namespace still stands after
     `seconds`: nothing is deleted then, and the next start does it.
 
     rm follows no link and goes into no other file system. In here nothing of the copy is mounted in any case: its mounts
     were in a namespace that is gone."""
-    folder = root / FOLDER
+    folder = root / name
     if not os.path.lexists(folder):
         return True
     end = time.monotonic() + seconds

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Turn off the screen after 15 minutes
+Name[vi]=Tắt màn hình sau 15 phút
+Comment=When nobody uses the computer. The screen locks 15 minutes later.
+Comment[vi]=Khi không ai dùng máy. Thêm 15 phút nữa thì máy khóa màn hình.
+# Up to Xfce 4.18 the power manager did this (blank-on-ac, blank-on-battery). 4.20 has no such setting, and the X server
+# would go by its own 10 minutes. light-locker locks 15 minutes after the screen goes blank.
+Exec=xset s 900
+Icon=preferences-desktop-screensaver
+Terminal=false
+OnlyShowIn=XFCE;

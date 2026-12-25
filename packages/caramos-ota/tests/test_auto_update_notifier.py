@@ -250,6 +250,34 @@ class NotificationTests(unittest.TestCase):
             notifier.notify_result()
         show.assert_not_called()
 
+    def test_an_account_made_after_the_update_is_not_told_about_it(self) -> None:
+        """Its first login would say "CaramOS updated to 1.4.1" to a person who never saw another version. A failure is
+        still told: the computer needs somebody for it."""
+
+        with tempfile.TemporaryDirectory() as home:   # made now
+            made = datetime.now().astimezone()
+
+            def told(of: dict, state: dict | None = None, seen: dict | None = None) -> bool:
+                with mock.patch.dict(os.environ, {"HOME": home}), \
+                        mock.patch.object(notifier.auto_update, "read_result", return_value=of), \
+                        mock.patch.object(notifier, "read_state", return_value=state or {}), \
+                        mock.patch.object(notifier, "load_seen", return_value=seen or {}), \
+                        mock.patch.object(notifier, "mark", return_value=True) as mark, \
+                        mock.patch.object(notifier, "show_notification") as show:
+                    self.assertEqual(0, notifier.notify_result())
+                mark.assert_called_once_with(of, "notified")   # so the next logins do not ask again
+                return show.called
+
+            if notifier.home_made() is None:
+                self.skipTest("this file system does not keep when a folder was made")
+            self.assertFalse(told(result(now=made, age_days=1)))
+            self.assertTrue(told(result(now=made + timedelta(minutes=1))))
+            self.assertTrue(told(result(system.FAILED, now=made, age_days=1), {"available_update": UPDATE}))
+            with mock.patch.object(notifier, "home_made", return_value=None):   # nobody knows: as before
+                self.assertTrue(told(result(now=made, age_days=1)))
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent"}):
+            self.assertIsNone(notifier.home_made())
+
     def fake_notify(self, server: str):
         """A stand-in for gi.repository.Notify that records the notification."""
 
@@ -725,7 +753,7 @@ class WaitingForYouTests(unittest.TestCase):
                 self.assertEqual(expected, ui._waits_for_you(model))
         self.assertFalse(ui._waits_for_you(ui.AutoUpdateSwitch(False, lambda wanted, finish: None, note=system.HELD)))
         self.assertFalse(ui._waits_for_you(None))
-        self.assertIn("if not note or _waits_for_you(model):", builder_source("_auto_update_list"))
+        self.assertIn("notes = [note] if note and not _waits_for_you(model) else []", builder_source("_auto_update_list"))
 
     def test_disk_says_how_much(self) -> None:
         self.assertEqual("This update needs about 740 MB more free space. Try emptying the Trash and your Downloads "

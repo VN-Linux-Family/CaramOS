@@ -14,10 +14,19 @@ BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
 # Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
 MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
 
-# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu. Không gói nào của CaramOS đòi bản mới, nên không ghi
-# tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng cập nhật hệ thống lần
-# đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước.
-NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon)
+# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu (firefox: kho của Mint). Không gói nào của CaramOS đòi
+# bản mới, nên không ghi tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng
+# cập nhật hệ thống lần đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước; riêng
+# firefox thì chỉ test_image_files.py báo, vì ISO 1.6.0 cũng mang bản cũ của Mint. Tám gói tiếng khác của Firefox trong ISO
+# Mint (de, en, es, fr, it, nl, pt, ru) tự lên cùng firefox, vì apt nâng mọi gói của cùng một gói nguồn.
+NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon firefox)
+
+# Trình cài đặt tải gói tiếng Việt của Firefox từ kho Mint, và Firefox chỉ nhận gói cùng số phiên bản chính với mình (gói 162.0
+# cho 162.*). Firefox trong ISO Mint cũ hơn, nên máy cài mới có Firefox tiếng Anh tới lần cập nhật hệ thống đầu tiên. Cả hai
+# vào ảnh cùng một lúc: Firefox nói tiếng Việt từ lần mở đầu, ở phiên dùng thử tiếng Việt cũng vậy.
+FIREFOX_VIETNAMESE=firefox-locale-vi
+# Mint 27 có fastfetch của Ubuntu, không biết CaramOS; Mint 22.3 không có, nên các gói của CaramOS tự kéo bản trên PPA về.
+[ "${UBUNTU_SERIES:-noble}" = noble ] || NEWER_THAN_MINT+=(fastfetch)
 
 # chroot_apt <apt-get|apt-mark|dpkg> <tham số…>: đường duy nhất để đổi gói trong ảnh.
 #
@@ -37,18 +46,26 @@ installed_packages() {
         sed -n 's/^installed //p'
 }
 
+# image_files_of <gói> <tệp…>: chép vào ảnh vài tệp nằm trong .deb vừa dựng của gói đó.
+image_files_of() (
+    set -o pipefail
+    umask 022
+    package="$1"
+    shift
+    dpkg-deb --fsys-tarfile "$WORK_DIR/debs/${package}"_*.deb | tar -x -C "$WORK_DIR/squashfs" -p "${@/#/./}"
+)
+
 # Kho vừa dựng, kho PPA của CaramOS và kho Lotus vào ảnh trước khi có gói nào của CaramOS. Bốn tệp của hai kho sau lấy từ
-# mã nguồn của chính các gói sẽ sở hữu chúng: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
+# chính các .deb sẽ sở hữu chúng, dựng cho đúng bản Ubuntu của ảnh: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
 add_apt_sources() {
     local root="$WORK_DIR/squashfs" repo_tool="$SCRIPT_DIR/tools/build/local_repo.py"
-    local ota="$SCRIPT_DIR/packages/caramos-ota" common="$SCRIPT_DIR/packages/caramos-desktop/payload/caramos-settings-common"
-    local file=etc/apt/sources.list.d/caramos-ppa.sources key=usr/share/keyrings/caramos-archive-keyring.gpg
-    local lotus=etc/apt/sources.list.d/fcitx5-lotus.list lotus_key=etc/apt/keyrings/fcitx5-lotus.gpg
 
     rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
         cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
-        install -D -m 644 "$ota/$file" "$root/$file" && install -D -m 644 "$ota/$key" "$root/$key" &&
-        install -D -m 644 "$common/$lotus" "$root/$lotus" && install -D -m 644 "$common/$lotus_key" "$root/$lotus_key" &&
+        image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
+            usr/share/keyrings/caramos-archive-keyring.gpg &&
+        image_files_of caramos-settings-common etc/apt/sources.list.d/fcitx5-lotus.list \
+            etc/apt/keyrings/fcitx5-lotus.gpg &&
         python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
         python3 -I -B "$repo_tool" pin > "$root$BUILD_PIN" && chmod 644 "$root$BUILD_SOURCE" "$root$BUILD_PIN" ||
         error "Không đặt được các kho apt vào ảnh"
@@ -92,6 +109,7 @@ other_local_packages() {
         name="$(dpkg-deb -f "$deb" Package)" || return
         case "$name" in
             caramos-desktop-*|caramos-settings-*|caramos-branding|caramos-artwork|caramos-ota|caramos-app-center) ;;
+            *-dev|gir1.2-*) ;;  # xfce4-panel dựng ra cả hai gói cho người lập trình: máy không cần
             *) printf '%s\n' "$name" ;;
         esac
     done
@@ -114,6 +132,49 @@ install_recommended() {
     error "Cài ba lần mà ảnh vẫn thiếu các gói CaramOS khuyên dùng: ${names//$'\n'/ }"
 }
 
+# Mint 27 đổi trình cài đặt sang live-installer (chưa cài được cạnh Windows). CaramOS 2.x giữ Ubiquity, có trong kho của Mint 27
+# và chạy được nhờ hook 0250. Ubiquity tự gỡ những gói có tên trong filesystem.manifest-remove khi cài xong; tệp của Mint 27
+# không có tên nó. Tệp đó lại có tên vài gói mà CaramOS cần trên máy đã cài (fdisk): chúng ra khỏi danh sách gỡ.
+step_installer() {
+    local remove="$WORK_DIR/custom/casper/filesystem.manifest-remove" names
+    [ "${UBUNTU_SERIES:-noble}" != noble ] || return 0
+    info "  → Đổi trình cài đặt sang Ubiquity..."
+    chroot_apt apt-get install -y ubiquity ubiquity-frontend-gtk ubiquity-slideshow-mint &&
+        chroot_apt apt-get purge -y live-installer || error "Không cài được Ubiquity vào ảnh"
+    names="$(python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" removes "$WORK_DIR/squashfs" --manifest-remove "$remove")" ||
+        error "Không đọc được $remove"
+    chmod u+w "$remove" &&
+        printf '%s\n' "$names" ubiquity ubiquity-casper ubiquity-frontend-gtk ubiquity-slideshow-mint ubiquity-ubuntu-artwork |
+            sort -u > "$remove" || error "Không ghi được $remove"
+}
+
+# Nhân Linux của Mint 27 là 7.0. CaramOS 2.x dùng nhân mới hơn trong kho của Ubuntu; tên danh sách gói của nó ghi ở một chỗ
+# duy nhất, caramos_ota/series.py, để máy đã cài cập nhật đúng nhân mà ISO mang theo. Nhân cũ ra khỏi ảnh: còn hai nhân thì
+# ISO nặng thêm và phiên chạy thử có thể nhận nhầm initrd. Mint 22.3 giữ nguyên nhân của nó.
+step_kernel() {
+    local kernel release name old=""
+    [ "${UBUNTU_SERIES:-noble}" != noble ] || return 0
+    kernel="$(PYTHONPATH="$SCRIPT_DIR/packages/caramos-ota/usr/lib/python3/dist-packages" python3 -s -B -c \
+        'import sys; from caramos_ota import series; print(series.BY_UBUNTU[sys.argv[1]].kernel)' "$UBUNTU_SERIES")" &&
+        [ -n "$kernel" ] || error "Không đọc được tên nhân Linux trong caramos_ota/series.py"
+    info "  → Đổi nhân Linux sang linux-$kernel..."
+    chroot_apt apt-get install -y --no-install-recommends "linux-$kernel" || error "Không cài được linux-$kernel vào ảnh"
+    release="$(dpkg-query --admindir="$WORK_DIR/squashfs/var/lib/dpkg" -W -f '${Depends}' "linux-image-$kernel" |
+        grep -oE 'linux-image-[0-9][^ ,]*' | head -1)" && release="${release#linux-image-}" && [ -n "$release" ] ||
+        error "Không đọc được phiên bản nhân của linux-image-$kernel"
+    for name in $(installed_packages); do
+        case "$name" in
+            "linux-$kernel"|"linux-image-$kernel"|"linux-headers-$kernel") ;;
+            linux-generic*|linux-image-generic*|linux-headers-generic*) old+=" $name" ;;
+            linux-*-"${release%-generic}"|linux-*-"$release") ;;
+            linux-*-[0-9]*.[0-9]*.[0-9]*-[0-9]*) old+=" $name" ;;
+        esac
+    done
+    # shellcheck disable=SC2086 # tên các gói, cách nhau một dấu cách
+    [ -z "$old" ] || chroot_apt apt-get purge -y $old || error "Không gỡ được nhân cũ của Mint:$old"
+    ok "Nhân của ảnh: $release"
+}
+
 step_install_packages() {
     local edition="$MINT_EDITION" others before manual
     local -a ours=("caramos-desktop-$edition" "caramos-settings-$edition" caramos-settings-common caramos-branding
@@ -131,10 +192,13 @@ step_install_packages() {
     install_local "${ours[@]}" || error "Không cài được các gói của CaramOS, xem lỗi của apt ở trên."
     chroot_apt apt-get install -y --no-install-recommends --only-upgrade "${NEWER_THAN_MINT[@]}" ||
         error "Không nâng cấp được các gói cũ của ISO Mint"
+    chroot_apt apt-get install -y --no-install-recommends "$FIREFOX_VIETNAMESE" ||
+        error "Không cài được gói tiếng Việt của Firefox"
     if [ "$edition" = xfce ]; then
-        # Hai gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản có "New ▸ Folder" của PPA CaramOS.
+        # Bốn gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản vá của PPA CaramOS (menu
+        # "New ▸ Folder" của màn hình nền, biểu tượng khay kiểu cũ của thanh tác vụ).
         others="$(other_local_packages)" || error "Không đọc được các gói trong $WORK_DIR/debs"
-        others="$(printf '%s\n' xfdesktop4 xfdesktop4-data "$others" | sed '/^$/d' | sort -u)"
+        others="$(printf '%s\n' xfdesktop4 xfdesktop4-data xfce4-panel libxfce4panel-2.0-4 "$others" | sed '/^$/d' | sort -u)"
         # shellcheck disable=SC2086 # mỗi dòng một tên gói
         install_local $others || error "Không cài được các gói của bản Xfce: ${others//$'\n'/ }"
     fi

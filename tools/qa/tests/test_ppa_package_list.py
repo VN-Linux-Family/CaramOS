@@ -68,14 +68,15 @@ class PpaPackageListTests(unittest.TestCase):
         this red: between two releases the entry stays UNRELEASED (packages/README.md)."""
 
         tool = load_tool()
-        listed = json.loads(LIST_FILE.read_text(encoding="utf-8"))["packages"]
-        repository = tool.repository_versions(ROOT, {})
-        self.assertIn("fastfetch", repository)
+        data = json.loads(LIST_FILE.read_text(encoding="utf-8"))
+        listed, series = data["packages"], tool.release_series(data["release"])
+        repository = tool.repository_versions(ROOT, {}, series)
+        self.assertIn("caramos-gtk-trim", repository)
         if tool.compare_versions(newest_version(OTA_CHANGELOG), FIRST_WITH_A_WRITTEN_LIST) >= 0:
             for name, version in sorted(repository.items()):
                 with self.subTest(name):
                     self.assertEqual(listed.get(name), version, f"{name}: make -C packages/caramos-ota prepare-release")
-            folders = tool.package_folders(ROOT)
+            folders = tool.package_folders(ROOT, series=series)
             for folder in folders:
                 if folder.binaries is not None or not folder.released:
                     continue

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """One command uploads a release in order, one makes its tag (docs/caramos-1.7-packages/plan-phase-4a-release.md, Task 6).
 
-    release.py upload --ppa test --n N [--together] [--key KEY] [--check-only]             make upload-test N=<n>
+    release.py upload --ppa test --n N [--series S] [--together] [--key KEY] [--check-only]
+                                                                                           make upload-test N=<n>
     release.py upload --ppa main --version X [--any-hour] [--key KEY] [--check-only]       make upload-release VERSION=x
     release.py tag X [--iso 1]                                                             make tag-release VERSION=x
 
@@ -13,6 +14,9 @@ caramos-ota, which reaches every computer and goes only within HOURS. Before eac
 release is on the site (rollout_row.py). On the test PPA --together (TOGETHER=1) sends every group at once, in the same
 order, and waits once for all. Launchpad is the state: the same command run again goes on where the last one stopped,
 and sends nothing twice. Both commands work on the commit HEAD.
+
+The number of the release says for which Ubuntu series the whole chain is: 1.x noble, 2.x resolute (two_series.py). On
+the test PPA --series resolute (SERIES=resolute) tries a tree on the other one before its number is that of a release.
 
 tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
 tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
@@ -48,9 +52,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves th
 
 import ppa  # noqa: E402
 import rollout_row  # noqa: E402
+import two_series  # noqa: E402
 import upload  # noqa: E402
 from ppa import State  # noqa: E402
-from upload import JUST_SENT, SentFile, only_one_run  # noqa: E402
+from sent import JUST_SENT, SentFile, only_one_run  # noqa: E402
 
 TOP = Path(__file__).resolve().parents[2]
 CACHE = Path.home() / ".cache/caramos-release"
@@ -64,10 +69,10 @@ ORIGIN_RE = re.compile(r"(git@github\.com:|(ssh://git@|https://)github\.com/)" +
 LANDING = rollout_row.LANDING + rollout_row.ROLLOUT
 LANDING_TIMEOUT, LANDING_BYTES = 10, 4096  # as caramos-ota reads it
 
-# caramos-ota goes to the main PPA from Monday to Thursday, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
-# after they start and a build can take half a day: a fault then shows while people are there.
+# caramos-ota goes to the main PPA on any day of the week, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
+# after they start and a build can take half a day: a fault then shows while people are awake to see it.
 VIETNAM = timezone(timedelta(hours=7))
-HOURS = (range(0, 4), 8, 12)  # weekdays (Monday is 0), from, until
+HOURS = (8, 12)  # from, until
 
 LOOK = timedelta(minutes=2)       # between two looks at Launchpad
 # The index is read by its plain address; apt goes by InRelease and by-hash, and Launchpad's servers keep a copy of
@@ -151,32 +156,42 @@ def clean_environment() -> None:
 class OnPpa:
     """What Launchpad says now, for the PPA of this chain (`archive`) and the main one; each address is asked once."""
 
-    def __init__(self, archive: str, launchpad: ppa.Fetch):
-        self.archive = archive
+    def __init__(self, archive: str, launchpad: ppa.Fetch, series: ppa.Series):
+        self.archive, self.series = archive, series
         self.get = functools.cache(launchpad)
 
     def look(self, archive: str, source: str, version: str, binaries: frozenset[str]) -> tuple[State, str]:
-        return ppa.look(archive, source, version, binaries, self.get)
+        return ppa.look(archive, source, version, binaries, self.get, self.series)
 
     def sources(self) -> dict[str, str]:
-        """binary -> source, in the main PPA's index"""
-        return {name: source for name, (_, source) in ppa.index(ppa.MAIN, self.get).items()}
+        """binary -> source, in the main PPA's index; for a newer series in this PPA's too, where they come first"""
+        archives = {ppa.MAIN, ppa.TEST} if ppa.may_have_nothing_yet(self.series) else {ppa.MAIN}
+        return {name: source for archive in sorted(archives)
+                for name, (_, source) in ppa.index(archive, self.get, self.series).items()}
 
 
-def _single_packages(tree: Path, sources: dict[str, str]) -> list[tuple[str, str, str, frozenset[str]]]:
+def _artwork(tree: Path, series: ppa.Series) -> ppa._list_tool.Folder:
+    entry = ppa._list_tool._debian_folder(tree, tree / "packages" / ARTWORK)
+    if (there := ppa._list_tool.in_series(tree, entry, series)) is None:
+        raise upload.Refused(f"packages/{ARTWORK} is not built for {series.ubuntu}")
+    return there
+
+
+def _single_packages(tree: Path, sources: dict[str, str],
+                     series: ppa.Series = ppa.OLDEST) -> list[tuple[str, str, str, frozenset[str]]]:
     """(folder, source, version, binaries) of every released package that has a number of its own, without
     caramos-artwork: the numbers of `repository_versions`. Two folders of one source (veyon, veyon/4.11): the higher."""
 
     newest: dict[str, tuple[str, str, str, frozenset[str]]] = {}
-    for entry in ppa._list_tool.package_folders(tree):
+    for entry in ppa._list_tool.package_folders(tree, series=series):
         folder = entry.path.removeprefix("packages/")
         if entry.source == ARTWORK:
             continue
         if not entry.released:
             print(f"left out: {folder} {entry.version} is UNRELEASED")
             continue
-        names = entry.binaries or [name for name, source in sources.items() if source == entry.source]
         if entry.source not in newest or ppa.compare_versions(entry.version, newest[entry.source][2]) > 0:
+            names = ppa._list_tool.binaries_of(entry, sources)
             newest[entry.source] = (folder, entry.source, entry.version, frozenset(names))
     return sorted(newest.values())
 
@@ -184,9 +199,12 @@ def _single_packages(tree: Path, sources: dict[str, str]) -> list[tuple[str, str
 def chain(tree: Path, on_ppa: OnPpa) -> list[list[str]]:
     """The folders below packages/ in the order in which they go to that PPA, in groups that go together."""
 
-    singles = [folder for folder, *package in _single_packages(tree, on_ppa.sources())
+    for path, built_for in ppa._list_tool.not_built_for(tree, on_ppa.series):
+        print(f"left out: {path.removeprefix('packages/')} is built for {built_for} only, not for "
+              f"{on_ppa.series.ubuntu}")
+    singles = [folder for folder, *package in _single_packages(tree, on_ppa.sources(), on_ppa.series)
                if on_ppa.look(ppa.MAIN, *package)[0] is not State.PUBLISHED]
-    artwork = ppa._list_tool._debian_folder(tree, tree / "packages" / ARTWORK)
+    artwork = _artwork(tree, on_ppa.series)
     there = on_ppa.look(on_ppa.archive, ARTWORK, artwork.version, frozenset(artwork.binaries))[0] is State.PUBLISHED
     return [group for group in (singles, [] if there else [ARTWORK], [DESKTOP], [OTA]) if group]
 
@@ -255,21 +273,21 @@ def _local(when: datetime) -> str:
 def next_opening(now: datetime) -> datetime | None:
     """None within HOURS; else when they begin again."""
 
-    days, start, end = HOURS
+    start, end = HOURS
     here = now.astimezone(VIETNAM)
-    if here.weekday() in days and start <= here.hour < end:
+    if start <= here.hour < end:
         return None
     opening = here.replace(hour=start, minute=0, second=0, microsecond=0)
-    while opening <= here or opening.weekday() not in days:
-        opening += timedelta(days=1)
-    return opening
+    return opening if here < opening else opening + timedelta(days=1)
 
 
 class Chain:
     """One run: the packages of the chain at HEAD, their states, the checks."""
 
     def __init__(self, top: Path, head: str, tree: Path, archive: str, n: str | None, outside: Outside,
-                 known_patch_issue: str | None = None):
+                 known_patch_issue: str | None = None, series: str | None = None):
+        self.series = two_series.named(series) if series else two_series.of_changelog(
+            (tree / upload.OTA_CHANGELOG).read_text(encoding="utf-8"))
         self.top, self.head, self.tree, self.archive, self.n = top, head, tree, archive, n
         self.outside, self.world = outside, outside.world
         self.main = archive == ppa.MAIN
@@ -278,12 +296,15 @@ class Chain:
         self.checks_world = dataclasses.replace(self.world, run=_once(self.world.run), ask=_once(self.world.ask))
         self.sent = SentFile(outside.cache / "sent")
         self.warned: set[str] = set()
-        now = OnPpa(archive, self.world.launchpad)
+        now = self.on_ppa(archive)
         self.groups = [[self.member(folder, now) for folder in group] for group in chain(tree, now)]
+
+    def on_ppa(self, archive: str) -> OnPpa:
+        return OnPpa(archive, self.world.launchpad, self.series)
 
     def member(self, folder: str, now: OnPpa) -> Member:
         n = self.n if folder in upload.STAMPED else None
-        job = upload.read_job(self.top, folder, self.archive, n, launchpad=now.get)
+        job = upload.read_job(self.top, folder, self.archive, n, series=self.series.ubuntu, launchpad=now.get)
         if job.commit != self.head:
             raise Stopped(f"HEAD was {self.head} and is {job.commit} now: leave this clone alone while the chain starts")
         if not job.binaries:
@@ -350,7 +371,7 @@ class Chain:
 
         found = []
         if ARTWORK not in {member.job.folder for member in self.members}:
-            found += self.other_content(upload.read_job(self.top, ARTWORK, self.archive, None,
+            found += self.other_content(upload.read_job(self.top, ARTWORK, self.archive, None, series=self.series.ubuntu,
                                                         launchpad=upload._launchpad(self.world)))
         try:
             found = [finding for finding in _changed_without_a_number(self)
@@ -420,7 +441,7 @@ class _Upload:
             if waited and number + 1 < len(groups):
                 print(f"{SETTLE // timedelta(minutes=1)} more minutes, until every server of the PPA has it")
                 self.outside.sleep(SETTLE.total_seconds())
-        now = OnPpa(self.chain.archive, self.world.launchpad)
+        now = self.chain.on_ppa(self.chain.archive)
         self.chain.groups = [[self.chain.look(member.job, now) for member in group] for group in self.chain.groups]
         self.chain.print_table(f"On {self.chain.where}:")
 
@@ -442,11 +463,11 @@ class _Upload:
         """Everything before caramos-ota is harmless or small. This one reaches every computer."""
 
         self.within_hours()
-        now = OnPpa(ppa.MAIN, self.world.launchpad)
+        now = self.chain.on_ppa(ppa.MAIN)
         lines = [f"\nOn {ppa.TARGET[ppa.MAIN]} (time in Vietnam):"]
-        packages = [package[1:3] for package in _single_packages(self.chain.tree, now.sources())]
-        for folder in (ARTWORK, DESKTOP):
-            entry = ppa._list_tool._debian_folder(self.chain.tree, self.chain.tree / "packages" / folder)
+        packages = [package[1:3] for package in _single_packages(self.chain.tree, now.sources(), self.chain.series)]
+        for entry in (_artwork(self.chain.tree, self.chain.series), ppa._list_tool._debian_folder(
+                self.chain.tree, self.chain.tree / "packages" / DESKTOP)):
             packages.append((entry.source, entry.version))
         for source, version in packages:
             date = ppa.published_at(ppa.MAIN, source, version, now.get)
@@ -459,8 +480,8 @@ class _Upload:
     def within_hours(self) -> None:
         opening = None if self.any_hour else next_opening(self.world.now())
         if opening:
-            raise Stopped(f"caramos-ota goes to the main PPA only from Monday to Thursday, {HOURS[1]:02}:00 to "
-                          f"{HOURS[2]}:00 in Vietnam, so that a fault shows while people are there. It may go on "
+            raise Stopped(f"caramos-ota goes to the main PPA only from {HOURS[0]:02}:00 to {HOURS[1]}:00 in Vietnam, "
+                          "on any day, so that a fault shows while people are awake to see it. It may go on "
                           f"{opening.strftime('%A %d/%m/%Y %H:%M')}. A fix that must not wait: ANY_HOUR=1 (--any-hour)")
 
     def build(self, job: upload.Job) -> None:
@@ -502,14 +523,16 @@ class _Upload:
         since: dict[tuple[str, str], datetime] = {}
         silent: datetime | None = None
         waited = False
+        seen: set[str] = set()
         while True:
             now = self.world.now()
             try:
-                on_ppa = OnPpa(self.chain.archive, self.world.launchpad)
+                on_ppa = self.chain.on_ppa(self.chain.archive)
                 looks = {job: on_ppa.look(job.ppa, job.source, job.version, job.binaries) for job in jobs}
                 for job, (state, _) in looks.items():
                     if state in (State.WAITING, State.PUBLISHED):
                         self.first_seen(job)
+                        seen.add(job.folder)
             except ppa.PpaError as error:
                 silent = silent or now
                 if now - silent >= SILENCE:
@@ -519,12 +542,12 @@ class _Upload:
             else:
                 silent = None
                 for job, (state, text) in looks.items():
-                    if (job.folder, text) not in said:  # a server that is behind says an older one again
+                    if (job.folder, text) not in said:  # a cache of Launchpad's may say an older one again
                         said.add((job.folder, text))
                         print(f"{_local(now)} {state.name}: {text}")
                     if state is State.FAILED:
                         raise Stopped(self.chain.failed(job, text))
-                    if state is State.ABSENT:
+                    if state is State.ABSENT and job.folder not in seen:
                         self.still_absent(job, now - (self.chain.sent.when(job) or start))
                     elif state is State.WAITING:
                         kind = _kind(text)
@@ -619,16 +642,18 @@ def _number_findings(tree: Path, version: str) -> list[Finding]:
 
 
 def upload_chain(top: Path, archive: str, n: str | None, version: str | None, outside: Outside, *, any_hour: bool,
-                 together: bool, check_only: bool, known_patch_issue: str | None) -> int:
+                 together: bool, check_only: bool, known_patch_issue: str | None, series: str | None = None) -> int:
     if archive == ppa.TEST and (version is not None or not upload.N_RE.fullmatch(n or "")):
         raise upload.Refused(f"the test PPA takes --n N (make upload-test N=<n>), a whole number from 1 up: {n!r}")
     if archive == ppa.MAIN and (n is not None or not RELEASE_RE.fullmatch(version or "")):
         raise upload.Refused(f"the main PPA takes --version x.y.z or x.y.z.n (make upload-release VERSION=x): {version!r}")
     if archive == ppa.MAIN and together:
         raise upload.Refused("--together is for the test PPA only: on the main PPA the order protects computers in use")
+    if archive == ppa.MAIN and series is not None:
+        raise upload.Refused("--series is for the test PPA only: on the main PPA the release's number says it")
     upload.program_as_committed(outside.world, sends=not check_only)  # before the first question
     with only_one_run(outside.cache), _exported(top, outside.world) as (head, tree):
-        run = Chain(top, head, tree, archive, n, outside, known_patch_issue)
+        run = Chain(top, head, tree, archive, n, outside, known_patch_issue, series)
         run.print_table(f"To {run.where}, in this order (HEAD {head}):")
         if archive == ppa.TEST:
             run.warn_of_left_out()
@@ -690,9 +715,10 @@ def _number_at(run: Chain, folder: str, commit: str) -> str | None:
         return None
     with tempfile.TemporaryDirectory(prefix="caramos-release-last-") as name:
         tree = Path(name)
-        upload._export(run.top, commit, [path], tree)
+        upload._export(run.top, commit, [path, *two_series.shared_makefiles(run.top, commit, upload._git_process)],
+                       tree)
         entries = ([ppa._list_tool._debian_folder(tree, tree / path)] if folder in upload.STAMPED
-                   else ppa._list_tool.package_folders(tree))
+                   else ppa._list_tool.package_folders(tree, series=run.series))
     return next((entry.version for entry in entries if entry.path == path and entry.released), None)
 
 
@@ -702,14 +728,23 @@ def _changed_without_a_number(run: Chain) -> list[Finding]:
     hours before the PPA has its packages, and a rebuild goes out from a later commit."""
 
     last = last_release_tag(run.world.git)
-    folders = [entry.path.removeprefix("packages/") for entry in ppa._list_tool.package_folders(run.tree)]
+    folders = [entry.path.removeprefix("packages/")
+               for entry in ppa._list_tool.package_folders(run.tree, series=run.series)]
     get = upload._launchpad(run.world)
     found = []
     for folder in [*folders, DESKTOP, OTA]:
-        names = upload.source_changed(run.world, folder, last, run.head)
+        names = upload.source_changed(run.world, folder, last, run.head, series=run.series.ubuntu)
         if not names:
             continue
-        job = upload.read_job(run.top, folder, ppa.MAIN, None, launchpad=get)
+        job = upload.read_job(run.top, folder, ppa.MAIN, None, series=run.series.ubuntu, launchpad=get)
+        needed = upload.number_needed(run.world, folder, run.head)
+        if needed and ppa.compare_versions(job.version, needed[0]) < 0:
+            refactor = needed[1]
+            found.append(Finding("changed", folder, (
+                f"its source for {refactor.series} changed in {refactor.start[:12]}..{refactor.end[:12]} under "
+                f"{job.source} {job.version}, a number that is out already: it needs {needed[0]} or higher "
+                "(upload.REFACTORS)")))
+            continue
         if any(entry.version == job.version for entry in ppa.sources(ppa.MAIN, job.source, get)):
             who = "the main PPA has had"
         elif _number_at(run, folder, last) == job.version:
@@ -732,7 +767,7 @@ def _release_tool(run: Chain, version: str) -> list[Finding]:
 
     with tempfile.TemporaryDirectory(prefix="caramos-release-index-") as folder:
         index = Path(folder) / "Packages.gz"
-        index.write_bytes(upload._launchpad(run.world)(ppa.INDEX.format(ppa=ppa.MAIN)))
+        index.write_bytes(upload._launchpad(run.world)(ppa.index_url(ppa.MAIN, run.series)))
         found = []
         for name, command in (
                 ("check-release", ["make", "--no-print-directory", "-C", "packages/caramos-ota", "check-release",
@@ -818,10 +853,10 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
         if not all(ORIGIN_RE.fullmatch(address.strip()) for address in addresses):
             found.append(Finding("origin", "", f"the tag is pushed to origin, which is not {upload.REPOSITORY} here"))
         found += _release_tool(run, version)
-        sources = OnPpa(ppa.MAIN, upload._launchpad(run.world)).sources()
+        sources = OnPpa(ppa.MAIN, upload._launchpad(run.world), run.series).sources()
         found += [Finding("unreleased", path.removeprefix("packages/"),
                           "its first changelog entry is UNRELEASED: the change would stay behind on every computer")
-                  for path in ppa._list_tool.unreleased(tree, sources)]
+                  for path in ppa._list_tool.unreleased(tree, sources, run.series)]
         found += _changed_without_a_number(run)
         found += run.findings(skip=frozenset({3, 7}))
         checks.check_runs()  # of HEAD, also when no package is left to send; printed once
@@ -871,6 +906,7 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
     sub = commands.add_parser("upload", help="send the whole chain to a PPA")
     sub.add_argument("--ppa", required=True, choices=sorted(ppa.ON_COMMAND_LINE))
     sub.add_argument("--n", help="the test number of this run (test PPA)")
+    sub.add_argument("--series", choices=sorted(ppa.BY_UBUNTU), help="test PPA: the computers of another Ubuntu series")
     sub.add_argument("--version", help="the release (main PPA)")
     sub.add_argument("--key", help="the signing key")
     sub.add_argument("--any-hour", action="store_true", help="caramos-ota also outside the hours, for a fix")
@@ -890,7 +926,8 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
                 raise upload.Refused(f"ISO={args.iso}: only ISO=1")
             return make_tag(top, args.version, args.iso == "1", outside)
         return upload_chain(top, ppa.ON_COMMAND_LINE[args.ppa], args.n, args.version, outside, any_hour=args.any_hour,
-                            together=args.together, check_only=args.check_only, known_patch_issue=args.known_patch_issue)
+                            together=args.together, check_only=args.check_only, known_patch_issue=args.known_patch_issue,
+                            series=args.series)
     except (upload.Refused, Stopped) as error:
         print(f"release.py: stopped: {error}", file=sys.stderr)
         return 1

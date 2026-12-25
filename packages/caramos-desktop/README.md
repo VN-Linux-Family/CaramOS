@@ -66,6 +66,18 @@ of 1.x, and `tests/test_xfce_defaults.py` holds their checksums: a default chang
 there. A default reaches new accounts, the live session's among them; an account that exists keeps its own copy unless
 a per-user step changes it (the table below).
 
+## One source, two series
+
+This source is built for Ubuntu 24.04 `noble` (CaramOS 1.x, Linux Mint 22.3) and for 26.04 `resolute` (CaramOS 2.x, Mint
+27). The newest entry of `debian/changelog` names the series. A file is for both, unless it lies in
+`series/<codename>/`: that folder has the shape of this one, and its files are added to the build of its series or take
+the place of the file at the same path. The rules, and what `tests/test_series.py` checks, are in
+[series/README.md](series/README.md). Every path in the next section can be written below `series/resolute/` as well.
+
+`make test` tests the packages of the series of the machine it runs on, because their dependencies and Linux Mint's files
+are that series'. `make test-debs SERIES=resolute` builds the others. A file of Linux Mint 27 that the tests need is in
+`tests/data/mint-27/`, one of 22.3 in the folders next to it.
+
 ## How content gets into a package
 
 An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are
@@ -80,7 +92,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. Open, before the first version that changes such a file: after a power cut dpkg may have no record of it (`newconffile`) and then keeps the old content, so `caramos_adopt_preinst` has to know the content of the version before (the installed postinst names its checksum: `dpkg-query --control-show PACKAGE postinst`). |
 | Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
 | Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found; or `<file name>.1x-blocks`, one line `<sha256>  <where it is found>` for each form whose changes are all lines from a `CARAMOS_<WORD>_START` to a `CARAMOS_<WORD>_END`, the checksum being that of those lines | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
-| Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. A person's own change of it stays, and does not count until the package is removed. |
+| Make another package's file disappear | `<area>.hide`: `<target path> <owner> [while:<path>] [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. A person's own change of it stays, and does not count until the package is removed. With `while:<path>`, a file of the program that does the work instead, only as long as that file is there: when a person removes that program the hidden one is back, also without a new version of ours (the tool adds the trigger). |
 | Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version, and add a row for it to `data/own-files.tsv` (the build prints the row when it is missing) | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. The one kind that can name the target of a `.hide` line as well: the original then goes back at the hidden name (`20-boot` of `caramos-branding`). |
 | Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
@@ -102,7 +114,8 @@ Four examples, all in the source today:
   `tray-order /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js cinnamon-common` in
   `debian/caramos-settings-cinnamon.d/20-code.patches`, and `patches/tray-order/6.6/applet.js.patch`, a unified diff from
   the file of Cinnamon 6.6 to ours. Next to it `applet.js.1x-a0b92d13.patch` leads back from what 1.x left there. For
-  Cinnamon 6.8 add `patches/tray-order/6.8/applet.js.patch`, only when the one of 6.6 no longer fits.
+  Cinnamon 6.8 add `patches/tray-order/6.8/applet.js.patch` and its row in `series/resolute/replaces.tsv`, only when the
+  one of 6.6 no longer fits, as `running-dot` has it.
 - **A `replace` line.** The Start menu's "Uninstall" asks first:
   `/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/mint-remove-application local:.distrib` in
   `debian/caramos-settings-common.d/50-menu.replace`, the program at
@@ -207,6 +220,7 @@ into `caramos-settings-common` as well, or it stays out.
 | | any | the fragments, then debhelper's part |
 | postinst | `configure` | the end of the adoption |
 | | `configure`, `abort-remove` | giving back the patched files of each name whose lines or patches this version changed or dropped; undoing diversions that no line names any more; then `.hide` and `.replace` |
+| | `triggered` | the `.hide` lines with `while:` |
 | | `configure` | `.originals`, `.line-back`, the dconf flag |
 | | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
 | | any | the fragments, then debhelper's part |

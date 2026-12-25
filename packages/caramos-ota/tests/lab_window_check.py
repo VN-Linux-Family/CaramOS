@@ -44,13 +44,17 @@ def main() -> int:
         found = [widget] if isinstance(widget, kind) else []
         child = widget.get_first_child()
         while child is not None:
-            found += widgets(child, kind)
+            found += widgets(child, kind) if child.get_visible() else []
             child = child.get_next_sibling()
         return found
 
-    def window(state: dict):
-        with mock.patch.object(system, "read_state", return_value=state):
-            return lab_app.build_window(application)
+    def window(state: dict, gone: bool = False):
+        """gone: apt has answered that the archive no longer has Epoptes. The window asks in a thread, which waits for a
+        main loop that is not there."""
+        with mock.patch.object(system, "read_state", return_value=state), mock.patch.object(threading, "Thread"):
+            win = lab_app.build_window(application)
+            win.archive_read(gone)
+            return win
 
     def page_of(win):
         return win.nav.get_visible_page()
@@ -65,7 +69,14 @@ def main() -> int:
                 "pills": [button.get_label() for button in buttons(win) if button.has_css_class("pill")],
                 "main": [button.get_label() for button in buttons(win) if button.has_css_class("suggested-action")],
                 "status": [(status.get_title(), status.get_description()) for status in widgets(page, Adw.StatusPage)],
+                "labels": [text.get_label() for text in widgets(page, Gtk.Label)],
                 "entries": [entry.get_title() for entry in widgets(page, Adw.EntryRow)]}
+
+    def chosen(win) -> str:
+        """The software that the helper is told to set up."""
+        with mock.patch.object(win, "run_helper") as run:
+            next(button for button in buttons(win) if button.has_css_class("suggested-action")).emit("clicked")
+        return run.call_args[0][0][2]
 
     result: dict = {"gtk": True}
     result["first"] = describe(window({}))
@@ -93,6 +104,32 @@ def main() -> int:
         with mock.patch.object(awake, "restore"):
             student.left_lab(STUDENT_STATE)
         result["left"] = describe(student)
+
+    # Epoptes: in the archive (Ubuntu 24.04), or gone from it (26.04).
+    room = pairing.Teacher("192.168.1.2", "maygv", "Phòng máy 1", "epoptes")
+    for suffix, gone in (("", False), ("_gone", True)):
+        for role, state in (("teacher", TEACHER_STATE), ("student", STUDENT_STATE)):
+            result[f"epoptes_{role}{suffix}"] = describe(window({**state, "backend": "epoptes"}, gone))
+        new = window({}, gone)
+        new.student_code(room)
+        result[f"found_epoptes{suffix}"] = describe(new)
+    changing = window({**TEACHER_STATE, "backend": "epoptes"}, True)
+    next(button for button in buttons(changing) if button.has_css_class("suggested-action")).emit("clicked")
+    result["change"] = {"stack": [page.get_tag() for page in changing.nav.get_navigation_stack()],
+                        "room": widgets(page_of(changing), Adw.EntryRow)[0].get_text()}
+    result["chosen"] = {"there": [], "gone": []}
+    for when, before, after in (("there", False, False), ("before", True, True), ("while", False, True)):
+        new = window({}, before)
+        new.teacher_setup()
+        if when != "before":
+            widgets(page_of(new), Gtk.CheckButton)[1].set_active(True)
+        new.archive_read(after)
+        if after:
+            result[f"teacher_setup_gone_{when}"] = describe(new)
+        result["chosen"]["gone" if after else "there"].append(chosen(new))
+    new = window({})
+    new.teacher_setup()
+    result["chosen"]["there"].append(chosen(new))
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

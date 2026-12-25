@@ -234,6 +234,20 @@ có mục này cho chuột phải vào ứng dụng (hay phím Menu) để "Bỏ
 dùng nằm ở `~/.config/caramos/menu-pins`, mỗi dòng một mã, dùng chung với bản Cinnamon. Mọi kiểu bảng nổi cao vừa trang
 đầu của nó, từ 320 px tới cỡ của `size`; tìm, mở thư mục hay chọn nhóm khác thì cuộn trong đó.
 
+### Chuột phải vào ứng dụng và nút nguồn
+
+Từ bản 2.22.0, giống `launcher.js` của CaramOS Looks trên Cinnamon.
+
+- Chuột phải vào ứng dụng (hay phím Menu): "Ghim lên đầu menu" hoặc "Bỏ ghim" khi bảng có `pins`; "Đưa ra màn hình
+  nền" khi ứng dụng chưa có biểu tượng ở đó (`src/launcher/ln-desktop.c`: chép tệp .desktop, cho quyền chạy, ghi dấu
+  tin cậy để Xfce không hỏi lại); "Gỡ cài đặt" khi máy có `mint-remove-application`. Menu nằm trọn trong bảng, cách
+  mép 8 px.
+- Từ bản 2.23.0, Launchpad và Start kiểu Windows 11 cũng có menu này, với "Đưa ra màn hình nền" và "Gỡ cài đặt", như
+  `winstart.js` và `launchpad.js`. Thư mục, tệp và gợi ý của App Center thì không có. Bấm chỗ khác hay Esc chỉ đóng
+  menu nhỏ. Đang mở menu thì tệp vừa tìm thấy chờ tới khi đóng mới hiện, để không dời ứng dụng dưới menu.
+- Nút nguồn ở cuối ô tìm: Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Ba mục sau hỏi lại trước khi làm. Không có nút này
+  khi bảng đã có hàng nút nguồn (`power-buttons`) hay dùng khung vuông (`frame = square`).
+
 ### Tìm tệp trong thư mục nhà
 
 Từ bản 2.20.0, ô tìm của mọi kiểu (bảng ứng dụng, Launchpad, Start kiểu Windows 11) tìm cả tệp và thư mục trong thư mục
@@ -558,7 +572,7 @@ make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/r
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
-Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfconf-0-dev libnm-dev
+Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfce4util-dev libxfconf-0-dev libnm-dev
 libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev libwnck-3-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
 python3`.
 

@@ -65,16 +65,29 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 .caramos-ln-tile-box StIcon { margin-bottom: 8px; }
 .caramos-ln-label { font-size: 9.5pt; color: @TEXT@; }
 .caramos-ln-empty { padding: 32px 0; color: @SUBTEXT@; }
-/* A right click on an app: "Bỏ ghim" or "Ghim lên đầu menu". */
+/* The small menu of a right click on an app and of the power button (as data/launcher.css of xfce4-caramos-plugin). */
 .caramos-ln-menu {
-  padding: 10px 16px;
+  padding: 4px;
   border: 1px solid @LINE@;
   border-radius: 12px;
   background-color: @LNSEARCH@;
+}
+.caramos-ln-menu-item {
+  padding: 8px 12px;
+  border-radius: 8px;
   color: @TEXT@;
   font-size: 10pt;
 }
-.caramos-ln-menu:hover { background-color: @SEL@; }
+.caramos-ln-menu-item:hover { background-color: @SEL@; }
+.caramos-ln-menu-row { spacing: 10px; }
+/* The power button at the search box's right end, as tall as the box. */
+.caramos-ln-power {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  color: @TEXT@;
+}
+.caramos-ln-power:hover { background-color: @HOVER@; }
 /* Folders: the classic menu's groups (CaramOS first), four icons on a 48 px round plate; opened in the launcher
    under its name and a back button (Esc goes back too). */
 .caramos-ln-folder {
@@ -141,6 +154,7 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @SUBTEXT@; }
 /*@if font != 'system'@*/
 /* "Phông chữ" (Nâng cao): the launcher's words in that family; St hands it down to every label. */
 .caramos-ln { font-family: "@font@"; }
+.caramos-ln-menu { font-family: "@font@"; }  /* the small menu lies beside .caramos-ln */
 /*@end@*/
 /*@if frame == 'square'@*/
 /* "Khung bảng: Vuông, viền tím" (owner 19/12, the Hyprland look): a square panel on Catppuccin's ground with a 2 px
@@ -173,6 +187,13 @@ StEntry.caramos-ln-search StLabel.hint-text { color: @HYSUB@; }
 .caramos-ln-body { padding: 12px 12px 20px 12px; }  /* PAD: the columns' sums in _cells */
 .caramos-ln-title { color: @HYSUB@; }
 .caramos-ln-line { background-color: @HYSEARCH@; }
+.caramos-ln-menu {
+  border: 2px solid @HYLINE@;
+  border-radius: 0;
+  background-color: @HYBG@;
+}
+.caramos-ln-menu-item { border-radius: 0; color: @HYTEXT@; }
+.caramos-ln-menu-item:hover { background-color: @HYHOVER@; }
 .caramos-ln-label { color: @HYTEXT@; }
 .caramos-ln-tile,
 .caramos-ln-item,

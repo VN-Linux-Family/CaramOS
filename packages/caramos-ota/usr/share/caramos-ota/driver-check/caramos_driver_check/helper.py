@@ -42,6 +42,8 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from caramos_ota import series as series_table
+from caramos_ota.apt import UNFINISHED_STATES
 # The free space check, shared with automatic updates (caramos_ota.auto_update); its names stay helper.X as well.
 from caramos_ota.diskspace import (  # noqa: F401
     BOOT_MARGIN, KERNEL_FILES, MIB, ROOT_MARGIN, Needs, Shortage, mount_point, shortages)
@@ -301,6 +303,36 @@ def reload_broadcom() -> bool:
                           stderr=subprocess.DEVNULL).returncode == 0
 
 
+def _dpkg_states() -> str:
+    """One line per package that dpkg knows: its name and the two letters of its state."""
+
+    return subprocess.run(["dpkg-query", "-W", "-f", "${binary:Package} ${db:Status-Abbrev}\n"], env=ENV, check=False,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout
+
+
+def _packages_here() -> dict[str, str]:
+    """{package: state} of what is installed, wholly or in part."""
+
+    rows = (line.split() for line in _dpkg_states().splitlines())
+    return {row[0]: row[1] for row in rows if len(row) > 1 and row[1][1:2] not in ("n", "c")}
+
+
+def take_back(before: dict[str, str]) -> None:
+    """Remove what a failed install brought when it left one of its packages unfinished.
+
+    A driver that DKMS builds on this computer may not build for its kernel. dpkg then keeps the package half
+    configured and fails at every later install, and what came with it may keep the open driver from loading: no Wi-Fi,
+    no graphics card. The packages that were here before stay, also a broken one.
+    """
+
+    new = {name: state for name, state in _packages_here().items() if name not in before}
+    if not any(state[1:2] in UNFINISHED_STATES for state in new.values()):
+        return
+    emit("log", line=f"The driver did not install; removing what came with it: {' '.join(sorted(new))}")
+    if run_apt(["purge", "-y", "--", *sorted(new)], 95, 95) != 0:
+        emit("log", line="What came with the driver could not be removed again")
+
+
 def install(targets: list[str]) -> tuple[bool, bool, list[str], str]:
     """(ok, restart needed, installed packages, error)."""
 
@@ -335,8 +367,12 @@ def install(targets: list[str]) -> tuple[bool, bool, list[str], str]:
         if nvidia:
             detect.nvidia_desktop_pre_installation_hook(packages)
         emit("stage", stage="install")
+        # CaramOS 1.x (the series with migrations) does as it always did.
+        before = None if series_table.here().migrations else _packages_here()
         code = run_apt(["install", "-y", "-o", "DPkg::options::=--force-confnew", "--", *packages], 25, 95)
         if code != 0:
+            if before:
+                take_back(before)
             return False, False, [], "apt"
         emit("stage", stage="finish")
         restart = nvidia

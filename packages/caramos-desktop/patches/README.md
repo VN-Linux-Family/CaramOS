@@ -4,23 +4,32 @@ One patch per file: `<name>/<major.minor of the package>/<file name>.patch`, a d
 CaramOS's. `<file name>.1x-<id>.patch` is a diff from the same file to an older form that CaramOS 1.x left on machines.
 `<file name>.1x-blocks` is for older forms of which nobody needs the text: it lists the SHA-256 of the lines that CaramOS
 had marked in the file, and the rest of the file is the package's own (`lib/patches.sh`, `caramos_patches_unblock`).
-`tests/data/mint-22.3/index.tsv` and, for the Xfce edition, `tests/data/noble-xfce/index.tsv` list the files, and
-`tests/data/forms-1.x/index.tsv` the older forms.
+`callers.tsv` says what has to call the changed code: a patch can apply and do nothing (`tools/qa/README.md`). The folders
+`6.8` are for Mint 27's Cinnamon and are in the packages of both series (`series/README.md`, 4); when the patch of 6.6
+changes, `tests/test_series.py` asks for the one of 6.8. A patch that only Mint 27 has is in `series/resolute/patches/`. `tests/data/mint-22.3/index.tsv`, `tests/data/mint-27/index.tsv` and,
+for the Xfce edition of 22.3, `tests/data/noble-xfce/index.tsv` list the files, and `tests/data/forms-1.x/index.tsv` the
+older forms.
 
 ## Licences
 
 The context lines and the removed lines come from the packages and keep their licence. The added lines are CaramOS's:
-2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/` and
-`tests/data/noble-xfce/<package>/` are the packages' alone.
+2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/`,
+`tests/data/mint-27/<package>/` and `tests/data/noble-xfce/<package>/` are the packages' alone.
 [`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) and
-[`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins) say the same in every package's copyright file; change them
-and this file together.
+[`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins), and for the packages of resolute
+[`70-mint-27`](../series/resolute/debian/copyright.d/70-mint-27) and
+[`71-words`](../series/resolute/debian/copyright.d/71-words), say the same in every package's copyright file; change
+them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room` | GPL-2+ |
+| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `vietnamese-screenshot` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
+| `clockenstein-calendar`, `clockenstein-clocks` (source `clockenstein`) | for Mint 27 alone `vietnamese-calendar`, `vietnamese-clocks` | GPL-3 |
+| `unfold`, `velocitty`, `superlight`, `xepub` | for Mint 27 alone `vietnamese-<package>` | GPL-3+ |
+| `captain` | for Mint 27 alone `captain-buttons` | GPL-2+ |
+| `mintsysadm` | for Mint 27 alone `mintsysadm-menu` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
 | `xfce4-whiskermenu-plugin` | `whiskermenu-in-panel` | GPL-2+ |
 | `xfce4-docklike-plugin` | `docklike-in-panel` | GPL-3 |
@@ -45,6 +54,10 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
   2001, Maciej Stachowiak; 2003-2004, Marco Pesenti Gritti; 2007, Martin Wehner; 2005, Mr Jamie McCracken; 2007, Novell,
   Inc; 2006, Paolo Borelli; 1999-2000 and 2004, Red Hat, Inc; 2002, Sun Microsystems, Inc; 2005, Vincent Untz.
 - **`mintreport`**, <https://github.com/linuxmint/mintreport>: 2017, Linux Mint.
+- **`clockenstein-calendar`**, **`clockenstein-clocks`**, <https://github.com/xapp-project/clockenstein>: 2026, Clockenstein
+  contributors; **`unfold`**, <https://github.com/xapp-project/unfold>: 2026, Unfold; **`velocitty`**,
+  <https://github.com/xapp-project/velocitty>: 2026, Velocitty; **`superlight`**, <https://github.com/xapp-project/superlight>:
+  2026, Superlight; **`xepub`**, <https://github.com/xapp-project/xepub>: 2026, Xepub.
 - **`mint-artwork`**, <http://packages.linuxmint.com/pool/main/m/mint-artwork/>: 2012-2018, Linux Mint.
 - **`xfce4-whiskermenu-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-whiskermenu-plugin>: 2013, Graeme Gott.
 - **`xfce4-docklike-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin>: 2019-2023, Nicolas Szabo;

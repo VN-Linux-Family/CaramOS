@@ -8,6 +8,7 @@ import gzip
 import importlib.util
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -110,7 +111,13 @@ class LoaderTests(unittest.TestCase):
 
     def test_the_shipped_list_loads(self) -> None:
         packages = load()
-        for name in ("fcitx5", "xfdesktop4", "caramos-business"):
+        names = ["fcitx5", "xfdesktop4", "caramos-gtk-trim"]
+        # A test build for another series than noble starts with an empty list, and a package whose changelog says
+        # UNRELEASED does not go on it (stamp_test_build.py). Every other list has caramos-business since 1.7.0.
+        with (ROOT / "debian/changelog").open(encoding="utf-8") as changelog:
+            if not re.match(r"caramos-ota \(.+~test.+\) (?!noble;)", changelog.readline()):
+                names.append("caramos-business")
+        for name in names:
             self.assertIn(name, packages.versions)
         self.assertNotIn("caramos-ota", packages.versions)
         self.assertNotIn("caramos-app-center", packages.versions)
@@ -642,7 +649,7 @@ class ToolTests(unittest.TestCase):
 
 class ToolBytecodeTests(unittest.TestCase):
     def test_the_tool_writes_no_bytecode_into_the_package(self) -> None:
-        """`python3 -I` ignores PYTHONDONTWRITEBYTECODE, and the tool loads release_packages.py by path: its
+        """`python3 -I` ignores PYTHONDONTWRITEBYTECODE, and the tool loads two modules by path: their
         __pycache__ went into the package folder and from there into the .deb (dh_install copies the folder)."""
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -651,7 +658,8 @@ class ToolBytecodeTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (copy / "tools").mkdir()
             shutil.copy2(TOOL, copy / "tools/ppa-packages.py")
-            shutil.copy2(ROOT / "usr/lib/python3/dist-packages/caramos_ota/release_packages.py", folder)
+            for name in ("release_packages.py", "series.py"):
+                shutil.copy2(ROOT / "usr/lib/python3/dist-packages/caramos_ota" / name, folder)
             done = subprocess.run(["python3", "-I", str(copy / "tools/ppa-packages.py"), "--help"],
                                   capture_output=True, text=True, check=False)
             self.assertEqual(0, done.returncode, done.stderr)

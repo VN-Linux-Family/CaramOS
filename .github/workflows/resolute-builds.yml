@@ -1,0 +1,62 @@
+# Every package of ours that is built for resolute (Ubuntu 26.04, CaramOS 2.x), built as Launchpad builds it: the source
+# package of `make source SERIES=resolute`, then launchpad-like-build.sh on its .dsc (no network, Build-Depends from the
+# .dsc alone, the package's tests, lintian errors). pr-checks only compares the numbers (packages/tests), so a recipe of
+# packages/*.mk, of series/resolute/ or a branch of a debian/rules for resolute would else stay untried until somebody
+# builds by hand (rebuilds-review.md, Minor 4).
+# Weekly, by hand, and on a push of a 2.0 branch or of main that changes one of those files. Veyon takes about 40 minutes.
+name: resolute builds
+
+on:
+  schedule:
+    - cron: "40 3 * * 0"   # Sundays, 10:40 in Vietnam
+  workflow_dispatch:
+  push:
+    branches: [main, "caramos-2.0*"]
+    paths:
+      - "packages/*.mk"
+      - "packages/**/series/**"
+      - "packages/**/debian/rules"
+      - ".github/scripts/launchpad-like-build.sh"
+      - ".github/scripts/build-as-buildd.sh"
+      - ".github/workflows/resolute-builds.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resolute-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.package }} for resolute, built like Launchpad + lintian
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [fcitx5, fcitx5-lotus, opensc, caramos-ky-so, xfdesktop4, xfce4-docklike-plugin,
+                  xfce4-caramos-plugin, "veyon/4.11", fastfetch, printer-driver-captdriver, caramos-gtk-trim,
+                  caramos-business, caramos-artwork, broadcom-sta, evdi, caramos-canon-capt-libs]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Tools for make source
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends debhelper devscripts dpkg-dev >/dev/null
+
+      - name: Source package
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          touch "${RUNNER_TEMP}/before"
+          make -C "packages/${PACKAGE}" source SERIES=resolute
+          changes=$(find "packages/${PACKAGE}" -name '*_source.changes' -newer "${RUNNER_TEMP}/before" -print)
+          [ "$(printf '%s\n' "${changes}" | grep -c .)" = 1 ] || { echo "not one .changes: ${changes}" >&2; exit 1; }
+          grep -q '^Distribution: resolute$' "${changes}"
+          echo "DSC=${changes%_source.changes}.dsc" >> "${GITHUB_ENV}"
+
+      - name: Built like Launchpad + lintian
+        run: LINTIAN=errors .github/scripts/launchpad-like-build.sh "${DSC}"

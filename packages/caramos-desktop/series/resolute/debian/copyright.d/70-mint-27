@@ -1,0 +1,221 @@
+Files: series/resolute/patches/hidden-password-fcitx/*
+       series/resolute/patches/driver-notice/*
+       series/resolute/patches/vietnamese-screenshot/*
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1997-2000 The Free Software Foundation
+           1999-2001 Eazel, Inc.
+           2000 Helix Code, Inc.
+           2001 George Lebl
+           2002 Sun Microsystems Inc.
+           2006-2008 OpenedHand Ltd
+           2007-2011 Red Hat, Inc.
+           2008 Intel Corp
+           2008-2011 Red Hat, Inc.
+           2009 Marcelo Jorge Vieira (metal)
+           2011 Giovanni Campagna
+           2013-2014 Jonas Kümmerlin
+           2026 Vietnam Linux Family (the added lines)
+License: GPL-2+ and GPL-3+
+Comment: CaramOS's change to a file of Linux Mint 27's package cinnamon-common. The lines of the file itself are
+ Cinnamon's, GPL-2+; the lines that the patch adds are CaramOS's, GPL-3+.
+ https://github.com/linuxmint/cinnamon
+
+Files: series/resolute/patches/mintreport-name/*
+Copyright: 2017 Linux Mint
+           2026 Vietnam Linux Family (the added lines)
+License: GPL-3+
+Comment: CaramOS's change to a file of Linux Mint 27's package mintreport.
+ https://github.com/linuxmint/mintreport
+
+Files: series/resolute/payload/*/usr/share/caramos/originals/*/usr/lib/os-release
+       series/resolute/payload/*/usr/share/caramos/originals/*/etc/lsb-release
+       series/resolute/payload/*/usr/share/caramos/originals/*/etc/issue
+       series/resolute/payload/*/usr/share/caramos/originals/*/etc/issue.net
+Copyright: 1995-2011 Software in the Public Interest
+           Clement Lefebvre <root@linuxmint.com> (Linux Mint's text)
+License: GPL-2+
+Comment: Unchanged files of Linux Mint 27's package base-files, which caramos-branding puts back.
+
+Files: series/resolute/payload/*/usr/share/caramos/originals/*/etc/linuxmint/info
+Copyright: Clement Lefebvre <root@linuxmint.com>
+License: GPL-2+
+Comment: Unchanged files of Linux Mint 27's packages mint-info-cinnamon and mint-info-xfce. Their copyright files give the
+ licence and no holder, so this is the author of every entry of their changelogs.
+
+Files: series/resolute/payload/*/usr/share/caramos/originals/*/usr/share/nemo/actions/change-background.nemo_action
+       tests/data/mint-27/nemo-data/*
+Copyright: 1999-2000, 2004 Red Hat, Inc.
+           1999-2000, 2008 Free Software Foundation, Inc.
+           1999-2001 Eazel, Inc.
+           2001 Maciej Stachowiak
+           2002 Anders Carlsson
+           2002 Bent Spoon Software
+           2002 Christophe Fergeau
+           2002 Darin Adler
+           2002 Sun Microsystems, Inc.
+           2003-2004 Marco Pesenti Gritti
+           2003-2005 Christian Persch
+           2004 James Willcox
+           2005 Mr Jamie McCracken
+           2005 Vincent Untz
+           2006 Paolo Borelli
+           2007 Martin Wehner
+           2007 Novell, Inc.
+           2007-2011 Amos Brocco
+           2008-2010 Cosimo Cecchi
+           2009 Alexander Larsson
+License: GPL-2+
+Comment: Unchanged file of Linux Mint 27's package nemo-data, which caramos-settings-xfce puts back and the tests patch.
+
+Files: series/resolute/payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/*
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the changes)
+License: GPL-3+
+Comment: Settings of Linux Mint's package mint-artwork (/usr/share/mint-artwork/xfce), changed by CaramOS.
+
+Files: tests/data/mint-27/cinnamon-common/*
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1997-2000 The Free Software Foundation
+           1999-2001 Eazel, Inc.
+           2000 Helix Code, Inc.
+           2001 George Lebl
+           2002 Sun Microsystems Inc.
+           2006-2008 OpenedHand Ltd
+           2007-2011 Red Hat, Inc.
+           2008 Intel Corp
+           2008-2011 Red Hat, Inc.
+           2009 Marcelo Jorge Vieira (metal)
+           2011 Giovanni Campagna
+           2013-2014 Jonas Kümmerlin
+License: GPL-2+
+Comment: Unchanged files of Linux Mint 27's package cinnamon-common, which the tests patch or read.
+
+Files: tests/data/mint-27/mintreport/*
+Copyright: 2017 Linux Mint
+License: GPL-3+
+Comment: Unchanged file of Linux Mint 27's package mintreport, which the tests patch.
+
+Files: tests/data/mint-27/mint-artwork/*
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: Unchanged file of Linux Mint 27's package mint-artwork, for the tests.
+
+Files: tests/data/mint-27/xfce4-whiskermenu-plugin/*
+Copyright: 2013 Graeme Gott <graeme@gottcode.org>
+License: GPL-2+
+Comment: Unchanged file of the package xfce4-whiskermenu-plugin, which the tests patch.
+
+Files: tests/data/mint-27/xfce4-docklike-plugin/*
+Copyright: 2003-2023 The Xfce development team
+           2019-2023 Nicolas Szabo <nszabo@vivaldi.net>
+           2020-2023 David Keogh <davidtkeogh@gmail.com>
+License: GPL-3
+Comment: Unchanged file of Ubuntu 26.04's package xfce4-docklike-plugin, which the tests patch.
+
+Files: tests/data/mint-27/xfce4-panel/*
+Copyright: 2005-2007 Jasper Huijsmans <jasper@xfce.org>
+           2007-2010 Nick Schermer <nick@xfce.org>
+           2012-2013 Andrzej Radecki <andrzejr@xfce.org>
+           2017 Viktor Odintsev <ninetls@xfce.org>
+License: GPL-2+
+Comment: Unchanged file of the package xfce4-panel, which the tests patch.
+
+Files: tests/data/mint-27/gvfs-backends/*
+Copyright: 2001-2004, 2006-2007 Red Hat, Inc.
+           2002-2003 CodeFactory AB
+           2007 David Zeuthen
+License: LGPL-2.0+
+Comment: Unchanged file of the package gvfs-backends, which the tests hide.
+
+Files: tests/data/mint-27/xfce4-docklike-plugin/*
+Copyright: 2003-2023 The Xfce development team
+           2019-2023 Nicolas Szabo <nszabo@vivaldi.net>
+           2020-2023 David Keogh <davidtkeogh@gmail.com>
+License: GPL-3
+Comment: Unchanged file of the package xfce4-docklike-plugin, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-calendar/*
+       series/resolute/patches/vietnamese-clocks/*
+       series/resolute/po/clockenstein/*
+Copyright: 2026 Clockenstein contributors
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3
+Comment: The names and texts of Linux Mint 27's packages of clockenstein, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/clockenstein
+
+Files: tests/data/mint-27/clockenstein-calendar/*
+       tests/data/mint-27/clockenstein-clocks/*
+Copyright: 2026 Clockenstein contributors
+License: GPL-3
+Comment: Unchanged files of Linux Mint 27's packages of clockenstein, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-unfold/*
+       series/resolute/po/unfold/*
+Copyright: 2026 Unfold
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package unfold, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/unfold
+
+Files: tests/data/mint-27/unfold/*
+Copyright: 2026 Unfold
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package unfold, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-velocitty/*
+       series/resolute/po/velocitty/*
+Copyright: 2026 Velocitty
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package velocitty, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/velocitty
+
+Files: tests/data/mint-27/velocitty/*
+Copyright: 2026 Velocitty
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package velocitty, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-superlight/*
+       series/resolute/po/superlight/*
+Copyright: 2026 Superlight
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package superlight, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/superlight
+
+Files: tests/data/mint-27/superlight/*
+Copyright: 2026 Superlight
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package superlight, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-xepub/*
+       series/resolute/po/xepub/*
+Copyright: 2026 Xepub
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package xepub, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/xepub
+
+Files: tests/data/mint-27/xepub/*
+Copyright: 2026 Xepub
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package xepub, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-xfce4-terminal/*
+       tests/data/mint-27/xfce4-terminal/*
+Copyright: 2004-2008 os-cillation e.K
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: The menu entry of Ubuntu 26.04's package xfce4-terminal, which Linux Mint 27 Xfce has, unchanged in tests/data,
+ and its Vietnamese lines, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-terminal
+
+Files: series/resolute/patches/vietnamese-mintsysadm/*
+       series/resolute/patches/mintsysadm-password/*
+       tests/data/mint-27/mintsysadm/*
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The menu entries and the users page of Linux Mint 27's package mintsysadm, unchanged in tests/data, and
+ CaramOS's changes to them (Vietnamese lines, a password for every new account).
+ https://github.com/linuxmint/mintsysadm

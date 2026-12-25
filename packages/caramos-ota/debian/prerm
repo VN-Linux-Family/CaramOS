@@ -20,6 +20,7 @@ case "$1" in
         # stop (--no-block), and none is given more than ten seconds: one that does not answer holds the removal up no
         # longer. Nobody logged in, no systemd, a manager that has gone meanwhile: nothing, and no error. Not at
         # `deconfigure`: the files stay then, and nothing would start the units again before the next login.
+        # The postrm then has each of these managers read its units again, so that none of them is left in memory.
         # tests/test_prerm_user_units.py: every unit of usr/lib/systemd/user with an [Install] section is named here.
         if [ "$1" = remove ] && [ -z "${DPKG_ROOT:-}" ] && command -v systemctl >/dev/null 2>&1; then
             for uid in $(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \

@@ -15,8 +15,8 @@
 # the last one as `.` would read it. An empty value names nothing. A file that cannot be read names nothing either, and
 # the package decides.
 #
-# Otherwise it prints on stderr why, and that nothing was changed, and returns 1: the preinst fails before the unpack,
-# so dpkg leaves the machine as it was.
+# Otherwise it prints on stderr why, and that nothing was changed (and on the Cinnamon edition, asked for Xfce, what the
+# person can do), and returns 1: the preinst fails before the unpack, so dpkg leaves the machine as it was.
 caramos_edition_guard() {
     local info named edition package state wanted
     info=$(caramos_real /etc/linuxmint/info) || return
@@ -43,7 +43,27 @@ caramos_edition_guard() {
             "${DPKG_MAINTSCRIPT_PACKAGE:-caramos}" "$wanted" \
             '/etc/linuxmint/info names no edition, and no mint-info package of it is installed.' >&2
     fi
+    case "$1:$named" in
+        Xfce:-[Cc][Ii][Nn][Nn][Aa][Mm][Oo][Nn]) caramos_edition_no_xfce_here >&2 ;;
+    esac
     return 1
+}
+
+# caramos_edition_no_xfce_here: what a person is told who asked apt for CaramOS's Xfce on the Cinnamon edition, in the
+# language of their terminal. There is no way to add it there, and the refusal alone reads like a fault.
+caramos_edition_no_xfce_here() {
+    case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+        vi*)
+            printf '%s\n' 'Máy này cài bản Cinnamon, còn gói này là của bản Xfce.' \
+                'Hiện chưa có cách thêm Xfce của CaramOS vào máy bản Cinnamon.' \
+                'Muốn dùng bản Xfce, bạn sao lưu dữ liệu rồi cài lại máy bằng bộ cài CaramOS Xfce.'
+            ;;
+        *)
+            printf '%s\n' 'This computer has the Cinnamon edition, and this package belongs to the Xfce edition.' \
+                "CaramOS's Xfce desktop cannot be added to the Cinnamon edition yet." \
+                'To have it, back up your files and install the computer again from the CaramOS Xfce image.'
+            ;;
+    esac
 }
 
 # caramos_edition_named "EDITION..." FILE, FILE on disk: print `+` when an EDITION line of FILE names one of them,

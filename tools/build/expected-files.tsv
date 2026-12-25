@@ -183,6 +183,8 @@ both	image	content	usr/share/linuxmint/mintreport/reports/080_release-eol/MintRe
 both	image	content	usr/share/linuxmint/mintreport/reports/100_usrmerge-not-done/MintReportInfo.py	Mint's text says Linux Mint again; 1.x wrote CaramOS over it (2c, line 2)
 both	image	content	usr/share/linuxmint/mintupdate/main.ui	Mint's text says Linux Mint again; 1.x wrote CaramOS over it (2c, line 2)
 both	image	content	usr/share/linuxmint/mintwelcome/mintwelcome.ui	Mint's text says Linux Mint again; 1.x wrote CaramOS over it (2c, line 2)
+both	image	content	usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action	Copy path gives every file name whole, one or several files (2c, line 14)
+both	image	content	usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh	Copy path gives every file name whole, one or several files (2c, line 14)
 both	image	-	usr/share/themes/CaramOS-Light/**	a theme that nothing used is gone (2c, line 4)
 # Phase 2c, line 10
 both	image	-	etc/systemd/system/caramos-fcitx5-lotus-system-enable.service	the unit is in /usr/lib/systemd/system (2c, line 10)
@@ -631,26 +633,18 @@ both	image	content	etc/profile.d/caramos-fcitx5.sh	sets what it set, but not whi
 # Phase 3, Task 11
 both	image	content	etc/xdg/autostart/org.fcitx.Fcitx5.desktop	starts Fcitx by CaramOS's program, as the other entry does: cinnamon-session runs only one of the two
 # xfce4-caramos-plugin and fcitx5 on Xfce
-xfce	image	content	usr/bin/caramos-hot-corner	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/bin/caramos-launcher	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-appname.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-control-center.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-feedback.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-launcher.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-show-desktop.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-workspaces.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	type	usr/share/doc/fcitx5-modules/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
 xfce	image	type	usr/share/doc/fcitx5/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
 xfce	image	type	usr/share/doc/libfcitx5config6/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
 xfce	image	type	usr/share/doc/libfcitx5core7/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
-xfce	image	content	usr/share/doc/xfce4-caramos-plugin/changelog.gz	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
-xfce	image	content	usr/share/doc/xfce4-caramos-plugin/copyright	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
+xfce	image	type	usr/share/doc/xfce4-panel/changelog.Debian.gz	CaramOS's build of xfce4-panel; Ubuntu's archive makes a link of this file, a PPA and our own build do not
 # Vietnamese typing that starts switched off (Task 8 of phase 2e)
 both	image	content	usr/lib/caramos/typing-off.sh	changes the homes of the accounts, no longer a conffile of caramos-settings-common
 both	image	+	usr/lib/caramos/typing-off.xsession	the same for an account that is made later, at its first login
 # Vietnamese typing in the installer (Task 12 of phase 2e)
 both	image	content	usr/lib/ubiquity/ubiquity/im_switch.py	the installer keeps the session's input method, so a name can be typed in Vietnamese on Cinnamon too
 both	image	content	usr/share/applications/ubiquity.desktop	the input method's three variables pass sudo, for the same reason
+both	image	content	usr/lib/ubiquity/plugins/ubi-timezone.py	the installer does not put a computer in Vietnam in Bangkok
 # The installer's slides (Task 9 of phase 2e)
 both	image	content	usr/lib/ubiquity/ubiquity/misc.py	the installer names the version that is built; 1.6.0's ISO still said 1.0.1 here
 both	image	-	usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png	caramos-ota's copy of a picture that no slide shows any more

@@ -1,7 +1,8 @@
 // CaramOS looks: the launcher of the CaramOS look, opened from the Start button or the Super key when Cinnamenu's
 // `caramos-launcher` switch is on. A bubble in the bottom-left corner, 8 px from the screen edge and the shelf:
 // search across the top, "Mở gần đây" (the five apps opened most), then every app A to Z in five columns. Typing
-// searches apps and settings. No power buttons: they are in the quick settings.
+// searches apps and settings. The power button at the search box's right end opens Ngủ, Khởi động lại, Tắt máy and
+// Đăng xuất (owner 24/12, H-1290: people looked for them here); the quick settings have them too.
 //
 // Built on the first opening and kept, hidden, while closed, as Cinnamon's own menu is: building it at every opening
 // held the first frame 0.6 to 1.7 s on a computer without a graphics driver (perfbench, menu-open). The list is
@@ -16,9 +17,11 @@ const GLib = imports.gi.GLib;
 const Pango = imports.gi.Pango;
 const St = imports.gi.St;
 const Main = imports.ui.main;
+const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow, parsePins, togglePin} = require('./recent');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // the keys in the small menu
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -41,6 +44,8 @@ const CHUNK = 4;
 // The launcher's options in CaramOS Looks (Menu Start), as xfce4-caramos-plugin's launcher has them (launcher-1):
 // written by the engine (apply.LN_OPTIONS) with those not at their default only, read at each opening (a change of
 // them alone does not always reload the menu). The transparency is in the stylesheet.
+const SLEEP_ICON = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/caramos/look/ws-sleep-symbolic.svg']);
+const REMOVE = 'cinnamon-remove-application';   // Cinnamon's "Uninstall"; caramos-ota's guard keeps the input method
 const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launcher.json']);
 const DEFAULTS = {view: 'grid', 'icon-size': null, place: 'corner', size: 'normal', 'show-recent': true,
                   groups: 'folders'};
@@ -76,10 +81,24 @@ function modified(path) {
     }
 }
 
+// The picture the desktop shows. On Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) that is the first entry of
+// picture-uri-list: its Backgrounds page writes the list alone, and picture-uri keeps an older picture, or the default,
+// until a program writes it. Cinnamon 6.6 (CaramOS 1.x) has no such key and reads picture-uri as before.
+function shownWallpaperUri(settings) {
+    const listed = settings.settings_schema.has_key('picture-uri-list')
+        ? settings.get_value('picture-uri-list').deepUnpack() : [];
+    for (const entry of listed) {
+        let value = entry['picture-uri'];
+        if (value instanceof GLib.Variant) value = value.unpack();
+        if (value) return value;
+    }
+    return settings.get_string('picture-uri');
+}
+
 function glassPicture() {
     let path = null;
     try {
-        const uri = new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}).get_string('picture-uri');
+        const uri = shownWallpaperUri(new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}));
         path = uri ? Gio.File.new_for_uri(uri).get_path() : null;
     } catch (e) {
         path = null;
@@ -333,10 +352,20 @@ var Launcher = class Launcher {
                                     track_hover: true});
         this.search.set_primary_icon(new St.Icon({icon_name: 'edit-find-symbolic', style_class: 'caramos-ln-search-icon'}));
         top.add(this.search, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
+        this._power = null;
+        if (this.o.power !== false) {   // the Hyprland look's bubble has none
+            const power = new St.Button({style_class: 'caramos-ln-power', reactive: true, track_hover: true,
+                                         accessible_name: tr('Nguồn', 'Power'),
+                                         child: new St.Icon({icon_name: 'system-shutdown-symbolic', icon_size: 16})});
+            power.connect('clicked', () => this._powerMenu());
+            top.add(power, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
+            this._power = power;
+        }
         this.panel.add(top, {x_fill: true});
         this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
 
         const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
         scroll.add_actor(this.body);
@@ -346,6 +375,7 @@ var Launcher = class Launcher {
             // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
             const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
             const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: px(SIDE)});
+            sideScroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
             sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
             this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});
@@ -514,7 +544,7 @@ var Launcher = class Launcher {
         const release = type === Clutter.EventType.BUTTON_RELEASE || type === Clutter.EventType.TOUCH_END;
         if (!press && !release && type !== Clutter.EventType.SCROLL) return Clutter.EVENT_PROPAGATE;
         const source = event.get_source();
-        if (this._menu) {   // the pin menu: a press anywhere else only closes it
+        if (this._menu) {   // the small menu: a press anywhere else only closes it
             if (source && (source === this._menu || this._menu.contains(source))) return Clutter.EVENT_PROPAGATE;
             if (!release) {
                 this._closePinMenu();
@@ -662,24 +692,102 @@ var Launcher = class Launcher {
         else this._fillRecent(this._recent());
     }
 
-    // A right click on an app (or the Menu key): "Bỏ ghim" or "Ghim lên đầu menu" by the pointer, inside the bubble.
+    // A right click on an app (or the Menu key): "Bỏ ghim" or "Ghim lên đầu menu", "Đưa ra màn hình nền", "Gỡ cài đặt".
     _pinMenu(app, x, y) {
-        this._closePinMenu();
+        this._openMenu(this._appItems(app), x, y);
+    }
+
+    // Its entries, only those that work for this app: [{label, run}].
+    _appItems(app) {
         const id = app.get_id && app.get_id();
-        if (!this.o.pins || !id || !Cinnamon.AppSystem.get_default().lookup_app(id)) return;
-        const pinned = this._pinned().some(one => one.get_id() === id);
-        const menu = new St.Button({style_class: 'caramos-ln-menu', reactive: true, track_hover: true,
-                                    label: pinned ? tr('Bỏ ghim', 'Unpin') : tr('Ghim lên đầu menu', 'Pin to the top')});
-        menu.connect('clicked', () => {
-            this._closePinMenu();
-            this._togglePin(id);
-        });
+        if (!id || !Cinnamon.AppSystem.get_default().lookup_app(id)) return [];
+        const items = [];
+        if (this.o.pins) {
+            const pinned = this._pinned().some(one => one.get_id() === id);
+            items.push({label: pinned ? tr('Bỏ ghim', 'Unpin') : tr('Ghim lên đầu menu', 'Pin to the top'),
+                        run: () => this._togglePin(id)});
+        }
+        const info = app.get_app_info && app.get_app_info(), path = info && info.get_filename();
+        if (!path) return items;
+        const icon = this._desktopIcon(path);
+        if (icon) items.push({label: tr('Đưa ra màn hình nền', 'Add to the desktop'), run: () => this._toDesktop(path, icon)});
+        if (GLib.find_program_in_path(REMOVE)) {
+            items.push({label: tr('Gỡ cài đặt', 'Uninstall'), run: () => {
+                this.close();
+                Util.spawn([REMOVE, path]);
+            }});
+        }
+        return items;
+    }
+
+    // Where the app's icon goes on the desktop; null when it is there already or the account has no desktop folder (GLib
+    // gives the home folder then).
+    _desktopIcon(path) {
+        const folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP);
+        if (!folder || folder === GLib.get_home_dir()) return null;
+        const file = Gio.File.new_for_path(GLib.build_filenamev([folder, GLib.path_get_basename(path)]));
+        return file.query_exists(null) ? null : file;
+    }
+
+    // Nemo runs a launcher on the desktop without asking only when it is executable.
+    _toDesktop(path, icon) {
+        try {
+            Gio.File.new_for_path(path).copy(icon, Gio.FileCopyFlags.NONE, null, null);
+            icon.set_attribute_uint32('unix::mode', 0o755, Gio.FileQueryInfoFlags.NONE, null);
+        } catch (e) {
+            global.logError(`caramos launcher: ${e}`);
+        }
+    }
+
+    // The power button's entries. Cinnamon's own dialog asks before the session ends, as from the Control Center.
+    _powerItems() {
+        const run = (...argv) => () => {
+            this.close();
+            Util.spawn(argv);
+        };
+        return [{icon: SLEEP_ICON, label: tr('Ngủ', 'Sleep'), run: run('systemctl', 'suspend')},
+                {icon: 'system-reboot-symbolic', label: tr('Khởi động lại', 'Restart'),
+                 run: run('cinnamon-session-quit', '--reboot')},
+                {icon: 'system-shutdown-symbolic', label: tr('Tắt máy', 'Shut down'),
+                 run: run('cinnamon-session-quit', '--power-off')},
+                {icon: 'system-log-out-symbolic', label: tr('Đăng xuất', 'Log out'),
+                 run: run('cinnamon-session-quit', '--logout')}];
+    }
+
+    // Under the button, its right side on the button's.
+    _powerMenu() {
+        const [x, y] = this._power.get_transformed_position(), [w, h] = this._power.get_transformed_size();
+        this._openMenu(this._powerItems(), x + w, y + h + px(4), true);
+    }
+
+    // The small menu inside the bubble: items [{icon, label, run}] with its top left corner at x, y (right: top right).
+    _openMenu(items, x, y, right = false) {
+        this._closePinMenu();
+        if (!items.length) return;
+        const menu = new St.BoxLayout({style_class: 'caramos-ln-menu', vertical: true, reactive: true});
+        for (const {icon, label, run} of items) {
+            const row = new St.BoxLayout({style_class: 'caramos-ln-menu-row'});
+            if (icon) {
+                row.add(new St.Icon(icon.startsWith('/')
+                    ? {gicon: new Gio.FileIcon({file: Gio.File.new_for_path(icon)}), icon_size: 16}
+                    : {icon_name: icon, icon_size: 16}), {y_fill: false, y_align: St.Align.MIDDLE});
+            }
+            row.add(new St.Label({text: label}), {y_fill: false, y_align: St.Align.MIDDLE});
+            const button = new St.Button({style_class: 'caramos-ln-menu-item', reactive: true, track_hover: true,
+                                          x_fill: true, x_align: St.Align.START, accessible_name: label, child: row});
+            button.connect('clicked', () => {
+                this._closePinMenu();
+                run();
+            });
+            menu.add(button, {x_fill: true});
+        }
         this.bubble.add_child(menu);
         this._menu = menu;
         const [left, top] = this.bubble.get_transformed_position(), edge = px(SHADE) + px(GAP);
         const [, width] = menu.get_preferred_width(-1), [, height] = menu.get_preferred_height(-1);
         const within = (at, size, all) => Math.round(Math.max(edge, Math.min(at, all - edge - size)));
-        menu.set_position(within(x - left, width, this.bubble.width), within(y - top, height, this.bubble.height));
+        menu.set_position(within(x - left - (right ? width : 0), width, this.bubble.width),
+                          within(y - top, height, this.bubble.height));
     }
 
     _closePinMenu() {
@@ -714,6 +822,8 @@ var Launcher = class Launcher {
 
     _showGroup(i) {
         const entry = this._entries && this._entries[i];
+        if (this._files) this._files.stop();    // opened during a search: its files stay out of the group
+        if (this.view === 'search') this.view = 'group';
         this._chosen = i;
         (this._sideButtons || []).forEach((b, n) => (n === i ? b.add_style_pseudo_class('checked')
             : b.remove_style_pseudo_class('checked')));
@@ -832,8 +942,18 @@ var Launcher = class Launcher {
     // The rows _gridSoon keeps for later, once the launcher has risen.
     _startRest() {
         if (!this._rest || this._restId) return;
+        this._restRun = this._rest;
         this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, this._rest);
         this._rest = null;
+    }
+
+    // All of them now, so that what is added next lies under them.
+    _restNow() {
+        const rest = this._restId ? this._restRun : this._rest;
+        if (this._restId) GLib.source_remove(this._restId);
+        this._restId = 0;
+        this._rest = null;
+        if (rest) while (rest() === GLib.SOURCE_CONTINUE);
     }
 
     // The apps found the way CaramOS's classic Start Menu finds them (caramosSearch.js: words from their start,
@@ -850,31 +970,52 @@ var Launcher = class Launcher {
             found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
         // The files of the home folder, once typing pauses (homesearch.js): drawn again when they come.
         if (!this._files) this._files = new homesearch.HomeSearch(() => {
-            if (this.isOpen && this.view === 'search') this._onSearch();
+            if (this.isOpen && this.view === 'search') this._drawFiles();
         });
         this._files.search(q);
-        const files = this._files.found;
-        if (!found.length && !more.length && !files.length) {
-            this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
-                'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
-            return;
-        }
-        if (!more.length && !files.length) {
-            this._gridSoon(found.map(e => e.app));
-        } else {  // a short list: all at once, so the titles stay under the apps
+        this._none = null;
+        if (more.length) {  // a short list: all at once, so the title stays under the apps
             if (found.length) this._grid(found.map(e => e.app));
-            if (more.length) {
-                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
-                              {x_fill: true});
-                this._grid(more);
-            }
-            if (files.length) {
-                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Tệp', 'Files')}), {x_fill: true});
-                this._grid(files);
-            }
+            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
+                          {x_fill: true});
+            this._grid(more);
+            this._fitLabels();
+        } else if (found.length) {
+            this._gridSoon(found.map(e => e.app));
+        } else {
+            this._none = new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
+                'No apps found.')});
+            this.body.add(this._none, {x_fill: false, x_align: St.Align.MIDDLE});
+        }
+        this._picked = false;   // the choice moved by the keys since: it follows its file (_drawFiles)
+        this._fileParts = [];
+        this._drawFiles();
+    }
+
+    // The files found so far under "Tệp", after the apps. They alone are drawn again as more come: the apps stay under
+    // the pointer, the choice and the scrolling where they were (Xfce: on_files_found, ln-window.c).
+    _drawFiles() {
+        const files = this._files.found, chosen = this.rows[this.selected];
+        const file = chosen && chosen._app && chosen._app.caramosFile, uri = file && this._picked ? chosen._app.uri : null;
+        this.rows = this.rows.filter(row => !(row._app && row._app.caramosFile));
+        if (file) this.selected = -1;
+        this._fileParts.forEach(part => part.destroy());
+        this._fileParts = [];
+        if (files.length) {
+            this._restNow();
+            const title = new St.Label({style_class: 'caramos-ln-title', text: tr('Tệp', 'Files')});
+            this.body.add(title, {x_fill: true});
+            this._fileParts = [title, this._grid(files)];
             this._fitLabels();
         }
-        this._select(0);
+        if (this._none) this._none.visible = !files.length;
+        const again = uri ? this.rows.findIndex(row => row._app && row._app.uri === uri) : -1;
+        if (again >= 0) {  // the file chosen with the keys, wherever it is now
+            this.selected = again;
+            this.rows[again].add_style_pseudo_class('selected');
+        } else if (this.selected < 0 && this.rows.length) {
+            this._select(0);
+        }
     }
 
     _grid(apps, parent = this.body) {
@@ -887,6 +1028,7 @@ var Launcher = class Launcher {
             grid.add(row);
         }
         parent.add(grid, {x_fill: false, x_align: St.Align.START});
+        return grid;
     }
 
     _tile(app) {
@@ -1023,7 +1165,23 @@ var Launcher = class Launcher {
     _connectPreedit() {
         this._preedit = '';
         const ctx = Main.inputMethod && Main.inputMethod._context;
-        if (!ctx) return;
+        if (!ctx) {
+            // Cinnamon 6.8 talks to Fcitx itself and has no IBus context: the box says when its preedit changes. The
+            // word is read a turn later, because the input method notes it after it has drawn it.
+            const text = this.search.clutter_text;
+            this._readPreedit = () => text.has_preedit() ? Main.inputMethod._preeditStr || '' : '';
+            const read = () => {
+                if (this._preeditId) return;
+                this._preeditId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._preeditId = 0;
+                    this._setPreedit(this._readPreedit());
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            this._imContext = text;
+            this._imIds = [text.connect('cursor-changed', read), text.connect('text-changed', read)];
+            return;
+        }
         this._imContext = ctx;
         this._imIds = [
             ctx.connect('update-preedit-text', (c, text, pos, visible) => this._setPreedit(visible ? text.get_text() : '')),
@@ -1035,6 +1193,9 @@ var Launcher = class Launcher {
 
     _disconnectPreedit() {
         if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
+        if (this._preeditId) GLib.source_remove(this._preeditId);
+        this._preeditId = 0;
+        this._readPreedit = null;
         this._imContext = null;
         this._imIds = [];
         this._preedit = '';
@@ -1042,16 +1203,29 @@ var Launcher = class Launcher {
 
     _setPreedit(text) {
         if (!this.isOpen || text === this._preedit) return;
+        this._notePreedit(text);
+        this._queueSearch();
+    }
+
+    _notePreedit(text) {
         this._preedit = text;
         this.search.hint_text = text ? '' : HINT;
-        this._queueSearch();
+    }
+
+    // What was typed last, searched now: a word Lotus has just put in the box must not count as preedit as well.
+    _searchNow() {
+        if (this._searchId) GLib.source_remove(this._searchId);
+        this._searchId = 0;
+        if (!this.isOpen) return;
+        if (this._readPreedit) this._notePreedit(this._readPreedit());
+        this._onSearch();
     }
 
     _queueSearch() {
         if (this._searchId) return;
         this._searchId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._searchId = 0;
-            if (this.isOpen) this._onSearch();
+            this._searchNow();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1066,6 +1240,7 @@ var Launcher = class Launcher {
         const im = Main.inputMethod;
         if (this._preedit && im) {
             if (im._context) im._context.reset();
+            else if (im._icCall) im._icCall('Reset', null);
             im.set_preedit_text(null, 0);
             im._preeditStr = '';
         }
@@ -1095,6 +1270,11 @@ var Launcher = class Launcher {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
+        if (inMenu === 'close') this._closePinMenu();
+        if (inMenu) return Clutter.EVENT_STOP;
+        // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
+        if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape && this._menu) {
             this._closePinMenu();
             return Clutter.EVENT_STOP;
@@ -1120,6 +1300,7 @@ var Launcher = class Launcher {
         if (move !== undefined && n && !typing) {
             // The first key only chooses the first tile; then the keys move through the grid.
             this._select(this.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, this.selected + move)));
+            this._picked = true;
             return Clutter.EVENT_STOP;
         }
         const pick = this.selected >= 0 ? this.selected : this.view === 'search' ? 0 : -1;

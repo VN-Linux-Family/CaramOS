@@ -1,0 +1,47 @@
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+ -4 <id> Wed 2026-12-23 14:51:21 +07 Wed 2026-12-23 14:53:46 +07
+ -3 <id> Thu 2026-12-24 07:00:46 +07 Thu 2026-12-24 07:25:04 +07
+ -2 <id> Thu 2026-12-24 07:25:10 +07 Thu 2026-12-24 07:27:15 +07
+ -1 <id> Thu 2026-12-24 07:27:20 +07 Thu 2026-12-24 07:30:01 +07
+  0 <id> Thu 2026-12-24 07:30:05 +07 Thu 2026-12-24 07:44:47 +07
+2026-12-24T07:09:09+07:00 mint-caramos160c sudo[4813]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl start --no-block caramos-ota-system-update.service
+2026-12-24T07:09:09+07:00 mint-caramos160c systemd[1]: Starting caramos-ota-system-update.service - CaramOS system updates...
+2026-12-24T07:09:09+07:00 mint-caramos160c systemd[1]: Started caramos-ota-system-update.service - CaramOS system updates.
+2026-12-24T07:09:58+07:00 mint-caramos160c systemd[1]: Reexecuting requested from client PID 5774 ('systemctl') (unit caramos-ota-system-update.service)...
+2026-12-24T07:10:01+07:00 mint-caramos160c systemd[1]: Reloading requested from client PID 6022 ('systemctl') (unit caramos-ota-system-update.service)...
+2026-12-24T07:10:03+07:00 mint-caramos160c systemd[1]: Reloading requested from client PID 6160 ('systemctl') (unit caramos-ota-system-update.service)...
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: apt-daily-upgrade.timer: Deactivated successfully.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopped apt-daily-upgrade.timer - Daily apt upgrade and clean activities.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: apt-daily.timer: Deactivated successfully.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopped apt-daily.timer - Daily apt download activities.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: dpkg-db-backup.timer: Deactivated successfully.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopped dpkg-db-backup.timer - Daily dpkg database backup timer.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopping finalrd.service - Create final runtime dir for shutdown pivot root...
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopping caramos-ota-system-update.service - CaramOS system updates...
+2026-12-24T07:10:04+07:00 mint-caramos160c caramos-ota[4815]: 2026-12-24T07:10:04.383728+07:00 [WARN] System update: asked to stop; finishing first
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Reloading requested from client PID 6366 ('systemctl') (unit caramos-ota-system-update.service)...
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[1]: Stopped finalrd.service - Create final runtime dir for shutdown pivot root.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[963]: Stopped caramos-ota-reboot-notice.path - CaramOS: watch for a system update that needs a restart.
+2026-12-24T07:10:04+07:00 mint-caramos160c systemd[963]: Reached target shutdown.target - Shutdown.
+2026-12-24T07:10:06+07:00 mint-caramos160c systemd[1]: Reloading requested from client PID 6708 ('systemctl') (unit caramos-ota-system-update.service)...
+2026-12-24T07:10:06+07:00 mint-caramos160c systemd[1]: Requested transaction contradicts existing jobs: Transaction for apt-daily-upgrade.timer/restart is destructive (systemd-zram-setup@zram0.service has 'stop' job queued, but 'start' is included in
+2026-12-24T07:10:06+07:00 mint-caramos160c systemd[1]: Requested transaction contradicts existing jobs: Transaction for apt-daily.timer/restart is destructive (veritysetup.target has 'stop' job queued, but 'start' is included in transaction).
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: State 'stop-sigterm' timed out. Killing.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 4815 (python3) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 5253 (systemd-inhibit) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 5254 (apt-get) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 7512 (dpkg) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 8339 (preinst) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Killing process 8344 (systemctl) with signal SIGKILL.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Main process exited, code=killed, status=9/KILL
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Failed with result 'timeout'.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Stopped caramos-ota-system-update.service - CaramOS system updates.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: caramos-ota-system-update.service: Consumed 28.778s CPU time, 757.0M memory peak, 0B memory swap peak.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Stopping systemd-update-utmp.service - Record System Boot/Shutdown in UTMP...
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Stopped systemd-update-utmp.service - Record System Boot/Shutdown in UTMP.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Reached target shutdown.target - System Shutdown.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Starting casper.service - Shuts down the "live" preinstalled system cleanly...
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Finished casper.service - Shuts down the "live" preinstalled system cleanly.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd[1]: Reached target final.target - Late Shutdown Services.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd-shutdown[1]: Syncing filesystems and block devices.
+2026-12-24T07:25:04+07:00 mint-caramos160c systemd-shutdown[1]: Sending SIGTERM to remaining processes...

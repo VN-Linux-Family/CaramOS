@@ -4,7 +4,7 @@ SHELL := /usr/bin/env bash
 PACKAGE := printer-driver-captdriver
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
 
 # Upstream captdriver, pinned by commit: changes upstream reach CaramOS only through make bump
 # (README, "Bảo trì"). git archive + gzip -n give the same bytes on every run; the checksum checks that,
@@ -14,9 +14,9 @@ UPSTREAM_BRANCH := 0.2.1-pr
 UPSTREAM_COMMIT := f2d2da812d8d5344030a1898a15d856d4f7a5c3b
 ORIG_SHA256 := 68de01065349918b78fe3b22ae4a288bfa0baa50f448ab2d9d2b8d7a4871e7ce
 
-VERSION := $(shell dpkg-parsechangelog -S Version)
+VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
 UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
-BUILD := build
+BUILD := $(SERIES_BUILD_DIR)
 ORIG := $(BUILD)/$(PACKAGE)_$(UPSTREAM_VERSION).orig.tar.gz
 TREE := $(BUILD)/$(PACKAGE)-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
@@ -27,7 +27,7 @@ help:
 	@printf '%s\n' 'printer-driver-captdriver: captdriver for Canon CAPT printers (LBP2900...)' '' \
 	  '  make orig     Fetch upstream at the pinned commit and make the orig tarball' \
 	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
+	  '  make deb      Build the .deb in a container (build/*.deb)' \
 	  '  make test     Install the .deb in a container: PPD check and device ID matching' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
@@ -54,6 +54,7 @@ tree: $(ORIG)
 	rm -rf '$(TREE)'
 	tar -xzf '$(ORIG)' -C $(BUILD)
 	cp -a debian '$(TREE)/'
+	$(call stamp-series,$(TREE))
 
 source: tree
 	cd '$(TREE)' && dpkg-buildpackage -S -sa -d -us -uc

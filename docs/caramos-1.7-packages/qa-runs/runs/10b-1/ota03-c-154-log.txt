@@ -1,0 +1,28 @@
+# qa-b1-c, từ 1.5.4 Cinnamon chưa cập nhật lần nào (base-caramos154c), PPA thử với N=13; log caramos-ota 24/12, chỉ các dòng bắt đầu, phát hiện migration, kết thúc
+10:57:29.340225+07:00 [INFO] Starting caramos-ota 1.5.4-0caramos1 action=check
+10:58:56.037864+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+10:59:14.383939+07:00 [INFO] Migration update detection complete: 30 pending migration(s); target 1.6.0.1; available=True
+10:59:14.609912+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+10:59:14.958843+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=upgrade (automatic update)
+10:59:21.543431+07:00 [INFO] Migration update detection complete: 30 pending migration(s); target 1.6.0.1; available=True
+10:59:32.814414+07:00 [INFO] Migration runner finished successfully
+10:59:38.669334+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+11:05:29.275929+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+11:05:40.305721+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+11:05:40.416802+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+11:05:47.342296+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+11:10:18.828224+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+11:10:30.666082+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+11:10:30.779563+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+11:10:37.347209+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+11:20:47.311137+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+11:20:56.377128+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+11:20:56.494511+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+11:21:03.333812+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+11:23:25.779503+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+11:23:34.240498+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+11:23:34.348466+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+11:23:34.943886+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=upgrade (automatic update)
+11:23:47.291619+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+11:23:47.478683+07:00 [INFO] No pending migrations; finalizing release metadata for 1.7.0
+11:23:47.633260+07:00 [INFO] Migration runner finished successfully

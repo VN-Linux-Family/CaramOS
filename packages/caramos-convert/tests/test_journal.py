@@ -24,12 +24,12 @@ UPGRADE = MintUpgrade("xia", "deb http://packages.linuxmint.com zena main\n", ("
 FORM = {"schema": 1, "id": IDENT, "stage": "mint", "edition": "cinnamon", "names": ["caramos-desktop-cinnamon", "vlc"],
         "starts": 2, "upgrade": UPGRADE,
         "moves": [{"from": "/etc/apt/sources.list.d/lotus.list", "to": "before-caramos/apt/lotus.list", "kind": "own"}],
-        "left_out": {"hw-probe": "why"}}
+        "left_out": {"hw-probe": "why"}, "accounts": {"1000": "lan"}}
 
 
 def example() -> Journal:
     return Journal(id=IDENT, stage="mint", edition="cinnamon", names=["caramos-desktop-cinnamon", "vlc"], starts=2,
-                   upgrade=UPGRADE, moves=[MOVE], left_out={"hw-probe": "why"})
+                   upgrade=UPGRADE, moves=[MOVE], left_out={"hw-probe": "why"}, accounts={1000: "lan"})
 
 
 class JournalCase(unittest.TestCase):
@@ -51,6 +51,14 @@ class JournalTests(JournalCase):
         journal.write(self.root, example())
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), FORM)
         self.assertEqual(journal.read(self.root), example())
+
+    def test_one_of_1_0_0(self) -> None:
+        """It knows no accounts, and all the rest of it counts: only it has the old places of the files that moved aside."""
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({name: value for name, value in FORM.items() if name != "accounts"}), encoding="utf-8")
+        old = example()
+        old.accounts = {}
+        self.assertEqual(old, journal.read(self.root))
 
     def test_exists_only_while_converting(self) -> None:
         """support.sh, the prerm and the runner ask whether the file is there, and nothing else."""
@@ -115,6 +123,7 @@ class JournalTests(JournalCase):
                     {"moves": [FORM["moves"][0] | {"from": 5}]}, {"moves": [FORM["moves"][0] | {"kind": "other"}]},
                     {"moves": [FORM["moves"][0] | {"kind": []}]}, {"moves": 5}, {"moves": ["x"]},
                     {"left_out": None}, {"left_out": ["hw-probe"]}, {"left_out": {"hw-probe": 5}},
+                    {"accounts": None}, {"accounts": {"x": "lan"}}, {"accounts": {"1000": 5}},
                 ))):
             with self.subTest(content=content[:300]):
                 found = self.broken(content)

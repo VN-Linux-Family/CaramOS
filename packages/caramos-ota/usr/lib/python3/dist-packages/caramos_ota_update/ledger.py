@@ -29,10 +29,12 @@ def load_ledger(path: Path | None = None) -> dict[str, Any] | None:
     """Load an existing ledger; return None when no ledger exists yet."""
 
     path = path or MIGRATION_LEDGER_FILE
-    if not path.exists():
-        return None
     try:
+        # Not exists() first: since Python 3.14 it says False for a disk error or a refused access too, and a computer
+        # without a ledger is taken for a new one.
         raw = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     except Exception as exc:
         raise MigrationLedgerError(f"cannot read migration ledger {path}: {exc}") from exc
     if not isinstance(raw, dict) or raw.get("schema") != 1:

@@ -40,7 +40,7 @@ VERSION_RE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}")
 # The first line of an entry of a release. The revision counts the builds of it: 1, and one more for each rebuild. Any
 # urgency: an urgent fix is written with urgency=high, and Launchpad builds it before the others (1.6.0.1).
 ENTRY_RE = re.compile(rf"(?P<package>\S+) \((?P<release>{VERSION_RE.pattern})-0caramos(?P<revision>[1-9][0-9]*)\) "
-                      "noble; urgency=[a-z]+")
+                      r"(?P<series>\S+); urgency=[a-z]+")
 CHANGELOG_WIDTH = 79  # as the Release notes (tools/release-history.py); lintian counts a line above 80
 
 PKG_DIR = Path(__file__).resolve().parents[1]
@@ -65,9 +65,9 @@ _PPA_SPEC.loader.exec_module(ppa_packages)
 LIST_FILE = ppa_packages.LIST_FILE
 
 
-def read_index(packages_file: Path | None = None) -> bytes:
-    """The main PPA's Packages index, or `packages_file`."""
-    return Path(packages_file).read_bytes() if packages_file else ppa_packages.fetch()
+def read_index(version: str, packages_file: Path | None = None) -> bytes:
+    """The main PPA's Packages index for the series of this release, or `packages_file`."""
+    return Path(packages_file).read_bytes() if packages_file else ppa_packages.fetch(ppa_packages.index_url(version))
 
 
 def replace_once(source: str, pattern: str, replacement: str, path: Path) -> str:
@@ -116,12 +116,16 @@ def newest_build(source: str, package: str, path: Path) -> tuple[str, int] | Non
     if not top.startswith(expected_prefix):
         raise RuntimeError(f"unexpected first line in {path}: {top!r}, not \"{expected_prefix}<version>) ...\"")
     match = ENTRY_RE.fullmatch(top)
-    return (match["release"], int(match["revision"])) if match else None
+    if not match or match["series"] != ppa_packages.release_series(match["release"]).ubuntu:
+        return None
+    return match["release"], int(match["revision"])
 
 
 def changelog_entry(package: str, version: str, timestamp: str, bullets: list[str]) -> str:
+    """The number says the series: CaramOS 1.x is noble's, 2.x resolute's (caramos_ota/series.py)."""
+
     return (
-        f"{package} ({version}) noble; urgency=medium\n\n"
+        f"{package} ({version}) {ppa_packages.release_series(version).ubuntu}; urgency=medium\n\n"
         + "".join(f"{line}\n" for bullet in bullets for line in textwrap.wrap(
             bullet, width=CHANGELOG_WIDTH, initial_indent="  * ", subsequent_indent="    ", break_long_words=False,
             break_on_hyphens=False))
@@ -219,7 +223,7 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None, packages
     # The list of this release, from the index and the repository, before anything is written (review R2). The single
     # packages keep their own changelogs: the list takes the number at the top of each (TC-PKG-05).
     original[LIST_FILE] = LIST_FILE.read_text(encoding="utf-8")
-    index = ppa_packages.parse_index(read_index(packages_file))
+    index = ppa_packages.parse_index(read_index(version, packages_file))
     updated[LIST_FILE] = ppa_packages.render(ppa_packages.build(version, index, {}, LIST_FILE, ROOT))
     written = write_all(original, updated)
     print(f"[OK] Prepared CaramOS {version}")

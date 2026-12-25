@@ -1,0 +1,6 @@
+# With golden-allow-4b.txt, for Xfce alone.
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom*  # 2d line 9: Cinnamon's shortcuts were on the Xfce image too
+dconf:*:/org/gnome/nm-applet/show-applet  # 2d line 9: now in the override
+files:/etc/dconf/db/local  # the same keys in another order: compiled again
+files:/usr/share/nemo/actions/change-background.nemo_action  # Mint's own file again: only Nemo's desktop shows this entry
+xfconf:*:/xfce4-keyboard-shortcuts/commands/custom/<Alt>F1  # 4e of the Xfce findings: Alt+F1 opens the menu through caramos-launcher

@@ -9,7 +9,7 @@ name: caramos-desktop piuparts
 # skipped job would block the merge gate. tools/build/README.md describes the bases and the checks.
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'
@@ -25,7 +25,7 @@ on:
       - 'scripts/ota_bootstrap.sh'
       - 'scripts/local_debs.sh'
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'

@@ -751,10 +751,11 @@ class PackageTests(unittest.TestCase):
         self.assertRegex(depends, r"avahi-utils\s*\|\s*cups-ipp-utils")
 
     def test_version(self) -> None:
-        # UNRELEASED until the release: "No unfinished entry" of plan-phase-4a-release.md gives it its series.
+        # UNRELEASED until the release: "No unfinished entry" of plan-phase-4a-release.md gives it its series. A build for
+        # resolute has a suffix of its own (packages/series.mk).
         changelog = (ROOT / "debian/changelog").read_text().splitlines()[0]
         version = re.escape(caramos_business.VERSION)
-        self.assertRegex(changelog, rf"^caramos-business \({version}\) (noble|UNRELEASED); urgency=medium$")
+        self.assertRegex(changelog, rf"^caramos-business \({version}(\) (noble|UNRELEASED)|\+26\.04\.\d+\) resolute); urgency=medium$")
         self.assertIn(f'name = "caramos-business-agent"\nversion = "{caramos_business.VERSION}"\n',
                       (ROOT / "agent/Cargo.toml").read_text())
 

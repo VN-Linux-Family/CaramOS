@@ -446,7 +446,7 @@ class OneRequest(unittest.TestCase):
             with contextlib.suppress(OSError):
                 connection, _ = server.accept()
                 with connection:
-                    connection.recv(4096)
+                    self.asked = connection.recv(4096)
                     for piece in pieces:
                         connection.sendall(piece)
                         time.sleep(pause)
@@ -461,6 +461,12 @@ class OneRequest(unittest.TestCase):
         self.assertEqual((200, None, body), self.ask(b"HTTP/1.0 200 OK\r\n\r\n", body[:70_000], body[70_000:]))
         self.assertEqual((404, None, b""), self.ask(b"HTTP/1.0 404 Not Found\r\n\r\nno"))
         self.assertEqual((302, "/there", b""), self.ask(b"HTTP/1.0 302 Found\r\nLocation: /there\r\n\r\n"))
+
+    def test_no_old_answer_out_of_a_cache(self):
+        self.ask(b"HTTP/1.0 200 OK\r\n\r\n")
+        self.assertIn(b"\r\nCache-Control: no-cache\r\n", self.asked)
+        self.assertEqual(ppa._headers(ppa._sources_url(ppa.TEST, "caramos-ota"))["Cache-Control"], "no-cache")
+        self.assertNotIn("Cache-Control", ppa._headers(INDEX.format(ppa=ppa.TEST)), "SETTLE waits for the index")
 
     def test_an_answer_that_trickles_ends_in_time(self):
         # Each piece comes well inside the socket's own time limit: only the limit for the whole answer ends this.

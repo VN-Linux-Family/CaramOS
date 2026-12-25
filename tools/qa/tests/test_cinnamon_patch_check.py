@@ -183,9 +183,13 @@ class PatchFilesTest(unittest.TestCase):
         self.assertEqual({patch.path: patch.name for patch in patches}, PATCHED)
         for patch in patches:
             with self.subTest(path=patch.path):
-                series = "1.6" if patch.name == "mintreport-look" else "6.6"
-                self.assertEqual(list(patch.files), [series])  # the .1x- forms are not patches to check
-                self.assertEqual(patch.files[series].name, f"{Path(patch.path).name}.patch")
+                # The .1x- forms are not patches to check. Three have one for Mint 27's Cinnamon, which a computer of 1.x
+                # meets in the middle of its upgrade.
+                series = (["1.6"] if patch.name == "mintreport-look" else
+                          ["6.6", "6.8"] if patch.name in ("lunar", "running-dot", "taskbar-room") else ["6.6"])
+                self.assertEqual(sorted(patch.files), series)
+                for file in patch.files.values():
+                    self.assertEqual(file.name, f"{Path(patch.path).name}.patch")
 
     def test_a_broken_patch_folder_is_refused(self) -> None:
         # A bug of the checkout, never a report about Mint: main() lets it out as a traceback, exit 2.
@@ -214,7 +218,7 @@ class PatchFilesTest(unittest.TestCase):
                 "patches: no patch file",
             ),
             "a name without a series": (
-                lambda patches: shutil.rmtree(patches / "running-dot/6.6"), "running-dot: no series folder"
+                lambda patches: shutil.rmtree(patches / "tray-order/6.6"), "tray-order: no series folder"
             ),
             "an empty series": (lambda patches: remove_patches(patches / "taskbar-room/6.6"),
                                 "taskbar-room/6.6: no patch file"),
@@ -414,15 +418,90 @@ class SeriesTest(unittest.TestCase):
         older = (patches / "taskbar-room/6.6/panel.js.patch").read_text(encoding="utf-8")
         context = _first_context_line(patches / "taskbar-room/6.6/panel.js.patch")
         versions = dict(VERSIONS, **{"cinnamon-common": "6.10.1+zena"})
+
+        def problems() -> list[str]:  # without what calls the patched code: these are the files of 6.6
+            return cinnamon_patch_check.compare(roots, versions, cinnamon_patch_check.load_patches(patches)).lines
+
         # A 6.10 patch that does not fit Mint's file: 6.6's is tried next, and fits.
         newer.write_text(older.replace(f" {context}", f" {context.rstrip()} 6.10\n", 1), encoding="utf-8")
-        self.assertEqual(cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)), [])
+        self.assertEqual(problems(), [])
         # A 6.10 patch that fits but gives other bytes wins over 6.6's: the newest that fits is the one used.
         newer.write_text(older.replace("caramosGap = Math.round(8", "caramosGap = Math.round(9"), encoding="utf-8")
-        self.assertEqual(
-            cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)),
-            [f"taskbar-room: the patch and caramos-ota's change differ: {PANEL}"],
-        )
+        self.assertEqual(problems(), [f"taskbar-room: the patch and caramos-ota's change differ: {PANEL}"])
+
+
+MINT_27 = DESKTOP / "tests/data/mint-27"
+MAIN_JS = "usr/share/cinnamon/js/ui/main.js"
+
+
+def _fits_and_breaks(patches: Path) -> None:
+    """Change the patch of 6.6 so that it fits Cinnamon 6.8: only a blank in a line around it keeps it out. It would ask
+    for the variable `vertical`, which 6.8 does not have, and the panel would be empty."""
+
+    patch = patches / "taskbar-room/6.6/panel.js.patch"
+    text = patch.read_text(encoding="utf-8")
+    assert text.count("leftWidth  = (") == 1
+    patch.write_text(text.replace("leftWidth  = (", "leftWidth = ("), encoding="utf-8")
+
+
+class Mint27Test(unittest.TestCase):
+    """The patches of the series resolute on Mint 27's own files, and what calls the patched code (patch_callers.py)."""
+
+    def setUp(self) -> None:
+        require_tools("patch")
+        self.roots = {name: MINT_27 / name for name in cinnamon_patch_check.PACKAGES}
+        self.versions = {row[1]: row[2] for row in _mint_index(MINT_27)}
+        self.patches = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES, "resolute")
+        self.callers = cinnamon_patch_check.callers_to_check(cinnamon_patch_check.PATCHES, self.patches)
+
+    def problems(self, patches=None, callers=None) -> list[str]:
+        return cinnamon_patch_check.compare(self.roots, self.versions, patches or self.patches,
+                                            callers or self.callers, functions=False).lines
+
+    def test_all_apply_and_are_called(self) -> None:
+        patched = {row[0].lstrip("/"): row[4] for row in _mint_index(MINT_27)
+                   if row[4] != "-" and row[1] in cinnamon_patch_check.PACKAGES}
+        self.assertEqual({patch.path: patch.name for patch in self.patches
+                          if patch.owner in cinnamon_patch_check.PACKAGES}, patched)
+        self.assertEqual(self.problems(), [])
+
+    def test_the_patches_of_noble_do_not_do(self) -> None:
+        """Without series/resolute/ System Reports loses the name. The hidden password fits, and does nothing, because
+        Cinnamon 6.8 makes another input method for Fcitx: with what was known of 6.6 the check says so."""
+        noble = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES, "noble")
+        self.assertEqual({line.split(":")[0] for line in self.problems(noble)}, {"mintreport-look"})
+        known = [caller for caller in self.callers if caller.since == (6, 6)]
+        self.assertIn(f"hidden-password: {MAIN_JS}: InputMethod.InputMethod is wanted, not "
+                      "FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod", self.problems(noble, known))
+
+    def test_the_packages_of_1_x_halfway_through_the_upgrade(self) -> None:
+        """Mint 27's Cinnamon can be there while our packages are still those of noble: a patch of theirs that goes in has
+        to work there. One that does not go in leaves Mint's file, which is no fault."""
+        def halfway(patches: Path) -> list[str]:
+            return cinnamon_patch_check.halfway(
+                self.roots, self.versions, cinnamon_patch_check.load_patches(patches, "noble"), self.callers)
+
+        self.assertEqual(halfway(cinnamon_patch_check.PATCHES), [])
+        with tempfile.TemporaryDirectory() as folder:
+            patches = _copy_patches(Path(folder))
+            for name in ("running-dot", "taskbar-room"):
+                shutil.rmtree(patches / name / "6.8")
+            self.assertEqual(halfway(patches), [])  # those of 6.6 do not fit: Mint's own files are used
+            _fits_and_breaks(patches)
+            self.assertEqual(halfway(patches), [f"taskbar-room: {PANEL}: isVertical is wanted, not vertical"])
+
+    def test_a_patch_without_a_caller_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            patches = _copy_patches(Path(folder))
+            table = patches / "callers.tsv"
+            rows = table.read_text(encoding="utf-8").splitlines(keepends=True)
+            table.write_text("".join(row for row in rows if not row.startswith("lunar\t")), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no row says what calls lunar"):
+                cinnamon_patch_check.callers_to_check(patches, self.patches)
+            for broken in ("a\tb\n", "a\t6.6\t/x\tno group\tx\n", "a\t6.6\t/x\t(x)\t\n"):
+                table.write_text(broken, encoding="utf-8")
+                with self.subTest(broken), self.assertRaisesRegex(ValueError, "callers.tsv:1: "):
+                    cinnamon_patch_check.patch_callers.load(table)
 
 
 class FunctionsMatchRestoreTest(unittest.TestCase):
@@ -483,11 +562,12 @@ class WholeRunTest(unittest.TestCase):
         require_tools("dpkg", "dpkg-deb", "patch")
         self.temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.roots = _mint_roots(self.temp / "trees")
+        self.versions, self.dist = VERSIONS, "zena"
 
     def deb(self, package: str) -> bytes:
         tree = self.roots[package]
         control = (
-            f"Package: {package}\nVersion: {VERSIONS[package]}\nArchitecture: all\nMaintainer: x <x@example.org>\n"
+            f"Package: {package}\nVersion: {self.versions[package]}\nArchitecture: all\nMaintainer: x <x@example.org>\n"
             "Description: x\n"
         )
         _write(tree, "DEBIAN/control", control)
@@ -498,20 +578,22 @@ class WholeRunTest(unittest.TestCase):
     def run_main(self, patches: Path | None = None) -> tuple[int, list[str]]:
         debs = {name: self.deb(name) for name in cinnamon_patch_check.PACKAGES}
         index = "\n".join(
-            f"Package: {name}\nVersion: {VERSIONS[name]}\nFilename: pool/{name}.deb\n"
+            f"Package: {name}\nVersion: {self.versions[name]}\nFilename: pool/{name}.deb\n"
             f"SHA256: {hashlib.sha256(data).hexdigest()}\n"
             for name, data in debs.items()
         )
         packages = {f"{name}/binary-amd64/Packages.gz": gzip.compress(b"") for name in cinnamon_patch_check.COMPONENTS}
         packages["main/binary-amd64/Packages.gz"] = gzip.compress(index.encode())
         files = {f"{MIRROR}/pool/{name}.deb": data for name, data in debs.items()}
-        files |= {f"{DIST_URL}/{path}": data for path, data in packages.items()}
-        files |= {f"{DIST_URL}/Release": _release(packages), f"{DIST_URL}/Release.gpg": b"signature"}
+        url = f"{MIRROR}/dists/{self.dist}"
+        files |= {f"{url}/{path}": data for path, data in packages.items()}
+        files |= {f"{url}/Release": _release(packages), f"{url}/Release.gpg": b"signature"}
         out = io.StringIO()
         folder = cinnamon_patch_check.PATCHES if patches is None else patches
         with redirect_stdout(out), redirect_stderr(out), mock.patch.object(cinnamon_patch_check, "PATCHES", folder):
             status = cinnamon_patch_check.main(
-                ["--mirror", MIRROR], fetch=files.__getitem__, verify=lambda release, signature, keyring: "FINGERPRINT"
+                ["--mirror", MIRROR, "--dist", self.dist], fetch=files.__getitem__,
+                verify=lambda release, signature, keyring: "FINGERPRINT"
             )
         return status, out.getvalue().splitlines()
 
@@ -528,6 +610,24 @@ class WholeRunTest(unittest.TestCase):
                 ],
             ),
         )
+
+    def test_mint_27_with_the_packages_of_both_series(self) -> None:
+        self.versions = {row[1]: row[2] for row in _mint_index(MINT_27)}
+        self.dist = "adrien"
+        shutil.rmtree(self.temp / "trees")
+        for package in cinnamon_patch_check.PACKAGES:
+            shutil.copytree(MINT_27 / package, self.roots[package])
+        patches = _copy_patches(self.temp)
+        shutil.copytree(DESKTOP / "series", self.temp / "series", symlinks=True)
+        status, lines = self.run_main(patches)
+        self.assertEqual(status, 0, lines)
+        self.assertRegex(lines[-1], "^13 patched files apply to ")
+        shutil.rmtree(patches / "taskbar-room/6.8")
+        shutil.copytree(DESKTOP / "patches/taskbar-room/6.8", self.temp / "series/resolute/patches/taskbar-room/6.8")
+        _fits_and_breaks(patches)
+        status, lines = self.run_main(patches)
+        self.assertEqual(status, 1, lines)
+        self.assertIn(f"with noble's packages: taskbar-room: {PANEL}: isVertical is wanted, not vertical", lines)
 
     def test_a_changed_line_exits_1(self) -> None:
         panel_patch = cinnamon_patch_check.PATCHES / "taskbar-room/6.6/panel.js.patch"
@@ -881,6 +981,7 @@ class CrashTest(unittest.TestCase):
         if patches:
             _copy_patches(checkout / "packages/caramos-desktop")
         (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
+        (temp / "patch_callers.py").write_bytes(Path(cinnamon_patch_check.patch_callers.__file__).read_bytes())
         (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
         script = str(temp / "cinnamon_patch_check.py")
         return subprocess.run(

@@ -1,26 +1,29 @@
 #!/usr/bin/python3 -I
 """Has Ubuntu or Mint a version of a package CaramOS rebuilds that would replace CaramOS's build? (design 4.1.2)
 
-CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4) and ships them from its PPA, at apt's
+CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4, xfce4-panel) and ships them from its PPA, at apt's
 default priority 500. Which version a machine gets then follows Mint's pins, /etc/apt/preferences.d/
 official-package-repositories.pref, committed byte for byte as tools/build/official-package-repositories.pref:
 
 - A component pinned above 500 (today Mint's upstream, at 700) wins at any version: the PPA's newer builds are no
-  longer upgrades, and a new install takes Mint's. It alerts as soon as it carries one of the row's binaries.
-- Everything else (Ubuntu noble's release, -updates, -security, -backports; Mint's main, import and backport) is at
-  500, where the higher version wins. It alerts on a version above the row's base.
-- noble-proposed is printed on its own line, "proposed, machines never use it", and never alerts.
+  longer upgrades, and a new install takes Mint's. It alerts as soon as it carries one of the row's binaries, unless
+  a preferences file of caramos-desktop puts the PPA's build of that package above it (for Mint 27: xfdesktop4). Then
+  the PPA's wins at any version, and a version above the row's base still alerts, because CaramOS's build is behind.
+- Everything else (Ubuntu's release, -updates, -security, -backports; Mint's main, import and backport) is at 500,
+  where the higher version wins. It alerts on a version above the row's base.
+- <series>-proposed is printed on its own line, "proposed, machines never use it", and never alerts.
 
 Ubuntu is read from Launchpad's getPublishedSources (as packages/fcitx5/tools/ubuntu-check.py), Mint only from its
 signed Release (mint_archive.py: gpgv with keys/linuxmint-archive.gpg, then each Packages.gz against Release).
-docs/caramos-1.7-packages/research/rebuild-alerts.md says which packages have a row and why.
+docs/caramos-1.7-packages/research/rebuild-alerts.md says which packages have a row and why. --dist is the codename of a
+Mint that CaramOS is built for; caramos_ota/series.py names its Ubuntu series.
 
     python3 -I tools/qa/rebuild_alerts.py [--mirror http://packages.linuxmint.com] [--dist zena] [--probe]
 
 Exit 0: nothing would replace a rebuild; 1: alerts printed, one line each; 2: Launchpad or Mint could not be read
 (one "error: ..." line: a failed or broken download, a bad signature, a hash that differs, an answer that is not
 Launchpad's). Any other error is a bug, and it exits 2 as well, with its traceback: the daily run turns red and
-opens no issue. --probe prints what noble's pockets and Mint's four components carry of every package CaramOS
+opens no issue. --probe prints what the Ubuntu series' pockets and Mint's four components carry of every package CaramOS
 rebuilds, and exits 0 (or 2).
 """
 
@@ -53,26 +56,28 @@ if __name__ == "__main__":
     sys.excepthook = _exit_red  # set before the imports below, so that a crash while importing exits 2 too
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))  # python3 -I leaves the script's own directory out of sys.path
+REPO = HERE.parents[1]
+for _folder in (REPO / "packages/caramos-ota/usr/lib/python3/dist-packages", HERE):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))  # python3 -I leaves the script's own directory out of sys.path
 
 import mint_archive  # noqa: E402
+from caramos_ota import series as series_table  # noqa: E402
 
-REPO = HERE.parents[1]
 PREF = REPO / "tools/build/official-package-repositories.pref"
 API = "https://api.launchpad.net/1.0/ubuntu/+archive/primary"
-SERIES = "noble"
+FIRST = series_table.ALL[0].ubuntu
 USER_AGENT = "rebuild-alerts/1"
 DEFAULT_PRIORITY = 500
-# Launchpad's pockets, as the suite apt sees them.
-SUITES = {
-    "Release": SERIES,
-    "Updates": f"{SERIES}-updates",
-    "Security": f"{SERIES}-security",
-    "Backports": f"{SERIES}-backports",
-    "Proposed": f"{SERIES}-proposed",
-}
+# Launchpad's pockets, and the ending of the suite apt sees them as.
+POCKETS = {"Release": "", "Updates": "-updates", "Security": "-security", "Backports": "-backports",
+           "Proposed": "-proposed"}
 PROPOSED = "Proposed"
+DESKTOP = REPO / "packages/caramos-desktop"
+# caramos-canon-capt-libs carries unchanged files of Ubuntu 24.04 to the later series, where Ubuntu no longer has them and
+# apt never updates them: a security fix of noble reaches those computers only in a new version of that package.
+BORROWING = "packages/caramos-canon-capt-libs/Makefile"
+PPA_FIELDS = {"o": "LP-PPA-vietnamlinuxfamily-caram-os"}  # as Mint 22's and 27's apt see our PPA
 
 
 class Row(NamedTuple):
@@ -94,17 +99,25 @@ class UbuntuSource(NamedTuple):
     component: str
 
 
+class Borrowed(NamedTuple):
+    source: str  # Ubuntu's source package
+    version: str  # the version of the files CaramOS carries
+
+
 class LaunchpadError(Exception):
     """Launchpad's answer is not a list of published sources."""
 
 
-def base_of(makefile: Path) -> str:
-    """UBUNTU_VERSION of makefile (a rebuild on top of Ubuntu's version), or else the version at the top of the
-    debian/changelog next to it (a package CaramOS builds itself)."""
+def base_of(makefile: Path, series: str = FIRST) -> str:
+    """UBUNTU_VERSION of makefile (a rebuild on top of Ubuntu's version), or of the recipe next to it for a later series
+    (packages/series.mk), or else the version at the top of the debian/changelog there (a package CaramOS builds
+    itself)."""
 
-    match = re.search(r"^UBUNTU_VERSION\s*:=\s*(\S+)\s*$", makefile.read_text(encoding="utf-8"), re.MULTILINE)
-    if match:
-        return match.group(1)
+    recipe = makefile.parent / "series" / series / "recipe.mk"
+    for file in (recipe, makefile) if recipe.is_file() else (makefile,):
+        match = re.search(r"^UBUNTU_VERSION\s*:=\s*(\S+)\s*$", file.read_text(encoding="utf-8"), re.MULTILINE)
+        if match:
+            return match.group(1)
     top = (makefile.parent / "debian/changelog").read_text(encoding="utf-8").splitlines()[0]
     match = re.match(r"^\S+ \((\S+)\) ", top)
     if not match:
@@ -118,13 +131,26 @@ def base_of(makefile: Path) -> str:
 ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("opensc", ("opensc", "opensc-pkcs11"), "packages/opensc/Makefile"),
     ("xfdesktop4", ("xfdesktop4", "xfdesktop4-data"), "packages/xfdesktop4/Makefile"),
+    (
+        "xfce4-panel",
+        ("xfce4-panel", "libxfce4panel-2.0-4", "libxfce4panel-2.0-dev", "gir1.2-libxfce4panel-2.0"),
+        "packages/xfce4-panel/Makefile",
+    ),
     # noble has 4.7.5; machines have CaramOS's 4.11 build, so the base is that build's own version.
     (
         "veyon",
         ("veyon-master", "veyon-service", "veyon-configurator", "libveyon-core", "veyon-plugins"),
         "packages/veyon/4.11/Makefile",
     ),
+    # Resolute alone (packages/README.md, "Hai series"): Debian's newer revision, because Ubuntu 26.04's does not build
+    # for Linux 7.3. Ubuntu's next version wins by its number; for broadcom-sta it may lack the Modaliases field that
+    # lets Driver Check offer the driver (packages/broadcom-sta/README.md), so it is worth knowing the day it comes.
+    ("broadcom-sta", ("broadcom-sta-dkms", "broadcom-sta-common", "broadcom-sta-source"), "packages/broadcom-sta/Makefile"),
+    ("evdi", ("evdi-dkms", "libevdi1", "libevdi-dev", "libevdi0-dev"), "packages/evdi/Makefile"),
 )
+# The rows of a package that is built for one series alone. In the other one computers have Ubuntu's or Mint's package as it
+# is, and a newer version of it replaces nothing. xfce4-panel: Xfce 4.20.4 and later have CaramOS's change themselves.
+ONE_SERIES = {"xfce4-panel": "noble", "broadcom-sta": "resolute", "evdi": "resolute"}
 # The other packages of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
 # carries fastfetch, captdriver or xfce4-docklike-plugin (21/12/2026), so they have no row.
 PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
@@ -136,19 +162,20 @@ PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
 )
 
 
-def alert_rows() -> tuple[Row, ...]:
+def _rows(packages: Iterable[tuple[str, tuple[str, ...], str]], series: str) -> tuple[Row, ...]:
+    return tuple(Row(source, names, base_of(REPO / makefile, series), makefile) for source, names, makefile in packages)
+
+
+def alert_rows(series: str = FIRST) -> tuple[Row, ...]:
     """The rows that alert, each with its base read now (not at import, so that main() reports a missing one)."""
 
-    return tuple(Row(source, binaries, base_of(REPO / makefile), makefile) for source, binaries, makefile in ALERTED)
+    return _rows((row for row in ALERTED if ONE_SERIES.get(row[0], series) == series), series)
 
 
-def rebuilt_rows() -> tuple[Row, ...]:
+def rebuilt_rows(series: str = FIRST) -> tuple[Row, ...]:
     """Every package CaramOS rebuilds, for --probe: the rows, then the others."""
 
-    others = tuple(
-        Row(source, binaries, base_of(REPO / makefile), makefile) for source, binaries, makefile in PROBED_ONLY
-    )
-    return alert_rows() + others
+    return _rows(ALERTED + PROBED_ONLY, series)
 
 
 def pins(pref_text: str) -> list[Pin]:
@@ -175,10 +202,13 @@ def pins(pref_text: str) -> list[Pin]:
     return found
 
 
-def committed_pins() -> list[Pin]:
-    """Mint's pins as the 1.5.4 ISO ships them (PREF)."""
+def committed_pins(series: str = FIRST) -> list[Pin]:
+    """Mint's pins as the 1.5.4 ISO and Mint 27 ship them (PREF), and those of caramos-desktop's packages for the
+    series."""
 
-    return pins(PREF.read_text(encoding="utf-8"))
+    ours = sorted(file for folder in (DESKTOP, DESKTOP / "series" / series)
+                  for file in folder.glob("payload/*/etc/apt/preferences.d/*.pref"))
+    return [pin for file in (*ours, PREF) for pin in pins(file.read_text(encoding="utf-8"))]
 
 
 def priority(pins: Iterable[Pin], fields: dict[str, str], package: str) -> int:
@@ -200,8 +230,8 @@ def _newer(left: str, right: str) -> bool:
     return result.returncode == 0
 
 
-def _ubuntu_fields(entry: UbuntuSource) -> dict[str, str]:
-    return {"o": "Ubuntu", "l": "Ubuntu", "a": SUITES[entry.pocket], "n": SERIES, "c": entry.component}
+def _ubuntu_fields(entry: UbuntuSource, series: str) -> dict[str, str]:
+    return {"o": "Ubuntu", "l": "Ubuntu", "a": series + POCKETS[entry.pocket], "n": series, "c": entry.component}
 
 
 def _mint_fields(mint: mint_archive.Dist, component: str) -> dict[str, str]:
@@ -209,10 +239,11 @@ def _mint_fields(mint: mint_archive.Dist, component: str) -> dict[str, str]:
     return {key: mint.fields[name] for key, name in names.items() if name in mint.fields} | {"c": component}
 
 
-def _verdict(row: Row, where: str, what: str, version: str, pinned: int) -> str | None:
-    """The alert line for version of what (a binary, or the source) found in where, or None."""
+def _verdict(row: Row, where: str, what: str, version: str, pinned: int, ours: int) -> str | None:
+    """The alert line for version of what (a binary, or the source) found in where, or None. ours: the priority that the
+    PPA's build has."""
 
-    if pinned > DEFAULT_PRIORITY:
+    if pinned > ours:
         return (
             f"{row.source}: {where} has {what}, pinned at {pinned}: it wins at any version "
             f"(base {row.base}, {row.makefile})"
@@ -227,10 +258,11 @@ def check(
     ubuntu: dict[str, list[UbuntuSource]],
     mint: mint_archive.Dist,
     pins: list[Pin] | None = None,
+    series: str = FIRST,
 ) -> list[str]:
-    """One line per version in Ubuntu noble (without -proposed) or Mint that would replace a row's build.
+    """One line per version in the Ubuntu series (without -proposed) or Mint that would replace a row's build.
 
-    ubuntu: source -> what Launchpad publishes for noble; mint: Mint's signed dist."""
+    ubuntu: source -> what Launchpad publishes for the series; mint: Mint's signed dist."""
 
     pins = pins if pins is not None else committed_pins()
     alerts: list[str] = []
@@ -238,8 +270,9 @@ def check(
         for entry in sorted(set(ubuntu.get(row.source, ()))):
             if entry.pocket == PROPOSED:
                 continue
-            pinned = max(priority(pins, _ubuntu_fields(entry), binary) for binary in row.binaries)
-            line = _verdict(row, f"Ubuntu {SUITES[entry.pocket]}", entry.version, entry.version, pinned)
+            pinned = max(priority(pins, _ubuntu_fields(entry, series), binary) for binary in row.binaries)
+            ours = min(priority(pins, PPA_FIELDS, binary) for binary in row.binaries)
+            line = _verdict(row, f"Ubuntu {series}{POCKETS[entry.pocket]}", entry.version, entry.version, pinned, ours)
             if line and line not in alerts:
                 alerts.append(line)
         codename = mint.fields.get("Codename", "?")
@@ -249,33 +282,34 @@ def check(
                 if package not in row.binaries or not version:
                     continue
                 pinned = priority(pins, _mint_fields(mint, component), package)
-                line = _verdict(row, f"Mint {codename} {component}", f"{package} {version}", version, pinned)
+                line = _verdict(row, f"Mint {codename} {component}", f"{package} {version}", version, pinned,
+                                priority(pins, PPA_FIELDS, package))
                 if line and line not in alerts:
                     alerts.append(line)
     return alerts
 
 
-def proposed(rows: Iterable[Row], ubuntu: dict[str, list[UbuntuSource]]) -> list[str]:
-    """One line per version in noble-proposed above a row's base. Machines never use -proposed: never an alert."""
+def proposed(rows: Iterable[Row], ubuntu: dict[str, list[UbuntuSource]], series: str = FIRST) -> list[str]:
+    """One line per version in <series>-proposed above a row's base. Machines never use -proposed: never an alert."""
 
     lines = []
     for row in rows:
         for entry in sorted(set(ubuntu.get(row.source, ()))):
             if entry.pocket == PROPOSED and _newer(entry.version, row.base):
                 lines.append(
-                    f"{row.source}: Ubuntu {SUITES[PROPOSED]} has {entry.version}, newer than the base {row.base} "
+                    f"{row.source}: Ubuntu {series}{POCKETS[PROPOSED]} has {entry.version}, newer than the base {row.base} "
                     "(proposed, machines never use it)"
                 )
     return lines
 
 
-def ubuntu_sources(source: str, fetch: Callable[[str], bytes]) -> list[UbuntuSource]:
-    """Every source package named source that Launchpad lists as Published in noble, each pocket. Launchpad's
+def ubuntu_sources(source: str, fetch: Callable[[str], bytes], series: str = FIRST) -> list[UbuntuSource]:
+    """Every source package named source that Launchpad lists as Published in the series, each pocket. Launchpad's
     answer is parsed in memory; a page link that leads away from API is refused."""
 
     query = urllib.parse.urlencode({
         "ws.op": "getPublishedSources", "source_name": source, "exact_match": "true",
-        "distro_series": f"https://api.launchpad.net/1.0/ubuntu/{SERIES}", "status": "Published",
+        "distro_series": f"https://api.launchpad.net/1.0/ubuntu/{series}", "status": "Published",
     })
     url: str | None = f"{API}?{query}"
     found = []
@@ -290,7 +324,7 @@ def ubuntu_sources(source: str, fetch: Callable[[str], bytes]) -> list[UbuntuSou
                 version, pocket, component = (
                     entry[key] for key in ("source_package_version", "pocket", "component_name")
                 )
-                if not all(isinstance(value, str) for value in (version, pocket, component)) or pocket not in SUITES:
+                if not all(isinstance(value, str) for value in (version, pocket, component)) or pocket not in POCKETS:
                     raise LaunchpadError(f"{source}: an entry that is not a published source: {entry!r}")
                 found.append(UbuntuSource(version, pocket, component))
             url = page.get("next_collection_link")
@@ -299,20 +333,41 @@ def ubuntu_sources(source: str, fetch: Callable[[str], bytes]) -> list[UbuntuSou
     return found
 
 
+def borrowed(makefile: Path = REPO / BORROWING) -> tuple[Borrowed, ...]:
+    """The sources and versions of the .deb files of Ubuntu 24.04 that NOBLE_DEBS of makefile names."""
+
+    found = {Borrowed(source, version) for source, version in re.findall(
+        r"^\t[0-9a-f]{64}:pool/[^/\s]+/[^/\s]+/([^/\s]+)/[^_/\s]+_([^_/\s]+)_[a-z0-9]+\.deb",
+        makefile.read_text(encoding="utf-8"), re.MULTILINE)}
+    if not found:
+        raise ValueError(f"{makefile}: no .deb file of Ubuntu {FIRST} in NOBLE_DEBS")
+    return tuple(sorted(found))
+
+
+def behind(files: Iterable[Borrowed], ubuntu: dict[str, list[UbuntuSource]]) -> list[str]:
+    """One line per version in noble (without -proposed) above the one CaramOS carries to the later series."""
+
+    return [f"{one.source}: Ubuntu {FIRST}{POCKETS[entry.pocket]} has {entry.version}, newer than the {one.version} that "
+            f"{BORROWING} carries to CaramOS 2.x"
+            for one in files for entry in sorted(set(ubuntu.get(one.source, ())))
+            if entry.pocket != PROPOSED and _newer(entry.version, one.version)]
+
+
 def probe(
-    rows: Iterable[Row], ubuntu: dict[str, list[UbuntuSource]], mint: mint_archive.Dist, pins: list[Pin]
+    rows: Iterable[Row], ubuntu: dict[str, list[UbuntuSource]], mint: mint_archive.Dist, pins: list[Pin],
+    series: str = FIRST,
 ) -> list[str]:
-    """What noble's pockets and Mint's components carry of each row: by source name, and by binary name."""
+    """What the Ubuntu series' pockets and Mint's components carry of each row: by source name, and by binary name."""
 
     codename = mint.fields.get("Codename", "?")
     lines = []
     for row in rows:
         lines.append(f"{row.source} (base {row.base}, {row.makefile}; binaries {', '.join(row.binaries)})")
-        entries = sorted(set(ubuntu.get(row.source, ())), key=lambda entry: list(SUITES).index(entry.pocket))
+        entries = sorted(set(ubuntu.get(row.source, ())), key=lambda entry: list(POCKETS).index(entry.pocket))
         if not entries:
-            lines.append(f"  Ubuntu {SERIES}: no source {row.source} in any pocket")
+            lines.append(f"  Ubuntu {series}: no source {row.source} in any pocket")
         for entry in entries:
-            lines.append(f"  Ubuntu {SUITES[entry.pocket]}: {entry.version} ({entry.component})")
+            lines.append(f"  Ubuntu {series}{POCKETS[entry.pocket]}: {entry.version} ({entry.component})")
         for component, text in mint.packages.items():
             carried = []
             for stanza in mint_archive.stanzas(text):
@@ -335,27 +390,33 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default="http://packages.linuxmint.com")
-    parser.add_argument("--dist", default="zena")
+    parser.add_argument("--dist", default="zena", choices=[series.mint for series in series_table.ALL])
     parser.add_argument(
         "--probe", action="store_true", help="print what Ubuntu and Mint carry of every rebuilt package"
     )
     args = parser.parse_args(argv)
+    series = next(series.ubuntu for series in series_table.ALL if series.mint == args.dist)
     fetch = fetch or (lambda url: mint_archive.fetch(url, USER_AGENT))
 
     try:
-        rows = list(rebuilt_rows() if args.probe else alert_rows() if rows is None else rows)
-        pinned = committed_pins()
+        rows = list(rebuilt_rows(series) if args.probe else alert_rows(series) if rows is None else rows)
+        pinned = committed_pins(series)
         ubuntu = {}
         for row in rows:
-            ubuntu[row.source] = ubuntu_sources(row.source, fetch)
+            ubuntu[row.source] = ubuntu_sources(row.source, fetch, series)
             if not ubuntu[row.source] and not args.probe:
-                # Every row is a package noble has (research/rebuild-alerts.md); nothing at all is a broken answer.
-                raise LaunchpadError(f"Launchpad lists no published {row.source} for {SERIES}")
+                # Every row is a package that Ubuntu has (research/rebuild-alerts.md); nothing at all is a broken answer.
+                raise LaunchpadError(f"Launchpad lists no published {row.source} for {series}")
+        carried = () if series == FIRST or args.probe else borrowed()
+        noble = {one.source: ubuntu_sources(one.source, fetch) for one in carried}
+        if missing := [source for source, entries in noble.items() if not entries]:
+            raise LaunchpadError(f"Launchpad lists no published {missing[0]} for {FIRST}")
         mint = mint_archive.dist(args.mirror.rstrip("/"), args.dist, fetch, keyring, verify)
         if args.probe:
-            lines = probe(rows, ubuntu, mint, pinned)
+            lines = probe(rows, ubuntu, mint, pinned, series)
         else:
-            alerts, informed = check(rows, ubuntu, mint, pinned), proposed(rows, ubuntu)
+            alerts = check(rows, ubuntu, mint, pinned, series) + behind(carried, noble)
+            informed = proposed(rows, ubuntu, series)
     except (*mint_archive.BROKEN_DOWNLOAD, mint_archive.ReleaseError, LaunchpadError, ValueError) as exc:
         print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
         return 2
@@ -369,7 +430,7 @@ def main(
     if alerts:
         return 1
     bases = ", ".join(f"{row.source} {row.base}" for row in rows)
-    print(f"Ubuntu {SERIES} and Mint {args.dist}: nothing newer that would replace {bases}")
+    print(f"Ubuntu {series} and Mint {args.dist}: nothing newer that would replace {bases}")
     return 0
 
 

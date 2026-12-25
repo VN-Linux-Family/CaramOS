@@ -16,7 +16,7 @@ standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 
 ```bash
 # Stamp a tree in place (an archive copy, as upload.py makes it):
-python3 -I tools/build/stamp_test_build.py --tree DIR (--n N | --auto)
+python3 -I tools/build/stamp_test_build.py --tree DIR (--n N | --auto) [--series resolute]
 # Make the stamped tree first, then stamp it:
 python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramos-ota [--package caramos-desktop] (--n N | --auto)
 ```
@@ -25,6 +25,10 @@ python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramo
 - `--auto` takes N from `CARAMOS_TEST_N` (default `0`) and stamps only while caramos-ota's newest real version is below
   `<base>~` (`dpkg --compare-versions`). Once 1.7.0 is released, caramos-ota is `1.7.0-0caramos1` or higher, nothing
   is stamped and the build is the release itself.
+- `--series` is the Ubuntu series the packages are built for; without it `$UBUNTU_SERIES`, which `scripts/config.sh` sets
+  from `MINT_VERSION`, and without that the series of the changelog. The entry names it and the version ends in what
+  caramos-ota's `series.py` has for it (`1.7.0~test0-0caramos1+26.04.1` for resolute, nothing for noble). For another
+  series than the changelog's, `--auto` always stamps.
 - It prints one line per stamped package, `caramos-ota 1.7.0~test0-0caramos1`, or
   `not stamped: caramos-ota 1.7.0-0caramos1 is not below 1.7.0~`. Exit 0; exit 2 on a bad N or a missing or bad
   changelog (a base with a `~`, or no `<v>-0caramos<R>` entry), and then no file has changed.
@@ -113,7 +117,7 @@ build_local_debs <cinnamon|xfce> OUT [--without-app-center]
 
 `OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
 caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
-`caramos-gtk-trim`, `xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
+`caramos-gtk-trim`, `xfce4-docklike-plugin`, `xfce4-panel` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
 `caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT` (an
 `OUT` that existed stays, empty). After `sudo` both folders belong to the person who owns the package's folder, and a
 folder that cannot be written stops the build: the `.deb` of an earlier build has the same name.
@@ -154,6 +158,7 @@ files, so an old `.deb` can never slip into the index.
 ```bash
 sudo tools/build/piuparts-base.sh OUT.tgz            # the plain base
 sudo tools/build/piuparts-base.sh OUT.tgz cinnamon   # or xfce: an edition base
+sudo SERIES=resolute tools/build/piuparts-base.sh OUT.tgz   # the same for Mint 27
 ```
 
 A `debootstrap --variant=minbase` noble chroot from `http://archive.ubuntu.com/ubuntu` (`main,universe`; minbase as
@@ -297,6 +302,33 @@ The caramos-artwork `.deb` (6 MB) comes from the composite action `.github/actio
 `desktop-piuparts.yml` and `build.yml`: from the cache when a `.deb` of exactly the same inputs is there, else built. Its
 output `dir` is a folder with that one `.deb`.
 
+## same_deb.py: are two builds of a package the same
+
+The proof for a change of the source tree that no computer may notice: build the package before and after it, with the
+same changelog, and compare.
+
+```bash
+python3 -I tools/build/same_deb.py OLD.deb NEW.deb [--allow PATH]... [--added PATH]...
+python3 -I tools/build/same_deb.py --union OLD.deb NEW1.deb NEW2.deb ... [--allow PATH]... [--added PATH]...
+```
+
+- **Compared:** each path with its type, mode, owner, link target and the sha256 of its content; the control fields;
+  `conffiles`, `triggers` and every other control file, the maintainer scripts among them. Not compared: times, the
+  compression, and `md5sums`, which repeats the files.
+- `--allow PATH` excuses the content of exactly that file, for example one whose comment names a moved file. When the
+  file is gone, or has another type, mode, owner or link target, that is still a difference.
+- `--added PATH` excuses a path that only the new packages have. Nothing excuses a path that is gone.
+- A slip of the pen is seen: a path for `--allow` that no package has, or one for `--added` that is not new, is an error.
+  `Installed-Size` may differ when one of them excuses something: `dpkg-deb` counts it from the files.
+- `--union` is for a package that was split: the files, `conffiles` and `triggers` of the new packages count together. A
+  file in two of them is a difference; a folder may be in several, with the same mode and owner. The fields and the
+  scripts of each package are printed for the reader and do not count. The documents of a new package
+  (`usr/share/doc/<package>`) are new files like any other: name each path, folders too, with `--added`.
+- One line for each difference. Exit 0 the same, 1 different, 2 a package that cannot be read or a bad argument.
+- For Python: `compare(old, new, allow, added)` takes lists of paths on both sides and returns those lines.
+
+When nothing at all may differ, `sha256sum` of both files says it already.
+
 ## iso_image.py: read an image, compare two ISOs
 
 One tool for everything that is looked at in an image before a VM is started (design 4.7; TC-ISO-04, 06, 08). Python
@@ -307,9 +339,11 @@ failed (one line `FAIL <check>: <what>` each), 2 a bad argument, a bad rule file
 ```bash
 python3 -I tools/build/iso_image.py recommended ROOT                  # what ours recommend and the image lacks
 python3 -I tools/build/iso_image.py manual ROOT --edition cinnamon    # what has to be marked as installed by hand
+python3 -I tools/build/iso_image.py removes ROOT --manifest-remove FILE   # FILE less what our packages ask for
 python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
 python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
 python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon
+python3 -I tools/build/iso_image.py lost NEW.manifest --edition xfce [--manifest-remove FILE]   # what 1.x computers keep, 2.x lacks, no row explains
 python3 -I tools/build/iso_image.py changes OLD.manifest NEW.manifest --edition xfce [--rules]
 python3 -I tools/build/iso_image.py files OLD.iso NEW.iso --edition cinnamon
 ```
@@ -320,6 +354,23 @@ so a new line in any `.recommends` file needs no change here. `manifest` writes 
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
 and says nothing about the packages that the build added (up to 1.6.x, the hooks and migrations).
 
+- **`check-root`** takes the versions that an image must have from `image-versions.tsv`, the rows of the series that the
+  image's `etc/os-release` names. A new build of a package that every image needs is one new number there.
+- **`lost`**, which `check-root` also runs on every image of a series after `noble`: each package that a computer installed
+  from the last 1.x image keeps (`last-1.x.tsv`: its manifest less its manifest-remove) and that a computer installed from
+  the new one lacks (its packages less its own manifest-remove; for the list of an installed computer, no
+  `--manifest-remove`) needs a row in `dropped-packages.tsv`, `<both|cinnamon|xfce> TAB <package or pattern> TAB <where it
+  went, or why nobody misses it>`. Without one it fails. A program that people used and that has nothing in its place gets
+  no row: it goes into `packages/caramos-desktop/series/resolute/debian/caramos-desktop-<edition>.d/`. On 24/12/2026 the first
+  preview of 2.0 lacked `neofetch`, `baobab`, `mugshot` and the icons of three choices in CaramOS Looks, and nothing said so.
+  On 24/12/2026 the installed 2.0 Xfce also lacked `fdisk`: the image had it and the installer removed it, which the check
+  of the image alone did not see. After a new 1.x image: `iso_image.py last-1x CINNAMON.manifest XFCE.manifest
+  CINNAMON.manifest-remove XFCE.manifest-remove`, below the lines at the top of the file. The patterns of
+  `dropped-packages.tsv` (`lib*[0-9]` and the like) let every library go unseen, on purpose, as Ubuntu renames them with
+  each release: a library that nothing depends on and that people still need (a codec, `libvpl2`) needs a look of its own.
+- **An image of Mint 27** has no reference yet: `expected-packages.tsv` and `expected-files.tsv` compare two ISOs of
+  CaramOS on Mint 22.3. `changes` and `files` need lists of their own for 2.x (`--expected`), made from the first image of
+  2.0 that a person has accepted.
 - **`changes`** compares two manifests (a name is taken without its `:<arch>` when only one architecture of it is in the
   manifest, as the rows and `qa_golden.py` name packages) with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>
   TAB <reason>`. `+` must be new in the second ISO, `-` must be lost; a name that comes or goes without a row fails,

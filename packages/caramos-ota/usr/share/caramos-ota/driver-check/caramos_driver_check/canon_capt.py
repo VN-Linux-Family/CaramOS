@@ -5,7 +5,8 @@ downloads it from Canon once the user agreed to Canon's download terms in the Dr
 SHA-256 must be those of the archive CaramOS checked. Canon's two packages (CAPT driver 2.71 of 2017, the last
 one) are installed as Canon made them, and everything around them is CaramOS's own:
 
-- the 32-bit libraries their 32-bit parts (captfilter, captmon*) need: the amd64 packages do not ask for them;
+- the 32-bit libraries their 32-bit parts (captfilter, captmon*) need: the amd64 packages do not ask for them. On
+  CaramOS 2.x (Ubuntu 26.04) libxml2.so.2 comes from caramos-canon-capt-libs (LIBRARIES);
 - a systemd unit for Canon's daemon, ccpd, which Canon only starts from an old init script nothing runs at boot.
   ccpd ignores SIGTERM and listens as root on every address (ports 59687 and 59787); the unit lets it talk to this
   computer and to the network printers set up here only (IPAddressAllow, in a drop-in written below);
@@ -37,6 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # dpkg asks nothing about configuration files: the helper has no terminal (ticket H-1207).
+from caramos_ota import series as series_table
 from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS
 
 # Canon Asia, "CAPT Printer Driver for Linux V2.71" (0100459601; the Vietnamese page serves the same file).
@@ -52,6 +54,18 @@ PACKAGES = ("cndrvcups-common", "cndrvcups-capt")
 # What captfilter and the captmon* status monitors (32-bit) load; with these they find all their libraries.
 I386_LIBRARIES = ("libc6:i386", "libpopt0:i386", "libxml2:i386", "zlib1g:i386", "libstdc++6:i386",
                   "libgcc-s1:i386")
+# The same per Ubuntu series (caramos_ota/series.py). Ubuntu 26.04 has no libxml2.so.2 (its libxml2 is libxml2.so.16)
+# and no libglade2-0, which Canon's packages ask for by name: caramos-canon-capt-libs of the CaramOS PPA
+# (packages/caramos-canon-capt-libs) brings Ubuntu 24.04's libxml2 and ICU in a folder that only ccpd's monitors are
+# told about, through a drop-in of caramos-canon-capt.service, and answers for both names. liblzma5 is what that
+# libxml2 loads besides.
+LIBRARIES = {
+    "noble": I386_LIBRARIES,
+    "resolute": ("caramos-canon-capt-libs", "libc6:i386", "libpopt0:i386", "zlib1g:i386", "liblzma5:i386",
+                 "libstdc++6:i386", "libgcc-s1:i386"),
+}
+# CaramOS's own packages for Canon's driver, removed with it. Ubuntu's i386 libraries stay, as before.
+COMPANIONS = {"resolute": ("caramos-canon-capt-libs",)}
 
 CACHE_DIR = Path("/var/cache/caramos-driver-check")
 STATE_DIR = Path("/var/lib/caramos-driver-check/canon-capt")
@@ -219,6 +233,18 @@ def usb_printers(sysfs: Path = SYSFS_USB) -> list[UsbPrinter]:
         if product in USB_MODELS:
             found.append(UsbPrinter(product, _read(entry / "serial"), str(entry)))
     return found
+
+
+def libraries(root: Path = Path("/")) -> tuple[str, ...]:
+    """The packages that Canon's driver needs beside its own two on this computer's series."""
+
+    return LIBRARIES.get(series_table.here(root).ubuntu, I386_LIBRARIES)
+
+
+def companions(root: Path = Path("/")) -> tuple[str, ...]:
+    """CaramOS's packages that go with Canon's driver on this computer's series, and go when it goes."""
+
+    return COMPANIONS.get(series_table.here(root).ubuntu, ())
 
 
 def installed(root: Path = Path("/")) -> bool:
@@ -504,15 +530,16 @@ def install_driver(emit: Emit, run_apt: Callable[[list[str], int, int], int]) ->
     if _ensure_i386(emit) and run_apt(["update"], 55, 60) != 0:
         emit("log", line="apt-get update reported errors; installing from the lists it has")
     emit("stage", stage="install")
+    needed = libraries()
     code = run_apt(["install", "-y", *APT_NONINTERACTIVE_OPTIONS, "--", *(str(deb) for deb in debs),
-                    *I386_LIBRARIES], 60, 85)
+                    *needed], 60, 85)
     if code != 0:
         raise CanonError("apt", "installing Canon's packages failed")
     shutil.rmtree(CACHE_DIR / "canon-capt", ignore_errors=True)
     tarball.unlink(missing_ok=True)
     if not installed():
         raise CanonError("apt", "Canon's packages are installed but ccpd is missing")
-    return [*PACKAGES, *I386_LIBRARIES]
+    return [*PACKAGES, *needed]
 
 
 # Print queues ----------------------------------------------------------------------------------
@@ -661,7 +688,8 @@ def setup(emit: Emit) -> bool:
 
 
 def remove(emit: Emit, run_apt: Callable[[list[str], int, int], int]) -> tuple[bool, str]:
-    """Canon's driver, its queues and what CaramOS set up around it; the 32-bit libraries stay."""
+    """Canon's driver, its queues and what CaramOS set up around it (on 2.x caramos-canon-capt-libs too); Ubuntu's
+    32-bit libraries stay."""
 
     try:
         printers = read_registered()
@@ -683,7 +711,7 @@ def remove(emit: Emit, run_apt: Callable[[list[str], int, int], int]) -> tuple[b
             pass   # not there, or someone put another drop-in in it
         _systemctl("unmask", SYSV_UNIT)
         _systemctl("daemon-reload")
-        if run_apt(["purge", "-y", *APT_NONINTERACTIVE_OPTIONS, *PACKAGES], 20, 95) != 0:
+        if run_apt(["purge", "-y", *APT_NONINTERACTIVE_OPTIONS, *PACKAGES, *companions()], 20, 95) != 0:
             raise CanonError("apt", "removing Canon's packages failed")
         _systemctl("daemon-reload")   # forget the unit systemd made of Canon's init script
         shutil.rmtree(STATE_DIR, ignore_errors=True)

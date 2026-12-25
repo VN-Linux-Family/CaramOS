@@ -38,6 +38,13 @@ ISO_SUMS = {
     FONTS: "d75a62233fb87a8621f50f0a8f417348444600473dd24b23f6ad4f02c89954a7",
     THEME: "d5c9901665611bdfb412e05a4aafcffd6888e02496c00cbd8bd274009dc93e83",
 }
+# The same trees in the build for Ubuntu 26.04, after debian/symbolic-icons.
+RESOLUTE_SUMS = {
+    f"{ICONS}/Tela-circle": "a3723e7c93e6e8be197aee65f4fb05c786519a2f89cda12e5d079a4608602ac1",
+    f"{ICONS}/Tela-circle-light": "80447e701e41f35ed819a18524e14deedd7c13bf482d2d9ce1ba15c43cd2dc64",
+    f"{ICONS}/Tela-circle-dark": "770fea946f950bbfef4fd16ab4ed2c9577f1c78f65672df043c74e912520a2d7",
+}
+RESOLUTE = re.compile(r"(\+26\.04)\.\d+$")  # packages/series.mk
 HICOLOR_STATUS = "/usr/share/icons/hicolor/scalable/status"
 LOTUS_LINKS = {
     **{f"{ICONS}/Tela-circle/symbolic/status/{name}.svg": f"{HICOLOR_STATUS}/{name}-black.svg"
@@ -96,7 +103,8 @@ class ArtworkTest(unittest.TestCase):
         return posixpath.normpath(posixpath.join("/", posixpath.dirname(name), os.readlink(self.root / name)))
 
     def test_trees_are_the_isos(self) -> None:
-        for folder, expected in ISO_SUMS.items():
+        changed = RESOLUTE_SUMS if RESOLUTE.search(self.version) else {}
+        for folder, expected in {**ISO_SUMS, **changed}.items():
             with self.subTest(folder):
                 self.assertEqual(tree_sum.tree_sum(self.root, folder), expected)
 
@@ -143,12 +151,13 @@ class ArtworkTest(unittest.TestCase):
         self.assertEqual([name for name in self.shipped if name.endswith("icon-theme.cache")], [])
 
     def test_version_names_the_content(self) -> None:
-        self.assertRegex(self.version, r"^\d+\.\d+$")  # not the CaramOS number, never ~test
+        version = RESOLUTE.sub(r"\1", self.version)  # every build of one source for resolute has one content
+        self.assertRegex(version, r"^\d+(\.\d+)+(\+26\.04)?$")  # not the CaramOS number, never ~test
         history = [line.split() for line in (PACKAGE_DIR / "debian/content-history").read_text().splitlines()]
         versions = [version for version, _ in history]
         self.assertEqual(len(versions), len(set(versions)), "a version stands twice")
         content = tree_sum.content_sum(self.root)
-        self.assertEqual(dict(history).get(self.version), content,
+        self.assertEqual(dict(history).get(version), content,
                          "a shipped byte or mode, the licence text, debian/control or debian/rules changed: give debian/changelog the next number and debian/content-history "
                          f"the line `<that number> {content}`")
 

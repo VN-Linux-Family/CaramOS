@@ -4,11 +4,11 @@ SHELL := /usr/bin/env bash
 PACKAGE := caramos-gtk-trim
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
 
 # A native package: its source is this folder. The build happens in a copy under build/, so this folder stays clean.
-VERSION := $(shell dpkg-parsechangelog -S Version)
-BUILD := build
+VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
+BUILD := $(SERIES_BUILD_DIR)
 TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
@@ -17,7 +17,7 @@ UID_GID := $(shell id -u):$(shell id -g)
 help:
 	@printf '%s\n' 'caramos-gtk-trim: GTK 3 programs give back the memory they freed after a change of look' '' \
 	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
+	  '  make deb      Build the .deb in a container (build/*.deb)' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean    Remove build/'
@@ -26,6 +26,7 @@ tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
 	cp -a debian src data '$(TREE)/'
+	$(call stamp-series,$(TREE))
 
 source: tree
 	cd '$(TREE)' && dpkg-buildpackage -S -d -us -uc

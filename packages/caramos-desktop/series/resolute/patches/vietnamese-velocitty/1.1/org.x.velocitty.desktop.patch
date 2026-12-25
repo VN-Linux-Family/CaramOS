@@ -1,0 +1,16 @@
+--- a/usr/share/applications/org.x.velocitty.desktop
++++ b/usr/share/applications/org.x.velocitty.desktop
+@@ -140,2 +140,6 @@
+ Exec=velocitty
++Name[vi]=Trình dòng lệnh
++GenericName[vi]=Cửa sổ dòng lệnh
++Comment[vi]=Gõ lệnh cho máy
++Keywords[vi]=terminal;command;prompt;shell;console;ssh;dòng lệnh;lệnh;dong lenh;lenh;cmd;powershell;
+ Icon=velocitty
+@@ -243,2 +247,3 @@
+ Exec=velocitty --new-window
++Name[vi]=Cửa sổ mới
+ 
+@@ -292,1 +297,2 @@
+ Exec=velocitty --tab
++Name[vi]=Tab mới

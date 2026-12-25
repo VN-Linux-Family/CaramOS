@@ -9,10 +9,12 @@ copy yet (COPIES). It also looks at six files that have no copy, but that CaramO
 
     python3 -I tools/qa/original_copies_check.py [--add] [--packages DIR]
         [--mirror http://packages.linuxmint.com] [--dist zena]
-        [--ubuntu-mirror http://archive.ubuntu.com/ubuntu] [--series noble]
+        [--ubuntu-mirror http://archive.ubuntu.com/ubuntu]
 
---add writes each file without a copy to its place, originals/<release>/<path> of the CaramOS package that needs it,
-from the packages it has just checked. <release> is the number in Mint's os-release, 22.3; where that folder has an
+--dist is the codename of a Mint that CaramOS is built for (caramos_ota/series.py). Its Ubuntu series says which
+copies count: those of payload/ and of series/<codename>/payload/ (packages/caramos-desktop/series/README.md).
+--add writes each file without a copy to its place, originals/<release>/<path> of the CaramOS package that needs it
+(below series/<codename>/ for a later series than the first), from the packages it has just checked. <release> is the number in Mint's os-release, 22.3; where that folder has an
 older copy of the file, the next free one of 22.3.1, 22.3.2, ... An old copy stays: a machine without the update needs
 it.
 --packages DIR reads the .deb files of DIR instead of the two archives.
@@ -63,11 +65,15 @@ if __name__ == "__main__":
     sys.excepthook = _exit_red  # set before the imports below, so that a crash while importing exits 2 too
 
 HERE = Path(__file__).resolve().parent
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))  # python3 -I leaves the script's own directory out of sys.path
+OTA = HERE.parents[1] / "packages/caramos-ota/usr/lib/python3/dist-packages"
+for _folder in (OTA, HERE):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))  # python3 -I leaves the script's own directory out of sys.path
 
 import mint_archive  # noqa: E402
+from caramos_ota import series as series_table  # noqa: E402
 
+FIRST = series_table.ALL[0].ubuntu  # its files are those outside series/
 PACKAGE_DIR = HERE.parents[1] / "packages/caramos-desktop"
 ORIGINALS = "usr/share/caramos/originals"  # below payload/<CaramOS package>/
 USER_AGENT = "original-copies-check/1"
@@ -109,6 +115,7 @@ COPIES: tuple[Copy, ...] = (
 
 # The line caramos-branding writes back into /etc/default/grub (debian/caramos-branding.d/20-boot.line-back).
 GRUB_LINE = "GRUB_DISTRIBUTOR=`( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null || echo Ubuntu`"
+GRUB_LINES = {"noble": GRUB_LINE, "resolute": "GRUB_DISTRIBUTOR=`( . /etc/os-release && echo ${NAME} )`"}
 # Where Mint's tool puts Mint's logo. caramos-branding's 20-caramos.overwrite repeats these destinations character by
 # character, so that CaramOS's logo wins; one it does not know gets Mint's.
 _PNG_NAMES = ("distributor-logo", "gnome-main-menu", "start-here")
@@ -124,9 +131,9 @@ def _skel_reasons(text: str) -> list[str]:
     return ["has the word mint"] if re.search(r"\bmint\b", text, re.IGNORECASE) else []
 
 
-def _grub_reasons(text: str) -> list[str]:
+def _grub_reasons(text: str, series: str = FIRST) -> list[str]:
     lines = [line for line in text.splitlines() if line.startswith("GRUB_DISTRIBUTOR=")]
-    if lines == [GRUB_LINE]:
+    if lines == [GRUB_LINES[series]]:
         return []
     return [f"the GRUB_DISTRIBUTOR line is now: {' | '.join(lines)}" if lines else "no GRUB_DISTRIBUTOR line any more"]
 
@@ -157,8 +164,21 @@ EXAMINED: tuple[tuple[str, str, Callable[[str], list[str]]], ...] = (
     ("mint-common", UNINSTALL, lambda text: []),  # it is there, and a file
     ("mint-common", MENU_UNINSTALL, _menu_uninstall_reasons),
 )
-PACKAGES = tuple(dict.fromkeys([copy.package for copy in COPIES] + [package for package, _, _ in EXAMINED]))
 UBUNTU = ("systemd-zram-generator", "bash", "grub2-common")  # the others are Mint's
+# Ubuntu 26.04's systemd-zram-generator has no file in /etc, so there is nothing to put back.
+NOT_IN = {"noble": (), "resolute": ("/etc/systemd/zram-generator.conf",)}
+
+
+def copies_for(series: str) -> tuple[Copy, ...]:
+    """The rows of COPIES that a series has."""
+
+    return tuple(copy for copy in COPIES if copy.path not in NOT_IN[series])
+
+
+def packages_of(series: str) -> tuple[str, ...]:
+    """Whose files are read for a series."""
+
+    return tuple(dict.fromkeys([copy.package for copy in copies_for(series)] + [row[0] for row in EXAMINED]))
 
 
 class CheckError(Exception):
@@ -215,8 +235,9 @@ def mint_debs(
     name: str,
     fetch: Callable[[str], bytes],
     verify: Callable[[bytes, bytes, Path], str],
+    packages: tuple[str, ...],
 ) -> list[str]:
-    """Write the newest .deb of each of PACKAGES that Mint's signed dist name carries to folder. Returns the packages
+    """Write the newest .deb of each of the packages that Mint's signed dist name carries to folder. Returns the packages
     Mint does not carry. Prints the date of the index, and refuses one that is older than MINT_MAX_AGE_DAYS.
 
     A package of UBUNTU is taken from Mint when Mint has one: Mint only builds an Ubuntu package again to replace it."""
@@ -232,7 +253,7 @@ def mint_debs(
         raise CheckError(f"Mint's {name} index is of {date}, more than {MINT_MAX_AGE_DAYS} days ago")
     stanzas = [stanza for text in signed.packages.values() for stanza in mint_archive.stanzas(text)]
     missing = []
-    for package in PACKAGES:
+    for package in packages:
         newest = _newest((stanza["Version"], stanza) for stanza in stanzas if stanza.get("Package") == package)
         if newest is None:
             missing.append(package)
@@ -293,18 +314,18 @@ def ubuntu_debs(folder: Path, packages: list[str], mirror: str, series: str, key
         _run(["apt-get", "download", *packages], cwd=folder, env=env)
 
 
-def newest_debs(folder: Path) -> dict[str, tuple[str, Path]]:
-    """package -> (version, .deb) of the newest .deb of each of PACKAGES in folder."""
+def newest_debs(folder: Path, packages: tuple[str, ...]) -> dict[str, tuple[str, Path]]:
+    """package -> (version, .deb) of the newest .deb of each of the packages in folder."""
 
     found: dict[str, list[tuple[str, Path]]] = {}
     for deb in sorted(folder.glob("*.deb")):
         text = _run(["dpkg-deb", "-f", str(deb), "Package", "Version"]).decode("utf-8")
         fields = dict(line.split(": ", 1) for line in text.splitlines())
         found.setdefault(fields["Package"], []).append((fields["Version"], deb))
-    missing = [package for package in PACKAGES if package not in found]
+    missing = [package for package in packages if package not in found]
     if missing:
         raise CheckError(f"no .deb of {', '.join(missing)}")
-    return {package: _newest(found[package]) for package in PACKAGES}  # type: ignore[misc]
+    return {package: _newest(found[package]) for package in packages}  # type: ignore[misc]
 
 
 def read_files(deb: Path) -> dict[str, bytes]:
@@ -323,18 +344,26 @@ def read_files(deb: Path) -> dict[str, bytes]:
     return found
 
 
-def copies_of(copy: Copy, package_dir: Path, release: str = "*") -> list[Path]:
-    """The reference copies of copy in the source of caramos-desktop, of one release folder or of all."""
+def _own(series: str) -> str:
+    """Where in the source a series has the files that are only its own: series/<codename>/, but for the first."""
 
-    return sorted((package_dir / "payload" / copy.binary / ORIGINALS).glob(f"{release}{copy.path}"))
+    return "" if series == FIRST else f"series/{series}/"
 
 
-def check(versions: dict[str, str], files: dict[str, dict[str, bytes]], package_dir: Path) -> list[Finding]:
+def copies_of(copy: Copy, package_dir: Path, release: str = "*", series: str = FIRST) -> list[Path]:
+    """The reference copies of copy in the packages of a series, of one release folder or of all."""
+
+    return sorted(path for own in dict.fromkeys(("", _own(series)))
+                  for path in (package_dir / own / "payload" / copy.binary / ORIGINALS).glob(f"{release}{copy.path}"))
+
+
+def check(versions: dict[str, str], files: dict[str, dict[str, bytes]], package_dir: Path,
+          series: str = FIRST) -> list[Finding]:
     """A Finding per file (package -> path -> content) that has no reference copy, or is not what CaramOS counts on."""
 
     findings = []
     for package, path, copy, reasons in [
-        *((copy.package, copy.path, copy, None) for copy in COPIES),
+        *((copy.package, copy.path, copy, None) for copy in copies_for(series)),
         *((package, path, None, reasons) for package, path, reasons in EXAMINED),
     ]:
         where = f"{package} {versions[package]} {path}"
@@ -343,14 +372,16 @@ def check(versions: dict[str, str], files: dict[str, dict[str, bytes]], package_
             findings.append(Finding(f"{where}: not a file of this package any more"))
         elif copy is not None:
             md5 = hashlib.md5(content).hexdigest()
-            if md5 not in (hashlib.md5(known.read_bytes()).hexdigest() for known in copies_of(copy, package_dir)):
+            if md5 not in (hashlib.md5(known.read_bytes()).hexdigest() for known in copies_of(copy, package_dir, series=series)):
                 findings.append(Finding(f"{where}: md5 {md5}, no reference copy", copy, content))
         else:
-            findings += [Finding(f"{where}: {reason}") for reason in reasons(content.decode("utf-8", "replace"))]
+            more = (series,) if reasons is _grub_reasons else ()
+            findings += [Finding(f"{where}: {reason}") for reason in reasons(content.decode("utf-8", "replace"), *more)]
     return findings
 
 
-def new_copies(findings: list[Finding], os_release: bytes, dist: str, package_dir: Path) -> dict[str, bytes]:
+def new_copies(findings: list[Finding], os_release: bytes, dist: str, package_dir: Path,
+               series: str = FIRST) -> dict[str, bytes]:
     """place below package_dir -> content of the copies that findings miss. All go to one release: the number in Mint's
     os_release (dist when it has none), or that with .1, .2, ... when one of the files has an older copy there."""
 
@@ -358,7 +389,8 @@ def new_copies(findings: list[Finding], os_release: bytes, dist: str, package_di
     number = re.search(rb'^VERSION_ID="?(\d+(?:\.\d+)*)"?$', os_release, re.MULTILINE)
     release = number[1].decode() if number else dist
     choices = (
-        {f"payload/{copy.binary}/{ORIGINALS}/{name}{copy.edition}{copy.path}": content for _, copy, content in missing}
+        {f"{_own(series)}payload/{copy.binary}/{ORIGINALS}/{name}{copy.edition}{copy.path}": content
+         for _, copy, content in missing}
         for name in itertools.chain([release], (f"{release}.{count}" for count in itertools.count(1)))
     )
     return next(places for places in choices if not any((package_dir / place).exists() for place in places))
@@ -375,25 +407,26 @@ def main(
     parser.add_argument("--add", action="store_true", help="write the missing copies to their places")
     parser.add_argument("--packages", metavar="DIR", type=Path, help="read the .deb files of DIR, no archive")
     parser.add_argument("--mirror", default="http://packages.linuxmint.com")
-    parser.add_argument("--dist", default="zena")
+    parser.add_argument("--dist", default="zena", choices=[series.mint for series in series_table.ALL])
     parser.add_argument("--ubuntu-mirror", default="http://archive.ubuntu.com/ubuntu")
-    parser.add_argument("--series", default="noble")
     args = parser.parse_args(argv)
+    series = next(series.ubuntu for series in series_table.ALL if series.mint == args.dist)
+    packages = packages_of(series)
     fetch = fetch or (lambda url: mint_archive.fetch(url, USER_AGENT))
 
     with tempfile.TemporaryDirectory(prefix="original-copies-") as temp:
         folder = args.packages or Path(temp)
         try:
             if not args.packages:
-                from_ubuntu = mint_debs(folder, args.mirror.rstrip("/"), args.dist, fetch, verify)
+                from_ubuntu = mint_debs(folder, args.mirror.rstrip("/"), args.dist, fetch, verify, packages)
                 if from_ubuntu:
-                    ubuntu_debs(folder, from_ubuntu, args.ubuntu_mirror, args.series, ubuntu_keyring)
-            debs = newest_debs(folder)
+                    ubuntu_debs(folder, from_ubuntu, args.ubuntu_mirror, series, ubuntu_keyring)
+            debs = newest_debs(folder, packages)
             versions = {package: version for package, (version, _) in debs.items()}
             files = {package: read_files(deb) for package, (_, deb) in debs.items()}
-            findings = check(versions, files, package_dir)
+            findings = check(versions, files, package_dir, series)
             os_release = files["base-files"].get("/usr/lib/os-release", b"")
-            missing = new_copies(findings, os_release, args.dist, package_dir)
+            missing = new_copies(findings, os_release, args.dist, package_dir, series)
         except (*mint_archive.BROKEN_DOWNLOAD, mint_archive.ReleaseError, CheckError, tarfile.TarError) as exc:
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
@@ -415,7 +448,7 @@ def main(
     if findings:
         return 1
     listed = ", ".join(f"{package} {version}" for package, version in versions.items())
-    print(f"{len(COPIES)} files have their reference copy and {len(EXAMINED)} are as expected: {listed}")
+    print(f"{len(copies_for(series))} files have their reference copy and {len(EXAMINED)} are as expected: {listed}")
     return 0
 
 

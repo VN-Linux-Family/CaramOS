@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[3]
 DESKTOP = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-cinnamon",
            "caramos-settings-xfce", "caramos-branding")
 # What a person may set for a build. Every way into build.sh passes these on, and nothing else.
-VARIABLES = {"MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
+VARIABLES = {"MINT_VERSION", "MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
 # To build the packages, and to run their tests.
 BUILD_TOOLS = {"build-essential", "debhelper", "dpkg-dev", "fakeroot", "gettext", "patch", "strace", "python3-gi",
                "python3-pil", "python3-yaml"}
@@ -95,6 +95,7 @@ class LocalDebsTests(unittest.TestCase):
         self.script(self.packages / "caramos-ota/tools/caramos-ota-testkit.sh", TESTKIT)
         # The list of the PPA's packages and the tool that raises it in the stamped copy.
         for name in ("tools/ppa-packages.py", "usr/lib/python3/dist-packages/caramos_ota/release_packages.py",
+                     "usr/lib/python3/dist-packages/caramos_ota/series.py",
                      "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"):
             self.copy(f"packages/caramos-ota/{name}")
         self.package("caramos-desktop", "1.7.0-0caramos1", *DESKTOP)
@@ -110,6 +111,7 @@ class LocalDebsTests(unittest.TestCase):
         self.package("caramos-gtk-trim", "1.0.0", distribution="UNRELEASED")
         self.package("xfce4-docklike-plugin", "0.4.2-0caramos2")
         self.package("xfdesktop4", "4.18.1-1build3+caramos1", "xfdesktop4", "xfdesktop4-data")
+        self.package("xfce4-panel", "4.18.4-1ubuntu0.1+caramos1", "xfce4-panel", "libxfce4panel-2.0-4")
 
     # --- The small repository ---
 
@@ -166,7 +168,9 @@ class LocalDebsTests(unittest.TestCase):
                                          ("caramos-gtk-trim", "caramos-gtk-trim", "1.0.0"),
                                          ("xfce4-docklike-plugin", "xfce4-docklike-plugin", "0.4.2-0caramos2"),
                                          ("xfdesktop4", "xfdesktop4", "4.18.1-1build3+caramos1"),
-                                         ("xfdesktop4", "xfdesktop4-data", "4.18.1-1build3+caramos1")):
+                                         ("xfdesktop4", "xfdesktop4-data", "4.18.1-1build3+caramos1"),
+                                         ("xfce4-panel", "xfce4-panel", "4.18.4-1ubuntu0.1+caramos1"),
+                                         ("xfce4-panel", "libxfce4panel-2.0-4", "4.18.4-1ubuntu0.1+caramos1")):
             self.deb(self.packages / folder / "build", package, version)
 
     # --- Calls ---
@@ -229,7 +233,8 @@ class LocalDebsTests(unittest.TestCase):
                      "caramos-artwork_0.1_all.deb", *(f"{name}_1.7.0~test0-0caramos1_all.deb" for name in DESKTOP)])
     XFCE = ["xfce4-caramos-plugin_2.21.0_all.deb", "caramos-gtk-trim_1.0.0_all.deb",
             "xfce4-docklike-plugin_0.4.2-0caramos2_all.deb", "xfdesktop4_4.18.1-1build3+caramos1_all.deb",
-            "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb"]
+            "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb", "xfce4-panel_4.18.4-1ubuntu0.1+caramos1_all.deb",
+            "libxfce4panel-2.0-4_4.18.4-1ubuntu0.1+caramos1_all.deb"]
 
     def test_repository_holds_the_edition(self) -> None:
         self.xfce_debs()
@@ -411,6 +416,25 @@ class LocalDebsTests(unittest.TestCase):
                 self.assertEqual(self.built(), self.COMMON)  # Cinnamon does not need it
                 self.deb(self.packages / name / "build", name, version)
         self.assertEqual(self.built("xfce", str(self.out)), sorted([*self.COMMON, *self.XFCE[:2]]))
+
+    def test_the_xfce_debs_of_mint_27_are_other_ones(self) -> None:
+        require_tools("make")
+        self.xfce_debs()  # noble's
+        mint_27 = {"MINT_VERSION": "27"}
+        for name in ("xfce4-caramos-plugin", "caramos-gtk-trim", "xfce4-docklike-plugin", "xfdesktop4"):
+            self.write(f"{name}/Makefile", "include ../series.mk\n"
+                                           f"print-version:\n\t@echo '{name} 9.0+26.04.1'\n")
+        self.write("series.mk", "")
+        self.write("xfce4-panel/Makefile", "print-version:\n\t@false\n")  # without series.mk: Mint 22.3's alone
+        self.assertIn("make -C packages/xfce4-caramos-plugin deb SERIES=resolute",
+                      self.refused("xfce", str(self.out), **mint_27))
+        for name in ("xfce4-caramos-plugin", "caramos-gtk-trim"):
+            self.deb(self.packages / name / "build/resolute", name, "9.0+26.04.1")
+        names = [name.partition("_")[0] for name in self.built("xfce", str(self.out), **mint_27)]
+        self.assertIn("caramos-gtk-trim", names)
+        self.assertNotIn("xfdesktop4", names)  # released: the PPA has it
+        versions = [name for name in self.built("xfce", str(self.out), **mint_27) if name.startswith("caramos-settings-common")]
+        self.assertEqual(versions, ["caramos-settings-common_1.7.0~test0-0caramos1+26.04.1_all.deb"])
 
     def test_ready_made_deb_is_named_with_version_and_date(self) -> None:
         # Its version stays the same while its sources change: the date tells an old one.
@@ -641,16 +665,18 @@ class SameBuildEverywhereTests(unittest.TestCase):
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         self.assertLessEqual(BUILD_TOOLS, set(re.findall(r"^ {8}([a-z0-9.+-]+) \\$", dockerfile, re.MULTILINE)))
 
-    def test_workflow_builds_what_the_ppa_does_not_have(self) -> None:
-        # build_local_debs stops without a .deb of a package that is UNRELEASED, on GitHub as anywhere else.
+    def test_workflow_builds_every_package_of_the_xfce_iso(self) -> None:
+        # build_local_debs stops without a .deb of a package that is UNRELEASED, on GitHub as anywhere else. A released
+        # one would come from the PPA, whatever number Launchpad has built so far: the public 1.7.0 ISO got
+        # xfce4-docklike-plugin 0caramos2 from there instead of this commit's 0caramos3. So the workflow builds all of
+        # them, released or not.
         script = (REPO / "scripts/local_debs.sh").read_text(encoding="utf-8")
         names = re.search(r"^ +for name in (xfce4-caramos-plugin .*); do$", script, re.MULTILINE)[1].split()
         workflow = (REPO / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        self.assertIn("xfce4-docklike-plugin", names)
         for name in names:
-            changelog = (REPO / "packages" / name / "debian/changelog").read_text(encoding="utf-8")
-            if changelog.splitlines()[0].split(";")[0].endswith(" UNRELEASED"):
-                with self.subTest(package=name):
-                    self.assertIn(f" make -C packages/{name} deb\n", workflow)
+            with self.subTest(package=name):
+                self.assertIn(f" make -C packages/{name} deb\n", workflow)
 
     def test_piuparts_runs_when_its_scripts_change(self) -> None:
         workflow = (REPO / ".github/workflows/desktop-piuparts.yml").read_text(encoding="utf-8")

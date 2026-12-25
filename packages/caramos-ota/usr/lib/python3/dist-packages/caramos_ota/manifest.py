@@ -13,6 +13,7 @@ from caramos_ota_update.registry import (
     MigrationRegistryError,
     compare_versions,
     discover_migrations,
+    for_this_series,
     resolve_plan,
     version_lt,
 )
@@ -35,8 +36,10 @@ def _ota_error(exc: Exception) -> OtaError:
 
 
 def load_migration_catalog() -> list[MigrationDescriptor]:
+    """The migrations for the series of this computer; none on CaramOS 2.0."""
+
     try:
-        return discover_migrations()
+        return for_this_series(discover_migrations())
     except MigrationRegistryError as exc:
         raise _ota_error(exc) from exc
 

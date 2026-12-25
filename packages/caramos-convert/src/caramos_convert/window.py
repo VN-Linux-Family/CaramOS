@@ -34,8 +34,9 @@ LINE_LIMIT = 64 * 1024
 # So long after the login the reminder stays above what the desktop still opens.
 LOGIN_SECONDS = 30
 ICON = "system-software-update"
-# When the icon theme of the computer lacks one.
-INSTEAD = {ICON: "software-update-available-symbolic"}
+# When the icon theme of the computer lacks one. GNOME's own, which stands behind every other, has no emblem-ok since
+# Ubuntu 26.04.
+INSTEAD = {ICON: "software-update-available-symbolic", "emblem-ok-symbolic": "object-select-symbolic"}
 # Every icon the window shows, loaded before `ready`.
 ICONS = (ICON, "emblem-ok-symbolic", "dialog-warning-symbolic", "dialog-information-symbolic",
          "dialog-error-symbolic")

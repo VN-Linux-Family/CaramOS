@@ -147,8 +147,11 @@ class ComputerStaysTests(ViewCase):
         with unittest.mock.patch.dict("os.environ", {"LANG": "vi_VN.UTF-8", "LANGUAGE": "vi", "LC_MESSAGES": "vi_VN.UTF-8",
                                                      "https_proxy": "http://proxy.example.org:3128"}):
             env = view.environment()
-        self.assertEqual({name: env.get(name) for name in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_ALL")},
-                         {"LANG": None, "LANGUAGE": None, "LC_MESSAGES": None, "LC_ALL": "C.UTF-8"})
+            self.machine.write("/etc/default/locale", "LANG=en_US.UTF-8\nLANGUAGE=vi\nLC_TIME=vi_VN\n")
+            of_the_computer = view.environment()
+        for found, lang in ((env, None), (of_the_computer, "en_US.UTF-8")):
+            self.assertEqual({name: found.get(name) for name in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_TIME", "LC_ALL")},
+                             {"LANG": lang, "LANGUAGE": None, "LC_MESSAGES": None, "LC_TIME": None, "LC_ALL": "C.UTF-8"})
         self.assertEqual(env["https_proxy"], "http://proxy.example.org:3128")
 
     def test_no_credentials_in_log(self) -> None:
@@ -509,6 +512,7 @@ APT::Get::AutomaticRemove "true";
 APT::Keep-Downloaded-Packages "false";
 Acquire::Retries "0";
 DPkg::Lock::Timeout "0";
+Dpkg::Use-Pty "true";
 """)
         view = self.view()
         command = view.install_command(WHOLE)
@@ -520,8 +524,8 @@ DPkg::Lock::Timeout "0";
                               check=True).stdout
         for option in ("--force-confdef", "--force-confold"):
             self.assertIn(f'DPkg::Options:: "{option}";', dump)
-        for line in ('DPkg::Lock::Timeout "600";', 'APT::Get::AutomaticRemove "false";', 'Acquire::Retries "3";',
-                     'APT::Keep-Downloaded-Packages "true";'):
+        for line in ('DPkg::Lock::Timeout "600";', 'DPkg::Use-Pty "false";', 'APT::Get::AutomaticRemove "false";',
+                     'Acquire::Retries "3";', 'APT::Keep-Downloaded-Packages "true";'):
             self.assertIn(line, dump)
         self.assertNotEqual(self.machine.install(view, WHOLE).returncode, 0)
         self.assertNotIn(META, view.states())
@@ -609,7 +613,8 @@ class SimulationTests(ViewCase):
         self.machine.repositories[UBUNTU].add("needy", depends="nothere (>= 2)")
         self.machine.publish()
         error = self.view().simulate(["needy"]).error
-        self.assertRegex(error, r"^ needy : Depends: nothere \(>= 2\) but it is not installable\nE: Unable to correct problems")
+        self.assertRegex(error, r"^ needy : Depends: nothere \(>= 2\) but it is not installable\n"
+                                r"E: Unable to (correct problems|satisfy dependencies)")
 
     def test_sync_is_for_the_file_system_of_the_view(self) -> None:
         """os.sync() waits for every one, also for a network drive that does not answer. And nothing waits for ever: a

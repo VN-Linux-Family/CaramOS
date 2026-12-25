@@ -68,6 +68,10 @@ FRAGMENT_NAME_RE = re.compile(r"[0-9a-zA-Z_-]+")
 # "option value", "option=value" or "option = value"; quotes around the value are dropped, as dpkg does.
 CONFIG_LINE_RE = re.compile(r"(?P<option>[0-9A-Za-z-]+)(?:\s*=\s*|\s+)(?P<value>.*)")
 
+# libfakeroot 1.37 (Ubuntu 26.04) writes this when a signal interrupts its wait for an answer. It waits again, and
+# nothing is lost (send_get_fakem in its communicate.c). The line says nothing about our scripts.
+FAKEROOT_INTERRUPTED = "libfakeroot internal error: payload not recognized!\n"
+
 # The whole environment of a dpkg call, apart from HOME, TMPDIR and QA_FAIL_AT. fakeroot needs only PATH (getopt,
 # sed, cut; it sets FAKEROOTKEY, LD_LIBRARY_PATH and LD_PRELOAD itself), dpkg needs ldconfig and start-stop-daemon
 # in PATH.
@@ -368,6 +372,14 @@ def require_tools(*tools: str) -> None:
     missing = [tool for tool in tools if shutil.which(tool, path=PATH) is None]
     if missing:
         skip_or_fail(f"not installed: {', '.join(missing)}")
+
+
+def memory_folder() -> str | None:
+    """/dev/shm when packages can be installed below it, else None, the usual place: dpkg syncs every file it writes. In
+    a container it is noexec unless `docker run` was told otherwise, and dpkg can run no package's script there."""
+    if not os.access("/dev/shm", os.W_OK) or os.statvfs("/dev/shm").f_flag & os.ST_NOEXEC:
+        return None
+    return "/dev/shm"
 
 
 def few_file_descriptors() -> None:
@@ -826,6 +838,7 @@ class FakeRoot:
             )
         if any(NEEDRESTART_PROGRAM in hook for hook in dpkg_hook_commands(self.home)):
             stderr = NEEDRESTART_LINE_RE.sub("", stderr)
+        stderr = stderr.replace(FAKEROOT_INTERRUPTED, "")
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
     def _environments(self) -> dict[int, dict[str, str]]:

@@ -53,8 +53,8 @@ on_bus_acquired (GDBusConnection *connection, const char *name, gpointer user_da
   export (user_data, connection);
 }
 
-/* Normally the actions are on the bus already (on_bus_acquired). After a wait in the queue they may have been taken
- * off (GLib can report the name lost before it comes), so they go back on. */
+/* Normally the actions are on the bus already (on_bus_acquired). They are not after a lost connection, or when another
+ * instance in this panel had them there. */
 static void
 on_name_acquired (GDBusConnection *connection, const char *name, gpointer user_data)
 {
@@ -62,11 +62,15 @@ on_name_acquired (GDBusConnection *connection, const char *name, gpointer user_d
   export (user_data, connection);
 }
 
+/* GLib also says "lost" when the name has another owner and this one waits in the queue. The actions stay on the bus
+ * then: calls go to the owner of the name, and when that is this process, the first call can come before GLib has told us.
+ * No connection: it is gone, and the actions with it. */
 static void
 on_name_lost (GDBusConnection *connection, const char *name, gpointer user_data)
 {
   g_info ("control center: %s belongs to another process or instance, or the session bus is gone", name);
-  unexport (user_data);
+  if (connection == NULL)
+    unexport (user_data);
 }
 
 static void

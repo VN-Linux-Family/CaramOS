@@ -9,14 +9,21 @@ Commands (see `--help` of each):
 
   recommended ROOT                       what the packages of ours recommend and the image lacks, one name a line
   manual ROOT --edition E                what has to be marked as installed by hand, one name a line
+  removes ROOT --manifest-remove FILE    the lines of FILE (what the installer takes away at the end), less what our
+                                         packages ask for
   manifest ROOT                          the packages of ROOT in the format of casper/filesystem.manifest
   check-root ROOT --edition E --version V --manifest-remove FILE
   check-medium DIR ROOT --edition E      DIR is the medium (build/custom), ROOT its unpacked image
+  lost NEW --edition E [--manifest-remove FILE]
+                                         a manifest of 2.x, or the list of an installed computer, against the
+                                         packages that a computer installed from the last 1.x image keeps
+  last-1x CINNAMON XFCE CINNAMON-REMOVE XFCE-REMOVE
+                                         the manifests and manifest-removes of a newer 1.x image as last-1.x.tsv
   changes OLD NEW --edition E [--rules]  two manifests; `--rules` prints the newer packages as rules for qa_golden.py
   files OLD.iso NEW.iso --edition E      two whole ISOs, file by file (needs xorriso and unsquashfs)
 
 ROOT only needs the files each command reads. A path of ROOT is read without following a link out of it.
-The rule files are expected-packages.tsv and expected-files.tsv beside this script (README.md of this folder).
+The rule files are the .tsv files beside this script (README.md of this folder).
 """
 
 from __future__ import annotations
@@ -29,6 +36,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -38,17 +46,21 @@ from typing import BinaryIO, Iterable, Iterator
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 EXPECTED_PACKAGES = HERE / "expected-packages.tsv"
+LAST_1X = HERE / "last-1.x.tsv"
+DROPPED_PACKAGES = HERE / "dropped-packages.tsv"
 EXPECTED_FILES = HERE / "expected-files.tsv"
+IMAGE_VERSIONS = HERE / "image-versions.tsv"
+SERIES = REPO / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py"
 EDITIONS = ("cinnamon", "xfce")
 
 # The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
+# It asks for mokutil too, but leaves it when something that stays needs it: on Mint 27 that is ubuntu-drivers-common.
 UBIQUITY_REMOVES = (
     "grub",
     "grub-efi",
     "grub-efi-amd64",
     "grub-efi-amd64-signed",
     "shim-signed",
-    "mokutil",
     "lilo",
 )
 UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")
@@ -175,7 +187,10 @@ def _resolve(root: Path, rel: str, follow_last: bool = True) -> Path:
 def _read_text(root: Path, rel: str) -> str | None:
     path = _resolve(root, rel)
     try:
-        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+        # Not is_file(): since Python 3.14 it says False for a file behind a folder that refuses, too.
+        return path.read_text(encoding="utf-8", errors="replace") if stat.S_ISREG(path.stat().st_mode) else None
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     except OSError as error:  # a file that is there and cannot be read must not count as good
         raise IsoError(f"cannot read {path}: {error.strerror}") from error
 
@@ -289,6 +304,17 @@ def recommended(root: Path) -> list[str]:
     return sorted(wanted)
 
 
+def removes(root: Path, manifest_remove: Path) -> list[str]:
+    """The lines of filesystem.manifest-remove, less the packages that an installed package of ours depends on or
+    recommends. Mint 27's list has fdisk, which the live system needs: the image had it, and the installed computer did
+    not, although CaramOS recommends it."""
+    asked = {name for package, fields in installed(root).items() if is_ours(package)
+             for field in ("Pre-Depends", "Depends", "Recommends")
+             for alternatives in relations(fields.get(field, "")) for name in alternatives}
+    lines = [line.strip() for line in manifest_remove.read_text(encoding="utf-8").splitlines()]
+    return [line for line in lines if line and line.split(":")[0] not in asked]
+
+
 def stay_by_name(pkgs: dict[str, dict[str, str]], edition: str) -> list[str]:
     """Our metapackage and what it needs, as dpkg has it on record (debian/control and *.depends of caramos-desktop). They
     have to be marked "manual": who removes one app of Mint removes mint-meta-<edition> with it, and so our metapackage, and
@@ -312,9 +338,9 @@ def manifest(root: Path) -> str:
 # ---------------------------------------------------------------------------------------------- check-root
 
 
-def plugin_version() -> str:
-    """The version on the first line of the Xfce plugin's changelog."""
-    path = REPO / "packages/xfce4-caramos-plugin/debian/changelog"
+def changelog_version(package: str) -> str:
+    """The version on the first line of the changelog of one of our packages."""
+    path = REPO / "packages" / package / "debian/changelog"
     first = path.read_text(encoding="utf-8").splitlines()[0]
     match = re.match(r"\S+ \(([^)]+)\)", first)
     if not match:
@@ -345,26 +371,40 @@ def _check_packages(root: Path, edition: str, pkgs: dict, stanzas: list[dict]) -
     return fails
 
 
-def _check_versions(edition: str, pkgs: dict) -> list[str]:
+def _series_of(root: Path) -> str:
+    release = _read_text(root, "etc/os-release") or ""
+    return dict(re.findall(r'(?m)^(\w+)="?([^"\n]*)"?$', release)).get("UBUNTU_CODENAME", "")
+
+
+def _check_versions(root: Path, edition: str, pkgs: dict) -> list[str]:
+    """The rows of image-versions.tsv for the Ubuntu series of ROOT."""
+    series = _series_of(root)
+    rows = [f for _, f in _tsv_rows(IMAGE_VERSIONS, 5, "<series> <edition> <package> <minimum> <reason>, with TABs")
+            if f[0] == series and f[1] in ("both", edition)]
+    if not rows:
+        return [f"FAIL versions: {IMAGE_VERSIONS.name} has no row for the series of etc/os-release, {series or 'which names none'}"]
     fails = []
-
-    def at_least(name: str, minimum: str) -> None:
-        if name not in pkgs:
+    for _, _, name, minimum, _ in rows:
+        version = pkgs[name]["Version"] if name in pkgs else None
+        if version is None:
             fails.append(f"FAIL versions: {name} is not installed")
-        elif compare_versions(pkgs[name]["Version"], minimum) < 0:
-            fails.append(f"FAIL versions: {name} is {pkgs[name]['Version']}, needs {minimum} or higher")
+        elif "*" in minimum:
+            if not fnmatch.fnmatchcase(version, minimum):
+                fails.append(f"FAIL versions: {name} is {version}, not our build")
+        elif minimum != "any":
+            if compare_versions(version, lowest := changelog_version(name) if minimum == "changelog" else minimum) < 0:
+                fails.append(f"FAIL versions: {name} is {version}, needs {lowest} or higher")
+    return fails
 
-    at_least("fcitx5-modules", "5.1.7-1build3+caramos2")
-    if "fastfetch" not in pkgs:
-        fails.append("FAIL versions: fastfetch is not installed")
-    elif "caramos" not in pkgs["fastfetch"]["Version"]:
-        fails.append(f"FAIL versions: fastfetch is {pkgs['fastfetch']['Version']}, not our build")
-    if edition == "xfce":
-        at_least("xfdesktop4", "4.18.1-1build3+caramos1")
-        at_least("xfdesktop4-data", "4.18.1-1build3+caramos1")
-        at_least("xfce4-caramos-plugin", plugin_version())
-        if "xfce4-docklike-plugin" not in pkgs:
-            fails.append("FAIL versions: xfce4-docklike-plugin is not installed")
+
+def _check_kernel(root: Path, pkgs: dict) -> list[str]:
+    """The image has the kernel that the system update follows on its series, and no second one: the live session starts
+    from the newest, and the prebuilt NVIDIA modules are of one kernel."""
+    wanted = dict(re.findall(r'ubuntu="(\w+)".*?kernel="([^"]+)"', SERIES.read_text(encoding="utf-8"), re.S)).get(_series_of(root))
+    fails = [] if wanted is None or f"linux-{wanted}" in pkgs else [f"FAIL kernel: linux-{wanted} is not installed"]
+    images = sorted(name for name in pkgs if re.match(r"linux-image-\d", name))
+    if len(images) > 1:
+        fails.append(f"FAIL kernel: more than one: {', '.join(images)}")
     return fails
 
 
@@ -500,13 +540,45 @@ def _check_names(root: Path, version: str) -> list[str]:
     return []
 
 
+def lost_since_1x(names: Iterable[str], edition: str, last: Path = LAST_1X, dropped: Path = DROPPED_PACKAGES,
+                  removed: Iterable[str] = ()) -> list[str]:
+    """One FAIL line for each package that a computer installed from the last image of 1.x has, that is not in `names`
+    less `removed` (what the installer of the new image takes away: its filesystem.manifest-remove), and that no row of
+    dropped-packages.tsv explains. Names without `:<arch>`."""
+    def of_edition(path: Path, width: int, shape: str) -> list[str]:
+        rows = _tsv_rows(path, width, shape)
+        if wrong := [number for number, fields in rows if fields[0] not in ("both", *EDITIONS)]:
+            raise IsoError(f"{path}:{wrong[0]}: want {shape}")
+        return [fields[1] for _, fields in rows if fields[0] in ("both", edition)]
+
+    had = of_edition(last, 2, "<both|cinnamon|xfce> TAB <package>")
+    known = of_edition(dropped, 3, "<both|cinnamon|xfce> TAB <package or pattern> TAB <reason>")
+    return [f"FAIL lost: {name} was in CaramOS 1.x, is not here, and has no row in {dropped.name}"
+            for name in sorted(set(had) - (set(names) - set(removed)))
+            if not any(fnmatch.fnmatchcase(name, one) for one in known)]
+
+
+def last_1x(cinnamon: str, xfce: str, cinnamon_remove: str, xfce_remove: str) -> str:
+    """last-1.x.tsv of two manifests, each without the names of its filesystem.manifest-remove (what the installer
+    removes, so what a computer installed from that image keeps), without the lines at its top."""
+    first, second = _names_in(cinnamon) - _names_in(cinnamon_remove), _names_in(xfce) - _names_in(xfce_remove)
+    where = {name: "both" if name in first & second else "cinnamon" if name in first else "xfce" for name in first | second}
+    return "".join(f"{edition}\t{name}\n" for name, edition in sorted(where.items()))
+
+
+def _names_in(text: str) -> set[str]:
+    return {line.partition("\t")[0].split(":")[0] for line in text.splitlines() if line.strip()}
+
+
 def check_root(root: Path, edition: str, version: str, manifest_remove: Path) -> list[str]:
     """One `FAIL <check>: <what>` line for each fault of an unpacked image."""
     stanzas = status_paragraphs(root)
     pkgs = _installed_of(stanzas)
     return [
         *_check_packages(root, edition, pkgs, stanzas),
-        *_check_versions(edition, pkgs),
+        *_check_versions(root, edition, pkgs),
+        *(lost_since_1x(pkgs, edition, removed=_names_of(manifest_remove)) if _series_of(root) != "noble" else []),
+        *_check_kernel(root, pkgs),
         *_check_removed(pkgs),
         *_check_installer(pkgs, manifest_remove),
         *_check_seed(root, version),
@@ -580,6 +652,14 @@ def check_medium(medium: Path, root: Path, edition: str, kernel_block: int = 131
             fails.append(f"FAIL medium: casper/initrd.lz is not {initrd.name}")
     except OSError:
         fails.append("FAIL medium: casper/initrd.lz is not there")
+    # The initrd has the modules of its own kernel only.
+    kernel = initrd.with_name(initrd.name.replace("initrd.img-", "vmlinuz-", 1)) if initrd else None
+    if kernel and kernel.is_file():
+        try:
+            if (casper / "vmlinuz").read_bytes() != kernel.read_bytes():
+                fails.append(f"FAIL medium: casper/vmlinuz is not {kernel.name}")
+        except OSError:
+            fails.append("FAIL medium: casper/vmlinuz is not there")
     try:
         lines = (medium / "md5sum.txt").read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -1196,6 +1276,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("manual", help="what has to be marked as installed by hand")
     p.add_argument("root", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
+    p = sub.add_parser("removes", help="what the installer may take away at the end, less what our packages ask for")
+    p.add_argument("root", type=Path)
+    p.add_argument("--manifest-remove", required=True, type=Path)
     p = sub.add_parser("manifest", help="the manifest of an unpacked image")
     p.add_argument("root", type=Path)
     p = sub.add_parser("check-root", help="the checks of an unpacked image")
@@ -1207,6 +1290,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("medium", type=Path)
     p.add_argument("root", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
+    p = sub.add_parser("lost", help="what a computer of the last 1.x image keeps and a manifest of 2.x lacks")
+    p.add_argument("new", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
+    p.add_argument("--manifest-remove", type=Path, help="of the 2.x image; not for the list of an installed computer")
+    p = sub.add_parser("last-1x", help="last-1.x.tsv of the manifests and manifest-removes of a 1.x image")
+    p.add_argument("cinnamon", type=Path)
+    p.add_argument("xfce", type=Path)
+    p.add_argument("cinnamon_remove", type=Path)
+    p.add_argument("xfce_remove", type=Path)
     p = sub.add_parser("changes", help="the packages two manifests differ in")
     p.add_argument("old", type=Path)
     p.add_argument("new", type=Path)
@@ -1233,6 +1325,10 @@ def main(argv: list[str] | None = None) -> int:
             for name in stay_by_name(installed(args.root), args.edition):
                 print(name)
             return 0
+        if args.command == "removes":
+            for line in removes(args.root, args.manifest_remove):
+                print(line)
+            return 0
         if args.command == "manifest":
             sys.stdout.write(manifest(args.root))
             return 0
@@ -1240,6 +1336,13 @@ def main(argv: list[str] | None = None) -> int:
             return _emit(check_root(args.root, args.edition, args.version, args.manifest_remove))
         if args.command == "check-medium":
             return _emit(check_medium(args.medium, args.root, args.edition))
+        if args.command == "lost":
+            removed = _names_of(args.manifest_remove) if args.manifest_remove else set()
+            return _emit(lost_since_1x(_names_in(args.new.read_text(encoding="utf-8")), args.edition, removed=removed))
+        if args.command == "last-1x":
+            sys.stdout.write(last_1x(*(path.read_text(encoding="utf-8")
+                                       for path in (args.cinnamon, args.xfce, args.cinnamon_remove, args.xfce_remove))))
+            return 0
         if args.command == "changes":
             lines = package_changes(args.old.read_text(encoding="utf-8"), args.new.read_text(encoding="utf-8"),
                                     args.edition, args.expected)

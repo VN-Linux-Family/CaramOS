@@ -21,8 +21,8 @@ from pathlib import Path
 
 import cuts
 from aptrepo import LOTUS, PPA, UBUNTU, Machine, workshop
-from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY,
-                      PPA_SOURCE, RELEASE, REMOVED, Computer)
+from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOCALE, LOTUS_KEY, MENU, NAMES, OTA, PARTS, PERSONS,
+                      PPA_KEY, PPA_SOURCE, RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
 from harness import PATH, UNDER_FAKEROOT, require_tools
 
@@ -84,6 +84,15 @@ class BeginTests(InstallCase):
         after = computer.tree()
         self.assertEqual(after.keys() - before.keys(), {"var/lib/caramos", "var/lib/caramos/converting"})
         self.assertEqual({name: after[name] for name in before}, before)
+
+    def test_an_account_whose_drive_is_away_later(self) -> None:
+        """A power cut, and the computer goes on before its network is up: whoever was there at the beginning is in the list."""
+        computer = self.computer()
+        install.begin(computer.view, NAMES, "cinnamon", computer.root)
+        (computer.root / "home/lan").rmdir()
+        self.assertEqual("converted", computer.convert())
+        listed = json.loads(computer.read(f"{STATE}/accounts.json"))["accounts"]
+        self.assertEqual(["lan"], [entry["user"] for entry in listed.values()])
 
     def test_plain_mint_has_nothing_to_move(self) -> None:
         self.assertEqual(self.moves(self.computer(person=False)), {})
@@ -441,6 +450,50 @@ class FailureTests(InstallCase):
             self.assertFalse(install.repair(computer.view, computer.root))
 
 
+class LanguageTests(InstallCase):
+    """The scripts of the packages write the boot menu once, and it has the language of the computer: as after an update-grub
+    of an administrator, whatever language the engine itself was started in."""
+
+    LANGUAGES = (('LANG="vi_VN"\n', "set lang=vi_VN\n"), ("# x\nLANG=en_US.UTF-8\nLC_TIME=vi_VN\n", "set lang=en_US\n"))
+
+    def convert(self, computer: Computer) -> None:
+        with unittest.mock.patch.dict(os.environ, {"LANG": "fr_FR.UTF-8", "LANGUAGE": "fr"}):
+            self.assertEqual(computer.convert(), "converted")
+        self.assertEqual({call["environment"]["LC_ALL"] for call in computer.calls()}, {"C.UTF-8"})
+
+    def test_menu_of_the_computer(self) -> None:
+        for locale, menu in self.LANGUAGES:
+            with self.subTest(menu=menu):
+                computer = self.computer()
+                computer.write(LOCALE, locale)
+                self.convert(computer)
+                self.assertEqual(computer.read(MENU), menu)
+
+    def test_after_a_cut(self) -> None:
+        """Then apt goes on with the package, or dpkg by itself."""
+        for locale, menu in self.LANGUAGES:
+            for where, by in (("after-apt", "apt-get"), ("before-repair", "apt-get"), ("", "dpkg")):
+                with self.subTest(menu=menu, cut=where):
+                    computer = self.computer(fail=1, leaves={"caramos-branding": "install ok half-configured"})
+                    computer.write(LOCALE, locale)
+                    if where:
+                        self.assertTrue(cuts.killed(where, computer.convert))
+                        self.assertIsNone(computer.read(MENU))
+                        computer.calls()
+                    self.convert(computer)
+                    self.assertEqual(computer.read(MENU), menu, by)
+
+    def test_locale_that_names_no_language(self) -> None:
+        """Not there, or damaged by a power cut: the menu is English, and nothing else is different."""
+        for locale in (None, "", "LANG=\n", "LANG=\0\0\0\n", "LANG=vi VN; x\n", b"LANG=\xff\n"):
+            with self.subTest(locale=locale):
+                computer = self.computer()
+                if locale is not None:
+                    computer.write(LOCALE, locale)
+                self.convert(computer)
+                self.assertEqual(computer.read(MENU), "")
+
+
 class LeftOutTests(InstallCase):
     """An app that CaramOS only recommends cannot be installed. Without it the computer is a CaramOS all the same."""
 
@@ -476,6 +529,7 @@ class LeftOutTests(InstallCase):
         for said, why in (
             ("Setting up x\ndpkg: error processing package x (--configure):\n no\ndpkg: error processing package y:\n z\nE: s", "no"),
             ("E: first\nE: second\n", "E: first"), ("dpkg: error processing archive x:\n\nE: end", "E: end"),
+            ("Setting up x\nBuilding...dpkg: error processing package x (--configure):\n no\nE: end", "no"),
             ("E: https://lan:secret@example.org/x", "E: https://example.org/x"), ("", "apt does not say why"),
         ):
             self.assertEqual(install._reason(said), why)
@@ -493,6 +547,7 @@ class LeftOutTests(InstallCase):
                 "'./usr/bin/vlc' to '/usr/bin/vlc.dpkg-new': failed to write (No space left on device)\n"
                 f"dpkg-deb: error: paste subprocess was killed by signal (Broken pipe)\n{end}"),
             "a program in the postinst": f"cp: error writing '/var/lib/vlc': No space left on device\n{failed}{end}",
+            "a script that ends without a line break": f"cp: x: No space left on device{failed}{end}",
             "echo in the postinst": f"/var/lib/dpkg/info/vlc.postinst: 3: echo: echo: I/O error\n{failed}{end}",
             "dpkg's own notes": (
                 "dpkg: unrecoverable fatal error, aborting:\n unable to flush /var/lib/dpkg/updates/tmp.i after padding: "
@@ -506,6 +561,7 @@ class LeftOutTests(InstallCase):
             "dpkg does not wait": (
                 "dpkg: error: dpkg database lock was locked by another process with pid 7\nNote: removing the lock file is "
                 "always wrong\nE: Sub-process /usr/bin/dpkg returned an error code (2)\n"),
+            "dpkg 1.23 does not wait": "dpkg: error: dpkg database lock was locked by /usr/bin/apt-get process with pid 7\n",
             "the postinst, after others": (
                 f"Setting up ca (1) ...\nSetting up vlc (2) ...\ncp: error writing 'x': No space left on device\n{failed}{end}"),
             "a file is not there": "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n",
@@ -1025,15 +1081,54 @@ class RealLeftOutTests(RealCase):
         self.assertEqual(journal.read(self.root), made)
         self.assertEqual(made.names, ["caramos-desktop-cinnamon", "pst-utils"])
         self.assertEqual(list(made.left_out), ["hw-probe", "fastfetch", "copyq"])
-        self.assertIn("hw-probe package post-installation script subprocess returned error exit status 3",
-                      made.left_out["hw-probe"])
-        self.assertIn("fastfetch package pre-installation script subprocess returned error exit status 4",
-                      made.left_out["fastfetch"])
-        self.assertIn("libcopyq package post-installation script", made.left_out["copyq"])
+        # In the words of dpkg 1.22 or of 1.23.
+        self.assertRegex(made.left_out["hw-probe"],
+                         "hw-probe package (post-installation|postinst maintainer) script subprocess .* exit status 3")
+        self.assertRegex(made.left_out["fastfetch"],
+                         "fastfetch package (pre-installation|preinst maintainer) script subprocess .* exit status 4")
+        self.assertRegex(made.left_out["copyq"], "libcopyq package (post-installation|postinst maintainer) script")
         lines = [record.getMessage() for record in log.records if " is left out: " in record.getMessage()]
         self.assertEqual(lines, [f"{name} is left out: {why}" for name, why in made.left_out.items()])
         self.assertNotIn("\n", "".join(lines))
         self.assertFalse({*by_name(), "caramos-desktop-cinnamon"} & self.automatic())
+
+
+class RealBusyComputerTests(RealCase):
+    """What dpkg says on a computer that is so busy that apt gets no time meanwhile (GitHub, 24/12/2026)."""
+
+    # Holds apt until dpkg has ended, and fills more than apt reads of a terminal in one go (1024 bytes).
+    LATE_APT = """\
+read -r _ _ _ apt _ < "/proc/$PPID/stat"
+kill -STOP "$apt"
+( tries=0
+  while [ "$tries" -lt 600 ] && read -r _ _ state _ < "/proc/$PPID/stat" && [ "$state" != Z ]; do
+      sleep 0.05; tries=$((tries + 1))
+  done
+  kill -CONT "$apt" ) > /dev/null 2>&1 < /dev/null &
+i=0; while [ "$i" -lt 70 ]; do echo "a line of the script that is fifty letters long, $i"; i=$((i + 1)); done
+exit 3
+"""
+
+    def test_the_reason_is_dpkgs(self) -> None:
+        """apt gives dpkg a terminal of its own, unless it is told not to, and closes it as soon as dpkg has ended, whatever is
+        still in it. The end of what dpkg says was lost then, and with it the only lines that say why. With the bar and without
+        it: apt closes the descriptor of its status for dpkg, which without a terminal must never be the one that dpkg writes to."""
+        ubuntu = self.machine.repositories[UBUNTU]
+        ubuntu.add("vlc", "2", deb=real_package("vlc", "2", postinst=self.LATE_APT))
+        ubuntu.publish()
+        self.begin()
+        for bar in (None, lambda percent: None):
+            with self.subTest(bar=bar is not None):
+                with self.assertLogs("caramos_convert") as log:
+                    why = install.why_not(self.view, ["vlc"], bar=bar)
+                # dpkg of Ubuntu 24.04, and of 26.04.
+                self.assertIn(why, ("installed vlc package post-installation script subprocess returned error exit status 3",
+                                    "old vlc package postinst maintainer script subprocess failed with exit status 3"))
+                said = [line.strip() for line in "\n".join(log.output).splitlines()]
+                order = ["Setting up vlc (2) ...",
+                         *(f"a line of the script that is fifty letters long, {number}" for number in range(70)),
+                         "dpkg: error processing package vlc (--configure):", why, "Errors were encountered while processing:"]
+                self.assertEqual([line for line in said if line in order], order)
 
 
 class RealHookTests(RealCase):

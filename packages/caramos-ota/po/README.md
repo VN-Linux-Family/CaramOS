@@ -6,6 +6,7 @@ Source strings in the code are English. Each folder is one gettext domain with a
 |---|---|---|
 | `caramos-ota` | Update Center, Audit tool, notices from the CaramOS team (`caramos_ota/notices_window.py`), Driver Check and Feedback & Help (`caramos_ota.i18n`), Feedback & Help applet, Phòng máy, the office documents dialog, the clipboard history (Super+V), Print Screen to the clipboard, Chuyển mã sang Unicode, Chuyển dữ liệu từ Windows, Print Queue and its panel applet | `usr/lib/python3/dist-packages/caramos_ota_notifier/*.py`, `caramos_ota_audit/{ui,cli}.py`, `usr/share/caramos-ota/driver-check/caramos_driver_check/**/*.py`, `usr/share/caramos-ota/lab/caramos_lab/*.py`, `usr/share/caramos-ota/open-document/caramos_open_document.py`, `usr/bin/caramos-clipboard`, `usr/bin/caramos-print-screen`, `usr/bin/caramos-print-queue`, `usr/share/caramos-ota/unicode/caramos_unicode/*.py`, `usr/share/caramos-ota/windows-transfer/caramos_transfer/*.py`, `usr/share/caramos-ota/applets/caramos-help@caramos/applet.js`, `usr/share/caramos-ota/applets/caramos-printers@caramos/applet.js` |
 | `caramos-control-center` | Control Center: the Cinnamon applet and the Xfce edition's Control Center (one catalog, the same words) | `usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js`, `usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/**/*.py` |
+| `caramos-print-queue` | The words inside the Print Queue window. They are system-config-printer's messages (`jobviewer.py`, `statereason.py`), whose Vietnamese is in Ubuntu's `language-pack-gnome-vi`; a computer installed without a network does not have that pack. `usr/bin/caramos-print-queue` asks this catalog first, then system-config-printer's | `/usr/share/system-config-printer/{jobviewer,statereason}.py` of the version in the template's header: `xgettext --language=Python --from-code=UTF-8 --keyword=_ --keyword=N_ --sort-by-file` in that folder |
 
 More folders are domains of other programs whose catalogs hold only the messages CaramOS changes. A `vi_VN.po` overrides
 Mint's Vietnamese catalog (`/usr/share/locale/vi`): gettext looks in vi_VN before vi, message by message, so everything
@@ -17,6 +18,8 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `xfdesktop` | The Xfce desktop | Only `en.po`: "New Folder..." and "New Document" in the right-click menu instead of "Create Folder..." and "Create Document" |
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
+
+What only CaramOS 2.0 changes is in `series/resolute/po` (`series/README.md`).
 
 `xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (CaramOS Looks) and
 of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that

@@ -171,7 +171,7 @@ class GreeterTests(GreeterCase):
         script = 'systemd-tmpfiles --root="$1" --create "$2" && cd "$1/$3" && stat -c "%u:%g %a %n" .config .config/gtk-3.0'
         command = ["fakeroot", "sh", "-c", script, "sh", str(root.base), Path(CONF).name, HOME.lstrip("/")]
         result = subprocess.run(command, env=root.env(), capture_output=True, text=True, check=False)
-        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual((result.returncode, result.stderr.replace(harness.FAKEROOT_INTERRUPTED, "")), (0, ""))
         self.assertEqual(result.stdout, "64112:64117 700 .config\n64112:64117 700 .config/gtk-3.0\n")
 
     def test_old_forms_become_the_link(self) -> None:
@@ -518,8 +518,9 @@ exec "$real" "$@"
         # In the place of the css after the checks, just before it is opened. One second of the real limit is enough.
         root = self.root()
         root.write(CSS, self.forms["20261215100100_login_back_button_visible"])
+        # (The fakeroot of 26.04 makes a plain file when it is asked for a pipe.)
         shorter = '{ shift; exec "$real" 1 "$@"; }'
-        done = self.stand_in(root, "timeout", "gtk.css", "rm gtk.css; mkfifo gtk.css", shorter)
+        done = self.stand_in(root, "timeout", "gtk.css", "rm gtk.css; env -u LD_PRELOAD mkfifo gtk.css", shorter)
         with mock.patch.object(harness, "CALL_LIMIT", self.HANGS):
             result = root.install(self.deb)
         self.assertTrue(done.exists(), "nothing was swapped")

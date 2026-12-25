@@ -17,6 +17,7 @@
 #include <string.h>
 
 #include "ln-appcenter.h"
+#include "ln-desktop.h"
 #include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-winstart.h"
@@ -26,6 +27,7 @@
 #define OPEN_RISE 48
 #define CLOSE_FALL 32
 #define RADIUS 8
+#define MENU_EDGE 8 /* an app's menu keeps this far from the Start's sides, as appmenu.js */
 
 /* What Windows 11 pins out of the box, with the CaramOS app that does the same job (winstart.js's PINS), and the Xfce
  * edition's app for each Cinnamon one after a '|'. CaramOS Looks writes its own list (pins), from the same source. */
@@ -34,7 +36,7 @@ static const char DEFAULT_PINS[] =
   "cinnamon-settings.desktop|xfce-settings-manager.desktop,xviewer.desktop|org.xfce.ristretto.desktop,"
   "io.github.celluloid_player.Celluloid.desktop|celluloid.desktop|parole.desktop,"
   "org.x.editor.desktop|org.xfce.mousepad.desktop,org.gnome.Calculator.desktop|galculator.desktop,"
-  "org.gnome.Calendar.desktop,sticky.desktop,"
+  "org.gnome.Calendar.desktop|org.x.clockenstein.Calendar.desktop,sticky.desktop,"
   "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop,"
   "org.gnome.Terminal.desktop|xfce4-terminal.desktop,"
   "caramos-windows-transfer.desktop,caramos-update-center.desktop,org.x.Warpinator.desktop,"
@@ -60,9 +62,11 @@ struct _LnWinStart
   GtkWidget *body;    /* .caramos-ws-body: a view's parts, built when shown */
   GtkWidget *user;
   GtkWidget *power;
-  GtkWidget *fly;     /* the open account or power menu, or NULL */
-  GtkWidget *fly_anchor;
+  GtkWidget *fly;     /* the open account, power or app menu, or NULL */
+  GtkWidget *fly_anchor; /* the button it belongs to; NULL for an app's */
+  GtkGesture *press_first; /* sees a press before the tiles do (on_press_first) */
   GPtrArray *fly_items;
+  int fly_chosen;     /* the flyout's entry chosen with Up and Down, -1 for none */
   GPtrArray *rows;    /* borrowed: the items arrow keys move through */
   GPtrArray *recs;    /* borrowed: the recommendations at home */
   GPtrArray *titles;  /* borrowed: a list's group titles */
@@ -77,6 +81,7 @@ struct _LnWinStart
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   LnFiles *files;      /* the files of the home folder for the search (ln-files.h) */
   GPtrArray *recent;   /* LnFile: the recent files, read at the first search of an opening, not at each key */
@@ -109,6 +114,7 @@ struct _LnWinStart
 
 static void go_home (LnWinStart *ws);
 static void close_flyout (LnWinStart *ws);
+static gboolean on_app_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data);
 
 /* ---- rules ---- */
 
@@ -452,6 +458,30 @@ on_row_clicked (GtkButton *button, gpointer user_data)
 
 /* ---- views ---- */
 
+/* A view moves under an app's menu: the menu goes. */
+static void
+on_scrolled (GtkAdjustment *adjustment, gpointer user_data)
+{
+  LnWinStart *ws = user_data;
+
+  if (ws->fly != NULL && ws->fly_anchor == NULL)
+    close_flyout (ws);
+}
+
+/* A view's scrolled box around CONTENT, taking the rest of the menu. */
+static void
+scroll_new (LnWinStart *ws, GtkWidget *content)
+{
+  GtkWidget *scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ws-scroll");
+
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_container_add (GTK_CONTAINER (scroll), content);
+  g_signal_connect (gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll)), "value-changed",
+                    G_CALLBACK (on_scrolled), ws);
+  gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
+  ws->scroll = scroll;
+}
+
 static void
 clear_body (LnWinStart *ws)
 {
@@ -537,6 +567,7 @@ tile_new (LnWinStart *ws, LnApp *app)
   g_object_set_data (G_OBJECT (button), "ln-first", first);
   g_object_set_data (G_OBJECT (button), "ln-second", second);
   g_signal_connect (button, "clicked", G_CALLBACK (on_row_clicked), ws);
+  g_signal_connect (button, "button-press-event", G_CALLBACK (on_app_press), ws);
   g_ptr_array_add (ws->rows, button);
   g_ptr_array_add (ws->fit, button);
   return button;
@@ -622,18 +653,14 @@ go_home (LnWinStart *ws)
 {
   int rows = ws->settings.pin_rows, recs = ws->settings.recommended;
   g_auto (GStrv) ids = NULL;
-  GtkWidget *grid, *scroll, *home;
+  GtkWidget *grid, *home;
 
   ws->view = VIEW_HOME;
   clear_body (ws);
   /* In a scrolled box, the menu's height (place): on a short screen (1024 x 600) 3 rows of pins and 3 of files are
    * taller than the menu, which then went past the screen's edge. */
-  scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ws-scroll");
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
   home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
-  gtk_container_add (GTK_CONTAINER (scroll), home);
-  gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
-  ws->scroll = scroll;
+  scroll_new (ws, home);
   gtk_box_pack_start (GTK_BOX (home), header_new (ws, _("Pinned"), _("All"), go_all, FALSE), FALSE, FALSE, 0);
   ids = ln_winstart_pins (ws->model, ws->settings.pins, LN_WS_COLUMNS * rows);
   grid = styled (gtk_grid_new (), "caramos-ws-grid");
@@ -665,17 +692,12 @@ go_home (LnWinStart *ws)
   fit_labels (ws);
 }
 
-/* A list's scrolled box, taking the rest of the menu. */
 static GtkWidget *
 list_new (LnWinStart *ws)
 {
-  GtkWidget *scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ws-scroll");
   GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-list");
 
-  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-  gtk_container_add (GTK_CONTAINER (scroll), box);
-  gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
-  ws->scroll = scroll;
+  scroll_new (ws, box);
   return box;
 }
 
@@ -711,7 +733,10 @@ row_new (LnWinStart *ws, GtkWidget *list, GtkWidget *icon, const char *text, con
 static void
 app_row (LnWinStart *ws, GtkWidget *list, LnApp *app)
 {
-  g_object_set_data (G_OBJECT (row_new (ws, list, icon_new (app->icon, 24), app->name, NULL)), "ln-app", app);
+  GtkWidget *row = row_new (ws, list, icon_new (app->icon, 24), app->name, NULL);
+
+  g_object_set_data (G_OBJECT (row), "ln-app", app);
+  g_signal_connect (row, "button-press-event", G_CALLBACK (on_app_press), ws);
 }
 
 static void
@@ -808,6 +833,8 @@ go_search (LnWinStart *ws, const char *query, int select)
   GtkWidget *list;
 
   ws->view = VIEW_SEARCH;
+  g_free (ws->searched);
+  ws->searched = g_strdup (query);
   clear_body (ws);
   suggested = ln_appcenter_suggest (ws->model, query, &strong);
   if (strong)
@@ -876,6 +903,10 @@ ln_winstart_flush_search (LnWinStart *ws)
   g_autofree char *query = query_now (ws);
 
   g_clear_handle_id (&ws->search_id, g_source_remove);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the row the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (ws->open && ws->view == VIEW_SEARCH && g_strcmp0 (query, ws->searched) == 0)
+    return;
   ws->picked = FALSE;
   if (!ws->open)
     return;
@@ -974,7 +1005,7 @@ on_files_found (GPtrArray *items, gboolean done, gpointer data)
       }
 }
 
-/* ---- the account and power menus ---- */
+/* ---- the account, power and app menus ---- */
 
 typedef struct
 {
@@ -987,10 +1018,15 @@ static void
 close_flyout (LnWinStart *ws)
 {
   if (ws->fly != NULL)
-    gtk_widget_destroy (ws->fly);
+    {
+      gtk_widget_destroy (ws->fly);
+      gtk_widget_queue_draw (ws->card); /* GTK draws only the menu's own place again: its shadow stayed on the card */
+    }
   ws->fly = NULL;
   ws->fly_anchor = NULL;
+  ws->fly_chosen = -1;
   g_ptr_array_set_size (ws->fly_items, 0);
+  ln_files_hold (ws->files, FALSE);
 }
 
 static void
@@ -1002,45 +1038,55 @@ on_fly_clicked (GtkButton *button, gpointer user_data)
   run (ws, argv);
 }
 
+static GtkWidget *
+fly_new (void)
+{
+  return styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-flyout");
+}
+
+/* An entry at the end of FLY: ICON (a theme icon, an absolute path, or NULL) and TEXT. */
+static GtkWidget *
+fly_add (LnWinStart *ws, GtkWidget *fly, const char *icon, const char *text, GCallback clicked)
+{
+  GtkWidget *button = flat_button ("caramos-ws-flyout-item");
+  GtkWidget *row = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12), "caramos-ws-flyout-row");
+
+  if (icon != NULL)
+    {
+      GtkWidget *image;
+
+      if (g_path_is_absolute (icon))
+        {
+          g_autoptr (GFile) file = g_file_new_for_path (icon);
+          g_autoptr (GIcon) gicon = g_file_icon_new (file);
+
+          image = gicon_new (gicon, NULL, 16);
+        }
+      else
+        image = gtk_image_new_from_icon_name (icon, GTK_ICON_SIZE_MENU);
+      gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
+      gtk_box_pack_start (GTK_BOX (row), image, FALSE, FALSE, 0);
+    }
+  gtk_box_pack_start (GTK_BOX (row), gtk_label_new (text), FALSE, FALSE, 0);
+  gtk_container_add (GTK_CONTAINER (button), row);
+  g_signal_connect (button, "clicked", clicked, ws);
+  gtk_box_pack_start (GTK_BOX (fly), button, FALSE, FALSE, 0);
+  g_ptr_array_add (ws->fly_items, button);
+  return button;
+}
+
 /* Opens ITEMS above ANCHOR, from its left edge or to its right one (ALIGN_RIGHT), 6 px over it, as winstart.js. */
 static void
 flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_right)
 {
-  GtkWidget *fly = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-flyout");
+  GtkWidget *fly = fly_new ();
   GtkAllocation card, a;
   int x = 0, y = 0;
 
   close_flyout (ws);
   for (const FlyItem *it = items; it->text != NULL; it++)
-    {
-      GtkWidget *button = flat_button ("caramos-ws-flyout-item");
-      GtkWidget *row = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 12), "caramos-ws-flyout-row");
-
-      if (it->icon != NULL)
-        {
-          GtkWidget *image;
-
-          if (g_path_is_absolute (it->icon) && g_file_test (it->icon, G_FILE_TEST_EXISTS))
-            {
-              g_autoptr (GFile) file = g_file_new_for_path (it->icon);
-              g_autoptr (GIcon) gicon = g_file_icon_new (file);
-
-              image = gicon_new (gicon, NULL, 16);
-            }
-          else
-            image = gtk_image_new_from_icon_name (g_path_is_absolute (it->icon) ? "weather-clear-night-symbolic"
-                                                                                : it->icon,
-                                                  GTK_ICON_SIZE_MENU);
-          gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
-          gtk_box_pack_start (GTK_BOX (row), image, FALSE, FALSE, 0);
-        }
-      gtk_box_pack_start (GTK_BOX (row), gtk_label_new (it->text), FALSE, FALSE, 0);
-      gtk_container_add (GTK_CONTAINER (button), row);
-      g_object_set_data (G_OBJECT (button), "ln-argv", (gpointer) it->argv);
-      g_signal_connect (button, "clicked", G_CALLBACK (on_fly_clicked), ws);
-      gtk_box_pack_start (GTK_BOX (fly), button, FALSE, FALSE, 0);
-      g_ptr_array_add (ws->fly_items, button);
-    }
+    g_object_set_data (G_OBJECT (fly_add (ws, fly, it->icon, it->text, G_CALLBACK (on_fly_clicked))), "ln-argv",
+                       (gpointer) it->argv);
   gtk_widget_get_allocation (ws->card, &card);
   gtk_widget_get_allocation (anchor, &a);
   gtk_widget_translate_coordinates (anchor, ws->card, 0, 0, &x, &y);
@@ -1062,15 +1108,104 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
   ws->fly_anchor = anchor;
 }
 
-static const char *
-sleep_icon (void)
+/* The Start stays open, for the next app. */
+static void
+on_fly_desktop (GtkButton *button, gpointer user_data)
+{
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  g_autoptr (GError) error = NULL;
+
+  close_flyout (user_data);
+  if (!ln_desktop_add (path, &error))
+    g_warning ("launcher: %s", error->message);
+}
+
+static void
+on_fly_remove (GtkButton *button, gpointer user_data)
+{
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  const char *argv[] = { LN_REMOVE_APPLICATION, path, NULL };
+
+  run (user_data, argv);
+}
+
+/* A right click on TILE's app at X, Y of it: "Add to the desktop" unless its icon is there, and "Uninstall" (as
+ * appmenu.js); nothing for an app still in the App Center. The menu's corner is at the click, moved in to stay whole:
+ * without a compositor nothing is drawn beside the Start. */
+static void
+open_app_menu (LnWinStart *ws, GtkWidget *tile, int x, int y)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
+  g_autofree char *icon = NULL, *remove = g_find_program_in_path (LN_REMOVE_APPLICATION);
+  GtkWidget *fly, *item;
+  int width, height, right, bottom;
+
+  close_flyout (ws);
+  if (app == NULL || app->path == NULL || ln_model_lookup (ws->model, app->id) == NULL)
+    return;
+  icon = ln_desktop_icon (app->path);
+  if (icon == NULL && remove == NULL)
+    return;
+  fly = fly_new ();
+  if (icon != NULL)
+    {
+      item = fly_add (ws, fly, NULL, _("Add to the desktop"), G_CALLBACK (on_fly_desktop));
+      g_object_set_data_full (G_OBJECT (item), "ln-path", g_strdup (app->path), g_free);
+    }
+  if (remove != NULL)
+    {
+      item = fly_add (ws, fly, NULL, _("Uninstall"), G_CALLBACK (on_fly_remove));
+      g_object_set_data_full (G_OBJECT (item), "ln-path", g_strdup (app->path), g_free);
+    }
+  gtk_widget_set_halign (fly, GTK_ALIGN_START);
+  gtk_widget_set_valign (fly, GTK_ALIGN_START);
+  gtk_overlay_add_overlay (GTK_OVERLAY (ws->overlay), fly);
+  gtk_widget_show_all (fly);
+  gtk_widget_get_preferred_width (fly, NULL, &width);
+  gtk_widget_get_preferred_height (fly, NULL, &height);
+  gtk_widget_translate_coordinates (tile, ws->card, x, y, &x, &y);
+  right = gtk_widget_get_allocated_width (ws->card) - MENU_EDGE - width;
+  bottom = gtk_widget_get_allocated_height (ws->card) - MENU_EDGE - height;
+  gtk_widget_set_margin_start (fly, MAX (MENU_EDGE, MIN (x, right)));
+  gtk_widget_set_margin_top (fly, MAX (MENU_EDGE, MIN (y, bottom)));
+  ws->fly = fly;
+  ln_files_hold (ws->files, TRUE);
+}
+
+static gboolean
+on_app_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data)
+{
+  if (event->type != GDK_BUTTON_PRESS || event->button != GDK_BUTTON_SECONDARY)
+    return FALSE;
+  open_app_menu (user_data, tile, (int) event->x, (int) event->y);
+  return TRUE;
+}
+
+/* An app's menu is open: a press anywhere else only closes it, before the tile or the button under it gets the press
+ * (as winstart.js). */
+static void
+on_press_first (GtkGestureMultiPress *gesture, int n_press, double x, double y, gpointer user_data)
+{
+  LnWinStart *ws = user_data;
+  g_autoptr (GdkEvent) event = gtk_get_current_event ();
+  GtkWidget *on = event != NULL ? gtk_get_event_widget (event) : NULL;
+
+  if (ws->fly == NULL || ws->fly_anchor != NULL
+      || (on != NULL && (on == ws->fly || gtk_widget_is_ancestor (on, ws->fly))))
+    return;
+  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+  close_flyout (ws);
+}
+
+const char *
+ln_sleep_icon (void)
 {
   static char *path;
 
   /* The theme has no moon for "Ngủ": CaramOS Looks ships one with its other files, as for Cinnamon. */
   if (path == NULL)
     path = g_build_filename (g_get_home_dir (), ".local", "share", "caramos", "look", "ws-sleep-symbolic.svg", NULL);
-  return path;
+  return g_file_test (path, G_FILE_TEST_EXISTS) ? path : "weather-clear-night-symbolic";
 }
 
 static void
@@ -1102,7 +1237,7 @@ on_power_clicked (GtkButton *button, gpointer user_data)
   static const char *const reboot[] = { "xfce4-session-logout", "--reboot", NULL };
   LnWinStart *ws = user_data;
   FlyItem items[] = {
-    { sleep_icon (), _("Sleep"), suspend },
+    { ln_sleep_icon (), _("Sleep"), suspend },
     { "system-shutdown-symbolic", _("Shut down"), halt },
     { "system-reboot-symbolic", _("Restart"), reboot },
     { NULL, NULL, NULL },
@@ -1198,8 +1333,30 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
   guint mods = state & gtk_accelerator_get_default_mod_mask ();
   int n = (int) ws->rows->len, move = 0;
 
+  /* An open menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
+  if (ws->fly != NULL)
+    switch (ln_menu_key (ws->fly_items, &ws->fly_chosen, keyval))
+      {
+      case LN_MENU_KEY_DONE:
+        return TRUE;
+      case LN_MENU_KEY_CLOSE:
+        close_flyout (ws);
+        return TRUE;
+      case LN_MENU_KEY_NONE:
+        if (keyval != GDK_KEY_Escape)
+          return FALSE;
+        break;
+      }
   switch (keyval)
     {
+    case GDK_KEY_Menu:
+      if (ws->selected >= 0 && ws->selected < n)
+        {
+          GtkWidget *row = ws->rows->pdata[ws->selected];
+
+          open_app_menu (ws, row, gtk_widget_get_allocated_width (row) / 2, gtk_widget_get_allocated_height (row) / 2);
+        }
+      return TRUE;
     case GDK_KEY_Escape:
       if (ws->fly != NULL)
         close_flyout (ws);
@@ -1710,6 +1867,10 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   g_signal_connect (ws->window, "key-press-event", G_CALLBACK (on_key_press), ws);
   g_signal_connect (ws->window, "grab-broken-event", G_CALLBACK (on_grab_broken), ws);
   g_signal_connect (ws->window, "size-allocate", G_CALLBACK (on_size_allocate), ws);
+  ws->press_first = gtk_gesture_multi_press_new (ws->window);
+  gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (ws->press_first), 0);
+  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (ws->press_first), GTK_PHASE_CAPTURE);
+  g_signal_connect (ws->press_first, "pressed", G_CALLBACK (on_press_first), ws);
 
   ws->overlay = gtk_overlay_new ();
   gtk_container_add (GTK_CONTAINER (ws->window), ws->overlay);
@@ -1755,6 +1916,7 @@ ln_winstart_free (LnWinStart *ws)
   stop_anim (ws);
   g_clear_handle_id (&ws->search_id, g_source_remove);
   g_clear_handle_id (&ws->grab_retry, g_source_remove);
+  g_clear_object (&ws->press_first);
   gtk_widget_destroy (ws->window);
   g_ptr_array_unref (ws->rows);
   g_ptr_array_unref (ws->recs);
@@ -1766,6 +1928,7 @@ ln_winstart_free (LnWinStart *ws)
   ln_files_free (ws->files);
   g_clear_pointer (&ws->recent, g_ptr_array_unref);
   g_free (ws->preedit);
+  g_free (ws->searched);
   g_free (ws);
 }
 

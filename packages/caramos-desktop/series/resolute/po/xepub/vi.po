@@ -1,0 +1,271 @@
+# xepub 1.0.9 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2026 Xepub (https://github.com/xapp-project/xepub), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, GPL-3+.
+msgid ""
+msgstr ""
+"Project-Id-Version: xepub 1.0.9\n"
+"PO-Revision-Date: 2026-12-24 20:10+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%(chapter)s · Page %(page)d of %(pages)d · %(progress)d%%"
+msgstr "%(chapter)s · Trang %(page)d/%(pages)d · %(progress)d%%"
+
+msgid "About"
+msgstr "Giới thiệu"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Add bookmark"
+msgstr "Thêm dấu trang"
+
+msgid "Alignment"
+msgstr "Căn lề"
+
+msgid "All chapters"
+msgstr "Mọi chương"
+
+msgid "Annotation"
+msgstr "Ghi chú"
+
+msgid "Annotations"
+msgstr "Ghi chú"
+
+msgid "Author"
+msgstr "Tác giả"
+
+msgid "Blue"
+msgstr "Xanh lam"
+
+msgid "Book Information"
+msgstr "Thông tin sách"
+
+msgid "Book Reader"
+msgstr "Đọc sách"
+
+msgid "Book information"
+msgstr "Thông tin sách"
+
+msgid "Bookmark"
+msgstr "Dấu trang"
+
+msgid "Bookmarks"
+msgstr "Dấu trang"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Case sensitive"
+msgstr "Phân biệt chữ hoa, chữ thường"
+
+msgid "Contents"
+msgstr "Mục lục"
+
+msgid "Could not open book"
+msgstr "Không mở được sách"
+
+msgid "Current chapter"
+msgstr "Chương đang đọc"
+
+msgid "Custom typography"
+msgstr "Tự chỉnh chữ"
+
+msgid "Dark"
+msgstr "Tối"
+
+msgid "Delete annotation"
+msgstr "Xóa ghi chú"
+
+msgid "Description"
+msgstr "Giới thiệu sách"
+
+msgid "Dictionary"
+msgstr "Từ điển"
+
+msgid "EPUB books"
+msgstr "Sách EPUB"
+
+msgid "Edit"
+msgstr "Sửa"
+
+msgid "Encyclopedia"
+msgstr "Bách khoa toàn thư"
+
+msgid "Enter search terms"
+msgstr "Nhập từ cần tìm"
+
+msgid "Font family"
+msgstr "Phông chữ"
+
+msgid "Font size (px)"
+msgstr "Cỡ chữ (px)"
+
+msgid "Go Back"
+msgstr "Quay lại"
+
+msgid "Green"
+msgstr "Xanh lá"
+
+msgid "Highlight color"
+msgstr "Màu đánh dấu"
+
+msgid "Identifier"
+msgstr "Mã sách"
+
+msgid "Justified"
+msgstr "Đều hai bên"
+
+msgid "Language"
+msgstr "Ngôn ngữ"
+
+msgid "Left"
+msgstr "Trái"
+
+msgid "Light"
+msgstr "Sáng"
+
+msgid "Line spacing (px)"
+msgstr "Khoảng cách dòng (px)"
+
+msgid "Name"
+msgstr "Tên"
+
+msgid "Next page"
+msgstr "Trang sau"
+
+msgid "No annotations"
+msgstr "Chưa có ghi chú"
+
+msgid "No book open"
+msgstr "Chưa mở sách nào"
+
+msgid "No bookmarks"
+msgstr "Chưa có dấu trang"
+
+msgid "No chapters"
+msgstr "Không có chương"
+
+msgid "No results"
+msgstr "Không tìm thấy"
+
+msgid "Note"
+msgstr "Ghi chú"
+
+msgid "Open"
+msgstr "Mở"
+
+msgid "Open a Book…"
+msgstr "Mở sách…"
+
+msgid "Open external link?"
+msgstr "Mở liên kết bên ngoài?"
+
+msgid "Open in browser"
+msgstr "Mở bằng trình duyệt"
+
+msgid "Other"
+msgstr "Khác"
+
+msgid "Page margins (px)"
+msgstr "Lề trang (px)"
+
+msgid "Pink"
+msgstr "Hồng"
+
+msgid "Prefer dark theme"
+msgstr "Ưu tiên nền tối"
+
+msgid "Preferences"
+msgstr "Tùy chọn"
+
+msgid "Previous page"
+msgstr "Trang trước"
+
+msgid "Publisher"
+msgstr "Nhà xuất bản"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Read EPUB books"
+msgstr "Đọc sách EPUB"
+
+msgid "Reading"
+msgstr "Đọc sách"
+
+msgid "Remove"
+msgstr "Xóa"
+
+msgid "Remove bookmark"
+msgstr "Xóa dấu trang"
+
+msgid "Reset to Defaults"
+msgstr "Về mặc định"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Search"
+msgstr "Tìm kiếm"
+
+msgid "Search Engine"
+msgstr "Công cụ tìm kiếm"
+
+msgid "Search Engines"
+msgstr "Công cụ tìm kiếm"
+
+msgid "Search engines used for selected words"
+msgstr "Công cụ tra những từ bạn chọn"
+
+msgid "Search options"
+msgstr "Tùy chọn tìm kiếm"
+
+msgid "Search this book"
+msgstr "Tìm trong sách này"
+
+msgid "Sepia"
+msgstr "Giấy cũ"
+
+msgid "System Theme"
+msgstr "Theo hệ thống"
+
+msgid "Theme"
+msgstr "Nền"
+
+msgid "Title"
+msgstr "Tên sách"
+
+msgid "Translate"
+msgstr "Dịch"
+
+msgid "Type"
+msgstr "Loại"
+
+msgid "URL"
+msgstr "Địa chỉ"
+
+msgid "Use book styling"
+msgstr "Dùng kiểu chữ của sách"
+
+msgid "Use {text} where the selected text should appear."
+msgstr "Viết {text} vào chỗ sẽ thay bằng chữ bạn chọn."
+
+msgid "Whole words only"
+msgstr "Chỉ tìm nguyên từ"
+
+msgid "Yellow"
+msgstr "Vàng"
+
+#, python-format
+msgid "Zoom (%)"
+msgstr "Thu phóng (%)"
+
+msgid "ebook;book;reader;EPUB;"
+msgstr "ebook;book;reader;EPUB;đọc sách;sách;doc sach;sach;"

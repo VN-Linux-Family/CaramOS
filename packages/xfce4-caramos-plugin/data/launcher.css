@@ -214,22 +214,32 @@ window.caramos-ln-window {
   padding-top: 8px;
 }
 
-/* A right click on an app: "Unpin" or "Pin to the top" (launcher-6), as .caramos-ln-menu of launcher.js. */
+/* The small menu of a right click on an app and of the power button, as .caramos-ln-menu of launcher.js: the box in the
+ * popover, so that GTK's arrow does not show. */
 .caramos-ln-window popover.caramos-ln-menu {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.caramos-ln-window .caramos-ln-menu-box {
   padding: 4px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
   background-color: #e7eee9;
-  box-shadow: none;
 }
 
-.caramos-ln-window.dark popover.caramos-ln-menu {
+.caramos-ln-window.dark .caramos-ln-menu-box {
   border-color: rgba(255, 255, 255, 0.08);
   background-color: #2c332e;
 }
 
 .caramos-ln-window button.caramos-ln-menu-item {
-  padding: 6px 12px;
+  min-height: 0;
+  padding: 8px 12px;
+  border: none;
   border-radius: 8px;
   font-size: 10pt;
   color: #1a1f1b;
@@ -245,6 +255,41 @@ window.caramos-ln-window {
 
 .caramos-ln-window.dark button.caramos-ln-menu-item:hover {
   background-color: #244331;
+}
+
+.caramos-ln-window .caramos-ln-menu-question {
+  padding: 8px 12px;
+  font-size: 10pt;
+  color: #1a1f1b;
+}
+
+.caramos-ln-window.dark .caramos-ln-menu-question {
+  color: #e9eee9;
+}
+
+/* The power button at the search box's right end, as tall as the box (as .caramos-ln-power of launcher.js). */
+.caramos-ln-window button.caramos-ln-power-corner {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: #1a1f1b;
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-corner {
+  color: #e9eee9;
+}
+
+.caramos-ln-window button.caramos-ln-power-corner:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.caramos-ln-window.dark button.caramos-ln-power-corner:hover {
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 /* groups = sidebar: the groups in a column on the left, the chosen one tinted as a chosen tile. */
@@ -449,4 +494,29 @@ window.caramos-ln-window {
 .caramos-ln-window.caramos-lp .caramos-lp-empty {
   color: rgba(255, 255, 255, 0.80);
   font-size: 14pt;
+}
+
+/* A right click on an app: launchpad/style.css's .caramos-lp-menu, dark in light too. Half of its blur: GTK 3 blurs
+   twice as wide as CSS does. */
+.caramos-ln-window.caramos-lp .caramos-lp-menu {
+  min-width: 170px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background-color: #2c2e30;
+  background-clip: border-box; /* the ground under the rim too, as St draws it */
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.36);
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-menu-item {
+  min-height: 0;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 9.5pt;
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.14);
 }

@@ -444,5 +444,44 @@ class PackageListTests(TreeTestCase):
                 self.assertEqual(((repo / OTA).read_bytes(), (repo / LIST).read_bytes()), before)
 
 
+class SeriesTests(TreeTestCase):
+    """--series: the same source for another Ubuntu series."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        require_tools("dpkg")
+        self.desktop = self.write(DESKTOP, changelog("caramos-desktop", "1.7.0-0caramos1"))
+        self.ota = self.write(OTA, changelog("caramos-ota", "1.6.0-0caramos1"))
+
+    def test_another_series(self) -> None:
+        """Its name is the distribution, and the version sorts above the same build for noble: a computer that goes
+        from one to the other gets the package of the new one."""
+        for auto in (False, True):
+            with self.subTest(auto=auto):
+                stamped = stamp.stamp_tree(self.tree, 0, auto=auto, series="resolute")
+                self.assertEqual(set(stamped.values()), {"1.7.0~test0-0caramos1+26.04.1"})
+                for path in (self.ota, self.desktop):
+                    self.assertEqual(stamp.changelog_series(path), "resolute")
+        for older in ("1.7.0~test0-0caramos1", "1.6.0-0caramos1"):
+            subprocess.run(["dpkg", "--compare-versions", older, "lt", "1.7.0~test0-0caramos1+26.04.1"], check=True)
+
+    def test_a_release_of_that_series_itself(self) -> None:
+        """2.0.0 exists for resolute only: no suffix, and tools/release/upload.py expects none."""
+        self.write(DESKTOP, changelog("caramos-desktop", "2.0.0-0caramos1").replace(" noble;", " resolute;"))
+        self.assertEqual(set(stamp.stamp_tree(self.tree, 1, auto=False).values()), {"2.0.0~test1-0caramos1"})
+
+    def test_after_the_release(self) -> None:
+        """--auto leaves a released tree alone, but never builds a package of one series with the entry of another."""
+        self.write(OTA, changelog("caramos-ota", "1.7.0-0caramos1"))
+        self.assertEqual(stamp.stamp_tree(self.tree, 0, auto=True, series="noble"), {})
+        self.assertEqual(len(stamp.stamp_tree(self.tree, 0, auto=True, series="resolute")), 2)
+
+    def test_a_series_nobody_knows(self) -> None:
+        before = self.desktop.read_bytes()
+        with self.assertRaisesRegex(ValueError, "plucky"):
+            stamp.stamp_tree(self.tree, 0, auto=True, series="plucky")
+        self.assertEqual(self.desktop.read_bytes(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,22 @@
+Description: Modaliases field of broadcom-sta-dkms, as Ubuntu 24.04's package has it
+ Ubuntu's ubuntu-drivers (and CaramOS Driver Check, which asks it) offers a driver for a card only when the package's
+ Modaliases field matches the card. Ubuntu 24.04's 6.30.223.271-23ubuntu1 had it ("Add modaliases integration"), the
+ build of Ubuntu 26.04 (-29ubuntu1) and Debian's lost it. The list is Ubuntu 24.04's, word for word: BCM4311, 4312,
+ 4313, 4321, 4322, 43142, 43224, 43225, 43227, 43228, 4331, 4360 and 4352.
+ Applied by packages/broadcom-sta/Makefile to Debian's debian/control before the source package is made: it changes
+ the packaging, so it is not a patch of debian/patches.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Origin: Ubuntu, broadcom-sta 6.30.223.271-23ubuntu1, debian/control
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/debian/control
++++ b/debian/control
+@@ -33,6 +33,7 @@
+ Recommends: wireless-tools
+ Conflicts: broadcom-sta-modules
+ Provides: broadcom-sta-modules
++XB-Modaliases: wl(pci:v000014E4d00004311sv*sd*bc02sc80i*, pci:v000014E4d00004312sv*sd*bc02sc80i*, pci:v000014E4d00004313sv*sd*bc02sc80i*, pci:v000014E4d00004315sv*sd*bc02sc80i*, pci:v000014E4d00004727sv*sd*bc02sc80i*, pci:v000014E4d00004328sv*sd*bc02sc80i*, pci:v000014E4d00004328sv*sd*bc02sc80i*, pci:v000014E4d00004329sv*sd*bc02sc80i*, pci:v000014E4d0000432asv*sd*bc02sc80i*, pci:v000014E4d0000432bsv*sd*bc02sc80i*, pci:v000014E4d0000432csv*sd*bc02sc80i*, pci:v000014E4d0000432dsv*sd*bc02sc80i*, pci:v000014E4d00004365sv*sd*bc02sc80i*, pci:v000014E4d00004353sv*sd*bc02sc80i*, pci:v000014E4d00004357sv*sd*bc02sc80i*, pci:v000014E4d00004358sv*sd*bc02sc80i*, pci:v000014E4d00004359sv*sd*bc02sc80i*, pci:v000014E4d00004331sv*sd*bc02sc80i*, pci:v000014E4d000043a0sv*sd*bc02sc80i*, pci:v000014E4d000043B1sv*sd*bc02sc80i*)
+ Description: dkms source for the Broadcom STA Wireless driver
+  Broadcom STA is a binary-only device driver to support the following IEEE
+  802.11a/b/g/n wireless network cards: BCM4311-, BCM4312-, BCM4313-,

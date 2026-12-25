@@ -33,7 +33,7 @@ RUNNER = ("usr/lib/caramos", "usr/bin/caramos-restore-mint-look", "usr/share/car
 OWN_NAMES = ("os-release", "caramos-convert", "update-grub", "keyrings", "doc", "glib-2.0")
 # What a rehearsal or a package of CaramOS changes, and whose it is on a computer.
 OWNED = {"base-files": ("usr/lib/os-release",), "grub2-common": ("usr/sbin/update-grub", "usr/sbin/grub-install"),
-         "grub-common": ("usr/sbin/grub-probe",), "efibootmgr": ("usr/bin/efibootmgr",)}
+         "grub-common": ("usr/sbin/grub-probe", "usr/lib/grub/grub-multi-install"), "efibootmgr": ("usr/bin/efibootmgr",)}
 # One setting of the desktop, and CaramOS's default for it.
 SCHEMAS = "/usr/share/glib-2.0/schemas"
 SCHEMA = """\
@@ -67,6 +67,13 @@ def make_root(root: Path) -> None:
         for path in Path("/usr", name).iterdir():
             if path.name not in OWN_NAMES:
                 (root / "usr" / name / path.name).symlink_to(f"/{HOST}/{name}/{path.name}")
+    # A folder of its own: the stand-in for the program in it would go to where a link points, and count as a lost file.
+    grub = root / "usr/lib/grub"
+    if grub.is_symlink():
+        grub.unlink()
+        grub.mkdir()
+        for path in Path("/usr/lib/grub").iterdir():
+            (grub / path.name).symlink_to(f"/{HOST}/lib/grub/{path.name}")
     for name in ("bin", "sbin", "lib", "lib64"):
         (root / name).symlink_to(f"usr/{name}")
     for name in ("alternatives", "ld.so.conf", "ld.so.conf.d", "ld.so.cache", "nsswitch.conf", "group", "login.defs", "dbus-1",

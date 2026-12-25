@@ -109,6 +109,8 @@ class Case(unittest.TestCase):
     maxDiff = None
 
     def setUp(self) -> None:
+        if fakepkg.SERIES != "noble":
+            self.skipTest("the handover is of CaramOS 1.x alone: 2.x never begins one (caramos_ota/series.py)")
         self.world = world()
 
     def computer(self, edition: str = "cinnamon", **how: object) -> HandoverRoot:

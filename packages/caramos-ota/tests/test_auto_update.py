@@ -36,6 +36,7 @@ from caramos_ota_update.registry import (
     _descriptor,
     discover_migrations,
 )
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -1927,6 +1928,14 @@ class PackagingTests(unittest.TestCase):
         self.assertIn(f"for timer in {' '.join(started)}; do\n                systemctl --no-block stop \"$timer\" || true\n"
                       "                systemctl disable \"$timer\" || true\n",
                       (ROOT / "debian/prerm").read_text(encoding="utf-8"))
+
+    def test_neither_timer_runs_on_the_live_usb(self) -> None:
+        # The live session of the ISO forgets everything at shutdown: a check that installs a new caramos-ota there, or
+        # an update of 500 packages into the memory of the USB session, only slows the trial down.
+        for name in ("caramos-ota-check.timer", "caramos-ota-system-update.timer"):
+            with self.subTest(name):
+                timer = unit(ROOT / "lib/systemd/system" / name)
+                self.assertEqual(["!boot=casper"], timer.get("ConditionKernelCommandLine"))
 
     def test_the_check_runs_every_day_and_soon_after_each_start(self) -> None:
         # CaramOS 1.5.2.3: a computer that is never on at midnight, or one just installed from an older ISO, checks

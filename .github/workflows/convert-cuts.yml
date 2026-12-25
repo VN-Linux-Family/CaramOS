@@ -7,7 +7,7 @@ name: caramos-convert, every cut
 
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/convert-cuts.yml
       - packages/caramos-convert/**
@@ -26,6 +26,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py
       # The stamp of the packages of the tests (make test-debs).
       - packages/caramos-ota/tools/ppa-packages.py
       - tools/build/stamp_test_build.py
@@ -35,7 +36,7 @@ on:
       - '!**/debian/copyright.d/**'
       - '!**/*.lintian-overrides'
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/convert-cuts.yml
       - packages/caramos-convert/**
@@ -54,6 +55,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py
       # The stamp of the packages of the tests (make test-debs).
       - packages/caramos-ota/tools/ppa-packages.py
       - tools/build/stamp_test_build.py

@@ -114,7 +114,7 @@ def patch_release_paths(root: Path) -> contextlib.ExitStack:
 def offline(packages: Path) -> contextlib.AbstractContextManager:
     """The index from `packages` unless the call names a file of its own; never the PPA."""
     return mock.patch.object(prepare_release, "read_index",
-                             lambda packages_file=None: Path(packages_file or packages).read_bytes())
+                             lambda _version, packages_file=None: Path(packages_file or packages).read_bytes())
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
@@ -679,7 +679,8 @@ class MakeTests(unittest.TestCase):
             prepare_release.prepare("1.7.0", check=False)
         self.ota = self.root / "packages/caramos-ota"
         for name in ("Makefile", "tools/prepare-release.py", "tools/ppa-packages.py", "tools/release-history.py",
-                     "usr/lib/python3/dist-packages/caramos_ota/release_packages.py"):
+                     "usr/lib/python3/dist-packages/caramos_ota/release_packages.py",
+                     "usr/lib/python3/dist-packages/caramos_ota/series.py"):
             (self.ota / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.ota / name)
         (self.root / "tools").mkdir()

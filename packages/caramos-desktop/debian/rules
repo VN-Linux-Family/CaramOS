@@ -4,6 +4,10 @@
 %:
 	dh $@ --buildsystem=none
 
+# The tests name a series in this variable (tools/series.py). A build takes the one of its changelog, whatever the
+# shell has that starts it: a package of one series that says it is for the other must not be possible.
+unexport CARAMOS_SERIES
+
 # payload/<binary>/ into the packages. It comes before dh_fixperms and the conffiles of dh_installdeb, so the files
 # are treated like any others.
 execute_after_dh_install:

@@ -4,10 +4,12 @@ prints."""
 
 from __future__ import annotations
 
+import gettext
 import importlib
 import importlib.machinery
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,7 @@ import iso_1x
 ROOT = Path(__file__).resolve().parents[1]
 ISO_CINNAMON = iso_1x.COMMON / "etc/dconf/db/local.d/01-caramos-task17-panel"
 SCRIPT = ROOT / "usr/bin/caramos-print-queue"
+WORDS = ROOT / "po/caramos-print-queue"
 APPLET = ROOT / "usr/share/caramos-ota/applets/caramos-printers@caramos"
 DESKTOP_FILE = ROOT / "usr/share/applications/caramos-print-queue.desktop"
 migration = importlib.import_module("caramos_ota_update.migrations.20261205100100_print_queue.migration")
@@ -293,7 +296,7 @@ class RunTests(unittest.TestCase):
 class PrintQueueWindowTests(unittest.TestCase):
     """caramos-print-queue: system-config-printer's job list, for every printer."""
 
-    def run_script(self) -> tuple[mock.MagicMock, mock.MagicMock]:
+    def run_script(self, main_loop=None) -> tuple[mock.MagicMock, mock.MagicMock]:
         jobviewer = types.ModuleType("jobviewer")
         jobviewer.JobViewer = mock.MagicMock()
         config = types.ModuleType("config")
@@ -302,6 +305,7 @@ class PrintQueueWindowTests(unittest.TestCase):
         gi.require_version = mock.MagicMock()
         repository = types.ModuleType("gi.repository")
         repository.Gdk, repository.GLib, repository.Gtk = mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
+        repository.Gtk.main.side_effect = main_loop
         gi.repository = repository
         cups = types.ModuleType("cups")
         cups.setUser, cups.getUser = mock.MagicMock(), mock.MagicMock(return_value="minh")
@@ -315,7 +319,8 @@ class PrintQueueWindowTests(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         loader.exec_module(module)
         with mock.patch.dict(sys.modules, modules), mock.patch.object(sys, "path", list(sys.path)), \
-                mock.patch("gettext.install") as install, mock.patch("locale.setlocale"):
+                mock.patch("gettext.install") as install, mock.patch("locale.setlocale"), \
+                mock.patch("builtins._", str, create=True):
             self.assertEqual(0, module.main())
             self.assertEqual(module.PKGDATA, sys.path[0], "system-config-printer's modules come first")
         install.assert_called_once_with(domain="system-config-printer", localedir="/usr/share/locale")
@@ -333,6 +338,41 @@ class PrintQueueWindowTests(unittest.TestCase):
             viewer, _gtk = self.run_script()
         viewer.return_value.JobsWindow.set_title.assert_called_once_with("caramos-ota:Print Queue")
         dgettext.assert_called_once_with("caramos-ota", "Print Queue")
+
+    def test_its_words_are_vietnamese_without_ubuntus_language_pack(self) -> None:
+        """Job, User, Document: a computer installed without a network has no language-pack-gnome-vi, where
+        system-config-printer's Vietnamese is. What CaramOS does not say itself still comes from there."""
+        if shutil.which("msgfmt") is None:
+            self.skipTest("msgfmt not installed")
+        words = {}
+
+        def main_loop() -> None:
+            words.update({text: _(text) for text in ("Job", "User", "Document", "Pending", "Only in the pack")})  # noqa: F821
+
+        with tempfile.TemporaryDirectory() as folder:
+            messages = Path(folder) / "vi/LC_MESSAGES"
+            messages.mkdir(parents=True)
+            subprocess.run(["msgfmt", "--check", "-o", str(messages / "caramos-print-queue.mo"), str(WORDS / "vi.po")], check=True)
+            pack = 'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\nmsgid "Job"\nmsgstr "Công việc"\n' \
+                   'msgid "Only in the pack"\nmsgstr "Chỉ có trong gói"\n'
+            subprocess.run(["msgfmt", "-o", str(messages / "system-config-printer.mo"), "-"], input=pack, text=True, check=True)
+            find = gettext.find
+            for language, expected in (("vi_VN.UTF-8", ["Số", "Người in", "Tài liệu", "Đang chờ", "Chỉ có trong gói"]),
+                                       ("en_US.UTF-8", ["Job", "User", "Document", "Pending", "Only in the pack"])):
+                with self.subTest(language=language), mock.patch.dict("os.environ", {"LANGUAGE": language}), \
+                        mock.patch("gettext.find", side_effect=lambda domain, localedir=None, languages=None, all=False:
+                                   find(domain, folder, languages, all)):
+                    self.run_script(main_loop)
+                    self.assertEqual(expected, list(words.values()))
+
+    def test_every_word_of_the_window_has_vietnamese(self) -> None:
+        if shutil.which("msgmerge") is None:
+            self.skipTest("msgmerge not installed")
+        merged = subprocess.run(["msgmerge", "--no-fuzzy-matching", "-o", "-", str(WORDS / "vi.po"), str(WORDS / "caramos-print-queue.pot")],
+                                capture_output=True, text=True, check=True).stdout
+        for state in ("--untranslated", "--only-obsolete", "--only-fuzzy"):
+            left = subprocess.run(["msgattrib", state, "--no-wrap", "-"], input=merged, capture_output=True, text=True, check=True)
+            self.assertNotIn("msgid \"", left.stdout.partition("\n\n")[2], state)
 
     def test_the_menu_entry(self) -> None:
         text = DESKTOP_FILE.read_text(encoding="utf-8")

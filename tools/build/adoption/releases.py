@@ -17,6 +17,11 @@ From 1.7.0 on caramos-desktop can be built again alone, when Launchpad failed. I
 later commit with the same caramos-ota: that is no release of caramos-ota, and the earlier tag counts. As the first
 tag of a version it is right only for caramos-ota built again (1.7.0-0caramos2) after its release's own tag.
 
+CaramOS 2.x (Ubuntu resolute) has its own numbers in the same changelog, on a branch beside that of 1.x (noble). Its
+caramos-ota never runs on a computer of 1.x, so none of its versions is in the list, tagged or not, whichever branch
+merges the other. And an untagged version that releases.json names already stays as it is there: a branch from before a
+release that is merged after it brings more commits with the old number, and nobody uploaded those.
+
 Nothing here runs on users' machines.
 """
 
@@ -35,10 +40,16 @@ from typing import NamedTuple
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 RELEASES = HERE / "releases.json"
+LISTED = RELEASES.relative_to(REPO)
 PACKAGE = "packages/caramos-ota"
 CHANGELOG = f"{PACKAGE}/debian/changelog"
 MIGRATIONS = f"{PACKAGE}/usr/lib/python3/dist-packages/caramos_ota_update/migrations"
-FIRST_LINE = re.compile(r"^caramos-ota \((?P<version>[^)]+)\)")
+FIRST_LINE = re.compile(r"^caramos-ota \((?P<version>[^)]+)\)(?: (?P<suite>[\w-]+))?")
+NEWER_SUITES = ("resolute",)  # CaramOS 2.x
+# Where caramos-ota has its number besides the changelog (tools/prepare-release.py writes them).
+TOOL_VERSION = ("usr/lib/python3/dist-packages/caramos_ota/constants.py", re.compile(r'(?m)^TOOL_VERSION = ".*"$'))
+PRODUCT_VERSION = ("usr/lib/python3/dist-packages/caramos_ota/release_metadata.py",
+                   re.compile(r'(?m)^PRODUCT_VERSION = ".*"$'))
 VERSION = re.compile(r"^(?P<numbers>\d+(?:\.\d+)*)(?:-0caramos(?P<revision>\d+))?$")
 RELEASE_TAG = re.compile(r"^(?:ota-|v)\d")
 REBUILD_TAG = re.compile(r"^ota-(?P<release>\d+(?:\.\d+)*)-[1-9]\d*$")
@@ -75,12 +86,22 @@ def _blobs(repo: Path, names: list[str]) -> list[str | None]:
     return [None if line.endswith(b" missing") else line.split(b" ")[0].decode() for line in lines]
 
 
-def _version(repo: Path, changelog: str) -> str:
-    """The version of a changelog, by the name of its object."""
+def changelog_of_1x(text: str) -> str:
+    """The changelog from its newest entry on that is not one of CaramOS 2.x."""
+    while (match := FIRST_LINE.match(text)) and match["suite"] in NEWER_SUITES:
+        _, found, rest = text.partition("\ncaramos-ota (")
+        if not found:
+            raise ValueError(f"{CHANGELOG}: no entry of CaramOS 1.x")
+        text = found.lstrip("\n") + rest
+    return text
+
+
+def _version(repo: Path, changelog: str) -> str | None:
+    """The version of a changelog, by the name of its object; None when it is one of CaramOS 2.x."""
     first = _git(repo, "cat-file", "blob", changelog).decode(errors="replace").split("\n", 1)[0]
     if not (match := FIRST_LINE.match(first)):
         raise ValueError(f"{CHANGELOG} ({changelog}): no version in {first!r}")
-    return match["version"].removesuffix("-0caramos1")
+    return None if match["suite"] in NEWER_SUITES else match["version"].removesuffix("-0caramos1")
 
 
 def _tagged(repo: Path, *which: str) -> list[tuple[str, str, str]]:
@@ -88,8 +109,8 @@ def _tagged(repo: Path, *which: str) -> list[tuple[str, str, str]]:
     tags = [tag for tag in sorted(_git(repo, "tag", *which).decode().split()) if RELEASE_TAG.match(tag)]
     commits = [_git(repo, "rev-list", "-n1", tag).decode().strip() for tag in tags]
     changelogs = _blobs(repo, [f"{commit}:{CHANGELOG}" for commit in commits])
-    return [(_version(repo, changelog), commit, tag) for changelog, commit, tag in zip(changelogs, commits, tags)
-            if changelog]
+    return [(version, commit, tag) for changelog, commit, tag in zip(changelogs, commits, tags)
+            if changelog and (version := _version(repo, changelog))]
 
 
 def _is_ancestor(repo: Path, commit: str, later: str) -> bool:
@@ -131,7 +152,7 @@ def from_git(repo: Path) -> list[Release]:
     names = {blob: _version(repo, blob) for blob in {blob for blob in changelogs if blob}}
     history: dict[str, list[tuple[str, str | None]]] = {}
     for commit, changelog, tree in zip(commits, changelogs, migrations):
-        if changelog:
+        if changelog and names[changelog]:
             history.setdefault(names[changelog], []).append((commit, tree))
     position = {commit: number for number, commit in enumerate(commits)}
     tags: dict[str, list[tuple[str, str]]] = {}
@@ -139,12 +160,21 @@ def from_git(repo: Path) -> list[Release]:
         tags.setdefault(version, []).append((commit, tag))
     names = {tag for named in tags.values() for _, tag in named}
     tagged = {version: _released_at(repo, version, named, names) for version, named in tags.items()}
+    listed: dict[str, list[str]] = {}
+    for release in read(repo / LISTED) if (repo / LISTED).is_file() else ():
+        listed.setdefault(release.version, []).append(release.commit)
+    head = _git(repo, "cat-file", "blob", changelogs[-1]).decode(errors="replace") if changelogs[-1] else ""
+    own = match["version"].removesuffix("-0caramos1") if (match := FIRST_LINE.match(changelog_of_1x(head))) else None
     found = []
     for version in sorted(history, key=version_key):
         kept = history[version]
         if version in tagged:
             found.append(Release(version, tagged[version]))
-        elif commits[-1] != kept[-1][0]:
+        elif version == own:
+            continue
+        elif version in listed and set(listed[version]) <= {commit for commit, _ in kept}:
+            found += [Release(version, commit) for commit in listed[version]]
+        else:
             found.append(Release(version, kept[0][0]))
             if kept[-1][1] != kept[0][1]:
                 found.append(Release(version, kept[-1][0]))
@@ -200,13 +230,26 @@ def export(repo: Path, commit: str, out: Path, store: Path) -> None:
 
 def export_working_tree(repo: Path, out: Path) -> None:
     """Write packages/caramos-ota into the folder `out` as it lies in the checkout, changes that are in no commit
-    included; not what git ignores."""
+    included; not what git ignores. A tree with a number of CaramOS 2.x gets the one of the 1.x that it has merged: it is
+    run on computers of 1.x, and what it writes there names the number."""
     names = _git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", PACKAGE).decode()
     for name in filter(None, names.split("\0")):
         source, target = repo / name, out / Path(name).relative_to(PACKAGE)
         if os.path.lexists(source):  # not one that is deleted and still in the index
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(source, target, follow_symlinks=False)
+    changelog = out / "debian/changelog"
+    text = changelog.read_text(encoding="utf-8")
+    if (older := changelog_of_1x(text)) != text:
+        changelog.write_text(older, encoding="utf-8")
+        version = FIRST_LINE.match(older)["version"]
+        for (name, line), number in ((TOOL_VERSION, version), (PRODUCT_VERSION, product_version(version))):
+            file = out / name
+            said = line.pattern.removeprefix("(?m)^").split(" = ")[0]
+            now, times = line.subn(f'{said} = "{number}"', file.read_text(encoding="utf-8"))
+            if times != 1:
+                raise RuntimeError(f"{file.name}: not one line {said}")
+            file.write_text(now, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

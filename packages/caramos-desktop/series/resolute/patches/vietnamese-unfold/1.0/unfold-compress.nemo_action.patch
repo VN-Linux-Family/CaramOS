@@ -1,0 +1,7 @@
+--- a/usr/share/nemo/actions/unfold-compress.nemo_action
++++ b/usr/share/nemo/actions/unfold-compress.nemo_action
+@@ -88,2 +88,4 @@
+ Exec=unfold --compress -- %F
++Name[vi]=Nén...
++Comment[vi]=Nén các mục đang chọn vào một tệp
+ Icon-Name=xsi-add-files-to-archive-symbolic

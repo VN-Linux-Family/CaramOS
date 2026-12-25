@@ -1,0 +1,6 @@
+#!/bin/sh -p
+# Bubblewrap for the installer only (hook 0250 puts this folder first in Ubiquity's PATH). Since Ubuntu 26.04 every picture that GTK draws
+# is read by a small program inside bubblewrap (glycin). Ubiquity runs as root and lowers only its effective user, and bubblewrap refuses
+# such a caller ("Unexpected setuid user 1000, should be 0"): no picture loads and GTK ends the installer. Here the caller becomes that user
+# completely before bubblewrap starts. As root nothing changes.
+exec /usr/bin/setpriv --reuid="$(/usr/bin/id -u)" --regid="$(/usr/bin/id -g)" --keep-groups /usr/bin/bwrap "$@"

@@ -218,6 +218,9 @@ class TerminalYesTests(CliCase):
     def test_digest_covers_what_was_said_yes_to(self) -> None:
         digest = cli.offer_digest(OFFER)
         self.assertEqual(digest, cli.offer_digest({**OFFER, "download_bytes": 1, "problems": [{"code": "battery"}]}))
+        # An account that cannot be tried any more: the person has to be told, and asked again.
+        untried = [{"code": "home-untried", "detail": "minh thao", "stops": False}]
+        self.assertNotEqual(digest, cli.offer_digest({**OFFER, "problems": untried}))
         self.assertEqual(digest, cli.offer_digest({**OFFER, "adds": list(reversed(OFFER["adds"]))}))
         for key, value in (("edition", "xfce"), ("release", "22.1"), ("upgrade_first", True), ("adds", ["x"]),
                            ("removes", ["gdebi"])):

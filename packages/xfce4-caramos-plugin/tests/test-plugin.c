@@ -2145,6 +2145,12 @@ body_power_menu_asks_before_restart (void)
   g_assert_cmpuint (spawned->len, ==, 0);
   gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Cancel")));
   g_assert_null (find (card, is_label, "Restart the computer?"));
+  /* Escape at the question is its Cancel: the power menu stays (it closed the whole card on Xfce, first trial of 2.0). */
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+  g_assert_true (press_key (GTK_WIDGET (popup), GDK_KEY_Escape));
+  g_assert_null (find (card, is_label, "Restart the computer?"));
+  g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "power");
+  g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
 
   /* Restart, then the confirmation's Restart: the popup closes and the session restarts. */
   gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
@@ -2166,6 +2172,40 @@ body_power_menu_asks_before_restart (void)
   gtk_widget_destroy (window);
   pump (200);
   stop_bus ();
+}
+
+/* The screenshot button runs what Super+Shift+S runs, which knows the Flameshot from Flathub too (first trial of 2.0). */
+static void
+body_screenshot_runs_what_the_shortcut_runs (void)
+{
+  GtkWidget *box, *window, *card;
+  CcPopup *popup;
+  g_autofree char *folder = g_dir_make_tmp ("cc-screenshot-XXXXXX", NULL);
+  g_autofree char *area = g_build_filename (folder, "caramos-screenshot-area", NULL);
+  g_autofree char *path = g_strdup (g_getenv ("PATH"));
+  g_autofree char *with = g_strconcat (folder, ":", path, NULL);
+
+  g_assert_true (g_file_set_contents (area, "#!/bin/sh\n", -1, NULL));
+  g_assert_cmpint (g_chmod (area, 0755), ==, 0);
+  g_setenv ("PATH", with, TRUE);
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  pump (500);
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  pump (300); /* the card is up and holds the pointer before the click hides it */
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Take a screenshot")));
+  pump (600);
+  g_assert_cmpuint (spawned->len, ==, 1);
+  g_assert_cmpstr (g_ptr_array_index (spawned, 0), ==, area);
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+  g_setenv ("PATH", path, TRUE);
+  g_unlink (area);
+  g_rmdir (folder);
 }
 
 /* A low screen (1280x800, 1366x768): with the power menu open every entry of it can be seen, the card is as high as before, so
@@ -2479,6 +2519,8 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/power-menu-keeps-its-place-on-a-low-screen",
                         body_power_menu_keeps_its_place_on_a_low_screen, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
+                        in_subprocess);
+  g_test_add_data_func ("/plugin/screenshot-runs-what-the-shortcut-runs", body_screenshot_runs_what_the_shortcut_runs,
                         in_subprocess);
 #endif
   return g_test_run ();

@@ -7,8 +7,9 @@
 #   (libzstd.so.1). Những chương trình đang chạy vì vậy vẫn cần bản nằm trên đĩa. systemd (PID 1) đụng tới một đoạn thư viện không
 #   còn trong RAM (RAM vừa bị dùng gần hết, như sau khi cài) thì đứng luôn, nhấn Enter bao nhiêu lần cũng vậy. Sửa: đọc hết các tệp
 #   đang được dùng vào RAM trước khi hỏi.
-# - Câu hỏi luôn là tiếng Anh. Sửa: phiên tiếng Việt thì hỏi bằng tiếng Việt. Màn hình chữ (không có Plymouth) giữ tiếng Anh, vì
-#   phông của nó không đủ dấu.
+# - Câu hỏi luôn là tiếng Anh. Sửa: người cài đã chọn tiếng Việt trong trình cài đặt (debconf debian-installer/locale; phiên chạy
+#   thử của Xfce là tiếng Anh), hay phiên chạy thử là tiếng Việt, thì hỏi bằng tiếng Việt. Màn hình chữ (không có Plymouth) giữ
+#   tiếng Anh, vì phông của nó không đủ dấu.
 # Chỉ sửa đúng tệp đã xem (casper 1.498 của Ubuntu 24.04; casper 26.04.2 của Ubuntu 26.04 giống hệt). Tệp khác thì dừng
 # build: xem lại chỗ sửa với bản mới, rồi cập nhật KNOWN và tools/build/tests/data/casper.
 set -e
@@ -27,7 +28,8 @@ CHANGES = (
 ''', '''            # CaramOS: listen first, then ask: plymouthd forgets a key that nobody waits for.
             plymouth watch-keystroke > /dev/null &
             watch=$!
-            case "$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"')" in
+            # The language chosen in the installer first (the Xfce live session is English), then the session's.
+            case "$(sed -n '/^Name: debian-installer[/]locale$/,/^$/s/^Value: //p' /var/cache/debconf/config.dat 2>/dev/null)$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"')" in
                 vi*) plymouth message --text="Rút USB cài đặt ra, rồi nhấn Enter." ;;
                 *) plymouth message --text="$MSG" ;;
             esac

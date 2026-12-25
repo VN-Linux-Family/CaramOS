@@ -1,0 +1,18 @@
+# The text editor Xed: the word for a file without a language of its own, in the status bar and in the list of
+# languages. Mint's Vietnamese catalog has "Nhập thô" there, which reads like "raw input".
+# The English text: Copyright 1998-2008 the gedit team, 2016-2026 Linux Mint (https://github.com/linuxmint/xed), GPL-2+.
+# The Vietnamese one: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (xed)\n"
+"PO-Revision-Date: 2026-12-26 11:00+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi_VN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Plain Text"
+msgstr "Văn bản thường"

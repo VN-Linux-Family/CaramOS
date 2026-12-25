@@ -429,6 +429,11 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         # These have no template: without a word of ours the page keeps the English of its .ui file.
         self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
         self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+        # The buttons of the box "Các tính năng nâng cao" said Cancel and OK (the first trial of 2.0).
+        self.assertEqual([space["get_string"](name, "vi_VN.UTF-8") for name in ("advanced_features_cancelbutton",
+                                                                               "advanced_features_okbutton")],
+                         ["_Hủy", "_Đồng ý"])
+        self.assertIsNone(space["get_string"]("advanced_features_okbutton", "en_US.UTF-8"))
 
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
@@ -536,6 +541,9 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
             self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
             self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
             self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+            # A partition kept without formatting: the title asks whether to go back to the partitioner, so the text says when.
+            self.assertIn("Description-vi.utf-8: Bạn có muốn quay lại trình phân vùng đĩa?\nExtended_description: The file system", text)
+            self.assertIn("vẫn giữ nguyên. Muốn định dạng phân vùng này thì bạn quay lại trình phân vùng.\\n\\nĐừng quên", text)
 
     def test_a_sentence_that_the_translators_changed_stops(self) -> None:
         for place in self.TEMPLATES:

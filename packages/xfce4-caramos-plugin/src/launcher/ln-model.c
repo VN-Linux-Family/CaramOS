@@ -455,12 +455,25 @@ name_begins (const LnApp *app, const GPtrArray *word)
   return FALSE;
 }
 
+/* A word of the app's text begins with WORD: "term" in "xfce4-terminal", not "tem" in "system". With Vietnamese typing
+ * on the word as typed ("tẻm" is "tem") may be found inside an unrelated word, the one that was meant at the start of
+ * one. */
+static gboolean
+word_begins (const LnApp *app, const GPtrArray *word)
+{
+  for (guint i = 0; i < word->len; i++)
+    for (const char *p = strstr (app->hay, word->pdata[i]); p != NULL; p = strstr (p + 1, word->pdata[i]))
+      if (p == app->hay || !g_ascii_isalnum (p[-1]))
+        return TRUE;
+  return FALSE;
+}
+
 GPtrArray *
 ln_model_search (LnModel *model, const char *query)
 {
   g_auto (GStrv) parts = g_strsplit_set (query != NULL ? query : "", " \t\n", -1);
   g_autoptr (GPtrArray) words = g_ptr_array_new_with_free_func ((GDestroyNotify) g_ptr_array_unref);
-  GPtrArray *rank[4];
+  GPtrArray *rank[6];
   GPtrArray *found = g_ptr_array_new ();
 
   for (guint i = 0; parts[i] != NULL; i++)
@@ -468,7 +481,7 @@ ln_model_search (LnModel *model, const char *query)
       g_ptr_array_add (words, spellings (parts[i]));
   if (words->len == 0)
     return found;
-  for (guint r = 0; r < 4; r++)
+  for (guint r = 0; r < 6; r++)
     rank[r] = g_ptr_array_new ();
   for (guint i = 0; i < model->apps->len; i++)
     {
@@ -479,10 +492,13 @@ ln_model_search (LnModel *model, const char *query)
         all = has_word (app, words->pdata[w]);
       if (all)
         {
-          g_ptr_array_add (rank[(name_begins (app, words->pdata[0]) ? 0 : 2) + (app->settings ? 1 : 0)], app);
+          /* The name first, then a word that begins as typed, then the rest; apps before settings in each. */
+          guint r = name_begins (app, words->pdata[0]) ? 0 : word_begins (app, words->pdata[0]) ? 2 : 4;
+
+          g_ptr_array_add (rank[r + (app->settings ? 1 : 0)], app);
         }
     }
-  for (guint r = 0; r < 4; r++)
+  for (guint r = 0; r < 6; r++)
     {
       g_ptr_array_extend (found, rank[r], NULL, NULL);
       g_ptr_array_unref (rank[r]);

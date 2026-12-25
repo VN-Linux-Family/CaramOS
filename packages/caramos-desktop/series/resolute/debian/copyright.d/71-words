@@ -210,3 +210,11 @@ Copyright: 2014 Thomas Molloy <beetyrootey@gmail.com>
 License: GPL-3
 Comment: Texts of Ubuntu 26.04's package light-locker-settings, and their Vietnamese ones, which are CaramOS's.
  https://launchpad.net/light-locker-settings
+
+Files: series/resolute/po/udisks2/*
+Copyright: 2007-2010 David Zeuthen <zeuthen@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package udisks2 (the questions for the password that udisksd asks), and their
+ Vietnamese ones, which are CaramOS's.
+ https://github.com/storaged-project/udisks

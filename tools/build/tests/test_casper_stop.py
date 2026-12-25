@@ -37,8 +37,9 @@ class CasperStop(unittest.TestCase):
         return subprocess.run(["bash", str(HOOK)], capture_output=True, text=True,
                               env={**os.environ, "CASPER_STOP": str(script or self.script)})
 
-    def end_of_session(self, lang):
-        """The part of casper-stop from the question to the end, with stand-ins for the splash and the drive."""
+    def end_of_session(self, lang, installer=None):
+        """The part of casper-stop from the question to the end, with stand-ins for the splash and the drive. installer: the
+        language chosen in the installer, as debconf keeps it."""
         text = self.script.read_text(encoding="utf-8")
         part = text[text.index("    # XXX - i18n"):text.rindex("\n}\n\ndo_stop")]
         for name, body in {"plymouth": PLYMOUTH, "eject": EJECT, "chvt": "#!/bin/sh\n", "clear": "#!/bin/sh\n"}.items():
@@ -46,7 +47,13 @@ class CasperStop(unittest.TestCase):
             tool.write_text(body)
             tool.chmod(0o755)
         (self.folder / "locale").write_text(f'LANG="{lang}"\n')
+        if installer:
+            (self.folder / "config.dat").write_text(
+                "Name: debconf/language\nTemplate: debconf/language\nValue: en\nOwners: d-i\n\n"
+                f"Name: debian-installer/locale\nTemplate: debian-installer/locale\nValue: {installer}\nOwners: d-i\n\n"
+                "Name: debian-installer/main-menu\nTemplate: debian-installer/main-menu\nValue: x\n\n")
         part = part.replace("/bin/plymouth", "./plymouth").replace("/dev/tty1", "/dev/null").replace("/etc/default/locale", "./locale")
+        part = part.replace("/var/cache/debconf/config.dat", "./config.dat")
         run = subprocess.run(["sh", "-c", f"do_stop() {{\nprompt=1 watch= device=/dev/sr0\n{part}\n}}\ndo_stop"], cwd=self.folder, capture_output=True,
                              text=True, timeout=20, env={"PATH": f"{self.folder}:{os.environ['PATH']}"})
         self.assertEqual(run.stderr, "")
@@ -63,6 +70,16 @@ class CasperStop(unittest.TestCase):
         for name in ("watching", "key"):
             (self.folder / name).unlink(missing_ok=True)
         self.assertEqual(self.end_of_session("en_US.UTF-8"), ["--text=Please remove the installation medium, then press ENTER: "])
+
+    def test_the_question_is_in_the_language_chosen_in_the_installer(self):
+        """The live session of Xfce is English: who installed in Vietnamese got the question in English (the first trial of 2.0)."""
+        self.hook()
+        for lang, installer, said in (("en_US.UTF-8", "vi_VN.UTF-8", "Rút USB cài đặt ra, rồi nhấn Enter."),
+                                      ("vi_VN.UTF-8", "en_US.UTF-8", "Please remove the installation medium, then press ENTER: ")):
+            with self.subTest(installer=installer):
+                for name in ("said", "watching", "key"):
+                    (self.folder / name).unlink(missing_ok=True)
+                self.assertEqual(self.end_of_session(lang, installer), [f"--text={said}"])
 
     def test_everything_that_runs_is_read_before_casper_copies_and_ejects(self):
         """PID 1 stopped for good when a part of a library was not in memory and the medium was out: casper's own copying leaves out

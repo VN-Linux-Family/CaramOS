@@ -1747,8 +1747,10 @@ function spawnAllowed(command) {
         poweroff: 'cinnamon-session-quit --power-off',
         logout: 'cinnamon-session-quit --logout --no-prompt',
         switchUser: 'dm-tool switch-to-greeter',
+        // caramos-screenshot-area: what Super+Shift+S runs, which also knows the Flameshot from Flathub.
         // cinnamon-screenshot: Linux Mint 27, which has no gnome-screenshot.
-        screenshot: commandExists('flameshot') ? 'flameshot gui'
+        screenshot: commandExists('caramos-screenshot-area') ? 'caramos-screenshot-area'
+            : commandExists('flameshot') ? 'flameshot gui'
             : commandExists('gnome-screenshot') ? 'gnome-screenshot -i' : 'cinnamon-screenshot --interactive',
         accentPicker: ACCENT_PICKER,
     };

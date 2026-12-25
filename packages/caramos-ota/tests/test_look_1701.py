@@ -322,10 +322,11 @@ programs = []; out.noRemover = labels(appmenu.appItems(app, () => {}));
 
     def test_an_icon_that_cannot_be_put_there_is_told(self) -> None:
         out = self.run_js("""
-const toDesktop = appmenu.appItems(app, () => {})[0].run;
-delete files[ZOOM]; toDesktop(); out.told = told; out.errors = errors.length;
+const toDesktop = appmenu.appItems(app, () => ran.push('close'))[0].run;
+delete files[ZOOM]; toDesktop(); out.told = told; out.errors = errors.length; out.ran = ran;
 """)
-        self.assertEqual({"told": ["Chưa đưa được biểu tượng ra màn hình nền"], "errors": 1}, out)
+        # Launchpad covers the whole screen and would hide the notice: the menu the app is in closes first.
+        self.assertEqual({"told": ["Chưa đưa được biểu tượng ra màn hình nền"], "errors": 1, "ran": ["close"]}, out)
 
     def test_a_right_click_and_the_menu_key_open_it(self) -> None:
         for name, cls, make in (("winstart.js", "WinStart", "const button = m._tile(app);"),

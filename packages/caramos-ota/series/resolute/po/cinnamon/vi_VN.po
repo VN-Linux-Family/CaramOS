@@ -37,3 +37,16 @@ msgstr "Giữ cài đặt màn hình này?"
 msgid "Reverting to previous display settings in %d second."
 msgid_plural "Reverting to previous display settings in %d seconds."
 msgstr[0] "Màn hình sẽ trở về như cũ sau %d giây."
+
+# The question before a shutdown and the power menus: suspend is "Ngủ", as on Windows and in CaramOS's Control Center
+# (Mint's catalog says "Ngưng"); "Ngủ đông" is only hibernate.
+msgid "Suspend"
+msgstr "Ngủ"
+
+msgid "Hibernate"
+msgstr "Ngủ đông"
+
+# The window that asks for the password, after a wrong one: Mint's says "Xin lỗi, điều đó không hiệu quả…". The same
+# words as the one of Xfce (polkit-gnome-1).
+msgid "Sorry, that didn't work. Please try again."
+msgstr "Mật khẩu chưa đúng. Bạn thử lại nhé."

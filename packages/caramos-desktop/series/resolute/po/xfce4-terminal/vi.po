@@ -427,6 +427,10 @@ msgstr "Đoạn chữ này có vẻ chứa lệnh và sẽ chạy ngay khi dán.
 msgid "Please report bugs to <%s>."
 msgstr "Báo lỗi tại <%s>."
 
+# The Edit menu: c, d and t are taken there by words of caramos-ota, h, p, n and v by other lines.
+msgid "Pr_eferences..."
+msgstr "Tù_y chỉnh..."
+
 msgid "Position"
 msgstr "Vị trí"
 

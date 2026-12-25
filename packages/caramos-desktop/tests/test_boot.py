@@ -249,6 +249,17 @@ class DebTests(DebCase):
             self.assertEqual(self.settings(machine, "GRUB_DISABLE_OS_PROBER"), "false")
             self.assertEqual(self.settings(machine, "GRUB_THEME"), "/boot/grub/themes/caramos/theme.txt")
 
+    def test_the_menu_after_a_start_that_did_not_end_waits_10_seconds(self) -> None:
+        """A shutdown at the login screen leaves GRUB's recordfail mark (caramos-boot-success clears it after a minute
+        of desktop): Ubuntu's menu then waited 30 seconds (rf-17). A value of the person's own stays, also 0."""
+        root = self.mint_root()
+        self.call(root, "--install", self.branding)
+        self.assertEqual(self.settings(root, "GRUB_RECORDFAIL_TIMEOUT"), "10")
+        for own in ("30", "0", ""):
+            with self.subTest(own=own):
+                root.write(GRUB, f'GRUB_RECORDFAIL_TIMEOUT="{own}"\n')
+                self.assertEqual(self.settings(root, "GRUB_RECORDFAIL_TIMEOUT"), own)
+
     def test_a_name_of_the_persons_own(self) -> None:
         # The advice in 60_caramos.cfg: the name is changed there. In a file of its own it would be a second one, and
         # grub-install would take either.

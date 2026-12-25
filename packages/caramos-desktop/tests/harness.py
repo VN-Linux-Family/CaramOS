@@ -829,7 +829,7 @@ class FakeRoot:
                 + output
             ) from None
         else:
-            # While the session is known: a process that is just starting its program has no environment to be found by.
+            # While the session is known: a process without the call's environment (env -i) is found by it alone.
             left = self._left_running()
             if left:
                 self._end_processes()

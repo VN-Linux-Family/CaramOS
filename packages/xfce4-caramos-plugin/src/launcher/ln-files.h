@@ -34,6 +34,7 @@ G_BEGIN_DECLS
 #define LN_FILES_SHOW 6          /* shown */
 #define LN_FILES_BATCH 64        /* names read at a time */
 #define LN_FILES_HOLD 50         /* ms between two looks at a mouse button that is down */
+#define LN_FILES_GAP 200         /* ms at least between two reports: the tiles are drawn again at each */
 
 /* A file found (or a recent file): what the menus draw and open. Reference counted. */
 typedef struct
@@ -77,6 +78,9 @@ void ln_files_free (LnFiles *files);
 void ln_files_search (LnFiles *files, const char *query);
 /* The walk and the timer stop; the next search starts again. */
 void ln_files_stop (LnFiles *files);
+/* HOLD: a report waits as while a button is down, since a menu that draws its tiles again would close the small menu
+ * open on one of them. It comes once HOLD is FALSE. */
+void ln_files_hold (LnFiles *files, gboolean hold);
 /* What was found for the query under way (LnFile, at most LN_FILES_SHOW; empty before the first report). */
 GPtrArray *ln_files_get_found (LnFiles *files);
 /* Whether QUERY (as typed) is the one searched for. */

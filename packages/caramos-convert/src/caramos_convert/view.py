@@ -31,6 +31,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
+from . import person
+
 if TYPE_CHECKING:
     from .mint_upgrade import MintUpgrade
 
@@ -49,6 +51,9 @@ OUR_FILES = {
 # Mint's own lists. Its program for the point upgrade writes the first anew and deletes the second.
 MINT_LISTS = (Path("/etc/apt/sources.list.d/official-package-repositories.list"),
               Path("/etc/apt/sources.list.d/official-source-repositories.list"))
+# With one of them there the new caramos-ota does not seed its ledger, and refuses every later update or runs the
+# migrations of 1.x over the packages.
+LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations.json"))
 SHARE = "usr/share/caramos-convert/apt"
 # More sources, for a test computer that takes the packages from the test PPA.
 EXTRA = "etc/caramos-convert.d"
@@ -447,9 +452,8 @@ class View:
         return "" if result.returncode == 0 else _words(result)
 
     def environment(self) -> dict[str, str]:
-        """For every program here: in English, whose words this module reads."""
-        env = {name: value for name, value in os.environ.items() if name not in ("LANG", "LANGUAGE")}
-        env = {name: value for name, value in env.items() if not name.startswith("LC_")} | {"LC_ALL": "C.UTF-8"}
+        """For every program here."""
+        env = package_environment(self.root)
         if self.root != Path("/"):
             env["APT_CONFIG"] = str(self.work / "root.conf")
         return env
@@ -525,6 +529,15 @@ def whose(uri: str) -> str | None:
     if host in PPA_HOSTS and f"/{path}".endswith(PPA_PATH):
         return CARAMOS
     return OWN if host == LOTUS_HOST and path.startswith("apt") else None
+
+
+def package_environment(root: Path) -> dict[str, str]:
+    """For apt, dpkg and what they start. LC_ALL: they speak English, whose words this package reads. LANG: that of the
+    computer, as systemd or sudo gives it. No program looks at it for its own words then, but GRUB's scripts take the
+    language of the boot menu from it, and the menu that an install writes is the one that stays."""
+    env = {name: value for name, value in os.environ.items() if name not in ("LANG", "LANGUAGE") and not name.startswith("LC_")}
+    lang = person.system_lang(root)
+    return env | ({"LANG": lang} if lang else {}) | {"LC_ALL": "C.UTF-8"}
 
 
 def without_credentials(text: str) -> str:

@@ -64,13 +64,15 @@ Look = Callable[[Path], dict]
 
 # -- the files the engine and this program share ---------------------------------------------------------------------
 def offer_digest(offer: Mapping) -> str:
-    """sha256 over what the person said yes to: edition, release, upgrade_first, adds and removes."""
+    """sha256 over what the person said yes to: edition, release, upgrade_first, adds, removes, and the accounts that
+    cannot be tried."""
     chosen = {
         "edition": offer.get("edition"),
         "release": offer.get("release"),
         "upgrade_first": bool(offer.get("upgrade_first")),
         "adds": sorted(offer.get("adds") or ()),
         "removes": sorted(offer.get("removes") or ()),
+        "untried": sorted(texts.untried(offer)),
     }
     return hashlib.sha256(json.dumps(chosen, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
 

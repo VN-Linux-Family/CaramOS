@@ -12,10 +12,11 @@
   color: inherit;
 }
 
+/* The shadows: half of Cinnamon's blur (32 and 24 px), for GTK 3 blurs twice as wide as CSS does. */
 .caramos-ws-window .caramos-ws {
   background-color: rgb(243, 243, 243);
   border-color: rgba(0, 0, 0, 0.10);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.20);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.20);
   color: #1b1b1b;
 }
 
@@ -70,7 +71,7 @@
 .caramos-ws-window .caramos-ws-flyout {
   background-color: rgb(243, 243, 243);
   border-color: rgba(0, 0, 0, 0.10);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.20);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, 0.20);
 }
 
 .caramos-ws-window.dark .caramos-ws,

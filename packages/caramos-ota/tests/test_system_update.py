@@ -7,12 +7,13 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
-from caramos_ota import own_apps, release_packages  # noqa: E402
+from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 
@@ -81,6 +82,14 @@ class RunTestCase(unittest.TestCase):
         for level in ("info", "warn", "error"):
             self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
                 f"{level}: {message}")))
+        # Launchpad builds without python3-apt; shortage() asks it for the folder of the archives.
+        config = SimpleNamespace(find_dir=lambda _name: "/var/cache/apt/archives/")
+        self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config)}))
+        # Neither the packages nor the DKMS modules of the computer that runs the tests (KernelWaitsTests has its own).
+        self.enterContext(patch.object(su, "reckon", return_value=None))
+        self.enterContext(patch.object(dkms_trial, "failing", return_value=[]))
+        self.enterContext(patch.object(dkms_trial, "sweep"))
+        self.enterContext(patch.object(old_kernel, "ROOT", root))
         self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
         # No handover to the CaramOS packages has begun (HandoverCleanupTests asks the real one).
         self.begun = patch.object(auto_update, "handover_begun", return_value=False)
@@ -377,6 +386,24 @@ class DpkgRepairTests(RunTestCase):
         self.assertEqual(self.runner.installs(), [])
         self.assertEqual(self.state()["failures"], 1)
         self.assertTrue(self.logged("error: "))
+
+    def test_a_kernel_without_its_driver_is_finished_and_the_run_goes_on(self):
+        """Stuck since an earlier version took the kernel: dpkg is asked again once old_kernel has prepared it."""
+
+        self.audits(AUDIT, "")
+        self.runner.on(("--configure",), (1, "dpkg: error"), (0, ""))
+        with patch.object(old_kernel, "free", return_value=True), \
+                patch.object(old_kernel, "waiting_for", return_value=["evdi/1.14"]):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual(2, len(self.runner.with_arg("--configure")))
+        self.assertEqual([["a"]], self.runner.installs())
+        self.assertEqual("dkms-does-not-build: evdi/1.14", self.state()["waits"])
+
+    def test_a_fault_in_old_kernel_leaves_the_run_as_it_was(self):
+        with patch.object(old_kernel, "look_again", side_effect=ValueError("x")):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual([["a"]], self.runner.installs())
+        self.assertTrue(self.logged("old_kernel.look_again failed"))
 
     def test_a_package_that_a_killed_dpkg_left_half_installed_is_put_right_before_the_plan(self):
         # dpkg --configure -a ends well and leaves it; apt then refuses every install, those of CaramOS too.
@@ -719,6 +746,17 @@ class RebootNoticeTests(RunTestCase):
         self.assertEqual(su.run(), 0)
         self.assertEqual(self.notice.read_text(encoding="utf-8"), f"{KERNEL}\n")
 
+    def test_the_old_kernel_is_looked_at_before_the_plan_and_after_a_new_kernel(self):
+        """The driver builds for the one that just came: the restart that the notice asks for has to start it."""
+
+        self.packages(*self.kernel_group(SECURITY), pkg("a", SECURITY))
+        with patch.object(old_kernel, "look_again") as look:
+            su.run()
+            self.assertEqual(2, look.call_count)
+            self.packages(pkg("a", SECURITY))
+            su.run()
+        self.assertEqual(3, look.call_count)
+
     def test_no_kernel_no_notice(self):
         self.packages(pkg("a", SECURITY))
         su.run()
@@ -807,6 +845,160 @@ class BusyTests(RunTestCase):
         self.packages(pkg("a", SECURITY))
         self.runner.on(("install",), (1, "E: Unable to locate package"))
         self.assertEqual(su.run(), 1)
+
+
+class KernelWaitsTests(RunTestCase):
+    """A kernel that this computer could not start, or not use, is no part of the run; everything else is."""
+
+    MIB = su.diskspace.MIB
+
+    def kernel_run(self, *, failing=(), lacking=(), kernels=(KERNEL,)):
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        need = su.diskspace.Needs(1, 1, kernels)
+        with patch.object(dkms_trial, "failing", return_value=list(failing)) as trial, \
+                patch.object(su, "reckon", side_effect=lambda names: None if "bash" in names else need), \
+                patch.object(su.diskspace, "shortages", return_value=list(lacking)):
+            code = su.run()
+        return code, trial
+
+    def test_a_module_that_does_not_build_keeps_the_kernel_out(self) -> None:
+        code, trial = self.kernel_run(failing=["evdi/1.14.2+dfsg"])
+
+        self.assertEqual(0, code)
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual(KERNEL, trial.call_args.args[0])
+        self.assertFalse(self.notice.exists())
+        self.assertEqual("dkms-does-not-build: evdi/1.14.2+dfsg", self.state()["waits"])
+
+    def test_a_driver_that_nothing_needs_any_more_goes_the_same_day(self) -> None:
+        """App Center removes the app VirtualBox only: its driver stays, and the kernel would wait for the weekly cleanup."""
+
+        self.write_state(last_cleanup=su._stamp())
+        self.kernel_run(failing=["virtualbox/7.0.16"])
+
+        self.assertTrue([call for call in self.runner.calls if "autoremove" in call])
+
+    def test_a_kept_kernel_is_said_also_when_the_next_one_is_skipped(self) -> None:
+        """An NVIDIA computer whose next kernel has no ready-made module yet, or a held one."""
+
+        waits = "dkms-does-not-build: evdi/1.14"
+        with patch.object(old_kernel, "waiting_for", return_value=["evdi/1.14"]) as kept_for:
+            state = {"waits": waits}
+            su._note_waits(state, su.Snapshot([], set(), None, ""))
+            self.assertEqual(waits, state["waits"])
+            su._note_waits(state, su.Snapshot([], set(), None, "no-room-for-kernel: /boot 9"))
+            self.assertEqual("no-room-for-kernel: /boot 9", state["waits"])
+            # The driver builds for the one that came: look_again() after the install takes the file away.
+            with patch.object(old_kernel, "look_again", side_effect=[None, None]) as look:
+                kept_for.side_effect = lambda: ["evdi/1.14"] if look.call_count < 2 else []
+                self.kernel_run()
+        self.assertEqual("", self.state()["waits"])
+
+    def test_the_cleanup_leaves_the_kept_kernel(self) -> None:
+        """Somebody starts the newest one once: for apt the kept one is then only the third."""
+
+        with patch.object(old_kernel, "kept", return_value="6.14.0-37-generic"):
+            su.cleanup({})
+        call = next(call for call in self.runner.calls if "autoremove" in call)
+        self.assertIn(r"APT::NeverAutoRemove::=^linux-.*-6\.14\.0-37-generic$", call)
+
+    def test_the_kernel_that_really_comes_is_tried(self) -> None:
+        """A computer on Ubuntu's first list gets 6.8, whatever the HWE list offers."""
+
+        _code, trial = self.kernel_run(kernels=("6.8.0-163-generic",))
+
+        self.assertEqual(["6.8.0-163-generic"], [call.args[0] for call in trial.call_args_list])
+        self.assertEqual("6.8.0-163-generic\n", self.notice.read_text(encoding="utf-8"))
+
+    def test_no_room_in_boot_keeps_the_kernel_out_and_builds_nothing(self) -> None:
+        code, trial = self.kernel_run(lacking=[su.diskspace.Shortage("/boot", 300 * self.MIB, 100 * self.MIB)])
+
+        self.assertEqual(0, code)
+        self.assertEqual([["bash"]], self.runner.installs())
+        trial.assert_not_called()
+        self.assertEqual("no-room-for-kernel: /boot 200", self.state()["waits"])
+
+    def test_everything_builds_and_there_is_room(self) -> None:
+        self.write_state(waits="dkms-does-not-build: evdi/1")
+        self.kernel_run()
+
+        self.assertEqual([sorted(["bash", *KERNEL_MEMBERS])], self.runner.installs())
+        self.assertEqual("", self.state()["waits"])
+
+    def test_a_run_of_the_other_phase_leaves_the_reason(self) -> None:
+        self.write_state(last_phase="rest", waits="dkms-does-not-build: evdi/1")
+        self.packages(pkg("curl", SECURITY), *(pkg(name) for name in KERNEL_MEMBERS))
+        su.run()
+        self.assertEqual("dkms-does-not-build: evdi/1", self.state()["waits"])
+
+        self.packages(pkg("curl", SECURITY))
+        su.run()
+        self.assertEqual("", self.state()["waits"])
+
+    def test_a_full_system_disk_installs_nothing(self) -> None:
+        self.packages(pkg("bash"))
+        full = su.diskspace.Shortage("/", 900 * self.MIB, 100 * self.MIB)
+        with patch.object(su, "reckon", return_value=su.diskspace.Needs(1, 1)), \
+                patch.object(su.diskspace, "shortages", return_value=[full]):
+            code = su.run()
+
+        self.assertNotEqual(0, code)
+        self.assertEqual([], self.runner.installs())
+        self.assertEqual("no-room: / 800", self.state()["waits"])
+
+    def test_no_kernel_metapackage_goes_past_the_group(self) -> None:
+        """Each of them depends on the image: as an ordinary package it would bring the kernel along."""
+
+        for meta in ("linux-generic", "linux-generic-6.14", "linux-oem-24.04b", "linux-lowlatency-hwe-24.04"):
+            with self.subTest(meta):
+                self.runner.calls.clear()
+                self.packages(pkg("bash"), pkg("linux-libc-dev"), pkg("linux-firmware"), pkg(meta),
+                              *(pkg(name) for name in KERNEL_MEMBERS))
+                with patch.object(dkms_trial, "failing", return_value=["evdi/1"]):
+                    su.run()
+                self.assertEqual([["bash", "linux-firmware", "linux-libc-dev"]], self.runner.installs())
+
+    def test_a_trial_that_was_not_possible_blames_no_driver(self) -> None:
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        with patch.object(dkms_trial, "failing", side_effect=dkms_trial.NotTried("no headers: E: no")):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual("dkms-not-tried: no headers: E: no", self.state()["waits"])
+
+    def test_a_trial_module_that_is_broken_itself_keeps_only_the_kernel_out(self) -> None:
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        with patch.object(su, "_trial", side_effect=SyntaxError("bad file")):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual("dkms-not-tried: bad file", self.state()["waits"])
+
+    def test_a_shutdown_in_the_trial_installs_nothing(self) -> None:
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        with patch.object(dkms_trial, "failing", side_effect=su.Stopped):
+            self.assertEqual(0, su.run())
+        self.assertEqual([], self.runner.installs())
+
+    def test_the_security_fixes_go_in_when_only_the_kernel_lacks_room(self) -> None:
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        full = su.diskspace.Shortage("/", 900 * self.MIB, 800 * self.MIB)
+        with patch.object(su, "reckon", side_effect=lambda names: su.diskspace.Needs(1, len(names), (KERNEL,))), \
+                patch.object(su, "shortage", side_effect=lambda need: [full] if need.installed > 3 else []):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual("no-room-for-kernel: / 100", self.state()["waits"])
+
+    def test_a_small_update_does_not_need_the_room_of_a_kernel(self) -> None:
+        sizes = []
+        with patch.object(su.diskspace, "shortages", side_effect=lambda *_a, margin: sizes.append(margin) or []):
+            su.shortage(su.diskspace.Needs(1, 1))
+            su.shortage(su.diskspace.Needs(1, 1, (KERNEL,)))
+        self.assertEqual([256 * self.MIB, 1024 * self.MIB], sizes)
+
+    def test_a_reason_that_is_over_goes_when_the_kernel_is_held(self) -> None:
+        self.write_state(waits="dkms-does-not-build: evdi/1")
+        self.packages(*(Pkg(name, "1", "2", UPDATES, True, False, False, ()) for name in KERNEL_MEMBERS))
+        su.run()
+        self.assertEqual("", self.state()["waits"])
 
 
 class PlanArgumentTests(unittest.TestCase):

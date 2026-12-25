@@ -21,8 +21,8 @@ from pathlib import Path
 
 import cuts
 from aptrepo import LOTUS, PPA, UBUNTU, Machine, workshop
-from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY,
-                      PPA_SOURCE, RELEASE, REMOVED, Computer)
+from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOCALE, LOTUS_KEY, MENU, NAMES, OTA, PARTS, PERSONS,
+                      PPA_KEY, PPA_SOURCE, RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
 from harness import PATH, UNDER_FAKEROOT, require_tools
 
@@ -84,6 +84,15 @@ class BeginTests(InstallCase):
         after = computer.tree()
         self.assertEqual(after.keys() - before.keys(), {"var/lib/caramos", "var/lib/caramos/converting"})
         self.assertEqual({name: after[name] for name in before}, before)
+
+    def test_an_account_whose_drive_is_away_later(self) -> None:
+        """A power cut, and the computer goes on before its network is up: whoever was there at the beginning is in the list."""
+        computer = self.computer()
+        install.begin(computer.view, NAMES, "cinnamon", computer.root)
+        (computer.root / "home/lan").rmdir()
+        self.assertEqual("converted", computer.convert())
+        listed = json.loads(computer.read(f"{STATE}/accounts.json"))["accounts"]
+        self.assertEqual(["lan"], [entry["user"] for entry in listed.values()])
 
     def test_plain_mint_has_nothing_to_move(self) -> None:
         self.assertEqual(self.moves(self.computer(person=False)), {})
@@ -439,6 +448,50 @@ class FailureTests(InstallCase):
         computer.plan(unmet=True)
         with unittest.mock.patch.dict(os.environ, computer.environment):
             self.assertFalse(install.repair(computer.view, computer.root))
+
+
+class LanguageTests(InstallCase):
+    """The scripts of the packages write the boot menu once, and it has the language of the computer: as after an update-grub
+    of an administrator, whatever language the engine itself was started in."""
+
+    LANGUAGES = (('LANG="vi_VN"\n', "set lang=vi_VN\n"), ("# x\nLANG=en_US.UTF-8\nLC_TIME=vi_VN\n", "set lang=en_US\n"))
+
+    def convert(self, computer: Computer) -> None:
+        with unittest.mock.patch.dict(os.environ, {"LANG": "fr_FR.UTF-8", "LANGUAGE": "fr"}):
+            self.assertEqual(computer.convert(), "converted")
+        self.assertEqual({call["environment"]["LC_ALL"] for call in computer.calls()}, {"C.UTF-8"})
+
+    def test_menu_of_the_computer(self) -> None:
+        for locale, menu in self.LANGUAGES:
+            with self.subTest(menu=menu):
+                computer = self.computer()
+                computer.write(LOCALE, locale)
+                self.convert(computer)
+                self.assertEqual(computer.read(MENU), menu)
+
+    def test_after_a_cut(self) -> None:
+        """Then apt goes on with the package, or dpkg by itself."""
+        for locale, menu in self.LANGUAGES:
+            for where, by in (("after-apt", "apt-get"), ("before-repair", "apt-get"), ("", "dpkg")):
+                with self.subTest(menu=menu, cut=where):
+                    computer = self.computer(fail=1, leaves={"caramos-branding": "install ok half-configured"})
+                    computer.write(LOCALE, locale)
+                    if where:
+                        self.assertTrue(cuts.killed(where, computer.convert))
+                        self.assertIsNone(computer.read(MENU))
+                        computer.calls()
+                    self.convert(computer)
+                    self.assertEqual(computer.read(MENU), menu, by)
+
+    def test_locale_that_names_no_language(self) -> None:
+        """Not there, or damaged by a power cut: the menu is English, and nothing else is different."""
+        for locale in (None, "", "LANG=\n", "LANG=\0\0\0\n", "LANG=vi VN; x\n", b"LANG=\xff\n"):
+            with self.subTest(locale=locale):
+                computer = self.computer()
+                if locale is not None:
+                    computer.write(LOCALE, locale)
+                self.convert(computer)
+                self.assertEqual(computer.read(MENU), "")
 
 
 class LeftOutTests(InstallCase):

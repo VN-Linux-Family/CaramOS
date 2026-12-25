@@ -1,7 +1,8 @@
 # xfce4-panel
 
 Thanh tác vụ của bản Xfce (xfce4-panel 4.18.4 của Ubuntu 24.04), đóng gói lại cho PPA của CaramOS để **biểu tượng khay
-kiểu cũ (XEmbed)** hiện ra: chương trình chạy bằng Wine như LINE, IBus, và các ứng dụng đời cũ.
+kiểu cũ (XEmbed)** hiện ra: chương trình chạy bằng Wine như LINE, IBus, và các ứng dụng đời cũ; và để **thanh tác vụ
+không biến mất khi khởi động lại**.
 
 ## Vì sao cần gói này
 
@@ -13,12 +14,17 @@ ra ngoài khay: khay vẫn chừa chỗ mà không thấy gì. Lỗi có ở m�
 khi bấm nút mở các biểu tượng ẩn. Biểu tượng kiểu mới (StatusNotifier) và biểu tượng kiểu cũ không có nền trong suốt
 không bị.
 
+Còn khi khởi động lại (`xfce4-panel --restart`, như trang Thanh tác vụ của Trung tâm điều khiển vẫn làm), thanh tác vụ cũ mở
+thanh mới rồi mới kết thúc. Thanh mới lên nhanh hơn một chút thì thấy tên `org.xfce.Panel` còn của thanh cũ, tưởng mình là
+thanh thứ hai và tự thoát; thanh cũ cũng thoát, và máy không còn thanh tác vụ cho tới lần đăng nhập sau. Khoảng 20 lần khởi
+động lại thì gặp một lần.
+
 ## Nguồn
 
 - **Gói gốc:** gói nguồn `xfce4-panel` 4.18.4-1ubuntu0.1 của Ubuntu 24.04 (noble-updates) trên Launchpad. `Makefile`
   ghim SHA-256 của `.dsc`, `.orig.tar.bz2` và `.debian.tar.xz`.
-- **`debian/`:** đúng `debian/` của Ubuntu (ba bản vá của Debian và Ubuntu giữ nguyên), thêm một bản vá và một mục
-  changelog. Riêng `debian/copyright` được viết lại theo dạng máy đọc được, vì `tools/unconfirmed_copyright.py` dừng mọi
+- **`debian/`:** đúng `debian/` của Ubuntu (ba bản vá của Debian và Ubuntu giữ nguyên), thêm hai bản vá và mục
+  changelog của chúng. Riêng `debian/copyright` được viết lại theo dạng máy đọc được, vì `tools/unconfirmed_copyright.py` dừng mọi
   lần phát hành khi có gói không ở dạng đó. `make ubuntu-diff` cho xem khác biệt.
 - Giấy phép: GPL-2+ và LGPL-2.1+ (như xfce4-panel, xem `debian/copyright`).
 
@@ -29,11 +35,14 @@ không bị.
 xfce4-panel 4.20.4 ([lỗi #909](https://gitlab.xfce.org/xfce/xfce4-panel/-/issues/909)). Nhánh 4.18 của Xfce không nhận
 bản sửa này.
 
+`debian/patches/caramos-restart-keeps-a-panel.patch` (`panel/main.c`) là của CaramOS: thanh cũ trả lại tên rồi mới mở thanh
+mới. Chưa gửi cho Xfce.
+
 ## Dùng
 
 ```bash
 make deb          # dựng .deb trong container Ubuntu 24.04 (build/*.deb)
-make test         # xem biểu tượng trên màn hình ảo: sai với bản của Ubuntu, đúng với build/*.deb (cần Docker)
+make test         # biểu tượng và khởi động lại, trên màn hình ảo: sai với bản của Ubuntu, đúng với build/*.deb (cần Docker)
 make source       # gói nguồn cho PPA
 make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
@@ -42,8 +51,9 @@ make ubuntu-diff  # so debian/ với của Ubuntu
 
 `make test` mở thanh tác vụ thật trên một màn hình ảo (Xvfb), cho ba biểu tượng một màu vào khay rồi tìm màu đó trên màn
 hình: mỗi màu phải phủ đúng chỗ của biểu tượng và không có ở đâu khác. Có 12 trường hợp: bốn cạnh màn hình, hai hàng,
-phóng 200 %, có và không có nền trong suốt, biểu tượng ẩn và nút mở chúng. Pull request sửa gói này thì GitHub chạy test
-đó (`xfce4-panel tests`).
+phóng 200 %, có và không có nền trong suốt, biểu tượng ẩn và nút mở chúng. Rồi nó khởi động lại thanh tác vụ:
+một lần với thanh cũ bị giữ lại hai giây lúc thoát (bản của Ubuntu lần nào cũng mất thanh tác vụ), rồi 20 lần liền như
+bình thường. Pull request sửa gói này thì GitHub chạy test đó (`xfce4-panel tests`).
 
 ## Tới máy người dùng
 
@@ -61,7 +71,7 @@ Phiên bản `4.18.4-1ubuntu0.1+caramosN` cao hơn bản của Ubuntu nên APT c
 (4.18.4-1ubuntu0.2 chẳng hạn, thường là bản vá bảo mật) lại cao hơn và thay gói này: máy có ngay bản vá đó, nhưng biểu
 tượng kiểu cũ lại mất cho tới khi gói được dựng lại. Mỗi ngày `.github/workflows/rebuild-alerts.yml` xem Ubuntu và Mint
 có bản như thế chưa và mở issue. Khi đó: đổi `UBUNTU_VERSION` và các SHA-256 trong `Makefile`, chép `debian/` mới của
-Ubuntu (trừ `copyright`), thêm lại bản vá và mục changelog, rồi `make deb test`.
+Ubuntu (trừ `copyright`), thêm lại hai bản vá và mục changelog, rồi `make deb test`.
 
 Bỏ gói khi CaramOS chuyển sang nền có xfce4-panel từ 4.20.4, hoặc khi khay không còn chạy trong thanh tác vụ.
 `make test` cũng báo đỏ khi bản của Ubuntu không còn lỗi này.

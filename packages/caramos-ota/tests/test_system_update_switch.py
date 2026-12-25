@@ -222,6 +222,30 @@ class UpdateCenterSwitchTests(unittest.TestCase):
             ui.system_update_texts(),
         )
 
+    def test_what_waits_is_said_in_words(self) -> None:
+        said = ui.system_waits_text("dkms-does-not-build: evdi/1.14.2+dfsg, virtualbox/7.0.16")
+        self.assertIn(": evdi, virtualbox.", said)
+        self.assertNotIn("E: no", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
+        self.assertIn("have been tried", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
+        self.assertIn("/boot", ui.system_waits_text("no-room-for-kernel: /boot 120"))
+        only_kernel = ui.system_waits_text("no-room-for-kernel: / 1084")
+        self.assertIn("The new kernel needs about 1084 MB ", only_kernel)
+        self.assertIn("Other fixes still install", only_kernel)
+        self.assertIn(" 740 MB ", ui.system_waits_text("no-room: / 740"))
+        for nothing in ("", "held", "no-room: ", "dkms-does-not-build", "no-room: / x"):
+            self.assertEqual("", ui.system_waits_text(nothing), nothing)
+
+    def test_what_waits_stands_under_the_switches(self) -> None:
+        texts = []
+        gtk = mock.MagicMock()
+        for enabled in (True, False):
+            model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, system_enabled=enabled,
+                                        system_waits="dkms-does-not-build: evdi/1")
+            with mock.patch.object(ui, "_escape", side_effect=lambda text: text), \
+                    mock.patch.object(ui, "_label", side_effect=lambda _gtk, text, *_classes: texts.append(text)):
+                ui._auto_update_list(gtk, mock.MagicMock(), model)
+        self.assertEqual([ui.system_waits_text("dkms-does-not-build: evdi/1")], texts)
+
     def test_notifier_change_system_goes_through_pkexec(self) -> None:
         with mock.patch.object(notifier.subprocess, "run") as run, \
                 mock.patch.object(notifier.system_update, "is_enabled", return_value=False):

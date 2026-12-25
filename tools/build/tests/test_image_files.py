@@ -69,6 +69,16 @@ class ConfigTests(unittest.TestCase):
         name = (REPO / "config/includes.chroot/etc/hostname").read_text(encoding="utf-8")
         self.assertEqual(name, "caramos\n")
 
+    def test_the_slide_names_the_key_that_switches_typing(self) -> None:
+        # The slide said the ` key switches Vietnamese typing on and off: it only types a `. Fcitx switches on the keys
+        # of caramos-settings-common, Ctrl+Shift.
+        config = REPO / "packages/caramos-desktop/payload/caramos-settings-common/etc/skel/.config/fcitx5/config"
+        keys = re.search(r"^\[Hotkey/TriggerKeys\]\n((?:\d+=.*\n)+)", config.read_text(encoding="utf-8"), re.MULTILINE)[1]
+        self.assertEqual(keys, "0=Control+Shift_L\n1=Control+Shift_R\n")
+        slide = (REPO / "config/includes.chroot/usr/share/ubiquity-slideshow/slides/vietnamese.html").read_text(encoding="utf-8")
+        self.assertNotIn("phím `", slide)
+        self.assertIn("Ctrl+Shift", slide)
+
 
 class HookTests(unittest.TestCase):
     def test_hooks_only_do_image_work(self) -> None:
@@ -151,7 +161,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
-                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed")):
+                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
+                             ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN)):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -327,17 +338,61 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                                        env={"PATH": os.environ["PATH"], "DISPLAY": ":none", **names})
                 self.assertEqual((shown.returncode, shown.stdout.strip()), (0, str(expected)), shown.stderr)
 
+    SHOWN = "# CaramOS: a password box stays one when its text is shown"
+
+    def test_a_name_is_filled_in_where_the_translation_has_a_space_too_many(self) -> None:
+        """Seen on the page of the encrypted disk, 25 December 2026: "ngoài $ {RELEASE} sẽ không được mã hóa"."""
+        script = hook("0200").split("/var/cache/debconf/templates.dat << 'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        templates = self.root / "templates.dat"
+        templates.write_text("Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài $ {RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: Linux Mint ${DEV}\n", encoding="utf-8")
+        for said in ("1 mẫu cảnh báo, 1 chỗ điền tên", "0 mẫu cảnh báo, 0 chỗ điền tên"):
+            run = subprocess.run(["python3", "-", str(templates)], input=script, capture_output=True, text=True, check=False)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn(said, run.stdout)
+            self.assertEqual(templates.read_text(encoding="utf-8"),
+                             "Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài ${RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: CaramOS ${DEV}\n")
+
+    def test_a_shown_password_is_not_typed_in_vietnamese(self) -> None:
+        """The eye beside a password box shows its text, and the input method took the box for an ordinary one: Lotus made
+        "dduongw" into "đương" in both boxes, which the computer's start and its login screen, without Vietnamese typing,
+        cannot repeat. Every box whose text an eye shows is marked as a password box, once the page has its boxes."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        for name, extra in (("ubi-usersetup.py", {"domain_passwd"}), ("ubi-partman.py", set())):
+            with self.subTest(name=name):
+                tree = ast.parse(self.files()[name])
+                shown = {node.func.value.attr for node in ast.walk(tree) if isinstance(node, ast.Call)
+                         and isinstance(node.func, ast.Attribute) and node.func.attr == "set_visibility"
+                         and isinstance(node.func.value, ast.Attribute)}
+                page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+                init = next(n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
+                [mark] = [i for i, n in enumerate(init.body) if isinstance(n, ast.For) and "set_input_purpose" in ast.unparse(n)]
+                # The boxes are there: nothing after the mark gives the page another box of that name.
+                later = ast.unparse(ast.Module(init.body[mark + 1:], []))
+                self.assertNotIn("setattr(self", later)
+                for box in shown | extra:
+                    self.assertNotIn(f"self.{box} =", later)
+                page_self, gtk = mock.Mock(), mock.Mock()
+                exec(compile(ast.Module([init.body[mark]], []), name, "exec"), {"self": page_self, "Gtk": gtk})
+                marked = {box for box in shown | extra
+                          if getattr(page_self, box).set_input_purpose.call_args == mock.call(gtk.InputPurpose.PASSWORD)}
+                self.assertGreaterEqual(len(shown), 2)
+                self.assertEqual(marked, shown | extra)
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
-        for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
+        for name, line, *mine in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
                            ("im_switch.py", "cfg = read_config()"),
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
                            ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
                            ("i18n.py", "    question = map_widget_name(prefix, name)"),
-                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')")):
+                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')"),
+                           ("ubi-usersetup.py", "self.domain_passwd = builder.get_object('domain_passwd')", self.SHOWN),
+                           ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN)):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()
@@ -351,7 +406,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                     self.assertEqual(result.returncode, 1, result.stdout)
                     self.assertIn(name, result.stdout)
                     if change == "changed":
-                        self.assertNotIn("CaramOS", path.read_text(encoding="utf-8"))
+                        # Patches before this one may have gone into the same file.
+                        self.assertNotIn(mine[0] if mine else "CaramOS", path.read_text(encoding="utf-8"))
 
 
 def code(path: Path) -> str:

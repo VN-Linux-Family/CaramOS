@@ -137,7 +137,7 @@ def reported(entry: dict[str, Any], record: dict[str, Any], effective: dict[str,
     if isinstance(capabilities, list) and (capabilities or entry.get("health")):
         for section in managed(effective):
             if section not in capabilities:
-                found[f"capability:{section}"] = _("Its CaramOS Doanh nghiệp cannot apply %s yet: update the "
+                found[f"capability:{section}"] = _("Its CaramOS Business cannot apply %s yet: update the "
                                                    "machine.") % section_title(section)
     return found
 

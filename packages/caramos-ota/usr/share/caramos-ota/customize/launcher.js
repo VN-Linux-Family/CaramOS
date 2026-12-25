@@ -21,6 +21,7 @@ const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow, parsePins, togglePin} = require('./recent');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // the keys in the small menu
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -350,6 +351,7 @@ var Launcher = class Launcher {
         this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
 
         const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
         scroll.add_actor(this.body);
@@ -359,6 +361,7 @@ var Launcher = class Launcher {
             // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
             const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
             const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: px(SIDE)});
+            sideScroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
             sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
             this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});
@@ -1220,6 +1223,9 @@ var Launcher = class Launcher {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
+        if (inMenu === 'close') this._closePinMenu();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape && this._menu) {
             this._closePinMenu();
             return Clutter.EVENT_STOP;

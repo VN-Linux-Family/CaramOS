@@ -186,6 +186,50 @@ msgstr ""
 "Bản vá bảo mật và bản sửa lỗi của Ubuntu, Firefox, kernel. Cài ở nền khi máy "
 "cắm sạc."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
+#, python-format
+msgid ""
+"The new kernel waits until this computer's own drivers work with it: %s. "
+"Other fixes still install as usual."
+msgstr ""
+"Máy vẫn dùng kernel cũ vì driver %s chưa chạy được với kernel mới. Các bản vá "
+"khác vẫn cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+msgid ""
+"The new kernel waits until this computer's own drivers have been tried with "
+"it. Other fixes still install as usual."
+msgstr ""
+"Kernel mới chưa cài vì chưa thử được driver trên máy này với nó. Các bản vá "
+"khác vẫn cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
+msgid ""
+"The boot partition (/boot) has no room for the new kernel. Other fixes still "
+"install as usual."
+msgstr ""
+"Phân vùng khởi động (/boot) không đủ chỗ cho kernel mới. Các bản vá khác vẫn "
+"cài bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:263
+#, python-format
+msgid ""
+"The new kernel needs about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder. Other fixes still install as usual."
+msgstr ""
+"Ổ đĩa sắp đầy nên kernel mới chưa cài được. Bạn xóa bớt khoảng %s MB là "
+"được, chẳng hạn trong thư mục Tải về và Thùng rác. Các bản vá khác vẫn cài "
+"bình thường."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
+#, python-format
+msgid ""
+"System fixes need about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder; they then install by themselves."
+msgstr ""
+"Ổ đĩa sắp đầy nên bản vá hệ thống chưa cài được. Bạn xóa bớt khoảng %s MB là "
+"được, chẳng hạn trong thư mục Tải về và Thùng rác. Sau đó máy sẽ tự cài."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:295
 msgid ""
 "The CaramOS update source is on again. The computer is checking for updates "

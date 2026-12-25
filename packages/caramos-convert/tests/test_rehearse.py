@@ -23,13 +23,13 @@ from pathlib import Path
 
 import cuts
 from aptrepo import PPA, Machine
-from computer import ACCOUNT, INSTALLED
+from computer import ACCOUNT, INSTALLED, LOCALE, MENU
 from engines import DESKTOP, START, EngineComputer
 from fakepkg import make_deb
 from harness import PATH
 from test_engine import RETRY, SNAPSHOT, EngineCase
 
-from caramos_convert import checks, cli, cut, engine, homes, locks, rehearse, trial
+from caramos_convert import checks, cli, cut, engine, homes, locks, rehearse, texts, trial
 from caramos_convert.changes import ADDED, CHANGED, REMOVED, Change
 from caramos_convert.view import View
 
@@ -359,6 +359,9 @@ class FolderCopy:
             there = [os.path.lexists(path) for path in (old, new)]
             folder = (new if there[1] else old).is_dir()
             change = Change(Path("/") / name, CHANGED if all(there) else REMOVED if there[0] else ADDED, folder, old, new)
+            # A layer that is not there has no changes.
+            if any(change.path.is_relative_to(home) for home in self.out_of_reach):
+                continue
             if change.is_one() and change.path.is_relative_to(below):
                 yield change
 
@@ -387,13 +390,23 @@ class LookTests(LookCase):
         self.called: list[tuple[str, str]] = []
         self.does_too: Callable[[Path], object] = lambda _: None
         self.out_of_reach: tuple[Path, ...] = ()
+        self.not_in_the_copy = ""
+        self.untried: list[str] = []
+        # The mounts as the copy has them, when they are not those of the computer.
+        self.packages_see = ""
 
     def files(self) -> dict[str, dict[str, str]]:
         return json.loads((self.computer.base / "plan").read_text(encoding="utf-8"))["files"]
 
     def packages(self, copy: FolderCopy, *how: object) -> dict:
         """The stand-in for dpkg keeps no lists of files, and the real one asks for them."""
+        mounts = copy.root / "proc/self/mountinfo"
+        if self.packages_see:
+            before = mounts.read_text(encoding="utf-8")
+            mounts.write_text(self.packages_see, encoding="utf-8")
         said = PACKAGES(copy, *how)
+        if self.packages_see:
+            mounts.write_text(before, encoding="utf-8")
         self.does_too(copy.root)
         info = copy.root / "var/lib/dpkg/info"
         info.mkdir(exist_ok=True)
@@ -415,7 +428,9 @@ class LookTests(LookCase):
         twin = self.computer.copy()
         copy = FolderCopy(self.computer.root, twin.root, twin.environment)
         copy.out_of_reach = self.out_of_reach
-        spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None}
+        if self.not_in_the_copy:
+            shutil.rmtree(copy.root / self.not_in_the_copy)
+        spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None, "untried": self.untried}
         everybody = rehearse.people(self.computer.root)
         with (unittest.mock.patch.object(rehearse, "_login", self.login), unittest.mock.patch.object(rehearse, "_packages", self.packages),
               unittest.mock.patch.dict(os.environ, self.computer.environment)):
@@ -432,6 +447,15 @@ class LookTests(LookCase):
         done = [message["done"] for message in self.told if "done" in message]
         self.assertEqual((sorted(done), 100), (done, done[-1]))
         self.assertTrue(any(rehearse.COPY_STANDS < number < rehearse.PACKAGES_THERE for number in done), done)
+
+    def test_the_language_of_the_computer(self) -> None:
+        """The scripts of the packages have it in the copy too, or the rehearsal would try something else."""
+        menus = []
+        self.does_too = lambda root: menus.append((root / MENU[1:]).read_text(encoding="utf-8"))
+        for locale in ('LANG="vi_VN"\n', "LANG=en_US.UTF-8\n"):
+            self.computer.write(LOCALE, locale)
+            self.assertEqual([], self.look())
+        self.assertEqual(["set lang=vi_VN\n", "set lang=en_US\n"], menus)
 
     def test_a_failing_package_is_named(self) -> None:
         self.computer.plan(fail=5, leaves={"caramos-branding": "install ok half-configured"}, stuck=True)
@@ -488,6 +512,7 @@ class LookTests(LookCase):
 
     def test_a_closed_home_is_no_failure(self) -> None:
         """Row 68: the owner of an encrypted home is not logged in."""
+        self.untried = ["binh"]
         self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
         (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
         with self.assertLogs("caramos_convert", "WARNING") as logs:
@@ -520,8 +545,24 @@ class LookTests(LookCase):
 
     def test_a_home_that_is_not_in_the_copy(self) -> None:
         self.out_of_reach = (Path("/home/binh"),)
+        self.untried = ["binh"]
         self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_an_account_that_nobody_was_told_about(self) -> None:
+        """It could be tried when the person said yes, and now it cannot, such as an encrypted home whose owner has logged
+        out: the conversion never goes on by itself then."""
+        self.out_of_reach = (Path("/home/binh"),)
+        self.assertEqual(["untried binh"], self.look())
+        for lang in ("vi", "en"):
+            self.assertIn("binh", texts.rehearsal(lang, "untried binh"))
+            self.assertNotEqual("untried binh", texts.rehearsal(lang, "untried binh").partition(" ")[0])
+
+    def test_nobody_is_tried(self) -> None:
+        """Whatever the person was told: a trial of nobody is none."""
+        self.out_of_reach = (Path("/home/binh"), Path("/home/lan"))
+        self.untried = ["binh", "lan"]
+        self.assertEqual(["untried lan", "untried binh"], self.look())
 
     def test_a_home_that_cannot_be_read(self) -> None:
         home = self.computer.root / "home/binh"
@@ -534,12 +575,14 @@ class LookTests(LookCase):
                 raise refused
             return reads(path, **how)
 
+        self.untried = ["binh"]
         with unittest.mock.patch.object(homes, "_open", read):
             self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
 
     def test_a_package_writes_in_a_closed_home(self) -> None:
         """Nobody has named a place there, so everything counts."""
+        self.untried = ["binh"]
         self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
         (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
         self.computer.plan(files=self.files() | {"vlc": {"/home/binh/.config/dconf/user": "from a package"}})
@@ -578,6 +621,51 @@ class LookTests(LookCase):
 
         self.does_too = forget
         self.assertEqual(["step accounts.json does not have every account"], self.look())
+
+    def test_a_home_below_a_drive_that_the_copy_does_not_have(self) -> None:
+        """Such as /nethome/binh on a network drive: the copy has an empty /nethome, so its list has nobody there. The
+        computer's own list will: it is no reason to refuse the whole computer."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/nethome/binh/Documents/thesis.odt", "years")
+        self.out_of_reach = (Path("/nethome/binh"),)
+        self.not_in_the_copy = "nethome/binh"
+        self.untried = ["binh"]
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_a_home_whose_drive_is_not_mounted(self) -> None:
+        """/etc/fstab knows the drive, and its server was off when the computer started: the person was told that binh
+        cannot be tried, so nobody logs in as binh in the copy, where there is no such folder."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/etc/fstab", "server:/x /nethome nfs nofail 0 0\n")
+        self.computer.write("/proc/self/mountinfo", "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n")
+        self.untried = ["binh"]
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+        self.untried = []
+        self.assertEqual(["untried binh"], self.look())
+
+    def test_an_account_without_a_home_on_a_drive_that_the_copy_does_not_have(self) -> None:
+        """The drive is mounted and has no such folder, so the computer's own list has nobody there. In the copy it is not
+        mounted, and /etc/fstab says that it could be."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/etc/fstab", "server:/x /nethome nfs nofail 0 0\n")
+        self.computer.write("/proc/self/mountinfo", "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n21 20 0:5 / /nethome rw - nfs4 server:/x rw\n")
+        self.out_of_reach = (Path("/nethome/binh"),)
+        self.packages_see = "20 1 8:1 / / rw - overlay overlay rw\n"
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_the_list_of_accounts_cannot_be_read(self) -> None:
+        """Also when no home is in reach, so that nobody has to be in it."""
+        self.untried = ["binh", "lan"]
+        for reach in ((), (Path("/home/binh"), Path("/home/lan"))):
+            for text in (None, "garbage", "{}"):
+                with self.subTest(reach=reach, text=text):
+                    self.out_of_reach = reach
+                    path = "var/lib/caramos/accounts.json"
+                    self.does_too = lambda root, text=text: (root / path).unlink() if text is None else (root / path).write_text(text)
+                    self.assertIn("step accounts.json cannot be read", self.look())
 
     def test_dpkg_finds_something_wrong(self) -> None:
         with unittest.mock.patch.object(rehearse, "_audit", lambda root: ["old"] if root == self.computer.root else ["old", "new"]):
@@ -636,7 +724,7 @@ class RealPackageTests(LookCase):
         settings = self.tmp / "two/root/etc/apt/apt.conf.d/99test"
         settings.write_text(settings.read_text(encoding="utf-8").replace(str(self.tmp / "one"), str(self.tmp / "two")), encoding="utf-8")
         copy = FolderCopy(machine.root, self.tmp / "two/root", {"PATH": PATH, "TMPDIR": str(self.tmp), "LC_ALL": "C.UTF-8"}, ("fakeroot",))
-        self.assertEqual(["package caramos-branding"], rehearse.look(copy, {"names": names, "edition": "cinnamon", "upgrade": None}, [], self.tell))
+        self.assertEqual(["package caramos-branding"], rehearse.look(copy, {"names": names, "edition": "cinnamon", "upgrade": None, "untried": []}, [], self.tell))
         self.assertEqual(before, machine.snapshot())
         self.assertTrue(any("it says no" in message.get("log", "") for message in self.told))
 

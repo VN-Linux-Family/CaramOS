@@ -171,6 +171,9 @@ struct _LnFiles
   guint held;         /* a report that waits for the mouse button (tell) */
   gboolean held_done;
   gboolean up;        /* the button was up at the last look */
+  gboolean hold;      /* the menu asked to wait (ln_files_hold) */
+  guint later;        /* a report that waits for LN_FILES_GAP since the last one (tell) */
+  gint64 told_at;     /* g_get_monotonic_time () of the last report; 0 before the first */
   Walk *walk;
   guint kept, folders, names; /* what the last walk did, for the tests */
 };
@@ -233,6 +236,7 @@ report_now (LnFiles *f, gboolean done)
 {
   g_autoptr (GPtrArray) items = g_ptr_array_ref (f->found);
 
+  f->told_at = g_get_monotonic_time ();
   f->func (items, done, f->data);
 }
 
@@ -242,7 +246,7 @@ on_held (gpointer data)
   LnFiles *f = data;
   gboolean was_up = f->up;
 
-  f->up = !button_down ();
+  f->up = !f->hold && !button_down ();
   if (!f->up || !was_up)
     return G_SOURCE_CONTINUE;
   f->held = 0;
@@ -250,18 +254,43 @@ on_held (gpointer data)
   return G_SOURCE_REMOVE;
 }
 
-/* Tells the menu, once the button is up and its release has reached the tile (one LN_FILES_HOLD later). */
+static void tell (LnFiles *f, gboolean done);
+
+static gboolean
+on_later (gpointer data)
+{
+  LnFiles *f = data;
+
+  f->later = 0;
+  tell (f, f->held_done);
+  return G_SOURCE_REMOVE;
+}
+
+/* Tells the menu, once the button is up and its release has reached the tile (one LN_FILES_HOLD later), and at most
+ * once in LN_FILES_GAP ms: a tile drawn again just before a press lost the click too. What comes meanwhile waits and is
+ * told together. */
 static void
 tell (LnFiles *f, gboolean done)
 {
-  if (f->held == 0 && !button_down ())
+  gint64 since = g_get_monotonic_time () - f->told_at;
+
+  if (f->held != 0 || f->later != 0)
+    {
+      f->held_done = done;
+      return;
+    }
+  if (f->told_at != 0 && since < LN_FILES_GAP * 1000)
+    {
+      f->held_done = done;
+      f->later = g_timeout_add (LN_FILES_GAP - since / 1000, on_later, f);
+      return;
+    }
+  if (!f->hold && !button_down ())
     {
       report_now (f, done);
       return;
     }
   f->held_done = done;
-  if (f->held != 0)
-    return;
   f->up = FALSE;
   f->held = g_timeout_add (LN_FILES_HOLD, on_held, f);
 }
@@ -516,12 +545,19 @@ ln_files_search (LnFiles *f, const char *query)
 }
 
 void
+ln_files_hold (LnFiles *f, gboolean hold)
+{
+  f->hold = hold;
+}
+
+void
 ln_files_stop (LnFiles *f)
 {
   if (f == NULL)
     return;
   g_clear_handle_id (&f->timer, g_source_remove);
   g_clear_handle_id (&f->held, g_source_remove);
+  g_clear_handle_id (&f->later, g_source_remove);
   if (f->walk != NULL)
     {
       g_cancellable_cancel (f->walk->cancel);

@@ -1,11 +1,12 @@
 # caramos-convert
 
 Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài lại máy. Người dùng tải một file `.deb` từ trang
-CaramOS rồi mở lên. Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
+CaramOS rồi mở lên, hoặc gõ một dòng lệnh (mục "Một dòng lệnh trên trang"). Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
-**Chưa phát hành, và chưa chuyển thử máy thật hay máy ảo nào.** Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là
-CaramOS, kể cả khi mất điện giữa chừng, và kể cả khi máy phải lên Linux Mint 22.3 trước.
+Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là CaramOS, kể cả khi mất điện giữa chừng, và kể cả khi máy phải lên
+Linux Mint 22.3 trước. Các lần chuyển máy ảo thật được ghi trong
+[phase-3.md](../../docs/caramos-1.7-packages/qa-runs/phase-3.md).
 
 ## Máy nào chuyển được
 
@@ -103,7 +104,8 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
   sách file được lập **một lần duy nhất**, lúc bắt đầu. Đừng lập lại sau khi mất điện: lúc đó file nằm ở chỗ cũ có thể đã
   là file của CaramOS.
 - `accounts.py` ghi `/var/lib/caramos/accounts.json`: những tài khoản có từ trước, để lần đăng nhập tới mỗi tài khoản được
-  đổi sang giao diện CaramOS. File phải có trước khi cài gói.
+  đổi sang giao diện CaramOS. File phải có trước khi cài gói. Tên các tài khoản nằm sẵn trong nhật ký chuyển đổi từ lúc bắt
+  đầu: mất điện rồi máy tự làm tiếp khi chưa có mạng thì ổ mạng chưa gắn, mà không tài khoản nào được phép sót.
 - `install.py` làm cả bước này: cất file, ghi tài khoản, cài gói. Lỗi thì sửa rồi thử thêm một lần. Vẫn không được mà máy
   chưa có `caramos-ota`, `caramos-branding`, `caramos-settings-…` hay `caramos-desktop-…` nào thì kết quả là `undone`: mọi
   file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
@@ -165,7 +167,14 @@ này, rồi mới tới sao lưu Timeshift và chuyển thật. Lần nào cũng
 - Ngay trước khi chuyển thật, `engine.py` so `rehearse.state()` với lúc chạy thử bắt đầu. Có ai cài gói, thêm tài khoản hay
   sửa nguồn gói thì chạy thử lại.
 - Các bước trong bản sao là các bước của chính `engine.py`, không phải bản viết riêng. Xong phần gói, `login.py` đăng nhập
-  thử từng tài khoản bằng chính tài khoản đó: đổi sang giao diện CaramOS, rồi trả lại giao diện Mint.
+  thử từng tài khoản mà bản sao với tới được, bằng chính tài khoản đó: đổi sang giao diện CaramOS, rồi trả lại giao diện Mint.
+- **Tài khoản không thử được thì phải nói tên trước khi hỏi.** Thư mục riêng nằm trên ổ mạng, hay trên ổ mà bản sao không có,
+  là `home-untried`; đang mã hóa hoặc chỉ mở ra khi chủ tài khoản đăng nhập là `home-unseen`. Người dùng đồng ý rồi mới
+  chuyển, và lời đồng ý chỉ tính cho đúng những tên đó (`cli.offer_digest`): lúc chuyển mà có thêm tên thì hỏi lại. Không tài
+  khoản nào thử được thì là `home-none`, và không bắt đầu.
+- **Đừng xem thẳng một ổ mạng** (`drives.py`). Máy chủ mà tắt thì ai xem cũng bị treo trong nhân Linux, không có hạn. Ổ nào
+  không phải ổ của chính máy thì để một tiến trình riêng xem, 20 giây không thấy trả lời thì bỏ tiến trình đó. Biết thư mục
+  nằm trên ổ nào thì không cần chạm vào ổ: đọc bảng các ổ đang gắn và đi theo từng liên kết trên đường.
 - `changes.py` đọc những gì đã bị ghi trong bản sao. Trong thư mục người dùng, chỉ những chỗ mà `convert.places()` và
   `restore.places()` của `caramos-settings-common` khai mới được đổi: thêm một bước ghi vào chỗ mới thì khai thêm ở đó. Trong hệ thống, file không
   thuộc gói nào mà bị mất hay bị ghi đè là không đạt; những file do chương trình tự ghi lại nằm ở bảng
@@ -186,6 +195,9 @@ lần không xong thì nó thôi tự làm, người dùng đăng nhập vào s�
 
 Những điều dễ sai khi sửa phần này:
 
+- apt, dpkg và script của các gói chạy với `view.package_environment()`: `LC_ALL=C.UTF-8` để apt và dpkg nói tiếng Anh, vì
+  chương trình đọc lời của chúng, và `LANG` lấy từ `/etc/default/locale`. Đừng bỏ `LANG`: `update-grub` lấy ngôn ngữ của menu
+  khởi động từ biến đó, và menu ghi lúc chuyển là menu người dùng thấy cho tới lần `update-grub` sau.
 - Chữ hiện trên màn hình khởi động (`BOOT_WORDS`) không được có dấu hỏi: Plymouth vẽ những chữ đó thành ô vuông.
 - Không có Plymouth thì câu đó chỉ có console. Font console của Mint thiếu phần lớn chữ Việt, nên engine đổi sang `Vietnamese-Fixed16` trước khi in.
 - Tin gửi cho cửa sổ không được quá 64 KB, cửa sổ bỏ cả tin dài hơn. "Chi tiết" vì vậy chỉ giữ 40 dòng, mỗi dòng 250 ký tự (`engine.short`).
@@ -207,8 +219,8 @@ Những điều dễ sai khi sửa phần này:
 - `window.py` là cửa sổ, chạy bằng tài khoản của người đang ngồi trước máy. Nó nhận tin và gửi câu trả lời qua một ống,
   mỗi dòng một JSON. Mọi thứ nó cần được nạp trước dòng `ready`, vì lúc chuyển xong thì gói đã bị gỡ mà trang cuối vẫn
   phải hiện ra.
-- `person.py` tìm người đang ngồi trước máy và mở cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ
-  kết thúc.
+- `person.py` tìm người đang ngồi trước máy, hoặc người tự mở chương trình trong một phiên làm việc từ xa (xrdp), và mở
+  cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ kết thúc.
 - `cli.py` là lệnh `caramos-convert`: hỏi trong terminal, `--check`, `--yes`, `--status`, mục trong menu (`--window`) và
   lời nhắc lúc đăng nhập (`--reminder`). Trả lời đồng ý trong terminal thì việc chuyển vẫn do dịch vụ làm, nên mất kết
   nối ssh không làm hỏng máy.
@@ -267,9 +279,37 @@ Những điều dễ sai khi sửa phần này:
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile
 không có `make source` và `make upload`.
 
+## Một dòng lệnh trên trang
+
+Người dùng terminal gõ một dòng: `curl -fsSL https://caramos.vietnamlinuxfamily.net/install-caramos-mint.sh | sudo bash`.
+Script đó là `web/install-caramos-mint.sh`, điền bằng `make web URL=<địa chỉ của file .deb>` từ chính file sẽ phát
+(`WEB_DEB=…` nếu file nằm chỗ khác), ra `build/install-caramos-mint.sh`. `web/fill.sh` từ chối file còn `UNRELEASED`,
+thiếu giá trị, địa chỉ không phải https hoặc không kết thúc bằng tên file. Bản mẫu chưa điền chỉ in một câu rồi dừng.
+
+Script làm theo thứ tự: kiểm quyền root, amd64 và Linux Mint; tải file `.deb` vào một thư mục riêng mới tạo và tự so
+mã SHA-256 ghi trong nó (quá 30 giây không nhận thêm được gì thì dừng và nhắc người dùng kiểm tra mạng); hỏi
+`support.sh` lấy từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của nó; `apt-get update` rồi
+cài file, đợi khi Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời thường; cuối cùng mở cửa
+sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi người đó không ngồi trước
+màn hình (ssh). Nó không bao giờ tự chuyển, không thêm nguồn phần mềm, không ghi `/etc/caramos-release`, và luôn xóa
+thư mục riêng của mình.
+
+Những điều dễ sai khi sửa script:
+
+- Cả file, từ `set -euo pipefail` tới dòng cuối, nằm trong một cặp `{ … }`: file bị cắt ở bất cứ chỗ nào khi tải thì
+  không chạy gì. `tests/test_mint_script.py` cắt thử ở từng byte. Đừng để lệnh nào ra ngoài cặp ngoặc đó.
+- Script nhận ra lỗi của apt bằng câu tiếng Anh, nên luôn gọi apt với `LC_ALL=C.UTF-8`.
+- Máy đang chuyển dở (`/var/lib/caramos/converting`) mà apt không cài được thì script vẫn chạy tiếp với chương trình có sẵn
+  trên máy, vì chính chương trình đó sửa được chỗ dở.
+- `curl` chỉ nhận https, kể cả sau chuyển hướng. `wget` thì theo cả chuyển hướng sang http: lúc đó chỉ mã SHA-256 giữ an toàn.
+- stdin là ống từ `curl`. `main` bỏ nó ngay từ đầu (`exec </dev/null`), câu hỏi đi qua `/dev/tty`.
+- postinst đã khởi động dịch vụ cho `SUDO_UID`, nên cửa sổ có thể đang mở: script chỉ gọi `caramos-convert --window`
+  khi dịch vụ không chạy, nếu không thì cửa sổ vừa mở bị thay.
+- Danh sách bản Mint nào chuyển được chỉ nằm trong `support.sh`, script không có danh sách thứ hai.
+
 ## Đưa tới người dùng
 
-Người dùng tải file `caramos-convert_<số phiên bản>_all.deb` từ trang CaramOS. Khi nào được đưa ra, dựng file từ đâu, trang
+Người dùng tải file `caramos-convert_<số phiên bản>_all.deb` từ trang CaramOS, hoặc gõ dòng lệnh ở mục trên. Khi nào được đưa ra, dựng file từ đâu, trang
 phải ghi gì và khi nào phải ra bản mới: mục cuối của
 [docs/release-process.md](../../docs/release-process.md#caramos-convert-file-deb-cho-máy-linux-mint). Chưa có lời đồng ý
 của chủ dự án thì không đưa file này ra ngoài.

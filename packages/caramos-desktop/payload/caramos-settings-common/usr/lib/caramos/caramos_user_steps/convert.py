@@ -433,18 +433,26 @@ def _save_channels(source: Path, target: Path, check_time: Callable[[], None]) -
             write_new(target / name, _content(source / name, follow=True), sync=False)
 
 
-def _copy(source: Path, target: Path, check_time: Callable[[], None]) -> None:
-    """Copy a file or a folder with all it holds; a link as a link. A socket or a FIFO holds nothing to save."""
+def _copy(source: Path, target: Path, check_time: Callable[[], None], *, private: bool = True) -> None:
+    """Copy a file or a folder with all it holds; a link as a link. A socket or a FIFO holds nothing to save. private:
+    the copy is the person's alone (0600, 0700); else, as on the way back, it gets the rights of a new file of the
+    person (their umask), which the copy does not keep."""
     check_time()
     mode = os.lstat(source).st_mode
     if stat.S_ISLNK(mode):
         os.symlink(os.readlink(source), target)
     elif stat.S_ISDIR(mode):
-        os.mkdir(target, 0o700)
+        os.mkdir(target, 0o700 if private else 0o777)
         for name in sorted(os.listdir(source)):
-            _copy(source / name, target / name, check_time)
+            _copy(source / name, target / name, check_time, private=private)
     elif stat.S_ISREG(mode):
-        write_new(target, _content(source, follow=False), sync=False)
+        write_new(target, _content(source, follow=False), 0o600 if private else 0o666 & ~_umask(), sync=False)
+
+
+def _umask() -> int:
+    mask = os.umask(0o077)
+    os.umask(mask)
+    return mask
 
 
 def _content(path: Path, *, follow: bool) -> bytes:

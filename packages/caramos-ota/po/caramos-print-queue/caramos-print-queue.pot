@@ -1,0 +1,482 @@
+# The words of the Print Queue window: system-config-printer's job list (jobviewer.py, statereason.py of 1.5.18, GPL-2+).
+# Template of vi.po beside it; po/README.md says how it is made.
+msgid ""
+msgstr ""
+"Project-Id-Version: system-config-printer 1.5.18\n"
+"Report-Msgid-Bugs-To: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: jobviewer.py:246
+msgid "Delete Jobs"
+msgstr ""
+
+#: jobviewer.py:247
+msgid "Do you really want to delete these jobs?"
+msgstr ""
+
+#: jobviewer.py:249
+msgid "Delete Job"
+msgstr ""
+
+#: jobviewer.py:250
+msgid "Do you really want to delete this job?"
+msgstr ""
+
+#: jobviewer.py:253
+msgid "Cancel Jobs"
+msgstr ""
+
+#: jobviewer.py:254
+msgid "Do you really want to cancel these jobs?"
+msgstr ""
+
+#: jobviewer.py:256
+msgid "Cancel Job"
+msgstr ""
+
+#: jobviewer.py:257
+msgid "Do you really want to cancel this job?"
+msgstr ""
+
+#: jobviewer.py:261
+msgid "Keep Printing"
+msgstr ""
+
+#: jobviewer.py:328
+msgid "deleting job"
+msgstr ""
+
+#: jobviewer.py:330
+msgid "canceling job"
+msgstr ""
+
+#: jobviewer.py:428
+msgid "_Cancel"
+msgstr ""
+
+#: jobviewer.py:429
+msgid "Cancel selected jobs"
+msgstr ""
+
+#: jobviewer.py:430
+msgid "_Delete"
+msgstr ""
+
+#: jobviewer.py:431
+msgid "Delete selected jobs"
+msgstr ""
+
+#: jobviewer.py:432
+msgid "_Hold"
+msgstr ""
+
+#: jobviewer.py:433
+msgid "Hold selected jobs"
+msgstr ""
+
+#: jobviewer.py:434
+msgid "_Release"
+msgstr ""
+
+#: jobviewer.py:435
+msgid "Release selected jobs"
+msgstr ""
+
+#: jobviewer.py:436
+msgid "Re_print"
+msgstr ""
+
+#: jobviewer.py:437
+msgid "Reprint selected jobs"
+msgstr ""
+
+#: jobviewer.py:438
+msgid "Re_trieve"
+msgstr ""
+
+#: jobviewer.py:439
+msgid "Retrieve selected jobs"
+msgstr ""
+
+#: jobviewer.py:440
+msgid "_Move To"
+msgstr ""
+
+#: jobviewer.py:441
+msgid "_Authenticate"
+msgstr ""
+
+#: jobviewer.py:443
+msgid "_View Attributes"
+msgstr ""
+
+#: jobviewer.py:446 jobviewer.py:656
+msgid "Close this window"
+msgstr ""
+
+#: jobviewer.py:509
+msgid "Job"
+msgstr ""
+
+#: jobviewer.py:510
+msgid "User"
+msgstr ""
+
+#: jobviewer.py:511
+msgid "Document"
+msgstr ""
+
+#: jobviewer.py:512
+msgid "Printer"
+msgstr ""
+
+#: jobviewer.py:513
+msgid "Size"
+msgstr ""
+
+#: jobviewer.py:529
+msgid "Time submitted"
+msgstr ""
+
+#: jobviewer.py:533
+msgid "Status"
+msgstr ""
+
+#: jobviewer.py:563
+#, python-format
+msgid "my jobs on %s"
+msgstr ""
+
+#: jobviewer.py:565
+msgid "my jobs"
+msgstr ""
+
+#: jobviewer.py:570
+msgid "all jobs"
+msgstr ""
+
+#: jobviewer.py:571
+#, python-format
+msgid "Document Print Status (%s)"
+msgstr ""
+
+#: jobviewer.py:646
+msgid "Job attributes"
+msgstr ""
+
+#: jobviewer.py:781 jobviewer.py:1128 jobviewer.py:1907 jobviewer.py:1937
+#: jobviewer.py:2330 jobviewer.py:2339 jobviewer.py:2361 jobviewer.py:2445
+msgid "Unknown"
+msgstr ""
+
+#: jobviewer.py:787
+msgid "a minute ago"
+msgstr ""
+
+#: jobviewer.py:790
+#, python-format
+msgid "%d minutes ago"
+msgstr ""
+
+#: jobviewer.py:794
+msgid "an hour ago"
+msgstr ""
+
+#: jobviewer.py:796
+#, python-format
+msgid "%d hours ago"
+msgstr ""
+
+#: jobviewer.py:800
+msgid "yesterday"
+msgstr ""
+
+#: jobviewer.py:802
+#, python-format
+msgid "%d days ago"
+msgstr ""
+
+#: jobviewer.py:806
+msgid "last week"
+msgstr ""
+
+#: jobviewer.py:808
+#, python-format
+msgid "%d weeks ago"
+msgstr ""
+
+#: jobviewer.py:1071 jobviewer.py:1160
+msgid "authenticating job"
+msgstr ""
+
+#: jobviewer.py:1126
+#, python-format
+msgid "Authentication required for printing document `%s' (job %d)"
+msgstr ""
+
+#: jobviewer.py:1420
+msgid "holding job"
+msgstr ""
+
+#: jobviewer.py:1446
+msgid "releasing job"
+msgstr ""
+
+#: jobviewer.py:1508
+msgid "retrieved"
+msgstr ""
+
+#: jobviewer.py:1518
+msgid "Save File"
+msgstr ""
+
+#: jobviewer.py:1633
+msgid "Name"
+msgstr ""
+
+#: jobviewer.py:1636
+msgid "Value"
+msgstr ""
+
+#: jobviewer.py:1760
+msgid "No documents queued"
+msgstr ""
+
+#: jobviewer.py:1762
+msgid "1 document queued"
+msgstr ""
+
+#: jobviewer.py:1764
+#, python-format
+msgid "%d documents queued"
+msgstr ""
+
+#: jobviewer.py:1820
+#, python-format
+msgid "processing / pending:   %d / %d"
+msgstr ""
+
+#: jobviewer.py:1938
+msgid "Document printed"
+msgstr ""
+
+#: jobviewer.py:1939
+#, python-format
+msgid "Document `%s' has been sent to `%s' for printing."
+msgstr ""
+
+#: jobviewer.py:2101
+#, python-format
+msgid "There was a problem sending document `%s' (job %d) to the printer."
+msgstr ""
+
+#: jobviewer.py:2105
+#, python-format
+msgid "There was a problem processing document `%s' (job %d)."
+msgstr ""
+
+#: jobviewer.py:2112
+#, python-format
+msgid "There was a problem printing document `%s' (job %d): `%s'."
+msgstr ""
+
+#: jobviewer.py:2119 jobviewer.py:2136
+msgid "Print Error"
+msgstr ""
+
+#: jobviewer.py:2121
+msgid "_Diagnose"
+msgstr ""
+
+#: jobviewer.py:2142
+#, python-format
+msgid "The printer called `%s' has been disabled."
+msgstr ""
+
+#: jobviewer.py:2349
+msgid "disabled"
+msgstr ""
+
+#: jobviewer.py:2379
+msgid "Held for authentication"
+msgstr ""
+
+#: jobviewer.py:2381
+msgid "Held"
+msgstr ""
+
+#: jobviewer.py:2417
+#, python-format
+msgid "Held until %s"
+msgstr ""
+
+#: jobviewer.py:2422
+msgid "Held until day-time"
+msgstr ""
+
+#: jobviewer.py:2424
+msgid "Held until evening"
+msgstr ""
+
+#: jobviewer.py:2426
+msgid "Held until night-time"
+msgstr ""
+
+#: jobviewer.py:2428
+msgid "Held until second shift"
+msgstr ""
+
+#: jobviewer.py:2430
+msgid "Held until third shift"
+msgstr ""
+
+#: jobviewer.py:2432
+msgid "Held until weekend"
+msgstr ""
+
+#: jobviewer.py:2435
+msgid "Pending"
+msgstr ""
+
+#: jobviewer.py:2436
+msgid "Processing"
+msgstr ""
+
+#: jobviewer.py:2437
+msgid "Stopped"
+msgstr ""
+
+#: jobviewer.py:2438
+msgid "Canceled"
+msgstr ""
+
+#: jobviewer.py:2439
+msgid "Aborted"
+msgstr ""
+
+#: jobviewer.py:2440
+msgid "Completed"
+msgstr ""
+
+#: statereason.py:109
+msgid "Toner low"
+msgstr ""
+
+#: statereason.py:110
+#, python-format
+msgid "Printer '%s' is low on toner."
+msgstr ""
+
+#: statereason.py:111
+msgid "Toner empty"
+msgstr ""
+
+#: statereason.py:112
+#, python-format
+msgid "Printer '%s' has no toner left."
+msgstr ""
+
+#: statereason.py:113
+msgid "Cover open"
+msgstr ""
+
+#: statereason.py:114
+#, python-format
+msgid "The cover is open on printer '%s'."
+msgstr ""
+
+#: statereason.py:115
+msgid "Door open"
+msgstr ""
+
+#: statereason.py:116
+#, python-format
+msgid "The door is open on printer '%s'."
+msgstr ""
+
+#: statereason.py:117
+msgid "Paper low"
+msgstr ""
+
+#: statereason.py:118
+#, python-format
+msgid "Printer '%s' is low on paper."
+msgstr ""
+
+#: statereason.py:119
+msgid "Out of paper"
+msgstr ""
+
+#: statereason.py:120
+#, python-format
+msgid "Printer '%s' is out of paper."
+msgstr ""
+
+#: statereason.py:121
+msgid "Ink low"
+msgstr ""
+
+#: statereason.py:122
+#, python-format
+msgid "Printer '%s' is low on ink."
+msgstr ""
+
+#: statereason.py:123
+msgid "Ink empty"
+msgstr ""
+
+#: statereason.py:124
+#, python-format
+msgid "Printer '%s' has no ink left."
+msgstr ""
+
+#: statereason.py:125
+msgid "Printer off-line"
+msgstr ""
+
+#: statereason.py:126
+#, python-format
+msgid "Printer '%s' is currently off-line."
+msgstr ""
+
+#: statereason.py:127
+msgid "Not connected?"
+msgstr ""
+
+#: statereason.py:128
+#, python-format
+msgid "Printer '%s' may not be connected."
+msgstr ""
+
+#: statereason.py:129 statereason.py:149
+msgid "Printer error"
+msgstr ""
+
+#: statereason.py:130
+#, python-format
+msgid "There is a problem on printer '%s'."
+msgstr ""
+
+#: statereason.py:132
+msgid "Printer configuration error"
+msgstr ""
+
+#: statereason.py:133
+#, python-format
+msgid "There is a missing print filter for printer '%s'."
+msgstr ""
+
+#: statereason.py:145
+msgid "Printer report"
+msgstr ""
+
+#: statereason.py:147
+msgid "Printer warning"
+msgstr ""
+
+#: statereason.py:166
+#, python-format
+msgid "Printer '%s': '%s'."
+msgstr ""

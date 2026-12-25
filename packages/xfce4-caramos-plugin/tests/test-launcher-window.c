@@ -12,7 +12,9 @@
  * launcher holds the keyboard. A display is needed (Xvfb in `make check`); without one the program exits 77.
  */
 
+#include <dlfcn.h>
 #include <garcon/garcon.h>
+#include <gdk/gdkx.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
 #include <math.h>
@@ -20,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #include <unistd.h>
 
 #include "ln-button.h"
@@ -359,6 +362,15 @@ test_preedit (Fixture *f, gconstpointer data)
   gtk_entry_set_text (GTK_ENTRY (entry), "tệp");
   ln_window_flush_search (f->window);
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  /* The same word committed by the arrow key that chose the next app: that app stays chosen. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "");
+  g_signal_emit_by_name (entry, "preedit-changed", "tệ");
+  ln_window_flush_search (f->window);
+  key (f, GDK_KEY_Right, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  gtk_entry_set_text (GTK_ENTRY (entry), "tệ");
+  ln_window_flush_search (f->window);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
   /* Text and preedit together: "bảng" then "tí" being typed. */
   gtk_entry_set_text (GTK_ENTRY (entry), "bảng ");
   g_signal_emit_by_name (entry, "preedit-changed", "tí");
@@ -980,6 +992,16 @@ check_press_beside_the_menu (Fixture *f)
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
 }
 
+static char *trusted;
+
+static gboolean
+on_trust (GFile *icon, GError **error)
+{
+  g_free (trusted);
+  trusted = g_file_get_path (icon);
+  return TRUE;
+}
+
 /* Presses the menu's entry N. */
 static void
 menu_click (Fixture *f, int n)
@@ -1038,20 +1060,53 @@ test_app_menu (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
   key (f, GDK_KEY_Menu, 0);
   check_menu (f, "Unpin\nAdd to the desktop\nUninstall");
-  menu_click (f, 1);
+  /* The keys choose in the menu (Minor 1 of start-menu-review): Down, Down, Up, Down is the second entry. */
+  ln_desktop_set_trust_hook (on_trust);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Up, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_nonnull (ln_window_get_menu (f->window));
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Return, 0);
   g_assert_null (ln_window_get_menu (f->window));
-  g_assert_true (ln_window_is_open (f->window));
+  g_assert_false (ln_window_is_open (f->window)); /* the new icon can be seen */
   g_assert_true (g_file_test (icon, G_FILE_TEST_IS_EXECUTABLE));
+  g_assert_cmpstr (trusted, ==, icon);            /* Xfce runs it without asking (Minor 2) */
+  ln_desktop_set_trust_hook (NULL);
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
   key (f, GDK_KEY_Menu, 0);
   check_menu (f, "Unpin\nUninstall");
+  /* Another key only closes the menu: the choice behind it stays. */
+  key (f, GDK_KEY_Left, 0);
+  g_assert_null (ln_window_get_menu (f->window));
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Menu, 0);
   app = ln_model_lookup (f->model, "calc.desktop");
   want = g_strdup_printf ("mint-remove-application %s", app->path);
   menu_click (f, 1);
   g_assert_cmpstr (ran, ==, want);
   g_assert_false (ln_window_is_open (f->window));
 
-  /* An account whose desktop is its home folder has none to put it on. */
+  /* An icon that cannot be written is told (Minor 4): a broken link has taken its name after the menu offered it (a
+   * link and not a folder without rights, which root could write all the same). */
   g_assert_cmpint (g_unlink (icon), ==, 0);
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
+  key (f, GDK_KEY_Menu, 0);
+  check_menu (f, "Unpin\nAdd to the desktop\nUninstall");
+  g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
+  g_clear_pointer (&ran, g_free);
+  menu_click (f, 1);
+  g_assert_nonnull (ran);
+  g_assert_true (g_str_has_prefix (ran, "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_false (ln_window_is_open (f->window));
+  g_assert_cmpint (g_unlink (icon), ==, 0);
+
+  /* An account whose desktop is its home folder has none to put it on. */
   g_free (line);
   line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", g_get_home_dir ());
   g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
@@ -1662,6 +1717,31 @@ test_icons_before_opening (Fixture *f, gconstpointer data)
     }
 }
 
+/* An app whose icon lies in /usr/share/pixmaps alone, as programs from outside the archive often have it: a folder of
+ * the search path, no part of a theme. gtk_icon_theme_has_icon() does not look there, and the app had the generic
+ * icon. */
+static void
+test_icon_in_pixmaps (Fixture *f, gconstpointer data)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default ();
+  g_autofree char *dir = g_dir_make_tmp ("ln-pixmaps-XXXXXX", NULL);
+  g_autofree char *path = g_build_filename (dir, "calc.png", NULL);
+  GtkWidget *image = NULL;
+  const char *name = NULL;
+
+  write_icon (path, 0xff0000ff);
+  gtk_icon_theme_append_search_path (theme, dir);
+  ln_window_set_model (f->window, f->model);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  find_image (tile (f, 0), &image);
+  g_assert_nonnull (image);
+  gtk_image_get_icon_name (GTK_IMAGE (image), &name, NULL);
+  g_assert_cmpstr (name, ==, "calc");
+  g_remove (path);
+  g_rmdir (dir);
+}
+
 /* An app that is really started is a child of the panel for as long as it runs: pkexec asks nobody for a password and
  * ends with "Refusing to render service to dead parents" when the program that started it is gone, and so Software
  * Sources (Exec=pkexec mintsources) never opened from the launcher. A child that has ended is collected. */
@@ -1710,6 +1790,88 @@ test_start (Fixture *f, gconstpointer data)
   g_remove (script);
   g_remove (desktop);
   g_rmdir (dir);
+}
+
+/* A press and a release of the first mouse button through the X server (XTest, loaded at run time: the tests need no
+ * library for it at build time); FALSE where the server or the library has none. */
+static gboolean
+x_click (void)
+{
+  static int (*fake) (Display *, unsigned int, int, unsigned long);
+  Display *display = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+  void *library;
+
+  if (fake == NULL && (library = dlopen ("libXtst.so.6", RTLD_NOW)) != NULL)
+    fake = (int (*) (Display *, unsigned int, int, unsigned long)) dlsym (library, "XTestFakeButtonEvent");
+  if (fake == NULL)
+    return FALSE;
+  fake (display, 1, True, 0);
+  gdk_display_flush (gdk_display_get_default ());
+  for (int i = 0; i < 10; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  fake (display, 1, False, 0);
+  gdk_display_flush (gdk_display_get_default ());
+  return TRUE;
+}
+
+/* The menu opened with the Windows key while the pointer rests where a tile comes: the first click starts it, with no
+ * move of the mouse before (for-1.7.md: "cú bấm đầu không ăn"). */
+static void
+test_click_without_moving (Fixture *f, gconstpointer data)
+{
+  GdkSeat *seat = gdk_display_get_default_seat (gdk_display_get_default ());
+  int x, y, wx, wy;
+
+  open_it (f);
+  gtk_widget_translate_coordinates (tile (f, 0), ln_window_get_widget (f->window), 20, 20, &x, &y);
+  gdk_window_get_origin (gtk_widget_get_window (ln_window_get_widget (f->window)), &wx, &wy);
+  ln_window_hide (f->window);
+  flush ();
+  gdk_device_warp (gdk_seat_get_pointer (seat), gdk_display_get_default_screen (gdk_display_get_default ()), wx + x,
+                   wy + y);
+  flush ();
+  g_usleep (100000);
+  open_it (f);
+  for (int i = 0; i < 20; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_clear_pointer (&f->launched, g_free);
+  if (!x_click ())
+    {
+      g_test_skip ("no XTest");
+      return;
+    }
+  for (int i = 0; i < 50 && f->launched == NULL; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_assert_cmpstr (f->launched, ==, "calc.desktop");
+}
+
+/* REVIEW: Shift or Ctrl alone (Ctrl+Shift switches Lotus) with the small menu open: the menu should stay. */
+static void
+test_review_modifier_keeps_menu (Fixture *f, gconstpointer data)
+{
+  g_autofree char *desktop = g_build_filename (g_get_user_config_dir (), "Desktop", NULL);
+  g_autofree char *dirs = g_build_filename (g_get_user_config_dir (), "user-dirs.dirs", NULL);
+  g_autofree char *line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", desktop);
+
+  g_assert_cmpint (g_mkdir_with_parents (desktop, 0700), ==, 0);
+  g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
+  g_reload_user_special_dirs_cache ();
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_window_get_menu (f->window));
+  key (f, GDK_KEY_Shift_L, 0);
+  g_test_message ("menu after Shift alone: %s", ln_window_get_menu (f->window) != NULL ? "open" : "closed");
+  g_assert_nonnull (ln_window_get_menu (f->window));
 }
 
 int
@@ -1764,7 +1926,10 @@ main (int argc, char **argv)
   ADD ("glass-frame", test_glass_frame);
   g_test_add_func ("/launcher-window/glass-css", test_glass_css);
   ADD ("looks", test_looks);
+  ADD ("icon-in-pixmaps", test_icon_in_pixmaps);
   ADD ("icons-before-opening", test_icons_before_opening);
+  ADD ("click-without-moving", test_click_without_moving);
+  ADD ("review-modifier-keeps-menu", test_review_modifier_keeps_menu);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

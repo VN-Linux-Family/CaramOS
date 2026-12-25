@@ -2,7 +2,9 @@
  * CaramOS launcher for the Xfce panel: an app's icon on the desktop ("Add to the desktop" of a right click).
  */
 
+#include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <gtk/gtk.h>
 #include <libxfce4util/libxfce4util.h>
 
 #include "ln-desktop.h"
@@ -22,6 +24,22 @@ ln_desktop_icon (const char *path)
   return g_file_test (icon, G_FILE_TEST_EXISTS) ? NULL : g_steal_pointer (&icon);
 }
 
+static gboolean (*trust_hook) (GFile *icon, GError **error);
+
+void
+ln_desktop_set_trust_hook (gboolean (*trust) (GFile *icon, GError **error))
+{
+  trust_hook = trust;
+}
+
+static gboolean
+trust (GFile *icon, GError **error)
+{
+  if (trust_hook != NULL)
+    return trust_hook (icon, error);
+  return xfce_g_file_set_trusted (icon, TRUE, NULL, error);
+}
+
 gboolean
 ln_desktop_add (const char *path, GError **error)
 {
@@ -38,7 +56,94 @@ ln_desktop_add (const char *path, GError **error)
   /* Xfce asks before it runs a launcher unless it is executable and carries its own checksum. Without the checksum
    * (no gvfs) the icon is there all the same, with that question. */
   g_chmod (icon, 0755);
-  if (!xfce_g_file_set_trusted (to, TRUE, NULL, &untrusted))
+  if (!trust (to, &untrusted))
     g_info ("launcher: %s: %s", icon, untrusted->message);
   return TRUE;
+}
+
+LnMenuKey
+ln_menu_key (GPtrArray *items, int *chosen, guint keyval)
+{
+  int n = (int) items->len, step = 0;
+
+  if (keyval == GDK_KEY_Escape || (keyval >= GDK_KEY_Shift_L && keyval <= GDK_KEY_Hyper_R)
+      || keyval == GDK_KEY_ISO_Level3_Shift || keyval == GDK_KEY_ISO_Next_Group || keyval == GDK_KEY_ISO_Prev_Group)
+    return LN_MENU_KEY_NONE;
+  switch (keyval)
+    {
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+      step = 1;
+      break;
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+      step = -1;
+      break;
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_ISO_Enter:
+      if (*chosen >= 0 && *chosen < n)
+        {
+          gtk_button_clicked (items->pdata[*chosen]); /* may close the menu: ITEMS is not looked at again */
+          return LN_MENU_KEY_DONE;
+        }
+      return LN_MENU_KEY_CLOSE;
+    default:
+      return LN_MENU_KEY_CLOSE;
+    }
+  if (n == 0)
+    return LN_MENU_KEY_DONE;
+  if (*chosen >= 0 && *chosen < n)
+    gtk_widget_unset_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT);
+  *chosen = *chosen < 0 || *chosen >= n ? (step > 0 ? 0 : n - 1) : (*chosen + step + n) % n;
+  gtk_widget_set_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT, FALSE);
+  return LN_MENU_KEY_DONE;
+}
+
+/* A button counts a release as a click only while it knows the pointer is in. The menu opened with the Windows key
+ * under a pointer that rests gives it no crossing, and the menu's grab, which GDK turns on at the press, tells it the
+ * pointer left: the first click was lost (for-1.7.md, "cú bấm đầu không ăn"). A release inside the button tells it the
+ * pointer is in, just before the button looks. */
+static gboolean
+on_release_enter (GtkWidget *button, GdkEventButton *event, gpointer user_data)
+{
+  GdkEvent *enter;
+
+  if (event->button != GDK_BUTTON_PRIMARY || event->x < 0 || event->y < 0
+      || event->x >= gdk_window_get_width (event->window) || event->y >= gdk_window_get_height (event->window))
+    return FALSE;
+  enter = gdk_event_new (GDK_ENTER_NOTIFY);
+  enter->crossing.window = g_object_ref (event->window);
+  enter->crossing.send_event = TRUE;
+  enter->crossing.time = event->time;
+  enter->crossing.x = event->x;
+  enter->crossing.y = event->y;
+  enter->crossing.x_root = event->x_root;
+  enter->crossing.y_root = event->y_root;
+  enter->crossing.mode = GDK_CROSSING_NORMAL;
+  enter->crossing.detail = GDK_NOTIFY_ANCESTOR;
+  gdk_event_set_device (enter, gdk_event_get_device ((GdkEvent *) event));
+  gtk_widget_event (button, enter);
+  gdk_event_free (enter);
+  return FALSE;
+}
+
+void
+ln_button_first_click (GtkWidget *button)
+{
+  g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
+}
+
+void
+ln_entry_take_word (GtkEntry *entry, char **preedit)
+{
+  g_autofree char *text = NULL;
+
+  if (*preedit == NULL || (*preedit)[0] == '\0')
+    return;
+  text = g_strconcat (gtk_entry_get_text (entry), *preedit, NULL);
+  gtk_entry_reset_im_context (entry);
+  g_clear_pointer (preedit, g_free);
+  gtk_entry_set_text (entry, text);
+  gtk_editable_set_position (GTK_EDITABLE (entry), -1);
 }

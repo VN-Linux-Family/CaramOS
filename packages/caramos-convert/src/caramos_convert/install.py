@@ -24,7 +24,7 @@ from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
 from .texts import FULL
-from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
+from .view import CARAMOS, LEFTOVERS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
 
 log = logging.getLogger("caramos_convert")
 
@@ -35,9 +35,6 @@ OWNERS = {
     Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): "caramos-settings-common",
     Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): "caramos-settings-common",
 }
-# With one of them there the new caramos-ota does not seed its ledger, and refuses every later update or runs the
-# migrations of 1.x over the packages.
-LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations.json"))
 # What moves right before the packages come. MINT is not in it: with the list of the older release a computer that runs
 # 22.3 by now would get no more updates, and nobody would be told.
 ASIDE = {OWN, CARAMOS, STATE}
@@ -85,7 +82,7 @@ def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict 
     if upgrade is not None:
         items |= {path: MINT for path in MINT_LISTS if _there(root, path)}
     made = Journal(id=str(uuid.uuid4()), stage=CARAMOS_STAGE if upgrade is None else MINT_STAGE, edition=edition,
-                   names=names, upgrade=upgrade, moves=sources.plan(root, list(items.items())))
+                   names=names, upgrade=upgrade, moves=sources.plan(root, list(items.items())), accounts=accounts.names(root))
     # Not when the journal was lost: packages may have come since the first list.
     if not os.path.lexists(root / JOURNAL):
         there = [name for name in states if not _is_gone(states, name)]
@@ -116,7 +113,7 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
         journal.stage = CARAMOS_STAGE
         write_journal(root, journal)
         sources.move(root, journal, ASIDE)
-        accounts.write(root, journal.id)
+        accounts.write(root, journal.id, journal.accounts)
         if _install(view, journal, root, progress):
             return "converted" if _bring_again(view, journal, root) and _mark(view, journal.edition, root) else "half"
     except (OSError, ViewError):
@@ -199,7 +196,7 @@ def renew(view: View, broken: Journal, root: Path) -> bool:
     except (OSError, ViewError):
         log.exception("no new journal")
         return False
-    for field in ("id", "stage", "edition", "names", "upgrade", "moves"):
+    for field in ("id", "stage", "edition", "names", "upgrade", "moves", "accounts"):
         setattr(broken, field, getattr(again, field))
     return True
 

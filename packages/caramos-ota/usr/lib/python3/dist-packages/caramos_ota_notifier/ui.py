@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
-from caramos_ota import ppa_source
+from caramos_ota import ppa_source, system_update_plan
 from caramos_ota.i18n import _, localized, ngettext
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
@@ -242,6 +242,30 @@ def system_update_texts() -> tuple[str, str]:
         _("Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the background while the computer "
           "is plugged in."),
     )
+
+
+def system_waits_text(why: str) -> str:
+    """Why system fixes wait, under the switches ("" for none): the "waits" of caramos_ota.system_update's state."""
+
+    reason, _colon, detail = str(why or "").partition(": ")
+    if reason == system_update_plan.DKMS_FAILS and detail:
+        drivers = ", ".join(module.split("/")[0] for module in detail.split(", "))
+        return _("The new kernel waits until this computer's own drivers work with it: %s. Other fixes still install as "
+                 "usual.") % drivers
+    if reason == system_update_plan.DKMS_NOT_TRIED:
+        return _("The new kernel waits until this computer's own drivers have been tried with it. Other fixes still "
+                 "install as usual.")
+    only_kernel = reason == system_update_plan.NO_ROOM_KERNEL
+    shortage = disk_shortage(detail) if only_kernel or reason == system_update_plan.NO_ROOM else None
+    if shortage is None:
+        return ""
+    if only_kernel and shortage[0] == BOOT:
+        return _("The boot partition (/boot) has no room for the new kernel. Other fixes still install as usual.")
+    if only_kernel:
+        return _("The new kernel needs about %s MB more free space. Try emptying the Trash and your Downloads folder. Other "
+                 "fixes still install as usual.") % shortage[1]
+    return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
+             "install by themselves.") % shortage[1]
 
 
 # What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
@@ -497,8 +521,18 @@ def _intro(Gtk, headline: str, sentence: str):
     return intro
 
 
-def _row(Adw, title: str, description: str = "", *classes: str):
-    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), title_lines=0, subtitle_lines=0)
+def _change_row(Gtk, Adw, title: str, description: str = "", *classes: str):
+    """A change of "What's new": its title over its notes, one paragraph per line of the description, each the size
+    of normal text with room between them (up to 1.7.0 they were a row's subtitle: one small, dense block)."""
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12, margin_start=12,
+                  margin_end=12)
+    box.append(_label(Gtk, title, "heading"))
+    for note in description.split("\n"):
+        if note.strip():
+            box.append(_label(Gtk, note.strip()))   # the window's own font: libadwaita's .body is larger
+    row = Adw.PreferencesRow(title=_escape(title), activatable=False)
+    row.set_child(box)
     for css_class in classes:
         row.add_css_class(css_class)
     return row
@@ -621,7 +655,7 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
     changes: (title, description, CSS classes) of each row.
     """
 
-    narrow = _section(Adw, heading, [_row(Adw, title, text, *classes) for title, text, classes in changes])
+    narrow = _section(Adw, heading, [_change_row(Gtk, Adw, title, text, *classes) for title, text, classes in changes])
     half = (len(changes) + 1) // 2
     columns = Gtk.Box(spacing=24, homogeneous=True)
     for part in (changes[:half], changes[half:]):
@@ -629,7 +663,7 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
             listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
             listbox.add_css_class("boxed-list")
             for title, text, classes in part:
-                listbox.append(_row(Adw, title, text, *classes))
+                listbox.append(_change_row(Gtk, Adw, title, text, *classes))
             columns.append(listbox)
         else:
             columns.append(Gtk.Box())   # an empty right column: a single change stays half as wide, its lines short
@@ -659,7 +693,8 @@ class AutoUpdateSwitch:
     on_toggle(wanted, finish) and on_system_toggle(wanted, finish) run when the person flips a switch; each changes its
     setting (an administrator's password) and then calls finish(actual) with the setting as it is, which puts the switch
     there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches, with
-    note_detail (the wait's detail) and what the person can do there (_waiting_actions); on_help: Ask for help, for a
+    note_detail (the wait's detail) and what the person can do there (_waiting_actions); system_waits: why system fixes
+    wait (system_waits_text), said there too; on_help: Ask for help, for a
     wait whose words ask for it (needs_help); on_enable_source(finish): the button of ppa-disabled, which turns the
     CaramOS update source on (an administrator's password) and then calls finish(outcome) (auto_update.enable_source);
     on_source_help: Ask for help, beside that button when it failed.
@@ -674,6 +709,7 @@ class AutoUpdateSwitch:
     on_help: Callable[[], Any] | None = None
     on_enable_source: Callable[[Callable[[str], Any]], Any] | None = None
     on_source_help: Callable[[], Any] | None = None
+    system_waits: str = ""
 
 
 def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
@@ -711,11 +747,15 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
     add_row(*auto_update_texts(), "enabled", model.on_toggle)
     add_row(*system_update_texts(), "system_enabled", model.on_system_toggle)
     note = waiting_text(model.note, model.note_detail) if model.enabled else ""
-    if not note or _waits_for_you(model):
+    notes = [note] if note and not _waits_for_you(model) else []
+    if model.system_enabled and (system_note := system_waits_text(model.system_waits)):
+        notes.append(system_note)
+    if not notes:
         return group
     section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     section.append(group)
-    section.append(_label(Gtk, note, "dim-label"))
+    for text in notes:
+        section.append(_label(Gtk, text, "dim-label"))
     return section
 
 

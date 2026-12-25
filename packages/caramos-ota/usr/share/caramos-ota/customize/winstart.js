@@ -17,6 +17,7 @@ const Main = imports.ui.main;
 const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // a right click on an app
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -192,18 +193,29 @@ var WinStart = class WinStart {
         this.panel.add(top, {x_fill: true});
         this.body = new St.BoxLayout({style_class: 'caramos-ws-body', vertical: true});
         this.panel.add(this.body, {expand: true, x_fill: true, y_fill: true});
-        this.panel.add(this._footer(), {x_fill: true});
+        const foot = this._footer();
+        this.panel.add(foot, {x_fill: true});
+        // What the body may take: all of the Start but the search above and the foot below.
+        this._room = () => [top, foot].reduce((h, a) => h - a.get_preferred_height(px(WIDTH))[1], height);
 
         this.search.clutter_text.connect('text-changed', () => this._queueSearch());
         this._connectPreedit();
         this.search.clutter_text.connect('key-press-event', (a, e) => this._onKey(e));
         this.search.clutter_text.connect('key-release-event', (a, e) => this._onKeyRelease(e));
 
-        // A flyout (power, account) closes on any click outside it; a click on its own button only closes it.
+        // A flyout (power, account) closes on any click outside it; a click on its own button only closes it. So does
+        // any click or turn of the wheel outside an app's menu, which has no button.
         this.actor.connect('captured-event', (a, e) => {
-            if (e.type() !== Clutter.EventType.BUTTON_PRESS || !this._fly) return Clutter.EVENT_PROPAGATE;
+            if (!this._fly) return Clutter.EVENT_PROPAGATE;
+            const type = e.type(), wheel = type === Clutter.EventType.SCROLL;
+            if (type !== Clutter.EventType.BUTTON_PRESS && !(wheel && !this._flyAnchor)) return Clutter.EVENT_PROPAGATE;
             const src = e.get_source();
             if (this._fly.contains(src)) return Clutter.EVENT_PROPAGATE;
+            if (!this._flyAnchor) {
+                this._pressed = false;
+                this._closeFlyout();
+                return Clutter.EVENT_STOP;
+            }
             const onAnchor = this._flyAnchor && this._flyAnchor.contains(src);
             this._closeFlyout();
             return onAnchor ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
@@ -275,6 +287,7 @@ var WinStart = class WinStart {
     // ----- Views -----
 
     _clearBody() {
+        this._closeFlyout();   // an app's menu does not outlive the app's tile
         this.body.destroy_all_children();
         this.rows = [];
         this.selected = -1;
@@ -300,10 +313,12 @@ var WinStart = class WinStart {
             this._fitLabels();
             return;
         }
+        const above = [this.body.get_n_children(), this.rows.length, this._fit.length];
         this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
         const recent = recentFiles(RECS);
+        let rec = null;
         if (recent.length) {
-            const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
+            rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
             for (let r = 0; r * 2 < recent.length; r++) {
                 const row = new St.BoxLayout({});
                 recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, px(WIDTH - 2 * PAD) / 2)));
@@ -314,6 +329,15 @@ var WinStart = class WinStart {
             this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
                 'Files you open will show up here.')}),
                           {x_fill: false, x_align: St.Align.START});
+        }
+        // A low screen: fewer files (2560 x 1440 at 200 % has room for four), and none of this part where not even two
+        // fit (1920 x 1080 at 200 %), or the foot with the power button would lie on the taskbar.
+        const tooTall = () => this.body.get_preferred_height(px(WIDTH))[1] > this._room();
+        while (rec && rec.get_n_children() > 1 && tooTall()) rec.get_last_child().destroy();
+        if (tooTall()) {
+            this.body.get_children().slice(above[0]).forEach(child => child.destroy());
+            this.rows.length = above[1];
+            this._fit.length = above[2];
         }
         this._fitLabels();
     }
@@ -327,7 +351,7 @@ var WinStart = class WinStart {
         for (const group of menuGroups(listed)) {
             list.add(new St.Label({style_class: 'caramos-ws-group', text: group.name}), {x_fill: false, x_align: St.Align.START});
             for (const app of group.apps) {
-                list.add(this._row(app.create_icon_texture(24), app.get_name(), () => this._launchApp(app)), {x_fill: true});
+                list.add(this._appRow(app), {x_fill: true});
             }
         }
     }
@@ -373,7 +397,7 @@ var WinStart = class WinStart {
         this._files.search(q);
         this._recentFound = homesearch.recentItems(this._recentFiles, words);
         const list = this._resultList = this._list();
-        const app = e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app));
+        const app = e => this._appRow(e.app);
         this._group(list, tr('Ứng dụng', 'Apps'), apps, app);
         this._group(list, caramosSearch.appCenterTitle(more), more,
                     a => this._row(a.create_icon_texture(24), a.get_name(), () => this._launchApp(a)));
@@ -461,6 +485,7 @@ var WinStart = class WinStart {
         button.set_child(box);
         button.connect('clicked', () => this._launchApp(app));
         button._activate = () => this._launchApp(app);
+        this._rightClick(button, app);
         this.rows.push(button);
         this._fit.push({lines, text: app.get_name()});
         return button;
@@ -533,6 +558,7 @@ var WinStart = class WinStart {
 
     _list() {
         const scroll = new St.ScrollView({style_class: 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         const box = new St.BoxLayout({style_class: 'caramos-ws-list', vertical: true});
         scroll.add_actor(box);
@@ -555,6 +581,22 @@ var WinStart = class WinStart {
         button._activate = callback;
         this.rows.push(button);
         return button;
+    }
+
+    _appRow(app) {
+        const button = this._row(app.create_icon_texture(24), app.get_name(), () => this._launchApp(app));
+        this._rightClick(button, app);
+        return button;
+    }
+
+    // A right click on an app's tile or line (or the Menu key, _onKey) opens its menu.
+    _rightClick(button, app) {
+        button._app = app;
+        button.connect('button-press-event', (b, event) => {
+            if (event.get_button() !== 3) return Clutter.EVENT_PROPAGATE;
+            this._appMenu(app, ...event.get_coords());
+            return Clutter.EVENT_STOP;
+        });
     }
 
     _footer() {
@@ -618,9 +660,38 @@ var WinStart = class WinStart {
     }
 
     _flyout(anchor, items, alignRight) {
+        const fly = this._newFlyout(items.map(([icon, text, command]) => ({icon, label: text, run: () => {
+            this.close();
+            Util.spawnCommandLine(command);
+        }})));
+        const [ax, ay] = anchor.get_transformed_position();
+        const [, w] = fly.get_preferred_width(-1);
+        const [, h] = fly.get_preferred_height(w);
+        const x = alignRight ? ax + anchor.width - w : ax;
+        fly.set_position(Math.round(x - this.mon.x), Math.round(ay - this.mon.y - h - px(6)));
+        this._flyAnchor = anchor;
+    }
+
+    // An app's menu at x, y of the stage; none where nothing can be done with the app. Adding an icon to the desktop
+    // leaves the Start open, for the next one.
+    _appMenu(app, x, y) {
+        this._closeFlyout();
+        const items = appmenu.appItems(app, () => this.close());
+        if (!items.length) return;
+        const fly = this._newFlyout(items.map(({label, run}) => ({label, run: () => {
+            this._closeFlyout();
+            run();
+        }})));
+        const [, w] = fly.get_preferred_width(-1);
+        const [, h] = fly.get_preferred_height(w);
+        fly.set_position(...appmenu.place(x - this.mon.x, y - this.mon.y, w, h, this.panel, px(1)));
+    }
+
+    // The small menu over the Start: items [{icon, label, run}].
+    _newFlyout(items) {
         this._closeFlyout();
         const fly = new St.BoxLayout({style_class: 'caramos-ws-flyout', vertical: true, reactive: true});
-        for (const [icon, text, command] of items) {
+        for (const {icon, label, run} of items) {
             const gicon = icon && icon.startsWith('/') ? new Gio.FileIcon({file: Gio.File.new_for_path(icon)}) : null;
             const button = new St.Button({style_class: 'caramos-ws-flyout-item', reactive: true, track_hover: true,
                                           x_fill: true, x_align: St.Align.START});
@@ -629,22 +700,14 @@ var WinStart = class WinStart {
                 row.add(gicon ? new St.Icon({gicon, icon_size: 16}) : new St.Icon({icon_name: icon, icon_size: 16}),
                         {y_fill: false, y_align: St.Align.MIDDLE});
             }
-            row.add(new St.Label({text}), {y_fill: false, y_align: St.Align.MIDDLE});
+            row.add(new St.Label({text: label}), {y_fill: false, y_align: St.Align.MIDDLE});
             button.set_child(row);
-            button.connect('clicked', () => {
-                this.close();
-                Util.spawnCommandLine(command);
-            });
+            button.connect('clicked', run);
             fly.add(button, {x_fill: true});
         }
         this.actor.add_child(fly);
-        const [ax, ay] = anchor.get_transformed_position();
-        const [, w] = fly.get_preferred_width(-1);
-        const [, h] = fly.get_preferred_height(w);
-        const x = alignRight ? ax + anchor.width - w : ax;
-        fly.set_position(Math.round(x - this.mon.x), Math.round(ay - this.mon.y - h - px(6)));
         this._fly = fly;
-        this._flyAnchor = anchor;
+        return fly;
     }
 
     _closeFlyout() {
@@ -746,6 +809,9 @@ var WinStart = class WinStart {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._fly ? appmenu.menuKey(this._fly, sym) : '';
+        if (inMenu === 'close') this._closeFlyout();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape) {
             if (this._fly) this._closeFlyout();
             else if (this.search.get_text() || this._preedit) this._clearSearch();
@@ -755,6 +821,12 @@ var WinStart = class WinStart {
         }
         if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
         const n = this.rows.length;
+        const chosen = this.rows[this.selected];
+        if (sym === Clutter.KEY_Menu && chosen && chosen._app) {
+            const [x, y] = chosen.get_transformed_position();
+            this._appMenu(chosen._app, x + chosen.width / 2, y + chosen.height / 2);
+            return Clutter.EVENT_STOP;
+        }
         const grid = this.view === 'home';
         const keys = grid
             ? {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}

@@ -171,6 +171,16 @@ def origin_text(origin: str) -> str:
     return ORIGIN_NAMES.get(origin, origin)
 
 
+def origin_words(origin: str) -> str:
+    """origin_text() in the language of the window, for the middle of a sentence ("from …")."""
+
+    if origin.startswith("third-party:"):
+        return _("a third party (%s)") % origin.split(":", 1)[1]
+    if origin == "local-deb":
+        return _("a .deb file installed by hand")
+    return origin_text(origin)
+
+
 def licence_rows(report: dict[str, Any], names: dict[str, str]) -> list[dict[str, Any]]:
     return [{"index": index, "name": app["name"], "class": CLASS_NAMES[app["class"]], "licence": app["licence"],
              "origin": origin_text(app["origin"]), "count": len(app["machines"]),

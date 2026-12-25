@@ -948,6 +948,22 @@ Sau ~test14, menu Start của CaramOS Looks đổi thêm ba chỗ: bấm một f
 - Trong menu cổ điển, nhóm file có tiêu đề "Files" chưa dịch (S4).
 - Tìm "ca" ra cả biểu tượng App Center trong thư mục Màn hình nền, và mở nó bằng trình soạn thảo văn bản (S4).
 
+#### Bản 1.7.0 lên máy Cinnamon đã cài từ ISO (N = 16)
+
+Chạy ngày 24/12/2026, 15:42 tới 16:07. Đây là máy Cinnamon cài từ ISO N = 14, có ba tài khoản, đang ở ~test14. Gói là bản ~test16 mà Launchpad dựng trên PPA thử từ commit `7ede4269`. Máy ảo nhận gói qua kho giả chép từ PPA đó, đã so mã kiểm tra từng gói. Nội dung giống bản phát hành, chỉ khác đuôi `~test16` ở số của gói. Mỗi màn hình đều có ảnh và đã được mở ra xem.
+
+| Case | Mức | Kết quả | Thấy gì | Ghi chú |
+|---|---|---|---|---|
+| OTA-05 | P0 | đạt | lần kiểm tra hằng ngày tự cài năm gói, không hỏi gì, `dpkg --audit` trống, không dịch vụ nào lỗi, `caramos-artwork` giữ nguyên; `/etc/caramos-release` ghi 1.7.0 | Mất 219 giây, máy chủ đang bận |
+| REG-02, mở và kiểm tra | P0 | đạt | quản trị viên thấy "CaramOS đã được cập nhật", "Bạn đang dùng bản mới nhất, 1.7.0." | Tài khoản không phải quản trị viên được báo nhờ người quản trị máy |
+| REG-13 | P0 | đạt | đăng nhập bằng mật khẩu: hình nền, theme, biểu tượng, thanh tác vụ của CaramOS | – |
+| APP-03, sau khi mở Lịch | P0 | đạt | đổi sang giao diện Windows rồi về CaramOS, Cinnamon không khởi động lại | Chỉ hai giao diện; đủ sáu giao diện xem ở phần trên |
+| REG-01 | P0 | đạt | chữ V ở khay; "tiếng việt" trong Trình dòng lệnh, "tiếng việt xin chào" trong Firefox và LibreOffice Writer | – |
+| REG-15 | P0 | đạt | khởi động lại 63 giây, không dịch vụ nào lỗi | – |
+| "Đưa ra màn hình nền" | | đạt | bấm ở Firefox: biểu tượng hiện ngay, bấm đúp mở được Firefox, không hỏi gì; mục này không còn trong menu khi biểu tượng đã có | – |
+| "Gỡ cài đặt" | | đạt | hỏi trước và liệt kê các gói sẽ gỡ. Firefox: đóng câu hỏi thì không gỡ gì. LibreOffice Writer: bấm OK, gõ mật khẩu, gỡ xong thì menu Start không còn Writer, `dpkg --audit` trống, các gói CaramOS còn nguyên | – |
+| Nút nguồn | | đạt | có Ngủ, Khởi động lại, Tắt máy, Đăng xuất | Chưa bấm từng mục |
+
 ### Bản dựng cuối (~test14), Xfce
 
 Chạy ngày 24/12/2026, trên ISO Xfce dựng từ `e4613306` ([lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987)), sha256 `18d94547a2bb31363368eddbc991c218b922b42a4ed2b9da165b74817991e9c5`. Máy ảo 4 GB, màn hình 1920x1080. Mỗi màn hình người dùng thấy đều có ảnh và đã được mở ra xem.

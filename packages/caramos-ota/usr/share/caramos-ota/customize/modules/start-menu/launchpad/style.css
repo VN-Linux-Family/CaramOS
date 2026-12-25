@@ -50,3 +50,14 @@ StEntry.caramos-lp-search StLabel.hint-text { color: rgba(255, 255, 255, 0.62); 
   font-weight: bold;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.50);
 }
+/* A right click on an app: the dark menu of a dark macOS, in light too, over the darkened wallpaper. */
+.caramos-lp-menu {
+  min-width: 170px;
+  padding: 5px;
+  background-color: rgb(44, 46, 48);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+.caramos-lp-menu-item { border-radius: 6px; padding: 7px 12px; color: #ffffff; font-size: 9.5pt; }
+.caramos-lp-menu-item:hover { background-color: rgba(255, 255, 255, 0.14); }

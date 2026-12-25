@@ -76,15 +76,18 @@ for path in sys.argv[1:]:
         continue
     with open(path, encoding='utf-8', errors='surrogateescape') as f:
         blocks = f.read().split('\n\n')
+    # Bản dịch tiếng Việt viết "$ {RELEASE}" với một dấu cách, nên trình cài đặt để nguyên mấy ký tự đó giữa câu.
+    names = len(re.findall(r'\$ \{[A-Z_]+\}', '\n\n'.join(blocks)))
+    blocks = [re.sub(r'\$ (\{[A-Z_]+\})', r'$\1', block) for block in blocks]
     changed = 0
     for i, block in enumerate(blocks):
         m = re.match(r'(?:Name|Template): (\S+)', block)
         if m and m.group(1) in TEMPLATES and 'Linux Mint' in block:
             blocks[i] = block.replace('Linux Mint', 'CaramOS')
             changed += 1
-    if changed:
+    if changed or names:
         with open(path, 'w', encoding='utf-8', errors='surrogateescape') as f:
             f.write('\n\n'.join(blocks))
-    print(f'[OK] {path}: {changed} mẫu cảnh báo')
+    print(f'[OK] {path}: {changed} mẫu cảnh báo, {names} chỗ điền tên')
 PY
 fi

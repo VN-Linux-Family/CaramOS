@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.24.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.24.0) noble; urgency=medium
 
   * Control Center: on a low screen (1280x800) a second click on the power
     button closes the power menu again. The card grew upwards under the

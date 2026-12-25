@@ -1,3 +1,12 @@
+caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
+
+  * Release CaramOS 2.0.0.
+  * Firefox's policies: a policies.json nested more than a hundred levels
+    deep is no policies file and is left as it is; reading it could take all
+    the memory of the computer with the Python of Ubuntu 26.04.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
+
 caramos-desktop (1.7.0.2-0caramos1) noble; urgency=medium
 
   * Release CaramOS 1.7.0.2.

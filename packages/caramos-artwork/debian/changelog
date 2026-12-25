@@ -1,4 +1,4 @@
-caramos-artwork (0.2.1) UNRELEASED; urgency=medium
+caramos-artwork (0.2.1) noble; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux
     Mint 27 (Ubuntu 26.04). On CaramOS 1.x nothing changes.

@@ -1,4 +1,4 @@
-caramos-ky-so (0.1.2) UNRELEASED; urgency=medium
+caramos-ky-so (0.1.2) noble; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux
     Mint 27 (Ubuntu 26.04). On CaramOS 1.x nothing changes.

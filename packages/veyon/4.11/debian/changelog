@@ -1,4 +1,4 @@
-veyon (4.11.7+repack1-0caramos3) UNRELEASED; urgency=medium
+veyon (4.11.7+repack1-0caramos3) noble; urgency=medium
 
   * debian/patches: add 1007_all-computers-only-when-more-than-one.patch.
     In a room with one student's computer, Veyon Master asked whether to

@@ -1,3 +1,11 @@
+caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
+
+  * Release CaramOS 2.0.0.
+  * CaramOS 2.0, on Linux Mint 27 and Ubuntu 26.04, for new installations
+    only for now: a computer with CaramOS 1.x is not offered it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
+
 caramos-ota (1.7.0.2-0caramos1) noble; urgency=medium
 
   * Release CaramOS 1.7.0.2.

@@ -8,7 +8,8 @@ CaramOS 1.x is built on Ubuntu 24.04 `noble` (Linux Mint 22.3 "zena"), CaramOS 2
    a folder here stops the build.
 2. **A file outside this folder is for every series.** `series/<codename>/` has the shape of the package folder and
    adds files to one series' build; at a path that the package folder has too, its file takes the place of that one.
-   This holds for `debian/<binary>.d/`, `payload/<binary>/`, `patches/<name>/` and `vendor/spices/patches/<uuid>/`.
+   This holds for `debian/<binary>.d/`, `payload/<binary>/`, `patches/<name>/`, `vendor/spices/patches/<uuid>/` and
+   `gschema/` (its fragments join the one gschema override; each needs its table in `tests/data/effective-defaults/`).
    `resolute/po/` has the texts of Mint 27's own programs in Vietnamese; `debian/build.d/60-vietnamese` reads it.
 3. **`noble/` stays empty.** What a 1.x computer gets is the files outside, so a fix of 1.x merges without a conflict,
    and nothing done for 2.x can change a 1.x package.
@@ -35,5 +36,10 @@ is missing, for these files:
 
 The test knows nothing of two kinds. The rows of `data/own-files.tsv` are added to those outside. The copies of Mint's own
 files (`usr/share/caramos/originals/27*`) are compared with Mint's packages by `tools/qa/original_copies_check.py`.
+
+`<codename>/po/<gettext domain>/vi.po` holds only texts that have no Vietnamese in the program's own package, also for programs
+of which Mint or Xfce has a part. The program's own translation is read first, text by text. `tests/test_vietnamese_words.py`
+is red when a text of ours is lost, and names it for `mintsysadm`, where accounts are made (`tests/data/words/`). Words that
+Mint has wrong are corrected from `packages/caramos-ota/series/`.
 
 When the last computer has left noble, the files of `resolute/` move out and take their places, and this folder goes.

@@ -261,6 +261,7 @@ FIELDS: dict[str, Callable[[Any], bool]] = {
     "releases": lambda value: isinstance(value, dict) and all(_fits(it, RELEASE_FIELDS) for it in value.values()),
     "waiting": lambda value: isinstance(value, dict) and all(
         isinstance(value.get(name), str) for name in ("release", "reason")),
+    "failed": lambda value: isinstance(value, str),
 }
 
 
@@ -469,13 +470,37 @@ def forget_wait(*, state_file: Path | None = None) -> None:
     """The self-update goes ahead. The 14 days stay: should the install fail, the next check goes ahead too. Never
     raises."""
 
-    _forget(state_file, "waiting")
+    _forget(state_file, "waiting", "failed")
 
 
 def up_to_date(*, state_file: Path | None = None) -> None:
     """caramos-ota is at the newest version: nothing waits, and the 14 days of its self-update end. Never raises."""
 
-    _forget(state_file, "waiting", "self_update_unanswered_since")
+    _forget(state_file, "waiting", "failed", "self_update_unanswered_since")
+
+
+def remember_failed(release: str, *, state_file: Path | None = None) -> None:
+    """The self-update went ahead and the install of this release failed (its own preinst, say): the daily count says
+    so until a later try goes ahead (forget_wait). Never raises."""
+
+    path = state_file or STATE_FILE
+    try:
+        state = _load(path)
+        state["failed"] = release
+        _save(path, state)
+    except Exception as error:   # noqa: BLE001 - only what the reports say depends on it
+        _tell(log_warn, f"Rollout {release}: that its install failed was not written down: {_name(error)}")
+
+
+def failed(*, state_file: Path | None = None) -> str | None:
+    """The release whose install by the self-update failed last, else None, also when the file cannot be read. Never
+    raises."""
+
+    try:
+        release = _load(state_file or STATE_FILE, move_aside=False).get("failed")
+        return release if isinstance(release, str) else None
+    except Exception:   # noqa: BLE001 - nothing to report
+        return None
 
 
 def _forget(state_file: Path | None, *names: str) -> None:

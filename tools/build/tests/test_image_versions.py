@@ -14,7 +14,7 @@ class ImageVersionsTests(Tmp):
         lines = only(check(root, "xfce"), "versions")
         self.assertEqual([line.split()[2] for line in lines],
                          ["fcitx5-modules", "xfdesktop4", "xfdesktop4-data"])
-        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos1 or higher", lines[1])
+        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos2 or higher", lines[1])
         write(root, "etc/os-release", "UBUNTU_CODENAME=questing\n")
         self.assertEqual(only(check(root, "xfce"), "versions"),
                          ["FAIL versions: image-versions.tsv has no row for the series of etc/os-release, questing"])

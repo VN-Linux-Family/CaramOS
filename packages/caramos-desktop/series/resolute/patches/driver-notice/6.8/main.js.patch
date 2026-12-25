@@ -11,7 +11,7 @@
          }
  
          if (xlet_startup_error)
-@@ -727,6 +729,51 @@
+@@ -727,6 +729,58 @@
      notification.source.notify(notification);
  }
  
@@ -24,8 +24,15 @@
 +    if (GLib.file_test(CARAMOS_TOLD, GLib.FileTest.EXISTS)) return;
 +    try {
 +        let proc = Gio.Subprocess.new(['systemd-detect-virt', '--vm', '--quiet'], Gio.SubprocessFlags.NONE);
-+        proc.wait_async(null, () => {
-+            if (!proc.get_successful()) caramosNotifySoftwareRendering();
++        proc.wait_async(null, (source, result) => {
++            let virtual = false;
++            try {
++                proc.wait_finish(result);
++                virtual = proc.get_successful();
++            } catch (e) {
++                global.logError('CaramOS: systemd-detect-virt', e);
++            }
++            if (!virtual) caramosNotifySoftwareRendering();
 +        });
 +    } catch (e) {
 +        global.logError('CaramOS: systemd-detect-virt did not start', e);

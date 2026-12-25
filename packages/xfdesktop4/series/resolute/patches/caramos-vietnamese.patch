@@ -1,0 +1,2873 @@
+Description: A Vietnamese session has no English words left on the desktop
+ xfdesktop's Vietnamese file is from version 4.4 (2006): "Trash" and "File
+ System" on the desktop, most of the right-click menu and nearly the whole
+ settings window were English. The words are those of CaramOS 1.7.0.1's patch
+ for xfdesktop 4.18; the messages new in 4.20 are added. Only the command
+ line stays English.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -9,7 +9,7 @@
+ msgstr ""
+ "Project-Id-Version: xfdesktop 4.4.0\n"
+ "Report-Msgid-Bugs-To: \n"
+-"POT-Creation-Date: 2011-01-16 17:44+0100\n"
++"POT-Creation-Date: 2026-12-24 23:06+0700\n"
+ "PO-Revision-Date: 2006-09-05 03:05+0400\n"
+ "Last-Translator: Phan Vĩnh Thịnh <teppi82@gmail.com>\n"
+ "Language-Team: Vietnamese <vi-VN@googlegroups.com>\n"
+@@ -18,678 +18,160 @@
+ "Content-Type: text/plain; charset=UTF-8\n"
+ "Content-Transfer-Encoding: 8bit\n"
+ "X-Generator: KBabel 1.11.2\n"
+-"Plural-Forms: nplurals=1; nplural=0\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
+ 
+-#: ../common/xfdesktop-common.c:96 ../common/xfdesktop-common.c:200
+-#, fuzzy, c-format
+-msgid "Backdrop list file is not valid"
+-msgstr "Chọn tên tập tin danh sách phông nền"
+-
+-#. no need to escape markup; it's already done for us
+-#: ../settings/main.c:162
+-#, c-format
+-msgid ""
+-"%s\n"
+-"<i>Size: %dx%d</i>"
+-msgstr ""
+-
+-#: ../settings/main.c:272 ../src/xfdesktop-special-file-icon.c:247
+-#: ../src/xfdesktop-special-file-icon.c:413
+-msgid "Home"
+-msgstr "Cá nhân"
+-
+-#: ../settings/main.c:274
+-#, fuzzy
+-msgid "Filesystem"
+-msgstr "hệ thống"
+-
+-#: ../settings/main.c:276
+-#, fuzzy
+-msgid "Trash"
+-msgstr "Lỗi chạy"
+-
+-#: ../settings/main.c:278
+-msgid "Removable Devices"
+-msgstr ""
+-
+-#: ../settings/main.c:458
+-#, fuzzy, c-format
+-msgid "Cannot create backdrop list \"%s\""
+-msgstr "Tạo danh sách phông nền"
+-
+-#: ../settings/main.c:462 ../settings/main.c:779
+-#, fuzzy
+-msgid "Backdrop List Error"
+-msgstr "Danh sách phông nền"
+-
+-#: ../settings/main.c:487
+-#, fuzzy
+-msgid "Create/Load Backdrop List"
+-msgstr "Tạo danh sách phông nền"
+-
+-#: ../settings/main.c:511
+-#, c-format
+-msgid ""
+-"File \"%s\" is not a valid backdrop list file.  Do you wish to overwrite it?"
+-msgstr ""
+-
+-#: ../settings/main.c:516
+-#, fuzzy
+-msgid "Invalid List File"
+-msgstr "Liệt kê tập tin"
+-
+-#: ../settings/main.c:519
+-msgid "Overwriting the file will cause its contents to be lost."
+-msgstr ""
+-
+-#: ../settings/main.c:521
+-#, fuzzy
+-msgid "Replace"
+-msgstr "Đổi tên"
+-
+-#: ../settings/main.c:775
+-#, fuzzy, c-format
+-msgid "Failed to write backdrop list to \"%s\""
+-msgstr "Lỗi đổi tên \"%s\" thành \"%s\":"
+-
+-#: ../settings/main.c:802
+-#, fuzzy
+-msgid "Add Image File(s)"
+-msgstr "Các tập tin hình ảnh"
+-
+-#: ../settings/main.c:811
+-msgid "Image files"
+-msgstr "Tập tin hình ảnh"
+-
+-#: ../settings/main.c:816
+-#, fuzzy
+-msgid "All files"
+-msgstr "Mọi tập tin"
+-
+-#: ../settings/main.c:1248
+-#, fuzzy, c-format
+-msgid "Screen %d, Monitor %d (%s)"
+-msgstr "Màn hình %d, Monitor %d"
+-
+-#: ../settings/main.c:1252
+-#, c-format
+-msgid "Screen %d, Monitor %d"
+-msgstr "Màn hình %d, Monitor %d"
+-
+-#: ../settings/main.c:1255
+-#, c-format
+-msgid "Screen %d"
+-msgstr "Màn hình %d"
+-
+-#: ../settings/main.c:1260
+-#, c-format
+-msgid "Monitor %d (%s)"
+-msgstr ""
+-
+-#: ../settings/main.c:1264
+-#, fuzzy, c-format
+-msgid "Monitor %d"
+-msgstr "Màn hình %d, Monitor %d"
+-
+-#: ../settings/main.c:1477
+-msgid "Settings manager socket"
+-msgstr ""
+-
+-#: ../settings/main.c:1477
+-msgid "SOCKET ID"
+-msgstr ""
+-
+-#: ../settings/main.c:1478
+-#, fuzzy
+-msgid "Version information"
+-msgstr "Thông tin"
+-
+-#: ../settings/main.c:1498
+-#, c-format
+-msgid "Type '%s --help' for usage."
+-msgstr ""
+-
+-#: ../settings/main.c:1510
+-msgid "The Xfce development team. All rights reserved."
+-msgstr ""
+-
+-#: ../settings/main.c:1511
+-#, c-format
+-msgid "Please report bugs to <%s>."
+-msgstr ""
+-
+-#: ../settings/main.c:1518
+-msgid "Desktop Settings"
+-msgstr "Các thiết lập desktop"
+-
+-#: ../settings/main.c:1520
+-#, fuzzy
+-msgid "Unable to contact settings server"
+-msgstr "Không mở được sọt rác."
+-
+-#: ../settings/xfce-backdrop-settings.desktop.in.h:1
+-#, fuzzy
+-msgid "Desktop "
+-msgstr "Desktop"
+-
+-#: ../settings/xfce-backdrop-settings.desktop.in.h:2
+-msgid "Set desktop background and menu and icon behaviour"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:1
+-msgid "<b>Adjustments</b>"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:2
+-#, fuzzy
+-msgid "<b>Colors</b>"
+-msgstr "<b>Vùng làm việc %d</b>"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:3
+-#, fuzzy
+-msgid "<b>Image</b>"
+-msgstr "_Vẻ ngoài"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:4
+-#, fuzzy
+-msgid "<b>Images</b>"
+-msgstr "<b>Vùng làm việc %d</b>"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:5
+-msgid "Add an image to the list"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:6
+-#: ../settings/xfdesktop-settings-ui.glade.h:6
+-msgid "Auto"
+-msgstr "Tự động"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:7
+-msgid "Automatically pick a random image from a list file"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:8
+-#, fuzzy
+-msgid "B_rightness:"
+-msgstr "Chỉnh độ _sáng:"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:9
+-#: ../settings/xfdesktop-settings-ui.glade.h:8
+-msgid "Centered"
+-msgstr "Giữa"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:10
+-msgid "Create a new list, or load an existing one"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:11
+-msgid "Don't display an image at all"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:12
+-#: ../settings/xfdesktop-settings-ui.glade.h:12
+-#, fuzzy
+-msgid "Horizontal gradient"
+-msgstr "Độ lệch ngang"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:13
+-#, fuzzy
+-msgid "Image _list"
+-msgstr "Các tập tin hình ảnh"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:14
+-msgid "Increase or decrease the brightness of the final image"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:15
+-msgid "Increase or decrease the color saturation of the final image"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:16
+-msgid "Remove the selected image(s) from the list"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:17
+-msgid "Sa_turation:"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:18
+-#: ../settings/xfdesktop-settings-ui.glade.h:23
+-msgid "Scaled"
+-msgstr "Vảy"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:19
+-#, fuzzy
+-msgid "Select First Color"
+-msgstr "Màu thứ _nhất:"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:20
+-#, fuzzy
+-msgid "Select Second Color"
+-msgstr "Màu thứ _hai:"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:21
+-msgid "Select a single image as the backdrop"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:22
+-#: ../settings/xfdesktop-settings-ui.glade.h:32
+-#, fuzzy
+-msgid "Solid color"
+-msgstr "Màu đặc"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:23
+-msgid "Specifies the \"right\" or \"bottom\" color of the gradient"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:24
+-msgid ""
+-"Specifies the solid color, or the \"left\" or \"top\" color of the gradient"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:25
+-msgid "Specify how the image will be resized to fit the screen"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:26
+-msgid "Specify the style of the color drawn behind the backdrop image"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:27
+-#, fuzzy
+-msgid "St_yle:"
+-msgstr "Phong cách:"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:28
+-#: ../settings/xfdesktop-settings-ui.glade.h:34
+-msgid "Stretched"
+-msgstr "Trải"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:29
+-#: ../settings/xfdesktop-settings-ui.glade.h:35
+-msgid "Tiled"
+-msgstr "Lợp"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:30
+-#: ../settings/xfdesktop-settings-ui.glade.h:36
+-msgid "Transparent"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:31
+-#: ../settings/xfdesktop-settings-ui.glade.h:39
+-#, fuzzy
+-msgid "Vertical gradient"
+-msgstr "Độ lệch dọc"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:32
+-#: ../settings/xfdesktop-settings-ui.glade.h:40
+-#, fuzzy
+-msgid "Zoomed"
+-msgstr "Cá nhân"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:33
+-#, fuzzy
+-msgid "_None"
+-msgstr "Không"
+-
+-#: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:34
+-msgid "_Single image"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:1
+-#, fuzzy
+-msgid "<b>Appearance</b>"
+-msgstr "_Vẻ ngoài"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:2
+-#, fuzzy
+-msgid "<b>Default Icons</b>"
+-msgstr "<b>Vùng làm việc %d</b>"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:3
+-msgid "<b>Desktop Menu</b>"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:4
+-msgid "<b>Window List Menu</b>"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:5
+-msgid "Alt"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:7
+-#, fuzzy
+-msgid "B_utton:"
+-msgstr "Nút"
++#: src/menu.c:86
++msgid "_Applications"
++msgstr "Ứng _dụng"
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:9
+-#, fuzzy
+-msgid "Control"
+-msgstr "Người đóng góp"
++#: src/windowlist.c:83
++msgid "Window List"
++msgstr "Danh sách cửa sổ"
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:10 ../src/xfce-desktop.c:729
++#: src/xfce-desktop.c:563 settings/xfdesktop-keyboard-shortcuts-settings.c:42
++#: settings/xfdesktop-settings-ui.glade:162
++#: settings/xfce-backdrop-settings.desktop.in:4
+ msgid "Desktop"
+-msgstr "Desktop"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:11
+-msgid "File/launcher icons"
+-msgstr "Biểu tượng tập tin/trình gọi"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:13
+-#, fuzzy
+-msgid "Icon _size:"
+-msgstr "_Kích thước biểu tượng"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:14
+-#, fuzzy
+-msgid "Icon _type:"
+-msgstr "_Kích thước biểu tượng"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:15
+-msgid "Label trans_parency:"
+-msgstr ""
++msgstr "Màn hình nền"
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:16
+-msgid "Left"
++#: src/xfdesktop-application.c:278
++msgid "Display version information"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:17
+-msgid "Middle"
++#: src/xfdesktop-application.c:279
++msgid "Reload all settings"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:18
+-#, fuzzy
+-msgid "Minimized application icons"
+-msgstr "Biểu tượng ứng dụng đã thu nhỏ"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:19
+-#, fuzzy
+-msgid "Mo_difier:"
+-msgstr "Đã sửa:"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:20
+-#, fuzzy
+-msgid "Modi_fier:"
+-msgstr "Đã sửa:"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:21
+-msgid "None"
+-msgstr "Không"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:22
+-msgid "Right"
++#: src/xfdesktop-application.c:280
++msgid "Advance to the next wallpaper on the current workspace"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:24
+-msgid "Set desktop background and menu and icon behavior"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:25
+-#, fuzzy
+-msgid "Sh_ow application icons in menu"
+-msgstr "Hiển thị _biểu tượng trong trình đơn"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:26
+-msgid "Shift"
+-msgstr ""
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:27
+-#, fuzzy
+-msgid "Show _application icons in menu"
+-msgstr "Hiển thị _biểu tượng trong trình đơn"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:28
+-#, fuzzy
+-msgid "Show _window list menu on desktop middle click"
+-msgstr "Hiện _danh sách cửa sổ khi nhấn chuột giữa"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:29
+-#, fuzzy
+-msgid "Include applications menu on _desktop right click"
+-msgstr "Hiển thị thự_c đơn màn hình khi nhấn chuột phải"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:30
+-msgid "Show s_ticky windows only in active workspace"
++#: src/xfdesktop-application.c:281
++msgid "Pop up the menu (at the current mouse position)"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:31
+-msgid "Show workspace _names in list"
++#: src/xfdesktop-application.c:282
++msgid "Pop up the window list (at the current mouse position)"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:33
+-msgid ""
+-"Specify the transparency level for the rounded label drawn behind the icon "
+-"text"
++#: src/xfdesktop-application.c:284
++msgid "Automatically arrange all the icons on the desktop"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:37
+-msgid "Use _submenus for the windows in each workspace"
++#: src/xfdesktop-application.c:286 settings/main.c:102
++msgid "Enable debug messages"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:38
+-#, fuzzy
+-msgid "Use custom _font size:"
+-msgstr "Chọn cỡ _phông:"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:41
+-msgid "_Background"
++#: src/xfdesktop-application.c:287
++msgid "Disable debug messages"
+ msgstr ""
+ 
+-#: ../settings/xfdesktop-settings-ui.glade.h:42
+-#, fuzzy
+-msgid "_Button:"
+-msgstr "Nút"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:43
+-#, fuzzy
+-msgid "_Edit desktop menu"
+-msgstr "_Sửa trình đơn"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:44
+-#, fuzzy
+-msgid "_Icons"
+-msgstr "Biểu tượng"
+-
+-#: ../settings/xfdesktop-settings-ui.glade.h:45
+-#, fuzzy
+-msgid "_Menus"
+-msgstr "Thực đơn"
+-
+-#: ../src/main.c:238
+-#, fuzzy
+-msgid "Display version information"
+-msgstr "Thông tin"
+-
+-#: ../src/main.c:239
+-#, fuzzy
+-msgid "Reload all settings, refresh image list"
+-msgstr "    -reload     Nạp lại mọi thiết lập, cập nhật danh sách hình ảnh\n"
+-
+-#: ../src/main.c:240
+-#, fuzzy
+-msgid "Pop up the menu (at the current mouse position)"
+-msgstr "    -menu        Mở ra trình đơn (ở vị trí con chuột hiện tại)\n"
+-
+-#: ../src/main.c:241
+-#, fuzzy
+-msgid "Pop up the window list (at the current mouse position)"
++#: src/xfdesktop-application.c:289
++msgid "Do not wait for a window manager on startup"
+ msgstr ""
+-"    -windowlist  Mở ra danh sách cửa sổ (ở vị trí con chuột hiện tại)\n"
+ 
+-#: ../src/main.c:242
+-#, fuzzy
++#: src/xfdesktop-application.c:291
+ msgid "Cause xfdesktop to quit"
+-msgstr "    -quit        Thoát xfdesktop\n"
+-
+-#: ../src/main.c:262
+-#, fuzzy, c-format
+-msgid "Failed to parse arguments: %s\n"
+-msgstr "Lỗi chạy \"%s\":"
++msgstr ""
+ 
+-#: ../src/main.c:270
++#: src/xfdesktop-application.c:1195
+ #, c-format
+ msgid "This is %s version %s, running on Xfce %s.\n"
+ msgstr "Đây là %s phiên bản %s, chạy trên Xfce %s.\n"
+ 
+-#: ../src/main.c:272
++#: src/xfdesktop-application.c:1197
+ #, c-format
+ msgid "Built with GTK+ %d.%d.%d, linked with GTK+ %d.%d.%d."
+ msgstr "Biên dịch với GTK+ %d.%d.%d, liên kết với GTK+ %d.%d.%d."
+ 
+-#: ../src/main.c:276
+-#, c-format
++#: src/xfdesktop-application.c:1201
+ msgid "Build options:\n"
+ msgstr "Tùy chọn biên dịch:\n"
+ 
+-#: ../src/main.c:277
++#: src/xfdesktop-application.c:1202
+ #, c-format
+ msgid "    Desktop Menu:        %s\n"
+ msgstr "    Thực đơn màn hình:        %s\n"
+ 
+-#: ../src/main.c:279 ../src/main.c:286 ../src/main.c:293
++#: src/xfdesktop-application.c:1204 src/xfdesktop-application.c:1211
++#: src/xfdesktop-application.c:1218
+ msgid "enabled"
+ msgstr "bật"
+ 
+-#: ../src/main.c:281 ../src/main.c:288 ../src/main.c:295
++#: src/xfdesktop-application.c:1206 src/xfdesktop-application.c:1213
++#: src/xfdesktop-application.c:1220
+ msgid "disabled"
+ msgstr "tắt"
+ 
+-#: ../src/main.c:284
++#: src/xfdesktop-application.c:1209
+ #, c-format
+ msgid "    Desktop Icons:       %s\n"
+ msgstr "    Biểu tượng màn hình:       %s\n"
+ 
+-#: ../src/main.c:291
++#: src/xfdesktop-application.c:1216
+ #, c-format
+ msgid "    Desktop File Icons:  %s\n"
+ msgstr "    Biểu tượng màn hình:  %s\n"
+ 
+-#: ../src/main.c:322
+-#, c-format
+-msgid "%s is not running.\n"
+-msgstr "%s không chạy.\n"
+-
+-#: ../src/menu.c:106
+-msgid "_Applications"
+-msgstr ""
+-
+-#: ../src/windowlist.c:235
+-msgid "Window List"
+-msgstr ""
+-
+-#: ../src/windowlist.c:261
+-#, c-format
+-msgid "<b>Workspace %d</b>"
+-msgstr "<b>Vùng làm việc %d</b>"
+-
+-#: ../src/windowlist.c:270
+-#, fuzzy, c-format
+-msgid "Workspace %d"
+-msgstr "<b>Vùng làm việc %d</b>"
+-
+-#: ../src/windowlist.c:272
+-#, c-format
+-msgid "<i>Workspace %d</i>"
+-msgstr "<i>Vùng làm việc %d</i>"
+-
+-#: ../src/windowlist.c:368 ../src/windowlist.c:371
+-msgid "_Add Workspace"
+-msgstr "_Thêm vùng làm việc"
+-
+-#: ../src/windowlist.c:379
+-#, c-format
+-msgid "_Remove Workspace %d"
+-msgstr "Gỡ _bỏ vùng làm việc %d"
+-
+-#: ../src/windowlist.c:382
+-#, c-format
+-msgid "_Remove Workspace '%s'"
+-msgstr "Gỡ _bỏ vùng làm việc '%s'"
+-
+-#: ../src/xfce-desktop.c:1006
+-#, fuzzy, c-format
+-msgid "Unable to load image from backdrop list file \"%s\""
+-msgstr "Không tạo được tập tin \"%s\":"
+-
+-#: ../src/xfce-desktop.c:1008
+-#, fuzzy
+-msgid "Desktop Error"
+-msgstr "Desktop"
+-
+-#: ../src/xfdesktop-file-icon-manager.c:465
+-#: ../src/xfdesktop-file-icon-manager.c:482
+-#, fuzzy, c-format
+-msgid "Could not create the desktop folder \"%s\""
+-msgstr "Tạo danh sách phông nền"
+-
+-#: ../src/xfdesktop-file-icon-manager.c:470
+-#: ../src/xfdesktop-file-icon-manager.c:487
+-#, fuzzy
+-msgid "Desktop Folder Error"
+-msgstr "Desktop"
+-
+-#: ../src/xfdesktop-file-icon-manager.c:489
+-msgid ""
+-"A normal file with the same name already exists. Please delete or rename it."
+-msgstr ""
+-
+-#: ../src/xfdesktop-file-icon-manager.c:592
+-#: ../src/xfdesktop-file-icon-manager.c:636 ../src/xfdesktop-file-utils.c:803
+-#: ../src/xfdesktop-file-utils.c:818 ../src/xfdesktop-special-file-icon.c:447
+-#, fuzzy
+-msgid "Trash Error"
+-msgstr "Lỗi chạy"
++#: src/xfdesktop-file-icon-manager.c:718 src/xfdesktop-file-utils.c:757
++#: src/xfdesktop-file-utils.c:821
++msgid "Rename Error"
++msgstr "Lỗi đổi tên"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:593
+-#: ../src/xfdesktop-file-icon-manager.c:637
+-#, fuzzy
+-msgid "The selected files could not be trashed"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
+-
+-#: ../src/xfdesktop-file-icon-manager.c:594
+-#: ../src/xfdesktop-file-icon-manager.c:638 ../src/xfdesktop-file-utils.c:652
+-#: ../src/xfdesktop-file-utils.c:702 ../src/xfdesktop-file-utils.c:761
+-#: ../src/xfdesktop-file-utils.c:873 ../src/xfdesktop-file-utils.c:929
+-#: ../src/xfdesktop-file-utils.c:979 ../src/xfdesktop-file-utils.c:1029
+-#: ../src/xfdesktop-file-utils.c:1106 ../src/xfdesktop-file-utils.c:1167
+-#: ../src/xfdesktop-file-utils.c:1240 ../src/xfdesktop-file-utils.c:1318
+-#, fuzzy
+-msgid ""
+-"This feature requires a file manager service to be present (such as the one "
+-"supplied by Thunar)."
+-msgstr ""
+-"Tính năng này cần dịch vụ của một trình quản lý tập tin (Thunar có một dịch "
+-"vụ như vậy)."
++#: src/xfdesktop-file-icon-manager.c:719 src/xfdesktop-file-utils.c:822
++msgid "The files could not be renamed"
++msgstr "Không đổi được tên các tệp"
++
++#: src/xfdesktop-file-icon-manager.c:720
++msgid "None of the icons selected support being renamed."
++msgstr "Các biểu tượng đang chọn đều không đổi tên được."
++
++#: src/xfdesktop-file-icon-manager.c:721 src/xfdesktop-file-icon-manager.c:787
++#: src/xfdesktop-file-icon-manager.c:1033
++#: src/xfdesktop-file-icon-manager.c:1081
++#: src/xfdesktop-file-icon-manager.c:1352
++#: src/xfdesktop-file-icon-manager.c:3680 src/xfdesktop-file-utils.c:588
++#: src/xfdesktop-file-utils.c:706 src/xfdesktop-file-utils.c:761
++#: src/xfdesktop-file-utils.c:825 src/xfdesktop-file-utils.c:886
++#: src/xfdesktop-file-utils.c:947 src/xfdesktop-file-utils.c:995
++#: src/xfdesktop-file-utils.c:1014 src/xfdesktop-file-utils.c:1128
++#: src/xfdesktop-file-utils.c:1224 src/xfdesktop-file-utils.c:1412
++#: src/xfdesktop-file-utils.c:1473 src/xfdesktop-file-utils.c:1496
++#: src/xfdesktop-file-utils.c:1605 src/xfdesktop-file-utils.c:1669
++#: src/xfdesktop-file-utils.c:1740 src/xfdesktop-file-utils.c:1810
++#: src/xfdesktop-volume-icon.c:395 src/xfdesktop-volume-icon.c:443
++#: src/xfdesktop-volume-icon.c:525 settings/xfdesktop-icon-settings.c:101
++#: settings/xfdesktop-settings-ui.glade:198
++msgid "_Close"
++msgstr "Đón_g"
+ 
+-#. printf is to be translator-friendly
+-#: ../src/xfdesktop-file-icon-manager.c:738
+-#: ../src/xfdesktop-file-icon-manager.c:1296
++#: src/xfdesktop-file-icon-manager.c:783 src/xfdesktop-file-icon-manager.c:1348
++#: settings/xfdesktop-icon-settings.c:98
+ #, c-format
+ msgid "Unable to launch \"%s\":"
+ msgstr "Không chạy được \"%s\":"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:740
+-#: ../src/xfdesktop-file-icon-manager.c:984
+-#: ../src/xfdesktop-file-icon-manager.c:1297 ../src/xfdesktop-file-utils.c:635
+-#: ../src/xfdesktop-file-utils.c:650 ../src/xfdesktop-file-utils.c:1012
+-#: ../src/xfdesktop-file-utils.c:1027 ../src/xfdesktop-file-utils.c:1079
+-#: ../src/xfdesktop-file-utils.c:1104 ../src/xfdesktop-file-utils.c:1150
+-#: ../src/xfdesktop-file-utils.c:1165
++#: src/xfdesktop-file-icon-manager.c:785 src/xfdesktop-file-icon-manager.c:1029
++#: src/xfdesktop-file-icon-manager.c:1077
++#: src/xfdesktop-file-icon-manager.c:1350 src/xfdesktop-file-utils.c:585
++#: src/xfdesktop-file-utils.c:1469 src/xfdesktop-file-utils.c:1494
++#: src/xfdesktop-file-utils.c:1601 src/xfdesktop-file-utils.c:1665
++#: settings/xfdesktop-icon-settings.c:99
+ msgid "Launch Error"
+ msgstr "Lỗi chạy"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:908
++#: src/xfdesktop-file-icon-manager.c:978
+ #, c-format
+ msgid "_Open With \"%s\""
+ msgstr "_Mở bằng \"%s\""
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:911
++#: src/xfdesktop-file-icon-manager.c:981
+ #, c-format
+ msgid "Open With \"%s\""
+ msgstr "Mở bằng \"%s\""
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:986
++#: src/xfdesktop-file-icon-manager.c:1031
++#: src/xfdesktop-file-icon-manager.c:1079
+ msgid ""
+ "Unable to launch \"exo-desktop-item-edit\", which is required to create and "
+ "edit launchers and links on the desktop."
+@@ -697,1156 +179,1207 @@
+ "Không chạy được \"exo-desktop-item-edit\" cần thiết để tạo và sửa các trình "
+ "gọi và liên kết trên màn hình."
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1354
+-msgid "_Open all"
+-msgstr "_Mở hết"
+-
+-#: ../src/xfdesktop-file-icon-manager.c:1370
+-msgid "_Open in New Window"
++#: src/xfdesktop-file-icon-manager.c:1453
++#, c-format
++msgid ""
++"Would you like to assign an existing desktop icon layout to monitor <b>%s</"
++"b>?"
+ msgstr ""
++"Bạn có muốn dùng một cách xếp biểu tượng đã có cho màn hình <b>%s</b> không?"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1372
+-#: ../src/xfdesktop-special-file-icon.c:570 ../src/xfdesktop-volume-icon.c:653
+-msgid "_Open"
+-msgstr "_Mở"
++#: src/xfdesktop-file-icon-manager.c:1461
++msgid "Monitors"
++msgstr "Màn hình"
++
++#: src/xfdesktop-file-icon-manager.c:1747
++msgid "_Open all"
++msgstr "_Mở hết"
+ 
+-#. create launcher item
+-#: ../src/xfdesktop-file-icon-manager.c:1391
++#: src/xfdesktop-file-icon-manager.c:1759
+ msgid "Create _Launcher..."
+ msgstr "Tạo trình _gọi..."
+ 
+-#. create link item
+-#: ../src/xfdesktop-file-icon-manager.c:1407
++#: src/xfdesktop-file-icon-manager.c:1769
+ msgid "Create _URL Link..."
+ msgstr "Tạo liên kết _URL..."
+ 
+-#. create folder item
+-#: ../src/xfdesktop-file-icon-manager.c:1423
+-msgid "Create _Folder..."
+-msgstr "Tạo thư _mục..."
+-
+-#. CaramOS: the "New" submenu of the desktop menu, as in Nemo
++#: src/xfdesktop-file-icon-manager.c:1780
+ msgid "_New"
+ msgstr "_Mới"
+ 
++#: src/xfdesktop-file-icon-manager.c:1790
+ msgid "_Folder"
+ msgstr "_Thư mục"
+ 
+-#. create from template submenu
+-#: ../src/xfdesktop-file-icon-manager.c:1438
+-#, fuzzy
+-msgid "Create From _Template"
+-msgstr "Tạo thư mục từ mẫu \"%s\""
++#: src/xfdesktop-file-icon-manager.c:1827
++msgid "No templates installed"
++msgstr "Chưa có mẫu nào"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1464
++#: src/xfdesktop-file-icon-manager.c:1844
+ msgid "_Empty File"
+ msgstr "Tậ_p tin rỗng"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1480
++#: src/xfdesktop-file-icon-manager.c:1854
++msgid "_Open All"
++msgstr "_Mở hết"
++
++#: src/xfdesktop-file-icon-manager.c:1854 src/xfdesktop-special-file-icon.c:339
++#: src/xfdesktop-volume-icon.c:756 common/xfdesktop-keyboard-shortcuts.c:109
++msgid "_Open"
++msgstr "_Mở"
++
++#: src/xfdesktop-file-icon-manager.c:1867
+ msgid "_Execute"
+ msgstr "_Chạy"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1500
+-msgid "_Edit Launcher"
++#: src/xfdesktop-file-icon-manager.c:1880
++msgid "Edit _Launcher"
+ msgstr "_Sửa trình gọi"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1535
+-msgid "Open With"
+-msgstr "Mở bằng"
+-
+-#: ../src/xfdesktop-file-icon-manager.c:1561
+-msgid "Open With Other _Application..."
+-msgstr "Mở bằng ứng dụng _khác..."
++#: src/xfdesktop-file-icon-manager.c:1928
++msgid "Ope_n With"
++msgstr "Mở _bằng"
++
++#: src/xfdesktop-file-icon-manager.c:1956
++#: src/xfdesktop-file-icon-manager.c:1973
++msgid "Ope_n With Other Application..."
++msgstr "Mở bằng ứ_ng dụng khác..."
++
++#: src/xfdesktop-file-icon-manager.c:1964
++msgid "Set Defa_ult Application..."
++msgstr "Chọn ứng dụng mặc địn_h..."
++
++#: src/xfdesktop-file-icon-manager.c:1987
++#: common/xfdesktop-keyboard-shortcuts.c:119
++msgid "_Paste"
++msgstr "_Dán"
++
++#: src/xfdesktop-file-icon-manager.c:2000
++#: common/xfdesktop-keyboard-shortcuts.c:115
++msgid "Cu_t"
++msgstr "_Cắt"
++
++#: src/xfdesktop-file-icon-manager.c:2008
++#: common/xfdesktop-keyboard-shortcuts.c:117
++msgid "_Copy"
++msgstr "_Sao chép"
++
++#: src/xfdesktop-file-icon-manager.c:2020
++msgid "Paste Into Folder"
++msgstr "Dán vào thư mục"
++
++#: src/xfdesktop-file-icon-manager.c:2031
++#: common/xfdesktop-keyboard-shortcuts.c:122
++msgid "Mo_ve to Trash"
++msgstr "Bỏ vào thùng _rác"
++
++#: src/xfdesktop-file-icon-manager.c:2040
++#: common/xfdesktop-keyboard-shortcuts.c:126
++msgid "_Delete"
++msgstr "_Xóa"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1649
++#: src/xfdesktop-file-icon-manager.c:2051
+ msgid "_Rename..."
+ msgstr "Đổi _tên"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1667
++#: src/xfdesktop-file-icon-manager.c:2102
++msgid "_Open in New Window"
++msgstr "Mở trong cửa sổ mớ_i"
++
++#: src/xfdesktop-file-icon-manager.c:2109
++#: src/xfdesktop-window-icon-manager.c:308
++msgid "Arrange Desktop _Icons"
++msgstr "Xếp lại _biểu tượng"
++
++#: src/xfdesktop-file-icon-manager.c:2124
++#: src/xfdesktop-window-icon-manager.c:322
++msgid "_Next Background"
++msgstr "Đổi _hình nền tiếp theo"
++
++#: src/xfdesktop-file-icon-manager.c:2134
++#: src/xfdesktop-window-icon-manager.c:335
+ msgid "Desktop _Settings..."
+-msgstr "_Thiết lập desktop..."
++msgstr "_Cài đặt màn hình nền..."
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:1677
+-#: ../src/xfdesktop-volume-icon.c:701
+-msgid "P_roperties..."
++#: src/xfdesktop-file-icon-manager.c:2141 src/xfdesktop-volume-icon.c:818
++msgid "_Properties..."
+ msgstr "_Thuộc tính..."
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:2231
+-#, fuzzy
+-msgid "Load Error"
+-msgstr "Lỗi chạy"
++#: src/xfdesktop-file-icon-manager.c:3122
++#, c-format
++msgid "Failed to save dropped file to '%s'"
++msgstr "Không lưu được tệp vừa thả vào “%s”"
++
++#: src/xfdesktop-file-icon-manager.c:3124
++msgid "Drop Failure"
++msgstr "Lỗi kéo thả"
++
++#: src/xfdesktop-file-icon-manager.c:3128 src/xfdesktop-icon-view-manager.c:492
++msgid "_OK"
++msgstr "Đồ_ng ý"
+ 
+-#: ../src/xfdesktop-file-icon-manager.c:2233
+-#, fuzzy
++#: src/xfdesktop-file-icon-manager.c:3533
++msgid "Copy _Here"
++msgstr "_Chép vào đây"
++
++#: src/xfdesktop-file-icon-manager.c:3534
++msgid "_Move Here"
++msgstr "_Chuyển vào đây"
++
++#: src/xfdesktop-file-icon-manager.c:3535
++msgid "_Link Here"
++msgstr "Tạo _liên kết ở đây"
++
++#: src/xfdesktop-file-icon-manager.c:3560 src/xfdesktop-file-utils.c:1156
++#: src/xfdesktop-icon-view-manager.c:491
++msgid "_Cancel"
++msgstr "_Hủy"
++
++#: src/xfdesktop-file-icon-manager.c:3653
++#, c-format
++msgid "Could not create the desktop folder \"%s\""
++msgstr "Không tạo được thư mục màn hình nền “%s”"
++
++#: src/xfdesktop-file-icon-manager.c:3661
+ msgid "Failed to load the desktop folder"
+-msgstr "Tạo danh sách phông nền"
++msgstr "Không mở được thư mục màn hình nền"
++
++#: src/xfdesktop-file-icon-manager.c:3670
++msgid "A desktop file icon error occurred"
++msgstr "Biểu tượng tệp trên màn hình nền gặp lỗi"
+ 
+-#. TRANSLATORS: file was modified less than one day ago
+-#: ../src/xfdesktop-file-utils.c:137
++#: src/xfdesktop-file-icon-manager.c:3674
++msgid "Desktop Folder Error"
++msgstr "Lỗi thư mục màn hình nền"
++
++#: src/xfdesktop-file-icon-model.c:552
++msgid ""
++"A normal file with the same name already exists. Please delete or rename it."
++msgstr "Đã có một tệp trùng tên. Bạn xóa hoặc đổi tên tệp đó rồi thử lại."
++
++#: src/xfdesktop-file-utils.c:184
+ #, c-format
+ msgid "Today at %X"
+-msgstr ""
++msgstr "Hôm nay lúc %X"
+ 
+-#. TRANSLATORS: file was modified less than two days ago
+-#: ../src/xfdesktop-file-utils.c:141
++#: src/xfdesktop-file-utils.c:188
+ #, c-format
+ msgid "Yesterday at %X"
+-msgstr ""
++msgstr "Hôm qua lúc %X"
+ 
+-#. Days from last week
+-#: ../src/xfdesktop-file-utils.c:146
++#: src/xfdesktop-file-utils.c:193
+ #, c-format
+ msgid "%A at %X"
+-msgstr ""
++msgstr "%A lúc %X"
+ 
+-#. Any other date
+-#: ../src/xfdesktop-file-utils.c:149
++#: src/xfdesktop-file-utils.c:196
+ #, c-format
+ msgid "%x at %X"
+-msgstr ""
++msgstr "%x lúc %X"
+ 
+-#. the file_time is invalid
+-#: ../src/xfdesktop-file-utils.c:159
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:206 src/xfdesktop-file-utils.c:1735
+ msgid "Unknown"
+-msgstr "(không rõ)"
++msgstr "Không rõ"
++
++#: src/xfdesktop-file-utils.c:335
++#, c-format
++msgid "%.*s %u%s"
++msgstr "%.*s %u%s"
+ 
+-#: ../src/xfdesktop-file-utils.c:636 ../src/xfdesktop-file-utils.c:651
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:586
+ msgid "The folder could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được thư mục"
+ 
+-#: ../src/xfdesktop-file-utils.c:685 ../src/xfdesktop-file-utils.c:700
+-#, fuzzy
+-msgid "Rename Error"
+-msgstr "Lỗi chạy"
++#: src/xfdesktop-file-utils.c:703
++msgid "Error"
++msgstr "Lỗi"
+ 
+-#: ../src/xfdesktop-file-utils.c:686 ../src/xfdesktop-file-utils.c:701
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:704
++msgid "The requested operation could not be completed"
++msgstr "Không làm được việc này"
++
++#: src/xfdesktop-file-utils.c:758
+ msgid "The file could not be renamed"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không đổi được tên tệp"
+ 
+-#: ../src/xfdesktop-file-utils.c:744 ../src/xfdesktop-file-utils.c:759
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:759 src/xfdesktop-file-utils.c:823
++#: src/xfdesktop-file-utils.c:884 src/xfdesktop-file-utils.c:1410
++#: src/xfdesktop-file-utils.c:1471 src/xfdesktop-file-utils.c:1603
++#: src/xfdesktop-file-utils.c:1667 src/xfdesktop-file-utils.c:1808
++msgid ""
++"This feature requires a file manager service to be present (such as the one "
++"supplied by Thunar)."
++msgstr "Việc này cần một trình quản lý tệp đang chạy, chẳng hạn Thunar."
++
++#: src/xfdesktop-file-utils.c:882
+ msgid "Delete Error"
+-msgstr "Lỗi tạo"
++msgstr "Lỗi xóa"
+ 
+-#: ../src/xfdesktop-file-utils.c:745 ../src/xfdesktop-file-utils.c:760
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:883
+ msgid "The selected files could not be deleted"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không xóa được các tệp đang chọn"
++
++#: src/xfdesktop-file-utils.c:943 src/xfdesktop-file-utils.c:991
++msgid "Trash Error"
++msgstr "Lỗi thùng rác"
+ 
+-#: ../src/xfdesktop-file-utils.c:804 ../src/xfdesktop-file-utils.c:819
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:944
+ msgid "The selected files could not be moved to the trash"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không bỏ được các tệp đang chọn vào thùng rác"
+ 
+-#: ../src/xfdesktop-file-utils.c:820
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:945 src/xfdesktop-file-utils.c:993
+ msgid ""
+ "This feature requires a trash service to be present (such as the one "
+ "supplied by Thunar)."
+ msgstr ""
+-"Tính năng này cần dịch vụ của một trình quản lý tập tin (Thunar có một dịch "
+-"vụ như vậy)."
++"Việc này cần một trình quản lý tệp có thùng rác đang chạy, chẳng hạn Thunar."
+ 
+-#: ../src/xfdesktop-file-utils.c:856 ../src/xfdesktop-file-utils.c:871
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:992
++msgid "Could not empty the trash"
++msgstr "Không dọn sạch được thùng rác"
++
++#: src/xfdesktop-file-utils.c:1002
++#, c-format
++msgid "Unable to create new file \"%1$s\" from template file \"%2$s\": %3$s"
++msgstr "Không tạo được tệp “%1$s” từ mẫu “%2$s”: %3$s"
++
++#: src/xfdesktop-file-utils.c:1008 src/xfdesktop-file-utils.c:1122
++#: src/xfdesktop-file-utils.c:1218
+ msgid "Create File Error"
+-msgstr "Lỗi tạo"
++msgstr "Lỗi tạo tệp"
+ 
+-#: ../src/xfdesktop-file-utils.c:857 ../src/xfdesktop-file-utils.c:872
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1010 src/xfdesktop-file-utils.c:1284
+ msgid "Could not create a new file"
+-msgstr "Tạo danh sách phông nền"
++msgstr "Không tạo được tệp mới"
++
++#: src/xfdesktop-file-utils.c:1023
++msgid "New Empty File"
++msgstr "Tệp trống mới"
++
++#: src/xfdesktop-file-utils.c:1118
++#, c-format
++msgid "Unable to create new folder \"%1$s\": %2$s"
++msgstr "Không tạo được thư mục “%1$s”: %2$s"
++
++#: src/xfdesktop-file-utils.c:1124 src/xfdesktop-file-utils.c:1317
++msgid "Could not create a new folder"
++msgstr "Không tạo được thư mục mới"
++
++#: src/xfdesktop-file-utils.c:1158
++msgid "C_reate"
++msgstr "Tạ_o"
++
++#: src/xfdesktop-file-utils.c:1216
++#, c-format
++msgid "Cannot convert filename \"%s\" to the local encoding"
++msgstr "Tên tệp “%s” có ký tự máy không ghi được"
++
++#: src/xfdesktop-file-utils.c:1278
++#, c-format
++msgid "Create Document from template \"%s\""
++msgstr "Tạo tài liệu từ mẫu “%s”"
++
++#: src/xfdesktop-file-utils.c:1281 src/xfdesktop-file-utils.c:1314
++msgid "Enter the name:"
++msgstr "Tên:"
++
++#: src/xfdesktop-file-utils.c:1306
++msgid "New Folder"
++msgstr "Thư mục mới"
+ 
+-#: ../src/xfdesktop-file-utils.c:912 ../src/xfdesktop-file-utils.c:927
+-#, fuzzy
+-msgid "Create Document Error"
+-msgstr "Lỗi tạo"
+-
+-#: ../src/xfdesktop-file-utils.c:913 ../src/xfdesktop-file-utils.c:928
+-#, fuzzy
+-msgid "Could not create a new document from the template"
+-msgstr "Tạo thư mục từ mẫu \"%s\""
++#: src/xfdesktop-file-utils.c:1312
++msgid "Create New Folder"
++msgstr "Tạo thư mục mới"
+ 
+-#: ../src/xfdesktop-file-utils.c:962 ../src/xfdesktop-file-utils.c:977
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1408
+ msgid "File Properties Error"
+-msgstr "Lỗi thuộc tính"
++msgstr "Lỗi xem thuộc tính"
+ 
+-#: ../src/xfdesktop-file-utils.c:963 ../src/xfdesktop-file-utils.c:978
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1409
+ msgid "The file properties dialog could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được cửa sổ thuộc tính của tệp"
+ 
+-#: ../src/xfdesktop-file-utils.c:1013 ../src/xfdesktop-file-utils.c:1028
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1470
+ msgid "The file could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được tệp"
+ 
+-#: ../src/xfdesktop-file-utils.c:1076 ../src/xfdesktop-file-utils.c:1101
+-#, fuzzy, c-format
++#: src/xfdesktop-file-utils.c:1491 src/xfdesktop-file-utils.c:1598
++#, c-format
+ msgid "Failed to run \"%s\""
+-msgstr "Lỗi chạy \"%s\":"
++msgstr "Không chạy được “%s”"
+ 
+-#: ../src/xfdesktop-file-utils.c:1151 ../src/xfdesktop-file-utils.c:1166
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1666
+ msgid "The application chooser could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được cửa sổ chọn ứng dụng"
+ 
+-#: ../src/xfdesktop-file-utils.c:1224 ../src/xfdesktop-file-utils.c:1238
+-#: ../src/xfdesktop-file-utils.c:1300 ../src/xfdesktop-file-utils.c:1316
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1737 src/xfdesktop-file-utils.c:1806
+ msgid "Transfer Error"
+-msgstr "Lỗi chạy"
++msgstr "Lỗi chép tệp"
+ 
+-#: ../src/xfdesktop-file-utils.c:1225 ../src/xfdesktop-file-utils.c:1239
+-#: ../src/xfdesktop-file-utils.c:1301 ../src/xfdesktop-file-utils.c:1317
+-#, fuzzy
++#: src/xfdesktop-file-utils.c:1738 src/xfdesktop-file-utils.c:1807
+ msgid "The file transfer could not be performed"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không chép hay chuyển được tệp"
++
++#: src/xfdesktop-icon-view-manager.c:488
++msgid "Arrange Icons"
++msgstr "Xếp lại biểu tượng"
++
++#: src/xfdesktop-icon-view-manager.c:509
++msgid ""
++"This will reorder all desktop items and place them on different screen "
++"positions.\n"
++"Are you sure?"
++msgstr ""
++"Mọi biểu tượng trên màn hình nền sẽ được xếp lại sang chỗ khác.\n"
++"Bạn có chắc không?"
++
++#: src/xfdesktop-icon-view-manager.c:513
++msgid "Do _not ask me again"
++msgstr "_Đừng hỏi lại"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:128
+-#, fuzzy
++#: src/xfdesktop-notify.c:152
+ msgid "Unmounting device"
+-msgstr "Lỗi khi bỏ gắn"
++msgstr "Đang ngắt thiết bị"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:131
++#: src/xfdesktop-notify.c:155
+ #, c-format
+ msgid ""
+ "The device \"%s\" is being unmounted by the system. Please do not remove the "
+ "media or disconnect the drive"
+-msgstr ""
++msgstr "Máy đang ngắt thiết bị “%s”. Bạn đừng rút thiết bị ra lúc này"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:138 ../src/xfdesktop-notify.c:262
++#: src/xfdesktop-notify.c:162 src/xfdesktop-notify.c:241
+ msgid "Writing data to device"
+-msgstr ""
++msgstr "Đang ghi dữ liệu vào thiết bị"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:141 ../src/xfdesktop-notify.c:265
++#: src/xfdesktop-notify.c:165 src/xfdesktop-notify.c:244
+ #, c-format
+ msgid ""
+ "There is data that needs to be written to the device \"%s\" before it can be "
+ "removed. Please do not remove the media or disconnect the drive"
+ msgstr ""
++"Máy còn đang ghi dữ liệu vào thiết bị “%s”. Bạn đừng rút thiết bị ra lúc này"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:253
+-#, fuzzy
++#: src/xfdesktop-notify.c:211
++msgid "Unmount Finished"
++msgstr "Đã ngắt thiết bị"
++
++#: src/xfdesktop-notify.c:212 src/xfdesktop-notify.c:355
++#, c-format
++msgid "The device \"%s\" has been safely removed from the system. "
++msgstr "Giờ bạn rút thiết bị “%s” ra được rồi. "
++
++#: src/xfdesktop-notify.c:234
+ msgid "Ejecting device"
+-msgstr "Lỗi khi bỏ gắn"
++msgstr "Đang đẩy thiết bị ra"
+ 
+-#. TRANSLATORS: Please use the same translation here as in Thunar
+-#: ../src/xfdesktop-notify.c:256
++#: src/xfdesktop-notify.c:237
+ #, c-format
+ msgid "The device \"%s\" is being ejected. This may take some time"
+-msgstr ""
++msgstr "Máy đang đẩy thiết bị “%s” ra. Bạn chờ một lúc nhé"
+ 
+-#: ../src/xfdesktop-regular-file-icon.c:468
++#: src/xfdesktop-notify.c:354
++msgid "Eject Finished"
++msgstr "Đã đẩy thiết bị ra"
++
++#: src/xfdesktop-regular-file-icon.c:729
+ #, c-format
+ msgid ""
++"Name: %s\n"
+ "Type: %s\n"
+ "Size: %s\n"
+ "Last modified: %s"
+ msgstr ""
++"Tên: %s\n"
++"Loại: %s\n"
++"Kích thước: %s\n"
++"Sửa lần cuối: %s"
++
++#: src/xfdesktop-special-file-icon.c:236 src/xfdesktop-special-file-icon.c:274
++#: settings/xfdesktop-file-icon-settings.c:94
++msgid "Home"
++msgstr "Cá nhân"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:249
+-#: ../src/xfdesktop-special-file-icon.c:411
+-#, fuzzy
++#: src/xfdesktop-special-file-icon.c:238 src/xfdesktop-special-file-icon.c:272
++#: settings/xfdesktop-file-icon-settings.c:96
+ msgid "File System"
+-msgstr "hệ thống"
++msgstr "Hệ thống tệp"
++
++#: src/xfdesktop-special-file-icon.c:240
++#: settings/xfdesktop-file-icon-settings.c:98
++msgid "Trash"
++msgstr "Thùng rác"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:396
++#: src/xfdesktop-special-file-icon.c:258
+ msgid "Trash is empty"
+-msgstr ""
++msgstr "Thùng rác đang trống"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:399
++#: src/xfdesktop-special-file-icon.c:261
+ msgid "Trash contains one item"
+-msgstr ""
++msgstr "Thùng rác có một mục"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:400
++#: src/xfdesktop-special-file-icon.c:262
+ #, c-format
+ msgid "Trash contains %d items"
+-msgstr ""
++msgstr "Thùng rác có %d mục"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:428
++#: src/xfdesktop-special-file-icon.c:290
+ #, c-format
+ msgid ""
+ "%s\n"
+ "Size: %s\n"
+ "Last modified: %s"
+ msgstr ""
++"%s\n"
++"Kích thước: %s\n"
++"Sửa lần cuối: %s"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:449
+-#, fuzzy
+-msgid "Unable to contact the Xfce Trash service."
+-msgstr "Không mở được sọt rác."
++#: src/xfdesktop-special-file-icon.c:355
++#: common/xfdesktop-keyboard-shortcuts.c:125
++msgid "_Empty Trash"
++msgstr "_Dọn sạch thùng rác"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:450
+-#, fuzzy
+-msgid ""
+-"Make sure you have a file manager installed that supports the Xfce Trash "
+-"service, such as Thunar."
+-msgstr ""
+-"Để dọn sạch sọt rác cần dùng một trình quản lý tập tin hỗ trợ dịch vụ sọt "
+-"rác của Xfce, như Thunar."
++#: src/xfdesktop-volume-icon.c:334
++msgid "(not mounted)"
++msgstr "(chưa gắn)"
+ 
+-#: ../src/xfdesktop-special-file-icon.c:588
+-msgid "_Empty Trash"
+-msgstr "_Dọn sạch sọt rác"
++#: src/xfdesktop-volume-icon.c:335 src/xfdesktop-volume-icon.c:336
++msgid "(unknown)"
++msgstr "(không rõ)"
+ 
+-#: ../src/xfdesktop-volume-icon.c:413
++#: src/xfdesktop-volume-icon.c:340
+ #, c-format
+ msgid ""
+-"Removable Volume\n"
+-"Mounted in \"%s\"\n"
+-"%s left (%s total)"
+-msgstr ""
+-
+-#: ../src/xfdesktop-volume-icon.c:420
+-msgid ""
+-"Removable Volume\n"
+-"Not mounted yet"
++"Name: %s\n"
++"Type: %s\n"
++"Mounted at: %s\n"
++"Size: %s\n"
++"Free Space: %s"
+ msgstr ""
++"Tên: %s\n"
++"Loại: %s\n"
++"Thư mục: %s\n"
++"Dung lượng: %s\n"
++"Còn trống: %s"
++
++#: src/xfdesktop-volume-icon.c:342
++msgid "Removable Volume"
++msgstr "Ổ đĩa rời"
+ 
+-#: ../src/xfdesktop-volume-icon.c:446 ../src/xfdesktop-volume-icon.c:488
+-#, fuzzy, c-format
++#: src/xfdesktop-volume-icon.c:389 src/xfdesktop-volume-icon.c:436
++#, c-format
+ msgid "Failed to eject \"%s\""
+-msgstr "Không đẩy ra được \"%s\":"
++msgstr "Không đẩy được “%s” ra"
+ 
+-#: ../src/xfdesktop-volume-icon.c:451 ../src/xfdesktop-volume-icon.c:493
++#: src/xfdesktop-volume-icon.c:393 src/xfdesktop-volume-icon.c:441
+ msgid "Eject Failed"
+ msgstr "Đẩy ra không thành công"
+ 
+-#: ../src/xfdesktop-volume-icon.c:525
+-#, fuzzy, c-format
++#: src/xfdesktop-volume-icon.c:520
++#, c-format
+ msgid "Failed to mount \"%s\""
+-msgstr "Lỗi chạy \"%s\":"
++msgstr "Không gắn được “%s”"
+ 
+-#: ../src/xfdesktop-volume-icon.c:528
++#: src/xfdesktop-volume-icon.c:523
+ msgid "Mount Failed"
+ msgstr "Lỗi khi gắn"
+ 
+-#: ../src/xfdesktop-volume-icon.c:669 ../src/xfdesktop-volume-icon.c:672
+-msgid "E_ject Volume"
++#: src/xfdesktop-volume-icon.c:780
++msgid "Safely _Remove Volume"
++msgstr "Rút ổ _an toàn"
++
++#: src/xfdesktop-volume-icon.c:783
++msgid "_Disconnect Volume"
++msgstr "_Ngắt kết nối ổ"
++
++#: src/xfdesktop-volume-icon.c:786
++msgid "Stop the _Multi-Disk Drive"
++msgstr "_Dừng cụm ổ đĩa"
++
++#: src/xfdesktop-volume-icon.c:789
++msgid "_Lock Volume"
++msgstr "_Khóa ổ"
++
++#: src/xfdesktop-volume-icon.c:792
++msgid "_Eject Volume"
+ msgstr "Đẩy đĩa _ra"
+ 
+-#: ../src/xfdesktop-volume-icon.c:679
++#: src/xfdesktop-volume-icon.c:801
++msgid "_Unmount Volume"
++msgstr "_Ngắt ổ"
++
++#: src/xfdesktop-volume-icon.c:808
+ msgid "_Mount Volume"
+ msgstr "_Gắn ổ"
+ 
+-#, fuzzy
+-#~ msgid "Needs terminal"
+-#~ msgstr "Trạm cuối"
+-
+-#~ msgid "Command"
+-#~ msgstr "Lệnh"
+-
+-#, fuzzy
+-#~ msgid "Icon name"
+-#~ msgstr "Người thiết kế biểu tượng"
+-
+-#, fuzzy
+-#~ msgid "Startup notification"
+-#~ msgstr "Dùng thông _báo khởi động"
+-
+-#~ msgid "Unable to launch xfce4-menueditor: %s"
+-#~ msgstr "Không thể gọi xfce4-menueditor: %s"
+-
+-#~ msgid "Select Icon"
+-#~ msgstr "Chọn biểu tượng"
+-
+-#~ msgid "Select Menu File"
+-#~ msgstr "Chọn tập tin trình đơn"
+-
+-#~ msgid "All Files"
+-#~ msgstr "Mọi tập tin"
+-
+-#~ msgid "Image Files"
+-#~ msgstr "Các tập tin hình ảnh"
+-
+-#~ msgid "Menu Files"
+-#~ msgstr "Tập tin trình đơn"
+-
+-#~ msgid "Xfce Menu"
+-#~ msgstr "Thực đơn Xfce"
+-
+-#~ msgid "Button"
+-#~ msgstr "Nút"
+-
+-#~ msgid "Button _title:"
+-#~ msgstr "Tiêu đề _nút:"
+-
+-#~ msgid "_Show title in button"
+-#~ msgstr "_Hiển thị tiêu đề trong nút"
+-
+-#~ msgid "Menu File"
+-#~ msgstr "Tập tin trình đơn"
+-
+-#~ msgid "Use default _desktop menu file"
+-#~ msgstr "Dùng tập tin trình đơn _mặc định"
+-
+-#~ msgid "Use _custom menu file:"
+-#~ msgstr "Dùng tập tin trình đơn _cá nhân"
+-
+-#~ msgid "_Edit Menu"
+-#~ msgstr "_Sửa trình đơn"
+-
+-#~ msgid "Icons"
+-#~ msgstr "Biểu tượng"
+-
+-#~ msgid "_Button icon:"
+-#~ msgstr "Biểu tượng _nút:"
+-
+-#~ msgid "Show _icons in menu"
+-#~ msgstr "Hiển thị _biểu tượng trong trình đơn"
+-
+-#~ msgid "There is already a panel menu registered for this screen"
+-#~ msgstr "Đã có một trình đơn panel đăng ký cho màn hình này"
+-
+-#~ msgid "Edit Menu"
+-#~ msgstr "Sửa trình đơn"
+-
+-#~ msgid "Shows a menu containing categories of installed applications"
+-#~ msgstr "Hiển thị một trình đơn gồm tất cả các dạng ứng dụng đã cài đặt"
+-
+-#~ msgid "%s: Unknown option: %s\n"
+-#~ msgstr "%s: Tuỳ chọn không rõ: %s\n"
+-
+-#~ msgid "Options are:\n"
+-#~ msgstr "Tuỳ chọn là:\n"
+-
+-#~ msgid "    --reload      Reload all settings, refresh image list\n"
+-#~ msgstr ""
+-#~ "    -reload     Nạp lại mọi thiết lập, cập nhật danh sách hình ảnh\n"
+-
+-#~ msgid "    --menu        Pop up the menu (at the current mouse position)\n"
+-#~ msgstr "    -menu        Mở ra trình đơn (ở vị trí con chuột hiện tại)\n"
+-
+-#~ msgid ""
+-#~ "    --windowlist  Pop up the window list (at the current mouse position)\n"
+-#~ msgstr ""
+-#~ "    -windowlist  Mở ra danh sách cửa sổ (ở vị trí con chuột hiện tại)\n"
+-
+-#~ msgid "    --quit        Cause xfdesktop to quit\n"
+-#~ msgstr "    -quit        Thoát xfdesktop\n"
+-
+-#~ msgid ""
+-#~ "Xfdesktop was unable to create the folder \"%s\" to store desktop items:"
+-#~ msgstr ""
+-#~ "Xfdesktop không tạo được thư mục \"%s\" để phục hồi các mục màn hình:"
+-
+-#~ msgid "Create Folder Failed"
+-#~ msgstr "Lỗi tạo thư mục"
+-
+-#~ msgid ""
+-#~ "Xfdesktop is unable to use \"%s\" to hold desktop items because it is not "
+-#~ "a folder."
+-#~ msgstr ""
+-#~ "Xfdesktop không dùng được \"%s\" để chứa các mục màn hình vì nó không "
+-#~ "phải là thư mục."
+-
+-#~ msgid "Please delete or rename the file."
+-#~ msgstr "Xin hãy xóa hoặc đổi tên tập tin."
+-
+-#~ msgid "Rename \"%s\""
+-#~ msgstr "Đổi tên \"%s\""
+-
+-#~ msgid "Enter the new name:"
+-#~ msgstr "Nhập tên mới:"
+-
+-#~ msgid "Rename"
+-#~ msgstr "Đổi tên"
+-
+-#~ msgid "Are you sure that you want to delete \"%s\"?"
+-#~ msgstr "Bạn có chắc bạn muốn xóa \"%s\"?"
+-
+-#~ msgid "Question"
+-#~ msgstr "Câu hỏi"
+-
+-#~ msgid "If you delete a file, it is permanently lost."
+-#~ msgstr "Nếu xóa tập tin này, thì nó sẽ mất vĩnh viễn."
+-
+-#~ msgid "Are you sure you want to delete the following %d files?"
+-#~ msgstr "Bạn có chắc bạn muốn xóa %d tập tin sau?"
+-
+-#~ msgid "Delete Multiple Files"
+-#~ msgstr "Xóa nhiều tập tin"
+-
+-#, fuzzy
+-#~ msgid "The application chooser could not be opened."
+-#~ msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
+-
+-#~ msgid ""
+-#~ "This feature requires a file manager service present (such as that "
+-#~ "supplied by Thunar)."
+-#~ msgstr ""
+-#~ "Tính năng này cần dịch vụ của một trình quản lý tập tin (Thunar có một "
+-#~ "dịch vụ như vậy)."
+-
+-#~ msgid "Unable to create folder named \"%s\":"
+-#~ msgstr "Không tạo được thư mục \"%s\":"
+-
+-#~ msgid "Create New Folder"
+-#~ msgstr "Tạo thư mục mới"
+-
+-#~ msgid "New Folder"
+-#~ msgstr "Thư mục mới"
+-
+-#~ msgid "Create"
+-#~ msgstr "Tạo"
+-
+-#~ msgid "Unable to create file named \"%s\":"
+-#~ msgstr "Không tạo được tập tin \"%s\":"
+-
+-#~ msgid "Create File Failed"
+-#~ msgstr "Lỗi tạo tập tin"
+-
+-#~ msgid "Create Document from template \"%s\""
+-#~ msgstr "Tạo thư mục từ mẫu \"%s\""
+-
+-#~ msgid "Create Empty File"
+-#~ msgstr "Tạo tập tin rỗng"
+-
+-#~ msgid "New Empty File"
+-#~ msgstr "Tập tin rỗng mới"
+-
+-#~ msgid "Unable to create file \"%s\":"
+-#~ msgstr "Không tạo được tập tin \"%s\":"
+-
+-#~ msgid "Create Error"
+-#~ msgstr "Lỗi tạo"
+-
+-#~ msgid "Failed to run \"%s\":"
+-#~ msgstr "Lỗi chạy \"%s\":"
+-
+-#~ msgid "Run Error"
+-#~ msgstr "Lỗi chạy"
+-
+-#~ msgid "The associated application could not be found or executed."
+-#~ msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
+-
+-#~ msgid "Unable to set default application for \"%s\" to \"%s\":"
+-#~ msgstr "Không đặt được ứng dụng mặc định cho \"%s\" thành \"%s\":"
+-
+-#~ msgid "Properties Error"
+-#~ msgstr "Lỗi thuộc tính"
+-
+-#~ msgid "Write only"
+-#~ msgstr "Chỉ ghi"
+-
+-#~ msgid "Read only"
+-#~ msgstr "Chỉ đọc"
+-
+-#~ msgid "Read & Write"
+-#~ msgstr "Ghi & đọc"
+-
+-#~ msgid "General"
+-#~ msgstr "Chung"
+-
+-#~ msgid "Name:"
+-#~ msgstr "Tên:"
+-
+-#~ msgid "Kind:"
+-#~ msgstr "Dạng:"
+-
+-#~ msgid "Link Target:"
+-#~ msgstr "Đích liên kết:"
+-
+-#~ msgid "(unknown)"
+-#~ msgstr "(không rõ)"
++#: src/xfdesktop-window-icon-manager.c:296
++msgid "_Run Program..."
++msgstr "_Chạy chương trình..."
++
++#: common/xfdesktop-keyboard-shortcuts.c:75
++msgid "_Reload"
++msgstr "Tải _lại"
++
++#: common/xfdesktop-keyboard-shortcuts.c:78
++msgid "Activate _Primary Menu"
++msgstr "Mở menu _chính"
++
++#: common/xfdesktop-keyboard-shortcuts.c:80
++msgid "Activate _Secondary Menu"
++msgstr "Mở menu _phụ"
++
++#: common/xfdesktop-keyboard-shortcuts.c:82
++msgid "Cycle Next Background"
++msgstr "Đổi hình nền tiếp theo"
++
++#: common/xfdesktop-keyboard-shortcuts.c:88
++msgid "_Activate Icon"
++msgstr "_Mở biểu tượng"
++
++#: common/xfdesktop-keyboard-shortcuts.c:93
++msgid "_Toggle Cursor Icon"
++msgstr "_Chọn hoặc bỏ chọn biểu tượng"
++
++#: common/xfdesktop-keyboard-shortcuts.c:95
++msgid "Select _All"
++msgstr "Chọn _tất cả"
++
++#: common/xfdesktop-keyboard-shortcuts.c:96
++msgid "U_nselect All"
++msgstr "_Bỏ chọn tất cả"
++
++#: common/xfdesktop-keyboard-shortcuts.c:97
++msgid "A_rrange Icons"
++msgstr "_Xếp lại biểu tượng"
++
++#: common/xfdesktop-keyboard-shortcuts.c:101
++msgid "Un_minimize Window"
++msgstr "_Hiện lại cửa sổ"
++
++#: common/xfdesktop-keyboard-shortcuts.c:102
++msgid "_Close Window"
++msgstr "Đón_g cửa sổ"
++
++#: common/xfdesktop-keyboard-shortcuts.c:107
++msgid "Create _Folder"
++msgstr "Tạo thư _mục"
++
++#: common/xfdesktop-keyboard-shortcuts.c:108
++msgid "Create _Document"
++msgstr "Tạo tài _liệu"
++
++#: common/xfdesktop-keyboard-shortcuts.c:110
++msgid "Ope_n With Other Application"
++msgstr "Mở bằng ứ_ng dụng khác"
++
++#: common/xfdesktop-keyboard-shortcuts.c:111
++msgid "Open _Filesystem"
++msgstr "Mở _hệ thống tệp"
++
++#: common/xfdesktop-keyboard-shortcuts.c:112
++msgid "Open _Home"
++msgstr "Mở thư mục _cá nhân"
++
++#: common/xfdesktop-keyboard-shortcuts.c:113
++msgid "Open _Trash"
++msgstr "Mở _thùng rác"
+ 
+-#~ msgid "Open With:"
+-#~ msgstr "Mở bằng:"
+-
+-#~ msgid "Modified:"
+-#~ msgstr "Đã sửa:"
+-
+-#~ msgid "Accessed:"
+-#~ msgstr "Truy cập:"
+-
+-#~ msgid "Free Space:"
+-#~ msgstr "Còn trống:"
+-
+-#~ msgid "Size:"
+-#~ msgstr "Kích thước:"
+-
+-#~ msgid "%s (%"
+-#~ msgstr "%s (%"
+-
+-#~ msgid "Permissions"
+-#~ msgstr "Quyền"
+-
+-#~ msgid "Owner:"
+-#~ msgstr "Sở hữu:"
+-
+-#~ msgid "Access:"
+-#~ msgstr "Truy cập:"
+-
+-#~ msgid "Group:"
+-#~ msgstr "Nhóm:"
+-
+-#~ msgid "Others:"
+-#~ msgstr "Khác:"
+-
+-#~ msgid "Yes to _all"
+-#~ msgstr "Luôn _có"
+-
+-#~ msgid "There was an error moving \"%s\" to \"%s\":"
+-#~ msgstr "Có lỗi khi di chuyển \"%s \" tới \"%s\":"
+-
+-#~ msgid "There was an error copying \"%s\" to \"%s\":"
+-#~ msgstr "Có lỗi khi sao chép \"%s\" tới \"%s\":"
+-
+-#~ msgid "There was an error linking \"%s\" to \"%s\":"
+-#~ msgstr "Có lỗi khi tạo liên kết \"%s\" tới \"%s\":"
+-
+-#~ msgid "File Error"
+-#~ msgstr "Lỗi tập tin"
+-
+-#~ msgid "broken link"
+-#~ msgstr "liên kết hỏng"
+-
+-#~ msgid "link to %s"
+-#~ msgstr "liên kết tới %s"
+-
+-#~ msgid ""
+-#~ "Kind: %s\n"
+-#~ "Modified:%s\n"
+-#~ "Size: %s"
+-#~ msgstr ""
+-#~ "Dạng: %s\n"
+-#~ "Đã sửa:%s\n"
+-#~ "Cỡ: %s"
+-
+-#~ msgid "Error"
+-#~ msgstr "Lỗi"
+-
+-#~ msgid "Failed to rename \"%s\" to \"%s\":"
+-#~ msgstr "Lỗi đổi tên \"%s\" thành \"%s\":"
+-
+-#, fuzzy
+-#~ msgid "Kind: Trash"
+-#~ msgstr "Dạng:"
+-
+-#~ msgid "Unable to mount \"%s\":"
+-#~ msgstr "Không gắn được \"%s\":"
+-
+-#~ msgid "Unable to unmount \"%s\":"
+-#~ msgstr "Không bỏ gắn được \"%s\":"
+-
+-#~ msgid "Unmount Failed"
+-#~ msgstr "Lỗi khi bỏ gắn"
+-
+-#~ msgid "Unable to eject \"%s\":"
+-#~ msgstr "Không đẩy ra được \"%s\":"
+-
+-#~ msgid "_Unmount Volume"
+-#~ msgstr "_Bỏ gắn"
+-
+-#, fuzzy
+-#~ msgid "Accessories"
+-#~ msgstr "Truy cập:"
+-
+-#, fuzzy
+-#~ msgid "Games"
+-#~ msgstr "Tên"
+-
+-#, fuzzy
+-#~ msgid "Multimedia"
+-#~ msgstr "Đa cấp"
+-
+-#, fuzzy
+-#~ msgid "Other"
+-#~ msgstr "/Khác"
+-
+-#, fuzzy
+-#~ msgid "Settings"
+-#~ msgstr "Các thiết lập desktop"
+-
+-#~ msgid "System"
+-#~ msgstr "Hệ thống"
+-
+-#~ msgid "About Xfce"
+-#~ msgstr "Giới thiệu Xfce"
+-
+-#~ msgid "File Manager"
+-#~ msgstr "Trình quản lí tập tin"
+-
+-#, fuzzy
+-#~ msgid "Help"
+-#~ msgstr "_Giúp đỡ"
+-
+-#, fuzzy
+-#~ msgid "Log out of the Xfce Desktop"
+-#~ msgstr "Thiết lập cho trình quản lý nền Xfce 4"
+-
+-#, fuzzy
+-#~ msgid "Run Program..."
+-#~ msgstr "Lỗi chạy"
+-
+-#, fuzzy
+-#~ msgid "Run a program"
+-#~ msgstr "Lỗi chạy"
+-
+-#~ msgid "Terminal"
+-#~ msgstr "Trạm cuối"
+-
+-#~ msgid "Web Browser"
+-#~ msgstr "Trình duyệt web"
+-
+-#, fuzzy
+-#~ msgid ""
+-#~ "None\n"
+-#~ "Minimized application icons\n"
+-#~ "File/launcher icons"
+-#~ msgstr "Biểu tượng ứng dụng đã thu nhỏ"
+-
+-#~ msgid "Use startup _notification"
+-#~ msgstr "Dùng thông _báo khởi động"
+-
+-#~ msgid "Contributor"
+-#~ msgstr "Người đóng góp"
+-
+-#~ msgid "Icon designer"
+-#~ msgstr "Người thiết kế biểu tượng"
+-
+-#~ msgid "Solid Color"
+-#~ msgstr "Màu đặc"
+-
+-#~ msgid "Horizontal Gradient"
+-#~ msgstr "Độ lệch ngang"
+-
+-#~ msgid "Vertical Gradient"
+-#~ msgstr "Độ lệch dọc"
+-
+-#~ msgid "Add menu entry"
+-#~ msgstr "Thêm mục trình đơn"
+-
+-#~ msgid "Type:"
+-#~ msgstr "Loại:"
+-
+-#~ msgid "Title"
+-#~ msgstr "Tiêu đề"
+-
+-#~ msgid "Submenu"
+-#~ msgstr "Thực đơn phụ"
+-
+-#~ msgid "Launcher"
+-#~ msgstr "Trình gọi"
+-
+-#~ msgid "Separator"
+-#~ msgstr "Dấu cách"
++#: common/xfdesktop-keyboard-shortcuts.c:114
++msgid "_Rename"
++msgstr "Đổi _tên"
+ 
+-#~ msgid "Quit"
+-#~ msgstr "Thoát"
++#: common/xfdesktop-keyboard-shortcuts.c:121
++msgid "Paste _Into Folder"
++msgstr "Dán _vào thư mục"
++
++#: common/xfdesktop-keyboard-shortcuts.c:129
++msgid "Show _Hidden Files"
++msgstr "Hiện tệp ẩ_n"
++
++#: common/xfdesktop-keyboard-shortcuts.c:130
++msgid "_Properties"
++msgstr "_Thuộc tính"
+ 
+-#~ msgid "Command:"
+-#~ msgstr "Lệnh:"
++#: settings/main.c:99
++msgid "Settings manager socket"
++msgstr ""
+ 
+-#~ msgid "Icon:"
+-#~ msgstr "Biểu tượng:"
++#: settings/main.c:99
++msgid "SOCKET ID"
++msgstr ""
+ 
+-#, fuzzy
+-#~ msgid "No icon"
+-#~ msgstr "Biểu tượng _nút:"
++#: settings/main.c:101
++msgid "Version information"
++msgstr ""
+ 
+-#~ msgid "Themed icon:"
+-#~ msgstr "Biểu tượng sắc thái:"
++#: settings/main.c:120
++#, c-format
++msgid "Type '%s --help' for usage."
++msgstr ""
+ 
+-#~ msgid "Select icon"
+-#~ msgstr "Chọn biểu tượng"
++#: settings/main.c:132
++msgid "The Xfce development team. All rights reserved."
++msgstr ""
+ 
+-#~ msgid "Run in _terminal"
+-#~ msgstr "Chạy ở _trạm cuối"
++#: settings/main.c:133
++#, c-format
++msgid "Please report bugs to <%s>."
++msgstr ""
+ 
+-#~ msgid "Select command"
+-#~ msgstr "Chọn lệnh"
++#: settings/main.c:139
++msgid "Desktop Settings"
++msgstr "Cài đặt màn hình nền"
+ 
+-#~ msgid "Executable Files"
+-#~ msgstr "Tập tin chương trình"
++#: settings/main.c:141
++msgid "Unable to contact settings server"
++msgstr ""
+ 
+-#~ msgid "Perl Scripts"
+-#~ msgstr "Perl Script"
++#: settings/main.c:143
++msgid "Quit"
++msgstr "Thoát"
++
++#: settings/xfdesktop-background-settings.c:227
++msgid "Choose the folder to select wallpapers from."
++msgstr "Chọn thư mục chứa hình nền."
+ 
+-#~ msgid "Python Scripts"
+-#~ msgstr "Python Script"
++#: settings/xfdesktop-background-settings.c:445
++#, c-format
++msgid ""
++"<b>%s</b>\n"
++"Type: %s\n"
++"Size: %s"
++msgstr ""
++"<b>%s</b>\n"
++"Loại: %s\n"
++"Kích thước: %s"
+ 
+-#~ msgid "Ruby Scripts"
+-#~ msgstr "Ruby Script"
++#: settings/xfdesktop-background-settings.c:529
++#: settings/xfdesktop-background-settings.c:611
++#, c-format
++msgid "Unable to load images from folder \"%s\""
++msgstr "Không mở được ảnh trong thư mục “%s”"
+ 
+-#~ msgid "Shell Scripts"
+-#~ msgstr "Shell Script"
++#: settings/xfdesktop-background-settings.c:712
++#, c-format
++msgid "Wallpaper for Monitor %d (%s)"
++msgstr "Hình nền của màn hình %d (%s)"
+ 
+-#~ msgid "Add external menu entry"
+-#~ msgstr "Thêm trình đơn ngoài"
++#: settings/xfdesktop-background-settings.c:716
++#, c-format
++msgid "Wallpaper for Monitor %d"
++msgstr "Hình nền của màn hình %d"
+ 
+-#~ msgid "File"
+-#~ msgstr "Tập tin"
++#: settings/xfdesktop-background-settings.c:722
++msgid "Move this dialog to the display you want to edit the settings for."
++msgstr "Muốn chỉnh màn hình nào thì kéo cửa sổ này sang màn hình đó."
+ 
+-#~ msgid "Source:"
+-#~ msgstr "Nguồn:"
++#: settings/xfdesktop-background-settings.c:727
++#, c-format
++msgid "Wallpaper for %s on Monitor %d (%s)"
++msgstr "Hình nền của %s trên màn hình %d (%s)"
+ 
+-#~ msgid "Select external menu"
+-#~ msgstr "Chọn trình đơn ngoài"
++#: settings/xfdesktop-background-settings.c:732
++#, c-format
++msgid "Wallpaper for %s on Monitor %d"
++msgstr "Hình nền của %s trên màn hình %d"
+ 
+-#~ msgid "Style:"
+-#~ msgstr "Phong cách:"
++#: settings/xfdesktop-background-settings.c:740
++msgid ""
++"Move this dialog to the display and workspace you want to edit the settings "
++"for."
++msgstr "Muốn chỉnh màn hình và vùng làm việc nào thì kéo cửa sổ này sang đó."
+ 
+-#~ msgid "Simple"
+-#~ msgstr "Đơn giản"
++#: settings/xfdesktop-background-settings.c:749
++msgid "Wallpaper for my desktop"
++msgstr "Hình nền của tôi"
+ 
+-#~ msgid "Multilevel"
+-#~ msgstr "Đa cấp"
++#: settings/xfdesktop-background-settings.c:755
++#, c-format
++msgid "Wallpaper for %s"
++msgstr "Hình nền của %s"
+ 
+-#~ msgid "_Unique entries only"
+-#~ msgstr "Chỉ các đề mục đơn _nhất"
++#: settings/xfdesktop-background-settings.c:760
++msgid "Move this dialog to the workspace you want to edit the settings for."
++msgstr "Muốn chỉnh vùng làm việc nào thì kéo cửa sổ này sang vùng đó."
+ 
+-#~ msgid "Edit menu entry"
+-#~ msgstr "Biên tập đề mục thực đon"
++#: settings/xfdesktop-background-settings.c:1074
++msgid "Image selection is unavailable while the image style is set to None."
++msgstr "Kiểu ảnh đang là “Không” nên chưa chọn được ảnh."
+ 
+-#~ msgid "Edit external menu entry"
+-#~ msgstr "Sửa mục trình đơn ngoài."
++#: settings/xfdesktop-background-settings.c:1515
++msgid "Spanning screens"
++msgstr "Trải qua mọi màn hình"
+ 
+-#~ msgid "Xfce4-MenuEditor"
+-#~ msgstr "Trình soạn Xfce4-Menu"
++#: settings/xfdesktop-background-settings.c:1904
++msgid "Image files"
++msgstr "Tập tin hình ảnh"
+ 
+-#, fuzzy
+-#~ msgid "Menueditor Warning"
+-#~ msgstr "Trình soạn thảo trình đơn"
++#: settings/xfdesktop-background-settings.c:1912
++msgid "Select a Directory"
++msgstr "Chọn thư mục"
++
++#: settings/xfdesktop-file-icon-settings.c:100
++msgid "Devices"
++msgstr "Thiết bị"
++
++#: settings/xfdesktop-file-icon-settings.c:102
++msgid "Network Shares"
++msgstr "Thư mục chia sẻ trên mạng"
++
++#: settings/xfdesktop-file-icon-settings.c:104
++msgid "Removable Disks and Drives"
++msgstr "Ổ đĩa rời"
++
++#: settings/xfdesktop-file-icon-settings.c:106
++msgid "Fixed Disks and Drives"
++msgstr "Ổ đĩa trong máy"
++
++#: settings/xfdesktop-file-icon-settings.c:108
++msgid "Other Devices"
++msgstr "Thiết bị khác"
+ 
+-#, fuzzy
+-#~ msgid "Continue"
+-#~ msgstr "Người đóng góp"
++#: settings/xfdesktop-icon-settings.c:90
++msgid ""
++"Would you like to arrange all existing\n"
++"icons according to the selected orientation?"
++msgstr ""
++"Bạn có muốn xếp lại các biểu tượng đang có\n"
++"theo hướng vừa chọn không?"
+ 
+-#~ msgid "_File"
+-#~ msgstr "_Tập tin"
++#: settings/xfdesktop-icon-settings.c:94
++msgid "Arrange icons"
++msgstr "Xếp lại biểu tượng"
+ 
+-#~ msgid "Create a new empty menu"
+-#~ msgstr "Tạo trình đơn rỗng mới"
++#: settings/xfdesktop-keyboard-shortcuts-settings.c:52
++msgid "Icons"
++msgstr "Biểu tượng"
+ 
+-#~ msgid "Open existing menu"
+-#~ msgstr "Mở trình đơn đã có"
++#: settings/xfdesktop-keyboard-shortcuts-settings.c:61
++msgid "Window Icons"
++msgstr "Biểu tượng cửa sổ"
++
++#: settings/xfdesktop-keyboard-shortcuts-settings.c:71
++msgid "File Icons"
++msgstr "Biểu tượng tệp"
+ 
+-#~ msgid "Open _default menu"
+-#~ msgstr "Mở _trình đơn mặc định"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:19
++msgid "Solid color"
++msgstr "Một màu"
+ 
+-#~ msgid "Open default menu"
+-#~ msgstr "Mở trình đơn mặc định"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:22
++msgid "Horizontal gradient"
++msgstr "Chuyển màu ngang"
+ 
+-#~ msgid "_Save"
+-#~ msgstr "_Lưu"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:25
++msgid "Vertical gradient"
++msgstr "Chuyển màu dọc"
+ 
+-#~ msgid "Save modifications"
+-#~ msgstr "Lưu thay đổi"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:28
++msgid "Transparent"
++msgstr "Trong suốt"
+ 
+-#~ msgid "Save _as..."
+-#~ msgstr "Lưu _là..."
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:134
++msgid "Apply"
++msgstr "Áp dụng"
+ 
+-#~ msgid "Save menu under a given name"
+-#~ msgstr "Lưu trình đơn dưới tên đưa ra"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:149
++msgid "St_yle:"
++msgstr "_Kiểu:"
+ 
+-#~ msgid "_Close"
+-#~ msgstr "Đón_g"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:164
++msgid "Specify how the image will be resized to fit the screen."
++msgstr "Cách đặt ảnh cho vừa màn hình."
++
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:166
++#: settings/xfdesktop-settings-ui.glade:60
++#: settings/xfdesktop-settings-ui.glade:97
++#: settings/xfdesktop-settings-ui.glade:117
++msgid "None"
++msgstr "Không"
+ 
+-#~ msgid "Close menu"
+-#~ msgstr "Đóng trình đơn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:167
++msgid "Centered"
++msgstr "Giữa"
+ 
+-#~ msgid "_Quit"
+-#~ msgstr "_Thoát"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:168
++msgid "Tiled"
++msgstr "Xếp lặp lại"
+ 
+-#~ msgid "Quit Xfce4-Menueditor"
+-#~ msgstr "Thoát Xfce4-Menueditor"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:169
++msgid "Stretched"
++msgstr "Kéo giãn"
+ 
+-#~ msgid "_Edit"
+-#~ msgstr "_Biên tập"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:170
++msgid "Scaled"
++msgstr "Vừa màn hình"
+ 
+-#~ msgid "_Edit entry"
+-#~ msgstr "_Sửa mục"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:171
++msgid "Zoomed"
++msgstr "Phủ kín màn hình"
+ 
+-#~ msgid "Edit selected entry"
+-#~ msgstr "Sửa mục đã chọn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:172
++msgid "Spanning Screens"
++msgstr "Trải qua mọi màn hình"
+ 
+-#~ msgid "_Add entry"
+-#~ msgstr "_Thêm mục"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:185
++msgid "Specify the style of the color drawn behind the backdrop image."
++msgstr "Kiểu tô màu phía sau ảnh."
+ 
+-#~ msgid "Add a new entry in the menu"
+-#~ msgstr "Thêm một mục mới vào trình đơn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:207
++msgid ""
++"Specifies the solid color, or the \"left\" or \"top\" color of the gradient."
++msgstr "Màu nền, hoặc màu bên trái hay phía trên khi chuyển màu."
+ 
+-#~ msgid "Add _external"
+-#~ msgstr "Thêm từ _ngoài"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:208
++msgid "Select First Color"
++msgstr "Chọn màu thứ nhất"
+ 
+-#~ msgid "Add an external entry"
+-#~ msgstr "Thêm mục từ ngoài"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:221
++msgid "Specifies the \"right\" or \"bottom\" color of the gradient."
++msgstr "Màu bên phải hay phía dưới khi chuyển màu."
+ 
+-#~ msgid "_Remove entry"
+-#~ msgstr "_Xóa mục"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:222
++msgid "Select Second Color"
++msgstr "Chọn màu thứ hai"
+ 
+-#~ msgid "Remove entry"
+-#~ msgstr "Xóa mục"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:231
++msgid "Apply to all _workspaces"
++msgstr "Dùng cho mọi _vùng làm việc"
+ 
+-#~ msgid "_Up"
+-#~ msgstr "_Lên"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:249
++msgid "_Folder:"
++msgstr "_Thư mục:"
+ 
+-#~ msgid "Move entry up"
+-#~ msgstr "Chuyển mục lên trên"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:263
++msgid "C_olor:"
++msgstr "_Màu:"
+ 
+-#~ msgid "_Down"
+-#~ msgstr "_Xuống"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:332
++msgid "Change the _background "
++msgstr "Đổi _hình nền "
+ 
+-#~ msgid "Move entry down"
+-#~ msgstr "Chuyển mục xuống dưới"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:337
++msgid "Automatically select a different background from the current directory."
++msgstr "Tự đổi sang ảnh khác trong thư mục đang chọn."
+ 
+-#~ msgid "_Help"
+-#~ msgstr "_Giúp đỡ"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:353
++msgid "Specify how often the background will change."
++msgstr "Bao lâu thì đổi hình nền một lần."
+ 
+-#~ msgid "_About..."
+-#~ msgstr "_Về..."
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:355
++msgid "in seconds:"
++msgstr "theo giây:"
+ 
+-#~ msgid "Show informations about xfce4-menueditor"
+-#~ msgstr "Hiển thị thông tin về xfce4-menueditor"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:356
++msgid "in minutes:"
++msgstr "theo phút:"
+ 
+-#~ msgid "Collapse all"
+-#~ msgstr "Khép tất cả"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:357
++msgid "in hours:"
++msgstr "theo giờ:"
+ 
+-#~ msgid "Collapse all menu entries"
+-#~ msgstr "Khép tất cả mục trình đơn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:358
++msgid "at start up"
++msgstr "mỗi lần đăng nhập"
+ 
+-#~ msgid "Expand all"
+-#~ msgstr "Mở hết"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:359
++msgid "every hour"
++msgstr "mỗi giờ"
+ 
+-#~ msgid "Expand all menu entries"
+-#~ msgstr "Mở hết mục trình đơn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:360
++msgid "every day"
++msgstr "mỗi ngày"
+ 
+-#~ msgid "Name"
+-#~ msgstr "Tên"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:361
++msgid "chronologically"
++msgstr "lần lượt trong ngày"
+ 
+-#~ msgid "Hidden"
+-#~ msgstr "Ẩn"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:376
++msgid "Amount of time before a different background is selected."
++msgstr "Bao lâu thì sang ảnh khác."
+ 
+-#~ msgid "Are you sure you want to close the current menu?"
+-#~ msgstr "Bạn có chắc bạn muốn đóng trình đơn hiện tại?"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:387
++msgid "_Random Order"
++msgstr "Thứ tự _ngẫu nhiên"
+ 
+-#~ msgid "Do you want to save before closing the file?"
+-#~ msgstr "Bạn có muốn lưu trước khi đóng tập tin?"
++#: settings/xfdesktop-settings-appearance-frame-ui.glade:393
++msgid ""
++"Randomly selects another image from the same directory when the wallpaper is "
++"to cycle."
++msgstr "Mỗi lần đổi thì lấy ngẫu nhiên một ảnh trong cùng thư mục."
+ 
+-#~ msgid "Do you want to save before opening an other menu ?"
+-#~ msgstr "Bạn có muốn lưu trước khi mở trình đơn khác ?"
++#: settings/xfdesktop-settings-ui.glade:43
++#: settings/xfdesktop-settings-ui.glade:80
++msgid "Left"
++msgstr "Trái"
+ 
+-#~ msgid "Ignore modifications"
+-#~ msgstr "Bỏ qua các thay đổi"
++#: settings/xfdesktop-settings-ui.glade:46
++#: settings/xfdesktop-settings-ui.glade:83
++msgid "Middle"
++msgstr "Giữa"
+ 
+-#~ msgid "Open menu file"
+-#~ msgstr "Mở tập tin trình đơn"
++#: settings/xfdesktop-settings-ui.glade:49
++#: settings/xfdesktop-settings-ui.glade:86
++msgid "Right"
++msgstr "Phải"
+ 
+-#~ msgid "Do you want to save before opening the default menu ?"
+-#~ msgstr "Bạn có muốn lưu trước khi mở thư mục mặc định ?"
++#: settings/xfdesktop-settings-ui.glade:63
++#: settings/xfdesktop-settings-ui.glade:100
++msgid "Shift"
++msgstr "Shift"
+ 
+-#~ msgid "Save menu file as"
+-#~ msgstr "Lưu tập tin trình đơn vào"
++#: settings/xfdesktop-settings-ui.glade:66
++#: settings/xfdesktop-settings-ui.glade:103
++msgid "Alt"
++msgstr "Alt"
+ 
+-#~ msgid "Do you want to save before closing the menu ?"
+-#~ msgstr "Bạn có muốn lưu trước khi đóng trình đơn ?"
++#: settings/xfdesktop-settings-ui.glade:69
++#: settings/xfdesktop-settings-ui.glade:106
++msgid "Control"
++msgstr "Ctrl"
+ 
+-#~ msgid "quit"
+-#~ msgstr "thoát"
++#: settings/xfdesktop-settings-ui.glade:120
++msgid "Minimized application icons"
++msgstr "Cửa sổ đang thu nhỏ"
+ 
+-#~ msgid "--- separator ---"
+-#~ msgstr "--- dấu cách ---"
++#: settings/xfdesktop-settings-ui.glade:123
++msgid "File/launcher icons"
++msgstr "Tệp và ứng dụng"
+ 
+-#~ msgid "--- include ---"
+-#~ msgstr "--- gồm ---"
++#: settings/xfdesktop-settings-ui.glade:134
++msgid "Top Left Vertical"
++msgstr "Từ góc trên bên trái, xếp dọc"
+ 
+-#~ msgid "system"
+-#~ msgstr "hệ thống"
++#: settings/xfdesktop-settings-ui.glade:137
++msgid "Top Left Horizontal"
++msgstr "Từ góc trên bên trái, xếp ngang"
+ 
+-#~ msgid "Do you want to move the item into the submenu?"
+-#~ msgstr "Bạn có muốn di chuyển mục vào trình đơn phụ?"
++#: settings/xfdesktop-settings-ui.glade:140
++msgid "Top Right Vertical"
++msgstr "Từ góc trên bên phải, xếp dọc"
+ 
+-#~ msgid "A menu editor for Xfce4"
+-#~ msgstr "Trình biên tập trình đơn cho Xfce4"
++#: settings/xfdesktop-settings-ui.glade:143
++msgid "Top Right Horizontal"
++msgstr "Từ góc trên bên phải, xếp ngang"
+ 
+-#~ msgid "Author/Maintainer"
+-#~ msgstr "Tác giả/Nhà duy trì"
++#: settings/xfdesktop-settings-ui.glade:146
++msgid "Bottom Left Vertical"
++msgstr "Từ góc dưới bên trái, xếp dọc"
+ 
+-#~ msgid "You have modified the menu, do you want to save it before quitting ?"
+-#~ msgstr "Bạn đã thay đổi trình đơn, bạn có muốn lưu trước khi thoát ?"
++#: settings/xfdesktop-settings-ui.glade:149
++msgid "Bottom Left Horizontal"
++msgstr "Từ góc dưới bên trái, xếp ngang"
+ 
+-#~ msgid "Forget modifications"
+-#~ msgstr "Bỏ qua các thay đổi"
++#: settings/xfdesktop-settings-ui.glade:152
++msgid "Bottom Right Vertical"
++msgstr "Từ góc dưới bên phải, xếp dọc"
+ 
+-#~ msgid "Graphical tool for editing the Xfce 4 menu"
+-#~ msgstr "Công cụ soạn thảo trình đơn đồ họa"
++#: settings/xfdesktop-settings-ui.glade:155
++msgid "Bottom Right Horizontal"
++msgstr "Từ góc dưới bên phải, xếp ngang"
+ 
+-#~ msgid "Menu Editor"
+-#~ msgstr "Trình soạn thảo trình đơn"
++#: settings/xfdesktop-settings-ui.glade:182
++msgid "_Help"
++msgstr "Trợ _giúp"
+ 
+-#~ msgid "Xfce 4 Menu Editor"
+-#~ msgstr "Trình soạn thảo trình đơn Xfce 4"
++#: settings/xfdesktop-settings-ui.glade:238
++msgid "_Background"
++msgstr "_Hình nền"
+ 
+-#~ msgid "Settings for the Xfce 4 Desktop Manager"
+-#~ msgstr "Thiết lập cho trình quản lý nền Xfce 4"
++#: settings/xfdesktop-settings-ui.glade:271
++msgid "Include applications menu on _desktop right click"
++msgstr "Kèm menu ứng dụng khi bấm chuột phải lên _màn hình nền"
+ 
+-#~ msgid "Xfce 4 Desktop Settings"
+-#~ msgstr "Thiết lập nền Xfce 4"
++#: settings/xfdesktop-settings-ui.glade:304
++msgid "_Button:"
++msgstr "_Nút chuột:"
+ 
+-#, fuzzy
+-#~ msgid "Use _Xfce to manage the desktop"
+-#~ msgstr "Cho phép _Xfce quản lý nền"
++#: settings/xfdesktop-settings-ui.glade:338
++msgid "Mo_difier:"
++msgstr "_Phím giữ kèm:"
+ 
+-#~ msgid ""
+-#~ "Could not save file %s: %s\n"
+-#~ "\n"
+-#~ "Please choose another location or press cancel in the dialog to discard "
+-#~ "your changes"
+-#~ msgstr ""
+-#~ "Không thể lưu tập tin %s: %s\n"
+-#~ "\n"
+-#~ "Vui lòng chọn vị trí khác hoặc ấn bỏ qua trong hộp thoại để huỷ bỏ thay "
+-#~ "đổi "
++#: settings/xfdesktop-settings-ui.glade:376
++msgid "Show _application icons in menu"
++msgstr "Hiện _biểu tượng ứng dụng trong menu"
+ 
+-#~ msgid "Button Label|Desktop"
+-#~ msgstr "Màn hình"
++#: settings/xfdesktop-settings-ui.glade:398
++msgid "_Edit desktop menu"
++msgstr "_Sửa menu này"
+ 
+-#~ msgid "backdrops.list"
+-#~ msgstr "backdrops.list"
++#: settings/xfdesktop-settings-ui.glade:432
++msgid "<b>Desktop Menu</b>"
++msgstr "<b>Menu của màn hình nền</b>"
+ 
+-#~ msgid "Select backdrop image or list file"
+-#~ msgstr "Chọn hình ảnh phông nền hoặc tập tin danh sách"
++#: settings/xfdesktop-settings-ui.glade:461
++msgid "Show _window list menu on desktop middle click"
++msgstr "Hiện _danh sách cửa sổ khi bấm chuột giữa lên màn hình nền"
+ 
+-#~ msgid "List Files (*.list)"
+-#~ msgstr " Liệt kê tập tin (*.list)"
++#: settings/xfdesktop-settings-ui.glade:494
++msgid "B_utton:"
++msgstr "N_út chuột:"
+ 
+-#~ msgid "_Edit list..."
+-#~ msgstr "_Biên tập danh sách..."
++#: settings/xfdesktop-settings-ui.glade:528
++msgid "Modi_fier:"
++msgstr "P_hím giữ kèm:"
+ 
+-#~ msgid "_New list..."
+-#~ msgstr "_Danh sách mới..."
++#: settings/xfdesktop-settings-ui.glade:566
++msgid "Sh_ow application icons in menu"
++msgstr "Hiện biểu tượn_g ứng dụng trong menu"
+ 
+-#~ msgid "S_tyle:"
+-#~ msgstr "_Phong cách:"
++#: settings/xfdesktop-settings-ui.glade:583
++msgid "List windows on a_ll workspaces"
++msgstr "Liệt kê cửa sổ của mọ_i vùng làm việc"
+ 
+-#~ msgid "Xfce will be unable to manage your desktop (%s)."
+-#~ msgstr "Xfce sẽ không thể quản lý nền (%s)."
++#: settings/xfdesktop-settings-ui.glade:600
++msgid "Show workspace _names in list"
++msgstr "Hiện _tên vùng làm việc trong danh sách"
+ 
+-#~ msgid "Unknown Error"
+-#~ msgstr "Lỗi không rõ nguyên nhân"
++#: settings/xfdesktop-settings-ui.glade:623
++msgid "Use _submenus for the windows in each workspace"
++msgstr "Xếp cửa sổ của mỗi _vùng làm việc vào một menu con"
+ 
+-#~ msgid "Unable to start xfdesktop"
+-#~ msgstr "Không chạy được xfdesktop"
++#: settings/xfdesktop-settings-ui.glade:646
++msgid "Show s_ticky windows only in active workspace"
++msgstr "Cửa sổ có ở _mọi vùng làm việc chỉ hiện trong vùng đang dùng"
+ 
+-#, fuzzy
+-#~ msgid ""
+-#~ "To ensure that this setting takes effect the next time you start Xfce, "
+-#~ "please be sure to save your session when logging out.  If you are not "
+-#~ "using the Xfce Session Manager (xfce4-session), you will need to manually "
+-#~ "edit your ~/.config/xfce4/xinitrc file.  Details are available in the "
+-#~ "documentation provided on http://xfce.org/."
+-#~ msgstr ""
+-#~ "Để chắc chắn là Xfce sẽ không quản lý nền trong lần khởi động tiếp theo, "
+-#~ "xin hãy ghi nhớ lại buổi làm việc khi thoát.  Nếu không dùng Trình quản "
+-#~ "lý buổi làm việc của Xfce (xfce4-session), thì cần tự sửa tập tin ~/."
+-#~ "config/xfce4/xinitrc.  Chi tiết có trong tài liệu hướng dẫn trên http://"
+-#~ "xfce.org/."
++#: settings/xfdesktop-settings-ui.glade:662
++msgid "Show a section listing all _urgent windows on other workspaces"
++msgstr "Có thêm mục cửa sổ đang cần chú _ý ở vùng làm việc khác"
+ 
+-#~ msgid ""
+-#~ "To ensure that Xfce does not manage your desktop the next time you start "
+-#~ "Xfce, please be sure to save your session when logging out.  If you are "
+-#~ "not using the Xfce Session Manager (xfce4-session), you will need to "
+-#~ "manually edit your ~/.config/xfce4/xinitrc file.  Details are available "
+-#~ "in the documentation provided on http://xfce.org/."
+-#~ msgstr ""
+-#~ "Để chắc chắn là Xfce sẽ không quản lý nền trong lần khởi động tiếp theo, "
+-#~ "xin hãy ghi nhớ lại buổi làm việc khi thoát.  Nếu không dùng Trình quản "
+-#~ "lý buổi làm việc của Xfce (xfce4-session), thì cần tự sửa tập tin ~/."
+-#~ "config/xfce4/xinitrc.  Chi tiết có trong tài liệu hướng dẫn trên http://"
+-#~ "xfce.org/."
++#: settings/xfdesktop-settings-ui.glade:678
++msgid "Show a_dd and remove workspace options in list"
++msgstr "Có mục thêm và _bớt vùng làm việc trong danh sách"
+ 
+-#~ msgid "_Do not show this again"
+-#~ msgstr "_Không hiển thị lại nữa"
++#: settings/xfdesktop-settings-ui.glade:707
++msgid "<b>Window List Menu</b>"
++msgstr "<b>Menu danh sách cửa sổ</b>"
+ 
+-#~ msgid "Desktop Preferences"
+-#~ msgstr "Các thiết lập desktop"
++#: settings/xfdesktop-settings-ui.glade:728
++msgid "_Menus"
++msgstr "_Menu"
+ 
+-#~ msgid "Stretch single backdrop onto _all monitors"
+-#~ msgstr "Kéo một hình ảnh nền lên trên _mọi màn hình"
++#: settings/xfdesktop-settings-ui.glade:753
++msgid "Icon _type:"
++msgstr "_Loại biểu tượng:"
+ 
+-#~ msgid "Color"
+-#~ msgstr "Màu sắc"
++#: settings/xfdesktop-settings-ui.glade:813
++msgid "Icon _size:"
++msgstr "_Cỡ biểu tượng:"
+ 
+-#~ msgid "_Color Style:"
+-#~ msgstr "Kiểu _màu:"
++#: settings/xfdesktop-settings-ui.glade:829
++msgid "48"
++msgstr "48"
+ 
+-#~ msgid "Image"
+-#~ msgstr "Hình ảnh"
++#: settings/xfdesktop-settings-ui.glade:840
++msgid "Fo_nt size:"
++msgstr "Cỡ _chữ:"
+ 
+-#~ msgid "Show _Image"
+-#~ msgstr "Hiển thị hì_nh ảnh"
++#: settings/xfdesktop-settings-ui.glade:860
++msgid "12"
++msgstr "12"
+ 
+-#~ msgid "_File:"
+-#~ msgstr "_Tập tin:"
++#: settings/xfdesktop-settings-ui.glade:871
++msgid "Show icon toolt_ips. Size:"
++msgstr "Hiện chú thích khi t_rỏ chuột vào biểu tượng. Cỡ:"
+ 
+-#~ msgid "_Behavior"
+-#~ msgstr "_Cách làm việc"
++#: settings/xfdesktop-settings-ui.glade:890
++msgid "Size of the tooltip preview image."
++msgstr "Cỡ ảnh xem trước trong chú thích."
+ 
+-#~ msgid "Select backdrop image file"
+-#~ msgstr "Chọn tập tin hình ảnh phông nền"
++#: settings/xfdesktop-settings-ui.glade:892
++msgid "64"
++msgstr "64"
+ 
+-#~ msgid "List file"
+-#~ msgstr "Liệt kê tập tin"
++#: settings/xfdesktop-settings-ui.glade:903
++msgid "Font co_lor:"
++msgstr "Mà_u chữ:"
+ 
+-#~ msgid "Edit backdrop list"
+-#~ msgstr "Biên tập danh sách phông nền"
++#: settings/xfdesktop-settings-ui.glade:941
++msgid "Label bac_kground color:"
++msgstr "Màu _nền của tên:"
+ 
+-#~ msgid "Desktop Icons"
+-#~ msgstr "Biểu tượng màn hình"
++#: settings/xfdesktop-settings-ui.glade:984
++msgid "<b>Appearance</b>"
++msgstr "<b>Hiển thị</b>"
+ 
+-#~ msgid "Use _system font size"
+-#~ msgstr "Dùng kích thước phông _hệ thống"
++#: settings/xfdesktop-settings-ui.glade:1019
++msgid "Placement _direction:"
++msgstr "_Hướng xếp:"
+ 
+-#~ msgid "Des_ktop"
+-#~ msgstr "_Desktop"
++#: settings/xfdesktop-settings-ui.glade:1059
++msgid "Show icons only on _primary display"
++msgstr "Chỉ hiện biểu tượng trên màn hình chín_h"
+ 
+-#~ msgid "_Desktop Properties..."
+-#~ msgstr "_Thuộc tính desktop..."
++#: settings/xfdesktop-settings-ui.glade:1074
++msgid "Single click to _activate items"
++msgstr "_Bấm một lần là mở"
+ 
+-#, fuzzy
+-#~ msgid "Scientific applications and tools"
+-#~ msgstr "Biểu tượng ứng dụng đã thu nhỏ"
++#: settings/xfdesktop-settings-ui.glade:1090
++msgid "_Underline text on hover"
++msgstr "_Gạch chân tên khi trỏ chuột vào"
+ 
+-#~ msgid "Unable to quit session."
+-#~ msgstr "Không thoát được buổi làm việc."
++#: settings/xfdesktop-settings-ui.glade:1106
++msgid "Show confirmation dialog before arran_ging icons"
++msgstr "Hỏi lại trước khi _xếp lại biểu tượng"
+ 
+-#~ msgid ""
+-#~ "Quitting the session requires that Xfce's session manager (xfce4-session) "
+-#~ "is running, but it was not detected.  Please quit Xfce via another means."
+-#~ msgstr ""
+-#~ "Để thoát buổi làm việc cần trình quản lý xfce4-session đang chạy, nhưng "
+-#~ "không tìm ra nó.  Xin hãy thoát Xfce bằng cách khác."
++#: settings/xfdesktop-settings-ui.glade:1127
++msgid "Behavior"
++msgstr "Cách hoạt động"
+ 
+-#~ msgid ""
+-#~ "Quitting the session requires the 'xfce4-session-logout' command, but it "
+-#~ "could not be found: %s"
+-#~ msgstr ""
+-#~ "Để thoát buổi làm việc cần câu lệnh 'xfce4-session-logout', nhưng không "
+-#~ "tìm thấy nó: %s"
++#: settings/xfdesktop-settings-ui.glade:1150
++msgid "Desktop _Icons"
++msgstr "_Biểu tượng"
+ 
+-#~ msgid "Edit Properties"
+-#~ msgstr "Sửa thuộc tính"
++#: settings/xfdesktop-settings-ui.glade:1204
++msgid ""
++"File/Launcher icons are not enabled. You can enable them from the \"Desktop "
++"Icons\" tab."
++msgstr "Biểu tượng tệp và ứng dụng đang tắt. Bạn bật chúng ở thẻ “Biểu tượng”."
++
++#: settings/xfdesktop-settings-ui.glade:1250
++msgid "Show hidden files on the desktop"
++msgstr "Hiện tệp ẩn trên màn hình nền"
++
++#: settings/xfdesktop-settings-ui.glade:1266
++msgid "Show t_humbnails"
++msgstr "Hiện ảnh _thu nhỏ"
+ 
+-#~ msgid ""
+-#~ "Viewing the contents of the trash requires a file manager that supports "
+-#~ "the Xfce trash service, such as Thunar."
+-#~ msgstr ""
+-#~ "Để xem nội dung của sọt rác cần dùng một trình quản lý tập tin hỗ trợ "
+-#~ "dịch vụ sọt rác của Xfce, như Thunar."
++#: settings/xfdesktop-settings-ui.glade:1271
++msgid ""
++"Select this option to display preview-able files on the desktop as "
++"automatically generated thumbnail icons."
++msgstr "Tệp nào xem trước được thì hiện ảnh thu nhỏ thay cho biểu tượng."
++
++#: settings/xfdesktop-settings-ui.glade:1283
++msgid "Show \"Delete\" option in file context menu"
++msgstr "Có mục “Xóa” khi bấm chuột phải lên tệp"
++
++#: settings/xfdesktop-settings-ui.glade:1300
++msgid "_Arrange folders before files"
++msgstr "Xếp thư mục _trước tệp"
++
++#: settings/xfdesktop-settings-ui.glade:1321
++msgid "General"
++msgstr "Chung"
++
++#: settings/xfdesktop-settings-ui.glade:1365
++msgid "Default Icons"
++msgstr "Biểu tượng có sẵn"
++
++#: settings/xfdesktop-settings-ui.glade:1395
++msgid "_File/Launcher Icons"
++msgstr "_Tệp và ứng dụng"
++
++#: settings/xfdesktop-settings-ui.glade:1421
++msgid "_Keyboard Shortcuts"
++msgstr "_Phím tắt"
+ 
+-#~ msgid "Unable to empty the trash."
+-#~ msgstr "Không dọn sạch được sọt rác."
++#: settings/xfce-backdrop-settings.desktop.in:5
++msgid "Set desktop background and menu and icon behavior"
++msgstr "Đổi hình nền, menu và biểu tượng trên màn hình nền"
+ 
+-#~ msgid "Unknown error."
+-#~ msgstr "Lỗi không rõ."
++#: settings/xfce-backdrop-settings.desktop.in:17
++msgid "desktop;background;wallpaper;settings;xfce;"
++msgstr ""
++"màn hình nền;hình nền;ảnh nền;biểu tượng;cài đặt;desktop;background;"
++"wallpaper;settings;xfce;"

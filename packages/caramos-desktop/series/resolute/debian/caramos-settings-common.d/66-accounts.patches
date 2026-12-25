@@ -1,0 +1,3 @@
+# Every new account gets a password: Mint 27's form asks for one only with an encrypted home, and an account without one
+# is open to anybody at the login screen. The form's words in Vietnamese while Mint has none.
+mintsysadm-password /usr/lib/linuxmint/mintsysadm/page_users.py mintsysadm

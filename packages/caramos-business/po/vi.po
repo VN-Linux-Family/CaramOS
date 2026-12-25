@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:27+0700\n"
+"POT-Creation-Date: 2026-12-24 09:16+0700\n"
 "PO-Revision-Date: 2026-11-21 01:00+0700\n"
 "Last-Translator: CaramOS\n"
 "Language-Team: Vietnamese\n"
@@ -102,7 +102,7 @@ msgstr "Có một ô quá dài."
 
 #: usr/lib/python3/dist-packages/caramos_business/admin.py:710
 #: usr/lib/python3/dist-packages/caramos_business/assets.py:39
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:159
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:166
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:145
 msgid "Write dates as day/month/year, such as 15/3/2024."
 msgstr "Ghi ngày theo dạng ngày/tháng/năm, ví dụ 15/3/2024."
@@ -177,7 +177,7 @@ msgstr "Máy %s"
 
 #: usr/lib/python3/dist-packages/caramos_business/handover.py:44
 #: usr/lib/python3/dist-packages/caramos_business/handover.py:48
-msgid "The handover template is missing: reinstall CaramOS Doanh nghiệp."
+msgid "The handover template is missing: reinstall CaramOS Business."
 msgstr "Thiếu mẫu biên bản bàn giao: hãy cài lại CaramOS Doanh nghiệp."
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:62
@@ -219,17 +219,17 @@ msgid "Apps"
 msgstr "Ứng dụng"
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "USB storage"
 msgstr "USB lưu trữ"
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "Screen lock"
 msgstr "Khóa màn hình"
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
 msgid "Firewall"
 msgstr "Tường lửa"
 
@@ -326,7 +326,7 @@ msgstr "Đồng hồ của máy lệch %s."
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:140
 #, python-format
-msgid "Its CaramOS Doanh nghiệp cannot apply %s yet: update the machine."
+msgid "Its CaramOS Business cannot apply %s yet: update the machine."
 msgstr "%s: CaramOS Doanh nghiệp trên máy chưa hỗ trợ, hãy cập nhật máy."
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:159
@@ -500,8 +500,8 @@ msgid "An enrolment file was made: %(uses)d machines, until %(until)s."
 msgstr "Đã tạo một tệp ghép máy: %(uses)d máy, dùng đến %(until)s."
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:318
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:138
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:142
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:145
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:149
 msgid "The licence list could not be read."
 msgstr "Không đọc được danh sách bản quyền."
 
@@ -680,7 +680,13 @@ msgstr "Đây không phải tệp ghép máy."
 msgid "Turn off freezing first."
 msgstr "Hãy tắt chế độ đóng băng trước."
 
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:154
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:51
+msgid ""
+"This report lists the software found on the machines. It does not prove that "
+"every use is licensed."
+msgstr "Báo cáo này liệt kê phần mềm tìm thấy trên các máy; nó không xác nhận việc sử dụng đã đủ bản quyền."
+
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:161
 msgid "A licence needs a product name and a number of seats."
 msgstr "Mỗi bản quyền cần có tên sản phẩm và số máy được dùng."
 
@@ -1076,6 +1082,15 @@ msgstr ""
 msgid "LibreOffice could not make the PDF: %s"
 msgstr "LibreOffice không tạo được PDF: %s"
 
+#: usr/lib/python3/dist-packages/caramos_business/reports.py:178
+#, python-format
+msgid "a third party (%s)"
+msgstr "bên thứ ba (%s)"
+
+#: usr/lib/python3/dist-packages/caramos_business/reports.py:180
+msgid "a .deb file installed by hand"
+msgstr "tệp .deb cài tay"
+
 #
 #: usr/lib/python3/dist-packages/caramos_business/role_transfer.py:69
 msgid "Your machine has no admin key to hand over."
@@ -1141,6 +1156,12 @@ msgid ""
 msgstr ""
 "Máy quản lý cũ chưa xác nhận việc chuyển, nên chưa có gì thay đổi: hãy thử "
 "lại."
+
+#: usr/lib/python3/dist-packages/caramos_business/security.py:23
+msgid ""
+"This report shows the technical state of the machines. It does not certify "
+"any level of information security."
+msgstr "Báo cáo hiện trạng kỹ thuật; không phải chứng nhận đạt cấp độ an toàn thông tin nào."
 
 #: usr/lib/python3/dist-packages/caramos_business/server.py:174
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:260
@@ -1343,7 +1364,7 @@ msgid "no guest session"
 msgstr "không có phiên khách"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:88
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:418
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
 msgid "frozen"
 msgstr "đóng băng"
 
@@ -1417,7 +1438,7 @@ msgstr "Đăng xuất"
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:59
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:299
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:428
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "Restart"
 msgstr "Khởi động lại"
 
@@ -1633,8 +1654,8 @@ msgid ""
 "%s\n"
 "Show this to your IT staff."
 msgstr ""
-"Máy bạn đã rời công ty, nhưng một số thiết lập của công ty vẫn còn trên máy:"
-"\n"
+"Máy bạn đã rời công ty, nhưng một số thiết lập của công ty vẫn còn trên "
+"máy:\n"
 "%s\n"
 "Hãy đưa nội dung này cho bộ phận IT xem."
 
@@ -2193,7 +2214,7 @@ msgstr "Đã lưu %s."
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:187
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:176
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:330
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:195
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:192
 msgid "Could not save."
 msgstr "Không lưu được."
 
@@ -2242,7 +2263,7 @@ msgid "Shared machines"
 msgstr "Máy dùng chung"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:54
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:271
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:268
 msgid "Security report"
 msgstr "Báo cáo an toàn"
 
@@ -2253,7 +2274,7 @@ msgstr "Bản quyền phần mềm"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:56
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:27
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:345
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:342
 msgid "Activity log"
 msgstr "Nhật ký"
 
@@ -2771,7 +2792,7 @@ msgstr "Đổi tên"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/departments.py:47
 #: usr/lib/python3/dist-packages/caramos_business/ui/departments.py:99
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:183
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:180
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:177
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:269
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:319
@@ -3034,7 +3055,7 @@ msgid "on your machine"
 msgstr "trên máy bạn"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:262
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:425
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:422
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:882
 msgid "Freezing"
 msgstr "Đóng băng"
@@ -3579,7 +3600,7 @@ msgstr "Không bật"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:28
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:75
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:309
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:306
 msgid "Need a look"
 msgstr "Cần xem"
 
@@ -4735,129 +4756,129 @@ msgstr[0] "trên %(count)d máy: %(names)s"
 msgid "licence %s"
 msgstr "giấy phép %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:160
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:157
 #, python-format
 msgid "from %s"
 msgstr "nguồn %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:164
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:161
 msgid "Licences the company bought"
 msgstr "Bản quyền công ty đã mua"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:164
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:161
 msgid ""
 "Typed by you. Each one is compared with the number of machines that have its "
 "app."
 msgstr ""
 "Do bạn nhập. Mỗi bản quyền được đối chiếu với số máy đang có ứng dụng đó."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:166
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:163
 msgid "Add a licence…"
 msgstr "Thêm bản quyền…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:165
 msgid "None yet"
 msgstr "Chưa có"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:165
 msgid ""
 "Add the licences on your invoices, such as office suites or accounting "
 "software."
 msgstr ""
 "Hãy thêm các bản quyền trên hóa đơn, ví dụ bộ văn phòng hay phần mềm kế toán."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:171
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
 #, python-format
 msgid "for %d machine"
 msgid_plural "for %d machines"
 msgstr[0] "cho %d máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:172
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:169
 #, python-format
 msgid "found on %d machine"
 msgid_plural "found on %d machines"
 msgstr[0] "đang có trên %d máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:174
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:171
 #, python-format
 msgid "%d licence short"
 msgid_plural "%d licences short"
 msgstr[0] "thiếu %d bản quyền"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:177
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:174
 #, python-format
 msgid "ends on %s"
 msgstr "hết hạn ngày %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:179
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:176
 #, python-format
 msgid "invoice %s"
 msgstr "hóa đơn %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:206
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:203
 msgid "Product, such as Microsoft Office 2021"
 msgstr "Sản phẩm, ví dụ Microsoft Office 2021"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:208
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:205
 msgid "Machines it covers"
 msgstr "Số máy được dùng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:210
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:207
 msgid "Ends on (empty if it does not end)"
 msgstr "Hết hạn ngày (để trống nếu không hết hạn)"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:211
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:208
 msgid "Invoice"
 msgstr "Hóa đơn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:213
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:210
 msgid "App on the machines"
 msgstr "Ứng dụng trên các máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:214
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:211
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:504
 msgid "None"
 msgstr "Không đặt"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:232
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:229
 msgid "Edit the licence"
 msgstr "Sửa bản quyền"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:232
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:229
 msgid "Add a licence"
 msgstr "Thêm bản quyền"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:233
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:230
 msgid ""
 "The report compares the machines it covers with the machines that have its "
 "app."
 msgstr "Báo cáo đối chiếu số máy được dùng với số máy đang có ứng dụng."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:234
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:231
 msgid "Save"
 msgstr "Lưu"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:238
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:235
 msgid "Export the licence report"
 msgstr "Xuất báo cáo bản quyền"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "The last 7 days"
 msgstr "7 ngày qua"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "The last 30 days"
 msgstr "30 ngày qua"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "This month"
 msgstr "Tháng này"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:257
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:254
 msgid "Last month"
 msgstr "Tháng trước"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:285
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:282
 msgid ""
 "Each machine's firewall, updates, screen lock, USB storage, disk encryption, "
 "freezing and snapshots, as it last reported."
@@ -4865,67 +4886,67 @@ msgstr ""
 "Tường lửa, bản cập nhật, khóa màn hình, USB lưu trữ, mã hóa ổ, đóng băng và "
 "bản lưu của từng máy, theo lần báo gần nhất."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:296
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:293
 msgid "The whole company"
 msgstr "Cả công ty"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:298
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:295
 msgid "No machine yet"
 msgstr "Chưa có máy nào"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:301
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:298
 msgid "Firewall on"
 msgstr "Tường lửa bật"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:302
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:299
 msgid "Security updates waiting"
 msgstr "Có bản vá bảo mật chờ cài"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:303
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:300
 msgid "Security updates waiting for more than 7 days"
 msgstr "Bản vá bảo mật chờ quá 7 ngày"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:304
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:301
 msgid "Need a restart"
 msgstr "Cần khởi động lại"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:305
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:302
 msgid "Screen lock on"
 msgstr "Khóa màn hình bật"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:306
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:303
 msgid "USB storage blocked or read only"
 msgstr "USB lưu trữ bị chặn hoặc chỉ đọc"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:307
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:304
 msgid "Disk encrypted"
 msgstr "Ổ đĩa được mã hóa"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:308
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:305
 msgid "Frozen"
 msgstr "Đang đóng băng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:313
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:310
 #, python-format
 msgid "%(count)d of %(total)d"
 msgstr "%(count)d/%(total)d"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:319
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:316
 #, python-format
 msgid "%d machine has not reported its state yet."
 msgid_plural "%d machines have not reported their state yet."
 msgstr[0] "%d máy chưa báo tình trạng."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:325
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:322
 msgid "Each machine"
 msgstr "Từng máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:328
 msgid "Nothing to look at."
 msgstr "Không có gì cần xem."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:345
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:342
 msgid ""
 "What was done on the admin machine in the period: it goes into the exported "
 "report."
@@ -4933,21 +4954,21 @@ msgstr ""
 "Những việc đã làm trên máy quản lý trong khoảng thời gian chọn: có trong báo "
 "cáo khi xuất."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:347
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:344
 msgid "Period"
 msgstr "Khoảng thời gian"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:350
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:347
 #, python-format
 msgid "%(count)d entry, from %(start)s to %(end)s"
 msgid_plural "%(count)d entries, from %(start)s to %(end)s"
 msgstr[0] "%(count)d mục, từ %(start)s đến %(end)s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:364
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:361
 msgid "For the internal labour rules"
 msgstr "Đoạn đưa vào nội quy lao động"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:365
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:362
 msgid ""
 "Staff must know the technical measures used on their machines (Law 91/2025/"
 "QH15, article 25). This paragraph lists the ones you turned on: paste it "
@@ -4957,113 +4978,113 @@ msgstr ""
 "(Luật 91/2025/QH15, điều 25). Đoạn này liệt kê những biện pháp bạn đã bật: "
 "hãy dán vào nội quy lao động."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:367
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:364
 msgid "Copy"
 msgstr "Sao chép"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:377
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:374
 msgid "Copied."
 msgstr "Đã sao chép."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:384
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:381
 msgid "Export the security report"
 msgstr "Xuất báo cáo an toàn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:397
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:394
 msgid "not known yet"
 msgstr "chưa rõ"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "on"
 msgstr "bật"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "off"
 msgstr "tắt"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:402
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:399
 #, python-format
 msgid "%d waiting"
 msgid_plural "%d waiting"
 msgstr[0] "%d bản đang chờ"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:404
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:401
 #, python-format
 msgid "%(waiting)s, since %(day)s"
 msgstr "%(waiting)s, từ ngày %(day)s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:406
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:403
 msgid "none waiting"
 msgstr "không có bản nào chờ"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:407
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:404
 msgid "Security updates"
 msgstr "Bản vá bảo mật"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "needed"
 msgstr "cần"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "not needed"
 msgstr "không cần"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "allowed"
 msgstr "cho dùng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "read only"
 msgstr "chỉ đọc"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "blocked"
 msgstr "bị chặn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:413
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:410
 msgid "allowed for a while"
 msgstr "đang mở tạm"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "Disk encryption"
 msgstr "Mã hóa ổ đĩa"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "encrypted"
 msgstr "đã mã hóa"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "not encrypted"
 msgstr "chưa mã hóa"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:420
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:417
 msgid "frozen from the next restart"
 msgstr "đóng băng từ lần khởi động lại tới"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:422
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:419
 msgid "not frozen yet"
 msgstr "chưa đóng băng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:424
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:421
 msgid "not frozen"
 msgstr "không đóng băng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:428
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:425
 msgid "Last maintenance"
 msgstr "Lần bảo trì gần nhất"
 
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:426
 #: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:429
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:432
 msgid "none yet"
 msgstr "chưa có"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:431
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:428
 msgid "Last system snapshot"
 msgstr "Bản lưu hệ thống gần nhất"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:434
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:431
 msgid "Last seen"
 msgstr "Lần cuối thấy máy"
 

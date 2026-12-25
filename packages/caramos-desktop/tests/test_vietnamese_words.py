@@ -1,0 +1,177 @@
+"""The programs of Mint 27 and Ubuntu 26.04 of which Mint or Xfce has only a part in Vietnamese: every text that CaramOS
+added is still there, the menu finds them, and Mint's own wins where it has one (test_vietnamese.py has the programs that
+CaramOS translated as a whole)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unittest
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+from fakepkg import PACKAGE_DIR
+from realfiles import PRISTINE_27, apply_patch
+from test_vietnamese import PLACE_RE, PO, PROGRAMS, catalog
+
+MINTSYSADM = PACKAGE_DIR / "tests/data/words/mintsysadm.txt"
+# How many texts each catalog has. One less is a text that people see in English again.
+TEXTS = {
+    "captain": 2, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3, "cinnamon-settings-daemon": 3,
+    "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143, "mintreport": 2, "mintsysadm": 193, "nemo": 55,
+    "thingy": 40, "xfce4-notifyd": 121, "xfce4-session": 41, "xfce4-settings": 534, "xfdesktop": 263,
+}
+# The same word in both languages.
+SAME = re.compile(r"""[\W\d]*                                                  # a number, a sign
+    | [^ ]*%[^ ]*(\ (kbps|kHz|mm|Hz|ms|px))? | \(%i,\ %i\) | ISO\ %d | %\.\*s\ %u%s  # a measure
+    | (Celluloid|Edge|LTS|Secure\ Boot|WPA3|XCB|Webcam|Video|Menu|Album:|CPU|DPI|RGB|BGR|2x|(32|64)-bit|ISO8601|_Internet)
+    | [_&]?OK | Alt | Control | Shift | Tab | Home | Page\ (Up|Down) | Print\ Screen
+    | SOCKET[ _]ID | TYPE\ \[PARAMETER\]""", re.VERBOSE)
+# What a person types in Start, and the entry that must come up.
+SEARCHES = (
+    ("người dùng", "mintsysadm.desktop"), ("nguoi dung", "mintsysadm.desktop"),
+    ("tài khoản", "mintsysadm.desktop"), ("tai khoan", "mintsysadm.desktop"),
+    ("theo dõi", "org.x.superlight.desktop"), ("theo doi", "org.x.superlight.desktop"),
+    ("lịch", "org.x.clockenstein.Calendar.desktop"), ("lich", "org.x.clockenstein.Calendar.desktop"),
+    ("nén", "org.x.unfold.desktop"), ("nen", "org.x.unfold.desktop"),
+)
+PATCHES = [item for item in PRISTINE_27 if item.patch in ("captain-buttons", "mintsysadm-menu")]
+
+
+def patched(item) -> bytes:
+    return apply_patch(item.patch_file, item.file.read_bytes())
+
+
+def texts(program: str) -> dict[str, list[str]]:
+    """The English texts of a catalog without their context, and their Vietnamese ones."""
+    found: dict[str, list[str]] = {}
+    for key, text in catalog(program)._catalog.items():
+        if key != "":
+            found.setdefault(key[0] if isinstance(key, tuple) else key, []).append(text)
+    return found
+
+
+class MintsysadmTests(unittest.TestCase):
+    """The program where people make accounts."""
+
+    def test_no_text_has_lost_its_vietnamese(self) -> None:
+        rows = [line.split("\t") for line in MINTSYSADM.read_text("utf-8").splitlines() if not line.startswith("#")]
+        every = {json.loads(f'"{text}"'): owner for owner, text in rows}
+        self.assertEqual(len(every), 218)
+        ours = texts("mintsysadm")
+        lost = sorted(text for text, owner in every.items() if owner == "ours" and text not in ours)
+        self.assertEqual(lost, [], "English again")
+        # Mint's own Vietnamese is read first, so one of ours for the same text would never be seen.
+        self.assertEqual(sorted(text for text, owner in every.items() if owner == "mint" and text in ours), [])
+
+    def test_the_form_of_a_new_account(self) -> None:
+        """Its words are the same in the menu, the window and the messages."""
+        ours = texts("mintsysadm")
+        for english, vietnamese in (("Users", "Người dùng"), ("Username", "Tên đăng nhập"), ("Full Name", "Họ và tên"),
+                                    ("Administrator", "Quản trị viên"), ("Account details", "Thông tin tài khoản")):
+            self.assertEqual(ours[english], [vietnamese])
+
+
+class CatalogTests(unittest.TestCase):
+    def test_every_catalog_has_all_its_texts(self) -> None:
+        self.assertEqual({program: len(texts(program)) for program in TEXTS}, TEXTS)
+
+    def test_every_text_is_vietnamese_and_whole(self) -> None:
+        for program in TEXTS:
+            for key, vietnamese in texts(program).items():
+                english = key.rpartition("\x04")[2]
+                for text in vietnamese:
+                    with self.subTest(program=program, text=english):
+                        self.assertTrue(text.strip())
+                        self.assertEqual(sorted(PLACE_RE.findall(text)), sorted(PLACE_RE.findall(english)))
+                        self.assertEqual(sorted(re.findall(r"%\d", text)), sorted(re.findall(r"%\d", english)))
+                        for sign in ("\n", "\\", "<", ">"):  # a \\ too many would be seen, a tag too few breaks the text
+                            self.assertEqual(text.count(sign), english.count(sign), sign)
+                        self.assertEqual(text.strip() == text, english.strip() == english)
+                        if text == english:
+                            self.assertRegex(english, re.compile(rf"\A(?:{SAME.pattern})\Z", re.VERBOSE))
+
+    def test_no_letter_is_underlined_twice(self) -> None:
+        """"_" before a letter underlines it (Alt and the letter press the button). Only where the English has one."""
+        letter = re.compile(r"(?<![\w_])_(?=\w)|(?<=\w)_(?=\w)")
+        for program in TEXTS:
+            for key, vietnamese in texts(program).items():
+                english = key.rpartition("\x04")[2]
+                if len(letter.findall(english)) != 1:  # none, or names such as SOCKET_ID with two
+                    continue
+                for text in vietnamese:
+                    with self.subTest(program=program, text=english):
+                        self.assertEqual(len(letter.findall(text)), 1)
+
+    def test_the_terminal_and_the_trash_have_one_name(self) -> None:
+        for program in TEXTS:
+            for key, vietnamese in texts(program).items():
+                for text in vietnamese:
+                    if ";" in text:  # search words may say terminal
+                        continue
+                    with self.subTest(program=program, text=key):
+                        self.assertNotRegex(text, r"(?i)\bterminal\b|sọt rác|thư mục rác")
+
+
+class MenuTests(unittest.TestCase):
+    def test_start_finds_them_by_their_vietnamese_words(self) -> None:
+        entries = {}
+        for item in PRISTINE_27:
+            if item.patch and item.path.endswith(".desktop") and "[vi]" in item.patch_file.read_text("utf-8"):
+                entries.setdefault(Path(item.path).name, item)
+        for word, entry in SEARCHES:
+            lines = patched(entries[entry]).decode().split("\n[", 1)[0].splitlines()
+            seen = [line.partition("=")[2].lower() for line in lines
+                    if re.match(r"(Name|GenericName|Comment|Keywords)(\[vi\])?=", line)]
+            with self.subTest(word=word):
+                self.assertTrue(any(word in text for text in seen), f"{word!r} does not find {entry}")
+
+    def test_the_search_words_are_those_of_the_catalog(self) -> None:
+        [item] = [item for item in PATCHES if item.path.endswith("/mintsysadm.desktop")]
+        before, after = item.file.read_text("utf-8").splitlines(), patched(item).decode().splitlines()
+        added = [line for line in after if line not in before]
+        self.assertEqual([line for line in after if line not in added], before)
+        [english] = [line for line in before if line.startswith("Keywords=")]
+        self.assertEqual(added, ["Keywords[vi]=" + catalog("mintsysadm").gettext(english.partition("=")[2])])
+
+
+    def test_the_menu_and_cinnamon_call_the_screenshots_the_same(self) -> None:
+        [item] = [item for item in PRISTINE_27 if item.patch == "vietnamese-screenshot"]
+        before, after = item.file.read_text("utf-8").splitlines(), patched(item).decode().splitlines()
+        english = [line.partition("=")[2] for line in before if re.match(r"(Name|Comment|Keywords)=", line)]
+        ours = [line.partition("=")[2] for line in after if line not in before]
+        self.assertEqual(ours, [catalog("cinnamon").gettext(text) for text in english])
+
+
+class CaptainTests(unittest.TestCase):
+    def test_the_two_buttons_can_be_translated(self) -> None:
+        """"Cancel" and "Close" have Vietnamese, and GTK looks for it only with translatable="yes"."""
+        buttons = [item for item in PATCHES if item.patch == "captain-buttons"]
+        self.assertEqual(sorted(Path(item.path).name for item in buttons), ["apt_url.ui", "deb_package.ui"])
+        for item in buttons:
+            labels = {}
+            for one, tree in (("before", item.file.read_bytes()), ("after", patched(item))):
+                labels[one] = [found.text for found in ElementTree.fromstring(tree).iter("property")
+                               if found.get("name") == "label" and found.get("translatable") != "yes" and found.text]
+            with self.subTest(path=item.path):
+                [button] = [text for text in labels["before"] if text not in labels["after"]]
+                self.assertIn(button, texts("captain"))
+                self.assertEqual([text for text in labels["after"] if re.search("[A-Za-z]{3}", text)], [])
+
+
+class PatchTests(unittest.TestCase):
+    def test_each_patch_gives_the_known_result(self) -> None:
+        self.assertEqual(len(PATCHES), 3)
+        for item in PATCHES:
+            with self.subTest(path=item.path):
+                self.assertEqual(hashlib.sha256(patched(item)).hexdigest(), item.patched_sha256)
+
+
+class FolderTests(unittest.TestCase):
+    def test_every_folder_is_in_a_list(self) -> None:
+        self.assertEqual(sorted(path.name for path in PO.iterdir()), sorted({*TEXTS, *PROGRAMS}))
+
+
+if __name__ == "__main__":
+    unittest.main()

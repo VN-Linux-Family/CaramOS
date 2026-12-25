@@ -58,6 +58,13 @@ def main() -> int:
 
     import jobviewer
 
+    # The window's words in Vietnamese are CaramOS's own (po/caramos-print-queue): system-config-printer's come with Ubuntu's
+    # language-pack-gnome-vi, which a computer installed without a network does not have. After the import, because each
+    # of these modules installs a `_` of its own.
+    words = gettext.translation("caramos-print-queue", fallback=True)
+    words.add_fallback(gettext.translation(config.PACKAGE, config.localedir, fallback=True))
+    words.install()
+
     viewer = jobviewer.JobViewer(None, None, my_jobs=False, specific_dests=None)
     # Named as in the menu and on the panel; system-config-printer calls it Document Print Status (all jobs).
     viewer.JobsWindow.set_title(_("Print Queue"))

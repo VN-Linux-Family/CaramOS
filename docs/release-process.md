@@ -155,20 +155,26 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 
 **Khi nào được đưa ra.** Phải đủ cả năm điều, chưa đủ thì không đưa file hay trang nào lên:
 - cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6), cùng ca TC-BOOT-04 với một Windows thật bên cạnh;
-- workflow "caramos-convert, every cut" xanh ở đúng commit của tag: cắt điện ở mọi điểm của lần chuyển máy. Workflow này chỉ tự chạy khi có thay đổi đụng tới gói, nên trước khi phát hành phải tự xem;
+- workflow "caramos-convert, every cut" xanh ở đúng commit sẽ gắn tag: cắt điện ở mọi điểm của lần chuyển máy. Workflow này chỉ tự chạy khi có thay đổi đụng tới gói, nên trước khi phát hành phải tự xem;
 - CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
 - chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;
 - chủ dự án đồng ý.
 
 ### Dựng file
 
-1. **Đóng số trước khi gắn tag.** Trong PR đóng số (bước 3 ở trên), đổi `UNRELEASED` ở đầu `packages/caramos-convert/debian/changelog` thành `noble`. Không công cụ nào nhắc việc này: `prepare-release` và `tag-release` bỏ qua gói, vì nó không lên PPA.
-
-2. **Dựng từ một clone sạch của tag.** `make deb` chép cả thư mục đang làm việc, nên dựng ở chỗ đang sửa dở thì file chưa commit cũng lọt vào gói. Cần `make`, `dpkg-dev` và Docker, mất vài phút:
+1. **Đóng số rồi merge.** Trong một PR vào `main`, đổi `UNRELEASED` ở đầu `packages/caramos-convert/debian/changelog` thành `noble`. Không công cụ nào nhắc việc này: `prepare-release` và `tag-release` bỏ qua gói, vì nó không lên PPA. Merge xong, đợi "caramos-convert, every cut" và "PR checks" xanh ở đúng commit merge đó. Chưa gắn tag vội: tag chỉ đến ở bước 3, khi file đã thử xong.
 
    ```bash
-   git clone --depth 1 --branch v1.7.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-v1.7.0
-   cd caramos-v1.7.0
+   git fetch origin
+   gh run list -R VN-Linux-Family/CaramOS --commit <commit merge> --json name,status,conclusion
+   ```
+
+2. **Dựng từ một clone sạch của đúng commit đó, rồi thử.** `make deb` chép cả thư mục đang làm việc, nên dựng ở chỗ đang sửa dở thì file chưa commit cũng lọt vào gói. Cần `make`, `dpkg-dev` và Docker, mất vài phút:
+
+   ```bash
+   git clone https://github.com/VN-Linux-Family/CaramOS.git caramos-convert-ra-mat
+   cd caramos-convert-ra-mat
+   git checkout --detach <commit merge>
    make -C packages/caramos-convert deb
    cd packages/caramos-convert/build
    sha256sum caramos-convert_<số phiên bản>_all.deb
@@ -184,7 +190,16 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 
    Lệnh ghi `packages/caramos-convert/build/install-caramos-mint.sh`: bản mẫu `web/install-caramos-mint.sh` với số phiên bản, địa chỉ và mã SHA-256 của file. Nó từ chối file còn `UNRELEASED`, thiếu giá trị nào, hay địa chỉ không phải `https://` hoặc không kết thúc bằng đúng tên file. Muốn điền từ file nằm chỗ khác thì đặt đường dẫn của nó vào biến `WEB_DEB` của lệnh. Ai chạy bản mẫu chưa điền thì nó chỉ in một câu rồi dừng.
 
-3. **Đưa file, script và trang lên,** khi đã đủ năm điều ở trên. Script vào `public/install-caramos-mint.sh` của repo landing, số phiên bản, địa chỉ và mã vào `convertFile` của `src/convert-content.js`: lúc dựng trang, ba giá trị trong script mà khác `convertFile` thì việc dựng dừng, và khi trang còn `'closed'` thì script không được đưa lên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau. Rồi trên một máy Mint khác, dán dòng lệnh một dòng của trang: cửa sổ "Chuyển sang CaramOS" phải mở ra.
+3. **Gắn tag riêng của gói,** khi file đó đã chuyển xong một máy Mint 22.3 và chủ dự án đã đồng ý. Gắn sớm hơn thì một lỗi lộ ra lúc thử làm mất luôn số phiên bản. Tag nằm ở đúng commit đã dựng file:
+
+   ```bash
+   git tag -a convert-<số phiên bản> -m 'caramos-convert <số phiên bản>' <commit merge>
+   git push origin refs/tags/convert-<số phiên bản>
+   ```
+
+   Tag kiểu này không khởi động workflow nào (chỉ `build.yml` chạy theo tag, và chỉ với `v*`), không dựng ISO, và các công cụ đọc tag phát hành (`v…`, `ota-…`) đều bỏ qua nó. Đừng đặt tên là `v…` hay `ota-…`: `v…` dựng và phát ISO ngay.
+
+4. **Đưa file, script và trang lên,** khi đã đủ năm điều ở trên. Chính file `.deb` và script vào thư mục `public/` của repo landing (`public/install-caramos-mint.sh`), bỏ file `.deb` cũ; số phiên bản, địa chỉ và mã vào `convertFile` của `src/convert-content.js`, `folder` là `https://caramos.vietnamlinuxfamily.net`. Lúc dựng trang, script hay file mà khác `convertFile` thì việc dựng dừng, và khi trang còn `'closed'` thì cả hai không được đưa lên. File không nằm trên R2 như ISO: nó nhỏ, và để cùng trang thì lên cùng lúc, gỡ cùng lúc. Địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau. Rồi trên một máy Mint khác, dán dòng lệnh một dòng của trang: cửa sổ "Chuyển sang CaramOS" phải mở ra.
 
 ### Lệnh cho người dùng terminal
 
@@ -218,9 +233,23 @@ Trang phải có một câu giữa dòng hai và dòng ba: chỉ làm tiếp khi
 
 CaramOS ra bản mới mà không có gì ở trên thì để nguyên file: nó luôn cài bản CaramOS mới nhất trên PPA.
 
-**Khi một bản CaramOS bị dừng khẩn thì gỡ trang, file này và script một dòng xuống ngay.** Đặt trang về `'closed'` rồi dựng lại landing là đủ cho trang và script, vì trang đóng thì script không được đưa lên. `caramos-convert` lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ phát, nên đặt 0% không chặn được: máy Mint nào chuyển đúng lúc đó sẽ nhận bản lỗi. Đưa trang và file trở lại khi bản sửa đã Published. File mà ai đó đã tải về từ trước thì chỉ dừng được bằng cách gỡ gói khỏi PPA (cách 2 của [Dừng khẩn](#dừng-khẩn)).
+**Khi một bản CaramOS bị dừng khẩn thì gỡ trang, file này và script một dòng xuống ngay.** Trong repo landing, đặt `CONVERT` trong `src/convert-content.js` về `'closed'` (đứng ở `main` mới nhất: `git switch main && git pull`, vì lệnh dưới đưa lên đúng những gì đang mở), rồi chạy:
 
-Bản mới có số riêng trong changelog của gói, dựng từ tag của bản CaramOS chứa nó, và đi lại đủ ba bước trên. Trang chỉ để một file, bản mới thay bản cũ. **Mỗi file mới thì điền lại script**: mã SHA-256 trong script cũ không khớp file mới, nên script cũ từ chối cài.
+```bash
+yarn build && npx wrangler pages deploy dist --project-name caramos-landing --branch main
+```
+
+Trang đóng thì script và file không được đưa lên. **Phải có `--branch main`:** lệnh deploy có sẵn của repo đó lấy tên nhánh đang đứng, nên chạy từ nhánh sửa thì chỉ ra một bản xem trước, còn trang thật vẫn mở. Rồi mở PR cho thay đổi đó, để lần deploy sau từ `main` không mở trang lại. Xong thì nhìn tận nơi, cả bốn địa chỉ phải trả về 404:
+
+```bash
+for name in linux-mint/ en/linux-mint/ install-caramos-mint.sh caramos-convert_<số phiên bản>_all.deb; do
+  curl -s -o /dev/null -w "%{http_code} $name\n" "https://caramos.vietnamlinuxfamily.net/$name"
+done
+```
+
+`caramos-convert` lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ phát, nên đặt 0% không chặn được: máy Mint nào chuyển đúng lúc đó sẽ nhận bản lỗi. Đưa trang và file trở lại khi bản sửa đã Published. File mà ai đó đã tải về từ trước thì chỉ dừng được bằng cách gỡ gói khỏi PPA (cách 2 của [Dừng khẩn](#dừng-khẩn)).
+
+Bản mới có số riêng trong changelog của gói, tag `convert-…` riêng, và đi lại đủ bốn bước trên. Trang chỉ để một file, bản mới thay bản cũ. **Mỗi file mới thì điền lại script**: mã SHA-256 trong script cũ không khớp file mới, nên script cũ từ chối cài.
 
 ### Trang CaramOS phải có gì
 

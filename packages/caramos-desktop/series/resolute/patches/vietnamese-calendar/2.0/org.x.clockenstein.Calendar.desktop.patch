@@ -6,3 +6,8 @@
 +Comment[vi]=Xem lịch, ghi sự kiện và cuộc hẹn
 +Keywords[vi]=calendar;event;appointment;Google;CalDAV;Nextcloud;lịch;sự kiện;cuộc hẹn;lich;su kien;hen;
  Icon=clockenstein-calendar
+@@ -155,3 +158,3 @@
+ Keywords=calendar;event;appointment;Google;CalDAV;Nextcloud;
+-StartupWMClass=org.x.clockenstein.Calendar
++StartupWMClass=Calendar_app.py
+ StartupNotify=true

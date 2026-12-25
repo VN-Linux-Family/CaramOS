@@ -38,7 +38,17 @@ impl Desktop {
 /// Whether the desktop shows `image` now: Cinnamon's picture-uri, or every Xfce monitor and workspace.
 pub fn shows(desktop: Desktop, image: &Path) -> Result<bool, String> {
     match desktop {
-        Desktop::Cinnamon => Ok(gsettings_get(CINNAMON_BACKGROUND, "picture-uri")? == file_uri(image)),
+        Desktop::Cinnamon => {
+            let mut shown = gsettings_get(CINNAMON_BACKGROUND, "picture-uri")?;
+            if shown.is_empty() {
+                // Cinnamon 6.8 (CaramOS 2.x) keeps the picture in picture-uri-list and empties picture-uri; 6.6 has
+                // no such key.
+                shown = gsettings_get(CINNAMON_BACKGROUND, "picture-uri-list")
+                    .map(|text| first_listed_uri(&text))
+                    .unwrap_or_default();
+            }
+            Ok(shown == file_uri(image))
+        }
         Desktop::Xfce => {
             let wanted = image.to_string_lossy();
             let images = xfce_images()?;
@@ -112,6 +122,28 @@ pub fn parse_gvariant_string(text: &str) -> String {
         }
     }
     value
+}
+
+/// The first picture-uri in `gsettings get org.cinnamon.desktop.background picture-uri-list`
+/// (`[{'picture-uri': <'file:///…'>, …}]`), or "" when there is none.
+pub fn first_listed_uri(text: &str) -> String {
+    let Some(start) = text.find("'picture-uri': <'") else {
+        return String::new();
+    };
+    let mut value = String::new();
+    let mut chars = text[start + "'picture-uri': <'".len()..].chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(next) = chars.next() {
+                    value.push(next);
+                }
+            }
+            '\'' => return value,
+            _ => value.push(c),
+        }
+    }
+    String::new()
 }
 
 /// A GVariant string literal of `value`, for `gsettings set`.
@@ -190,6 +222,17 @@ pub fn is_last_image(name: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_picture_of_cinnamon_6_8() {
+        assert_eq!(
+            first_listed_uri("[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///var/a%20b.png'>}, {'picture-uri': <'file:///b.png'>}]"),
+            "file:///var/a%20b.png"
+        );
+        assert_eq!(first_listed_uri("[{'picture-uri': <'file:///it\\'s.png'>}]"), "file:///it's.png");
+        assert_eq!(first_listed_uri("@aa{sv} []"), "");
+        assert_eq!(first_listed_uri(""), "");
+    }
 
     #[test]
     fn desktops() {

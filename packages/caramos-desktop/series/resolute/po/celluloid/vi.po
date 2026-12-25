@@ -1,0 +1,643 @@
+# celluloid 0.29 of Ubuntu 26.04 in Vietnamese.
+# The English texts: Copyright 2014-2025 celluloid (formerly gnome-mpv) contributors (https://github.com/celluloid-player/celluloid), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: celluloid 0.29\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%ld file"
+msgid_plural "%ld files"
+msgstr[0] "%ld tệp"
+
+msgid "(None)"
+msgstr "(Không)"
+
+msgid "0 files"
+msgstr "0 tệp"
+
+msgid "Activate or deactivate deinterlacer"
+msgstr "Bật hoặc tắt khử sọc hình"
+
+msgid "Add File to Playlist"
+msgstr "Thêm tệp vào danh sách phát"
+
+msgid "Add Folder to Playlist"
+msgstr "Thêm thư mục vào danh sách phát"
+
+msgid "Add Location to Playlist"
+msgstr "Thêm địa chỉ vào danh sách phát"
+
+msgid "Add Plugin"
+msgstr "Thêm phần mở rộng"
+
+msgid "Add _Folder…"
+msgstr "Thêm thư _mục…"
+
+msgid "Add _Location…"
+msgstr "Thêm đị_a chỉ…"
+
+msgid "Add file to playlist"
+msgstr "Thêm tệp vào danh sách phát"
+
+msgid "Add location to playlist"
+msgstr "Thêm địa chỉ vào danh sách phát"
+
+msgid "Add to Playlist"
+msgstr "Thêm vào danh sách phát"
+
+msgid "Add…"
+msgstr "Thêm…"
+
+msgid "Adjust audio delay by +/- 0.1 seconds"
+msgstr "Chỉnh tiếng sớm hoặc trễ 0,1 giây"
+
+msgid "Adjust brightness"
+msgstr "Chỉnh độ sáng"
+
+msgid "Adjust contrast"
+msgstr "Chỉnh độ tương phản"
+
+msgid "Adjust gamma"
+msgstr "Chỉnh gamma"
+
+msgid "Adjust saturation"
+msgstr "Chỉnh độ đậm màu"
+
+msgid "Adjust subtitle delay by +/- 0.1 seconds"
+msgstr "Chỉnh phụ đề sớm hoặc trễ 0,1 giây"
+
+msgid "All Files"
+msgstr "Mọi tệp"
+
+msgid "Always append opened files to playlist"
+msgstr "Tệp mở thêm luôn được nối vào danh sách phát"
+
+msgid "Are you sure you want to remove this script? This action cannot be undone."
+msgstr "Bạn muốn xóa phần mở rộng này? Đã xóa thì không lấy lại được."
+
+msgid "Audio"
+msgstr "Âm thanh"
+
+msgid "Audio Files"
+msgstr "Tệp âm thanh"
+
+msgid "Automatically hide mouse cursor in windowed mode"
+msgstr "Tự ẩn con trỏ chuột khi không toàn màn hình"
+
+msgid "Automatically resize window to fit video"
+msgstr "Tự đổi cỡ cửa sổ cho vừa video"
+
+msgid "C Plugins"
+msgstr "Phần mở rộng C"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Celluloid"
+msgstr "Celluloid"
+
+msgid "Click the <b>Add…</b> button to install a new plugin"
+msgstr "Bấm nút <b>Thêm…</b> để cài phần mở rộng mới"
+
+msgid "Click the <b>Open</b> button or drag and drop videos here"
+msgstr "Bấm nút <b>Mở</b> hoặc kéo thả video vào đây"
+
+msgid "Config Files"
+msgstr "Tệp cấu hình"
+
+msgid "Create a new window"
+msgstr "Mở cửa sổ mới"
+
+msgid "Cycle aspect ratio override"
+msgstr "Đổi tỷ lệ khung hình"
+
+msgid "Cycle through audio tracks"
+msgstr "Chuyển bản tiếng"
+
+msgid "Cycle through available subtitles"
+msgstr "Chuyển phụ đề"
+
+msgid "Cycle through video tracks"
+msgstr "Chuyển bản hình"
+
+msgid "Decrease/increase pan-and-scan range"
+msgstr "Giảm hoặc tăng mức cắt mép hình"
+
+msgid "Decrease/increase playback speed by 10%"
+msgstr "Giảm hoặc tăng tốc độ phát 10%"
+
+msgid "Decrease/increase volume"
+msgstr "Giảm hoặc tăng âm lượng"
+
+msgid "Disable repeat"
+msgstr "Tắt lặp lại"
+
+msgid "Don't connect to an already-running instance"
+msgstr "Không dùng chung với cửa sổ đang chạy"
+
+msgid "Drag and drop playlist"
+msgstr "Kéo và thả danh sách phát"
+
+msgid "Enable MPRIS support"
+msgstr "Cho phép điều khiển bằng MPRIS"
+
+msgid "Enable client-side decorations"
+msgstr "Để ứng dụng tự vẽ khung cửa sổ"
+
+msgid "Enable menubar accelerator key handling"
+msgstr "Dùng phím tắt của thanh menu"
+
+msgid "Enabling or disabling client-side decorations requires restarting to take effect."
+msgstr "Đổi cách vẽ khung cửa sổ thì cần mở lại ứng dụng mới có tác dụng."
+
+msgid "Enqueue"
+msgstr "Thêm vào danh sách phát"
+
+msgid "Enter search mode"
+msgstr "Bắt đầu tìm"
+
+msgid "Exact seek backward/forward 1 second"
+msgstr "Lùi hoặc tới đúng 1 giây"
+
+msgid "Exact seek backward/forward 5 seconds"
+msgstr "Lùi hoặc tới đúng 5 giây"
+
+msgid "Exit search mode"
+msgstr "Thôi tìm"
+
+msgid "Extra mpv options"
+msgstr "Tùy chọn thêm cho mpv"
+
+msgid "Failed to apply one or more MPV options."
+msgstr "Có tùy chọn MPV chưa áp dụng được."
+
+#, c-format
+msgid "Failed to copy file from '%s' to '%s'. Reason: %s"
+msgstr "Chưa chép được tệp từ '%s' sang '%s'. Lý do: %s"
+
+#, c-format
+msgid "Failed to delete file '%s'. Reason: %s"
+msgstr "Chưa xóa được tệp '%s'. Lý do: %s"
+
+msgid "Forward"
+msgstr "Tới"
+
+msgid "Forward media key events to mpv"
+msgstr "Chuyển các phím điều khiển nhạc cho mpv"
+
+msgid "Give focus to the window when opening new files"
+msgstr "Đưa cửa sổ lên trước khi mở tệp mới"
+
+msgid "Go backward/forward in the playlist"
+msgstr "Bài trước hoặc bài sau trong danh sách phát"
+
+msgid "Halve/double current playback speed"
+msgstr "Giảm một nửa hoặc tăng gấp đôi tốc độ phát"
+
+msgid "Hide playlist"
+msgstr "Ẩn danh sách phát"
+
+msgid "Ignore playback errors"
+msgstr "Bỏ qua lỗi khi phát"
+
+msgid "Image Files"
+msgstr "Tệp ảnh"
+
+msgid "Inhibit session idling"
+msgstr "Không cho máy tự ngủ khi đang phát"
+
+msgid "Interface"
+msgstr "Giao diện"
+
+msgid "JavaScript Plugins"
+msgstr "Phần mở rộng JavaScript"
+
+msgid "Jump to next match"
+msgstr "Tới kết quả tiếp theo"
+
+msgid "Jump to previous match"
+msgstr "Về kết quả trước"
+
+msgid "Leave fullscreen mode"
+msgstr "Thoát toàn màn hình"
+
+msgid "Load Audio Track…"
+msgstr "Mở bản tiếng…"
+
+msgid "Load Subtitle Track…"
+msgstr "Mở phụ đề…"
+
+msgid "Load Video Track…"
+msgstr "Mở bản hình…"
+
+msgid "Load mpv configuration file"
+msgstr "Dùng tệp cấu hình của mpv"
+
+msgid "Load mpv input configuration file"
+msgstr "Dùng tệp phím tắt của mpv"
+
+msgid "Loading…"
+msgstr "Đang mở…"
+
+msgid "Location:"
+msgstr "Địa chỉ:"
+
+msgid "Loop File"
+msgstr "Lặp lại tệp"
+
+msgid "Loop Playlist"
+msgstr "Lặp lại danh sách phát"
+
+msgid "Lua Plugins"
+msgstr "Phần mở rộng Lua"
+
+msgid "Main Menu"
+msgstr "Menu chính"
+
+msgid "Make video area draggable"
+msgstr "Kéo được cửa sổ từ chỗ đang phát hình"
+
+msgid "Media Files"
+msgstr "Tệp nhạc và video"
+
+msgid "Miscellaneous"
+msgstr "Khác"
+
+msgid "Move subtitles up/down"
+msgstr "Đưa phụ đề lên hoặc xuống"
+
+msgid "Multimedia Player"
+msgstr "Trình phát nhạc và video"
+
+msgid "Mute or unmute"
+msgstr "Tắt hoặc bật tiếng"
+
+msgid "New Window"
+msgstr "Cửa sổ mới"
+
+msgid "Next Track"
+msgstr "Bài sau"
+
+msgid "No Plugins Found"
+msgstr "Chưa có phần mở rộng nào"
+
+msgid "No disc found"
+msgstr "Không thấy đĩa nào"
+
+msgid "None"
+msgstr "Không"
+
+msgid "OPTIONS"
+msgstr "TÙY CHỌN"
+
+msgid "Open"
+msgstr "Mở"
+
+msgid "Open File"
+msgstr "Mở tệp"
+
+msgid "Open File…"
+msgstr "Mở tệp…"
+
+msgid "Open Folder"
+msgstr "Mở thư mục"
+
+msgid "Open Location"
+msgstr "Mở địa chỉ"
+
+msgid "Open _Disc"
+msgstr "Mở _đĩa"
+
+msgid "Open _Disc…"
+msgstr "Mở _đĩa…"
+
+msgid "Open _Folder…"
+msgstr "Mở thư _mục…"
+
+msgid "Open _Location…"
+msgstr "Mở đị_a chỉ…"
+
+msgid "Open file"
+msgstr "Mở tệp"
+
+msgid "Open location"
+msgstr "Mở địa chỉ"
+
+msgid "Open new window when opening new files"
+msgstr "Mở tệp mới trong cửa sổ mới"
+
+msgid "Options to pass to mpv"
+msgstr "Tùy chọn chuyển cho mpv"
+
+msgid "Pan the video"
+msgstr "Dịch khung hình"
+
+msgid "Pause"
+msgstr "Tạm dừng"
+
+msgid "Pause or unpause"
+msgstr "Tạm dừng hoặc phát tiếp"
+
+msgid "Play"
+msgstr "Phát"
+
+msgid "Play movies and videos"
+msgstr "Xem phim và video"
+
+msgid "Playback"
+msgstr "Phát"
+
+#, c-format
+msgid "Playback was terminated abnormally. Reason: %s."
+msgstr "Đang phát thì dừng bất thường. Lý do: %s."
+
+msgid "Playing"
+msgstr "Đang phát"
+
+msgid "Playlist"
+msgstr "Danh sách phát"
+
+msgid "Playlist is Empty"
+msgstr "Danh sách phát đang trống"
+
+msgid "Plays videos"
+msgstr "Phát video"
+
+msgid "Plugins"
+msgstr "Phần mở rộng"
+
+msgid "Prefer dark theme"
+msgstr "Dùng giao diện tối"
+
+msgid "Preferences"
+msgstr "Tùy chọn"
+
+msgid "Prefetch metadata"
+msgstr "Đọc trước thông tin tệp"
+
+msgid "Previous Track"
+msgstr "Bài trước"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Remember last location in file chooser"
+msgstr "Nhớ thư mục mở lần trước"
+
+msgid "Remove Plugin"
+msgstr "Xóa phần mở rộng"
+
+msgid "Remove selected playlist item"
+msgstr "Bỏ mục đang chọn khỏi danh sách phát"
+
+msgid "Repeat file"
+msgstr "Lặp lại tệp"
+
+msgid "Repeat playlist"
+msgstr "Lặp lại danh sách phát"
+
+msgid "Reset pan/zoom settings"
+msgstr "Đặt lại vị trí và độ phóng to"
+
+msgid "Reset playback speed to normal"
+msgstr "Trở về tốc độ phát bình thường"
+
+msgid "Resize video to double its original size"
+msgstr "Phóng video to gấp đôi cỡ gốc"
+
+msgid "Resize video to half its original size"
+msgstr "Thu video còn một nửa cỡ gốc"
+
+msgid "Resize video to its original size"
+msgstr "Đưa video về cỡ gốc"
+
+msgid "Rewind"
+msgstr "Lùi"
+
+msgid "S_ubtitle Track"
+msgstr "_Phụ đề"
+
+msgid "Save current playback position and quit"
+msgstr "Lưu chỗ đang phát rồi thoát"
+
+msgid "Save playlist"
+msgstr "Lưu danh sách phát"
+
+msgid "Search in playlist"
+msgstr "Tìm trong danh sách phát"
+
+msgid "Search in playlist…"
+msgstr "Tìm trong danh sách phát…"
+
+msgid "Seek backward/forward 1 minute"
+msgstr "Lùi hoặc tới 1 phút"
+
+msgid "Seek backward/forward 5 seconds"
+msgstr "Lùi hoặc tới 5 giây"
+
+msgid "Seek to previous/next subtitle"
+msgstr "Tới phụ đề trước hoặc sau"
+
+msgid "Seek to the beginning of the previous/next chapter"
+msgstr "Tới đầu chương trước hoặc sau"
+
+msgid "Seeking"
+msgstr "Tua"
+
+msgid "Select a Media File, Folder or URL"
+msgstr "Chọn tệp, thư mục hoặc địa chỉ"
+
+msgid "Set the mpv option MPVOPTION to VALUE"
+msgstr "Đặt tùy chọn MPVOPTION của mpv thành VALUE"
+
+msgid "Set the window role"
+msgstr "Đặt vai trò của cửa sổ"
+
+msgid "Set/clear A-B loop points"
+msgstr "Đặt hoặc bỏ đoạn lặp A-B"
+
+msgid "Show Playlist"
+msgstr "Hiện danh sách phát"
+
+msgid "Show filename on the OSD"
+msgstr "Hiện tên tệp trên hình"
+
+msgid "Show preferences dialog"
+msgstr "Mở phần tùy chọn"
+
+msgid "Show progress, elapsed time, and duration on the OSD"
+msgstr "Hiện tiến độ, thời gian đã phát và độ dài trên hình"
+
+msgid "Show release version"
+msgstr "Hiện phiên bản"
+
+msgid "Show title buttons in fullscreen mode"
+msgstr "Hiện nút của cửa sổ khi toàn màn hình"
+
+msgid "Show/hide the controls"
+msgstr "Hiện hoặc ẩn các nút điều khiển"
+
+msgid "Show/hide the playlist"
+msgstr "Hiện hoặc ẩn danh sách phát"
+
+msgid "Shuffle playlist"
+msgstr "Phát ngẫu nhiên"
+
+msgid "Step backward/forward a single frame"
+msgstr "Lùi hoặc tới từng khung hình"
+
+msgid "Subtitle"
+msgstr "Phụ đề"
+
+msgid "Subtitle Files"
+msgstr "Tệp phụ đề"
+
+msgid "Take a screenshot"
+msgstr "Chụp hình đang phát"
+
+msgid "Take a screenshot, as the window shows it"
+msgstr "Chụp hình đúng như cửa sổ đang hiện"
+
+msgid "Take a screenshot, without subtitles"
+msgstr "Chụp hình, không có phụ đề"
+
+msgid "Toggle Fullscreen"
+msgstr "Bật hoặc tắt toàn màn hình"
+
+msgid "Toggle OSD states between normal and playback time/duration"
+msgstr "Đổi thông tin trên hình giữa bình thường và thời gian phát"
+
+msgid "Toggle SSA/ASS subtitles style override"
+msgstr "Bật hoặc tắt kiểu chữ riêng cho phụ đề SSA/ASS"
+
+msgid "Toggle VSFilter aspect compatibility mode"
+msgstr "Bật hoặc tắt chế độ tương thích VSFilter"
+
+msgid "Toggle fullscreen mode"
+msgstr "Bật hoặc tắt toàn màn hình"
+
+msgid "Toggle infinite looping"
+msgstr "Bật hoặc tắt lặp lại mãi"
+
+msgid "Toggle playlist"
+msgstr "Bật hoặc tắt danh sách phát"
+
+msgid "Toggle subtitle visibility"
+msgstr "Hiện hoặc ẩn phụ đề"
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Use floating controls in windowed mode"
+msgstr "Để nút điều khiển nổi trên hình khi không toàn màn hình"
+
+msgid "Use skip buttons to control the playlist"
+msgstr "Dùng nút tới và lùi để chuyển bài trong danh sách phát"
+
+msgid "User Interface"
+msgstr "Giao diện"
+
+msgid "VALUE"
+msgstr "GIÁ TRỊ"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Video Files"
+msgstr "Tệp video"
+
+msgid "Volume"
+msgstr "Âm lượng"
+
+msgid "Welcome"
+msgstr "Chào bạn"
+
+msgid "When opening new files through D-Bus (e.g. using a file manager), open the file in a new window."
+msgstr "Khi mở tệp từ trình quản lý tệp, mở trong cửa sổ mới."
+
+msgid "Zoom in/out"
+msgstr "Phóng to hoặc thu nhỏ"
+
+msgid "_About Celluloid"
+msgstr "_Giới thiệu Celluloid"
+
+msgid "_Add…"
+msgstr "_Thêm…"
+
+msgid "_Audio Track"
+msgstr "_Bản tiếng"
+
+msgid "_Copy Location"
+msgstr "_Chép địa chỉ"
+
+msgid "_Edit"
+msgstr "_Sửa"
+
+msgid "_File"
+msgstr "_Tệp"
+
+msgid "_Fullscreen"
+msgstr "Toàn _màn hình"
+
+msgid "_Help"
+msgstr "Trợ _giúp"
+
+msgid "_Keep"
+msgstr "_Giữ lại"
+
+msgid "_Keyboard Shortcuts"
+msgstr "_Phím tắt"
+
+msgid "_Load External…"
+msgstr "_Mở từ tệp…"
+
+msgid "_New Window"
+msgstr "_Cửa sổ mới"
+
+msgid "_Open File…"
+msgstr "_Mở tệp…"
+
+msgid "_Preferences"
+msgstr "Tù_y chọn"
+
+msgid "_Quit"
+msgstr "T_hoát"
+
+msgid "_Remove"
+msgstr "_Xóa"
+
+msgid "_Save Playlist"
+msgstr "_Lưu danh sách phát"
+
+msgid "_Shuffle"
+msgstr "_Phát ngẫu nhiên"
+
+msgid "_Toggle Controls"
+msgstr "Hiện hoặc ẩn _nút điều khiển"
+
+msgid "_Video Track"
+msgstr "Bản _hình"
+
+msgid "_View"
+msgstr "_Xem"
+
+msgid "invalid encoding"
+msgstr "sai bảng mã"
+
+msgid "mpv configuration file"
+msgstr "tệp cấu hình của mpv"
+
+msgid "mpv input configuration file"
+msgstr "tệp phím tắt của mpv"
+
+msgid "translator-credits"
+msgstr "Vietnam Linux Family"

@@ -200,3 +200,22 @@ Files: tests/data/mint-27/xepub/*
 Copyright: 2026 Xepub
 License: GPL-3+
 Comment: Unchanged files of Linux Mint 27's package xepub, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-xfce4-terminal/*
+       tests/data/mint-27/xfce4-terminal/*
+Copyright: 2004-2008 os-cillation e.K
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: The menu entry of Ubuntu 26.04's package xfce4-terminal, which Linux Mint 27 Xfce has, unchanged in tests/data,
+ and its Vietnamese lines, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-terminal
+
+Files: series/resolute/patches/vietnamese-mintsysadm/*
+       series/resolute/patches/mintsysadm-password/*
+       tests/data/mint-27/mintsysadm/*
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The menu entries and the users page of Linux Mint 27's package mintsysadm, unchanged in tests/data, and
+ CaramOS's changes to them (Vietnamese lines, a password for every new account).
+ https://github.com/linuxmint/mintsysadm

@@ -1,0 +1,3 @@
+# The terminal's name in the menu, as on Cinnamon 2.0 and 1.7.0: "Trình dòng lệnh". xfce4-terminal has no Vietnamese
+# name of its own; xfce4-caramos-plugin, which 1.x shares, gives "Dòng lệnh" only to an entry without one.
+vietnamese-xfce4-terminal /usr/share/applications/xfce4-terminal.desktop xfce4-terminal

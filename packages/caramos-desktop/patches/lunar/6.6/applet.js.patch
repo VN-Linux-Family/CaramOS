@@ -13,7 +13,20 @@
  
              this._calendar = new Calendar.Calendar(this.settings, this.events_manager);
              this._calendar.connect("selected-date-changed", Lang.bind(this, this._updateClockAndDate));
-@@ -289,6 +295,14 @@
+@@ -150,8 +156,10 @@
+             }));
+ 
+             // https://bugzilla.gnome.org/show_bug.cgi?id=655129
+-            this._upClient = new UPowerGlib.Client();
+-            try {
++            // CaramOS: Client.new() and not `new Client()`, which leaves the client without its connection to UPower:
++            // Cinnamon crashed when this applet went off the bar (libupower-glib 1.90). null when UPower is not there.
++            this._upClient = UPowerGlib.Client.new();
++            if (this._upClient) try {
+                 this._upClient.connect('notify-resume', Lang.bind(this, this._updateClockAndDate));
+             } catch (e) {
+                 this._upClient.connect('notify::resume', Lang.bind(this, this._updateClockAndDate));
+@@ -289,6 +297,14 @@
  
          this._day.set_text(dayFormatted);
          this._date.set_text(dateFormattedShort);

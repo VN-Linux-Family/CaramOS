@@ -26,21 +26,26 @@ khác: xfdesktop 4.18 để "Create Folder..." ngay trên menu, còn các loại
   `~/Templates`, rồi "Empty File"). "Create Launcher..." và "Create URL Link..." giữ nguyên. Menu của biểu tượng thư
   mục, tệp không có mục tạo thư mục nên không đổi. Chữ là hai chuỗi mới "_New", "_Folder"; bản vá thêm bản dịch tiếng
   Việt vào `po/vi.po` ("_Mới", "_Thư mục", như Nemo).
-- `debian/patches/caramos-trash-vietnamese.patch` (`po/vi.po`): thùng rác trên màn hình nền tên là "Thùng rác" trong
-  phiên tiếng Việt. Bản dịch của Xfce chỉ có một câu đoán sai, đánh dấu fuzzy, nên trước đó hiện chữ "Trash".
+- `debian/patches/caramos-vietnamese.patch` (`po/vi.po`): bản dịch gốc là của xfdesktop 4.4 (2006), nên phiên tiếng Việt
+  có "Trash", "File System" trên màn hình nền, "Copy", "Paste", "Move to Trash" trong menu chuột phải, và gần hết cửa sổ
+  cài đặt màn hình nền là tiếng Anh. Bản vá thêm đủ chữ tiếng Việt cho những gì người dùng nhìn thấy. Chữ của dòng lệnh
+  (`xfdesktop --help`) để nguyên. `make test` báo đỏ khi một chữ mới của xfdesktop chưa có tiếng Việt.
 
 ## CaramOS 2.x (resolute)
 
 xfdesktop 4.20 vẫn để "Create Folder..." ngay trên menu, nên bản vá vẫn cần. Nguồn gốc ở đây là gói của Mint 27
 (`4.20.1-1ubuntu3+mint27`), không phải của Ubuntu, vì máy 2.x dùng bản của Mint. `series/resolute/` có SHA-256, bản vá đã
-chuyển sang 4.20 và `caramos-wallpaper.patch`: ảnh nền dựng sẵn trong chương trình là ảnh của CaramOS thay cho ảnh của
-Mint. Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos2`. Mint ưu tiên kho của mình (700), nên
+chuyển sang 4.20, bản dịch tiếng Việt có đủ các chữ mới của 4.20 (`caramos-compile-vietnamese.patch` biên dịch lại nó, vì
+gói của Mint mang sẵn bản đã biên dịch) và `caramos-wallpaper.patch`: ảnh nền dựng sẵn trong chương trình là ảnh của
+CaramOS thay cho ảnh của Mint. `make test` xem bản 4.18; cây nguồn 4.20 thì chạy `tests/test_vietnamese.py <cây nguồn>`.
+Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos2`. Mint ưu tiên kho của mình (700), nên
 máy 2.x cần luật ưu tiên của `caramos-desktop` thì mới nhận gói từ PPA.
 
 ## Dùng
 
 ```bash
 make deb          # dựng .deb trong container Ubuntu 24.04 (build/*.deb)
+make test         # phiên tiếng Việt không còn chữ tiếng Anh nào (cần gettext, dpkg-dev)
 make source       # gói nguồn cho PPA
 make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản

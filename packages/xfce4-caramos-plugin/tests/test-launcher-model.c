@@ -134,6 +134,8 @@ test_search (void)
   g_autoptr (GPtrArray) run = search (model, "chay");
   g_autoptr (GPtrArray) generic = search (model, "kitchen");
   g_autoptr (GPtrArray) settings = search (model, "giao");
+  g_autoptr (GPtrArray) tight = search (model, "giaodien");
+  g_autoptr (GPtrArray) tight_words = search (model, "dohoa ve");
 
   /* Names that start with the word first (Tệp, Tepper), then the others (notepad is a keyword of the editor). */
   g_assert_cmpuint (tep->len, ==, 3);
@@ -149,6 +151,11 @@ test_search (void)
   g_assert_cmpuint (generic->len, ==, 1);
   g_assert_cmpuint (settings->len, ==, 1);
   g_assert_true (((LnApp *) settings->pdata[0])->settings);
+  /* A name typed without its spaces ("giaodien" for "Giao diện"), alone or beside another word. */
+  g_assert_cmpuint (tight->len, ==, 1);
+  g_assert_cmpstr (((LnApp *) tight->pdata[0])->id, ==, "appearance.desktop");
+  g_assert_cmpuint (tight_words->len, ==, 1);
+  g_assert_cmpstr (((LnApp *) tight_words->pdata[0])->id, ==, "drawing.desktop");
 }
 
 /* An app and a settings dialog whose names start with the word: the app first. */

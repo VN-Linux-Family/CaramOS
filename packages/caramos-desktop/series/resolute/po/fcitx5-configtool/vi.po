@@ -1,0 +1,307 @@
+# fcitx5-configtool 5.1.13 of Ubuntu 26.04: the texts that Fcitx leaves in English, in Vietnamese.
+# The English texts: Copyright 2011-2020 Xuetian Weng (https://github.com/fcitx/fcitx5-configtool), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: fcitx5-configtool 5.1.13\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+msgctxt "%1 is language name, %2 is country name"
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+msgid "%1 - %2"
+msgstr "%1 - %2"
+
+msgid "%1 crashed."
+msgstr "%1 bị dừng đột ngột."
+
+msgid "%1 failed to start."
+msgstr "Chưa mở được %1."
+
+msgid "%1:"
+msgstr "%1:"
+
+msgid "&Apply"
+msgstr "Áp &dụng"
+
+msgid "&Cancel"
+msgstr "&Hủy"
+
+msgid "&Clear"
+msgstr "&Xóa"
+
+msgid "&Next >"
+msgstr "&Tiếp >"
+
+msgid "&OK"
+msgstr "&OK"
+
+msgid "&Reset"
+msgstr "Đặt &lại"
+
+msgctxt "Separator of a comma list"
+msgid ", "
+msgstr ", "
+
+msgid "- Disable %1\n"
+msgstr "- Tắt %1\n"
+
+msgid "- Disable some features in %1\n"
+msgstr "- Tắt một số tính năng của %1\n"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Add Group"
+msgstr "Thêm nhóm"
+
+msgid "Addons"
+msgstr "Phần bổ trợ"
+
+msgid "Advanced options"
+msgstr "Tùy chọn nâng cao"
+
+msgid "All migration tasks are completed successfully."
+msgstr "Đã chuyển xong mọi dữ liệu."
+
+msgid "Cannot connect to Fcitx by DBus, is Fcitx running?"
+msgstr "Chưa kết nối được với Fcitx qua DBus. Fcitx có đang chạy không?"
+
+msgid "Checking if Fcitx is running..."
+msgstr "Đang xem Fcitx có chạy không…"
+
+msgid "Checking if Fcitx is still running..."
+msgstr "Đang xem Fcitx còn chạy không…"
+
+msgid "Click on an item for more details."
+msgstr "Bấm vào một mục để xem chi tiết."
+
+msgid "Converter crashed."
+msgstr "Trình chuyển đổi bị dừng đột ngột."
+
+msgid "Copying file %1 to %2"
+msgstr "Đang chép tệp %1 sang %2"
+
+msgid "Current group changed"
+msgstr "Đã đổi nhóm"
+
+msgid "Directory %1 does not exist."
+msgstr "Không có thư mục %1."
+
+msgid "Disable %1"
+msgstr "Tắt %1"
+
+msgid "Do you want to change group? Changes to current group will be lost!"
+msgstr "Bạn muốn đổi nhóm? Các thay đổi của nhóm hiện tại sẽ mất!"
+
+msgid "Down"
+msgstr "Xuống"
+
+msgid "Edit"
+msgstr "Sửa"
+
+msgid "Error"
+msgstr "Lỗi"
+
+msgid "Failed to copy file %1 to %2"
+msgstr "Chưa chép được tệp %1 sang %2"
+
+msgid "Failed to create directory %1."
+msgstr "Chưa tạo được thư mục %1."
+
+msgid "Failed to start DBus Call."
+msgstr "Chưa gọi được DBus."
+
+msgid "Fcitx 5 Migration Wizard"
+msgstr "Chuyển dữ liệu sang Fcitx 5"
+
+msgid "Fcitx 5 is not running."
+msgstr "Fcitx 5 chưa chạy."
+
+msgid "Fcitx Exited."
+msgstr "Fcitx đã thoát."
+
+msgid "Fcitx is fully exited."
+msgstr "Fcitx đã thoát hẳn."
+
+msgid "Fcitx is started."
+msgstr "Fcitx đã chạy."
+
+msgid "Found updates to fcitx installation. Do you want to check for new input methods with loaded addons? For Flatpak version of Fcitx, it is required to restart fcitx to load newly installed/updated addons. To do this, you may need to logout or restart your computer."
+msgstr "Fcitx vừa được cập nhật. Bạn muốn tìm bộ gõ mới trong các phần bổ trợ đang dùng? Với Fcitx bản Flatpak, cần mở lại Fcitx để dùng phần bổ trợ vừa cài hoặc cập nhật, có thể phải đăng xuất hoặc khởi động lại máy."
+
+msgid "Frontend"
+msgstr "Nơi gõ"
+
+msgid "Global Options"
+msgstr "Tùy chọn chung"
+
+msgid "Got error: %1 %2"
+msgstr "Có lỗi: %1 %2"
+
+msgid "Group Name:"
+msgstr "Tên nhóm:"
+
+msgid "Group:"
+msgstr "Nhóm:"
+
+msgid "Import Pinyin dictionary from Fcitx 4"
+msgstr "Nhập từ điển Pinyin từ Fcitx 4"
+
+msgid "Import data from other input method such as Fcitx 4"
+msgstr "Nhập dữ liệu từ bộ gõ khác như Fcitx 4"
+
+msgid "Import table data for installed table from Fcitx 4"
+msgstr "Nhập bảng gõ từ Fcitx 4 cho các bảng đã cài"
+
+msgid "Keyboard Layout viewer"
+msgstr "Xem bố cục bàn phím"
+
+msgid "Keyboard layout to use when no input method active"
+msgstr "Bố cục bàn phím khi chưa bật bộ gõ nào"
+
+msgid "Layout"
+msgstr "Bố cục"
+
+msgid "Layout:"
+msgstr "Bố cục:"
+
+msgid "Loader"
+msgstr "Trình nạp"
+
+msgid "Migrate Data from Fcitx 4"
+msgstr "Chuyển dữ liệu từ Fcitx 4"
+
+msgid "Migrate Kkc dictionary from Fcitx 4"
+msgstr "Chuyển từ điển Kkc từ Fcitx 4"
+
+msgid "Migrate Rime dictionary from Fcitx 4. Notice: this will remove all the existing data."
+msgstr "Chuyển từ điển Rime từ Fcitx 4. Chú ý: mọi dữ liệu Rime hiện có sẽ bị xóa."
+
+msgid "Migrate Skk dictionary from Fcitx 4"
+msgstr "Chuyển từ điển Skk từ Fcitx 4"
+
+msgid "Migrate global key option from Fcitx 4"
+msgstr "Chuyển phím tắt chung từ Fcitx 4"
+
+msgid "Migrating Kkc rule option..."
+msgstr "Đang chuyển quy tắc Kkc…"
+
+msgid "Migrating Pinyin data..."
+msgstr "Đang chuyển dữ liệu Pinyin…"
+
+msgid "Migrating Skk rule option..."
+msgstr "Đang chuyển quy tắc Skk…"
+
+msgid "Migrating global hotkey key option..."
+msgstr "Đang chuyển phím tắt chung…"
+
+msgid "Migration Tool"
+msgstr "Công cụ chuyển dữ liệu"
+
+msgid "Module"
+msgstr "Mô-đun"
+
+msgid "Move Down"
+msgstr "Chuyển xuống"
+
+msgid "Move Up"
+msgstr "Chuyển lên"
+
+msgid "New Group"
+msgstr "Nhóm mới"
+
+msgid "No"
+msgstr "Không"
+
+msgid "No available options."
+msgstr "Không có tùy chọn nào."
+
+msgid "One of the task is failed. Terminating the migration."
+msgstr "Có một việc chưa làm được. Việc chuyển dữ liệu dừng tại đây."
+
+msgid "Pinyin data is migrated."
+msgstr "Đã chuyển xong dữ liệu Pinyin."
+
+msgid "Remove"
+msgstr "Xóa"
+
+msgid "Restart"
+msgstr "Khởi động lại"
+
+msgid "Run Fcitx 5"
+msgstr "Chạy Fcitx 5"
+
+msgid "Select migration tasks"
+msgstr "Chọn dữ liệu cần chuyển"
+
+msgid "Service %1 does not present on DBus."
+msgstr "Dịch vụ %1 chưa có trên DBus."
+
+msgid "Service %1 still present on DBus."
+msgstr "Dịch vụ %1 vẫn còn trên DBus."
+
+msgid "Set to Void Symbol"
+msgstr "Đặt thành phím trống (Void Symbol)"
+
+msgid "Show &Advanced options"
+msgstr "Hiện tùy chọn &nâng cao"
+
+msgid "Table"
+msgstr "Bảng gõ"
+
+msgid "The feature of enabling/disabling addons is only intended for advanced users who understand the potential implication. Fcitx needs to be restarted to make the changes to enable/disable to take effect."
+msgstr "Việc bật, tắt phần bổ trợ chỉ dành cho người dùng thành thạo, hiểu rõ hệ quả. Cần khởi động lại Fcitx thì thay đổi mới có tác dụng."
+
+msgid "The first input method will be inactive state. Usually you need to put <b>Keyboard</b> or <b>Keyboard - <i>layout name</i></b> in the first place."
+msgstr "Bộ gõ đầu tiên là trạng thái tắt gõ. Thường thì bạn để <b>Bàn phím</b> hoặc <b>Bàn phím - <i>tên bố cục</i></b> ở vị trí đầu."
+
+msgid "This wizard will help you to migrate existing user data from Fcitx 4 to Fcitx 5"
+msgstr "Phần này giúp bạn chuyển dữ liệu từ Fcitx 4 sang Fcitx 5"
+
+msgid "Try to Migrating table file: %1 ..."
+msgstr "Đang thử chuyển tệp bảng gõ: %1…"
+
+msgid "UI"
+msgstr "Giao diện"
+
+msgid "Up"
+msgstr "Lên"
+
+msgid "Update"
+msgstr "Cập nhật"
+
+msgid "Variant:"
+msgstr "Biến thể:"
+
+msgid "View keyboard layout"
+msgstr "Xem bố cục bàn phím"
+
+msgid "WelcomePage"
+msgstr "Trang đầu"
+
+msgid "Yes"
+msgstr "Có"
+
+msgid "[%1]"
+msgstr "[%1]"
+
+msgid "group"
+msgstr "nhóm"
+
+msgid "layout"
+msgstr "bố cục"
+
+msgid "variant"
+msgstr "biến thể"

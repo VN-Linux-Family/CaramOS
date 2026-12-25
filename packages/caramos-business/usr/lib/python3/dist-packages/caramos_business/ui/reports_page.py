@@ -110,7 +110,7 @@ class LicencePage(Page):
         self.clear()
         self.body.append(common.label(_("The apps found on the machines, by kind of licence, against the licences the "
                                         "company bought."), "paragraph"))
-        self.body.append(common.secondary(licences.DISCLAIMER, "paragraph"))
+        self.body.append(common.secondary(licences.not_a_proof(), "paragraph"))
         totals = common.group(_("Summary"))
         for name in ("unknown", "commercial", "freeware", "free"):
             row = common.row(class_title(name), class_sentence(name))
@@ -154,10 +154,7 @@ class LicencePage(Page):
         if licence and licence != "unknown" and not licence.startswith("LicenseRef-"):
             parts.append(_("licence %s") % licence)
         if app.get("origin"):
-            origin = reports.origin_text(app["origin"])
-            if origin.startswith(("Tệp", "Bên")):  # mid-sentence; the names of distributions keep their capital
-                origin = origin[0].lower() + origin[1:]
-            parts.append(_("from %s") % origin)
+            parts.append(_("from %s") % reports.origin_words(app["origin"]))
         return common.row(app["name"], text.sentence(parts))
 
     def register_group(self, report: dict[str, Any]) -> Adw.PreferencesGroup:
@@ -284,7 +281,7 @@ class SecurityReportPage(Page):
         self.clear()
         self.body.append(common.label(_("Each machine's firewall, updates, screen lock, USB storage, disk encryption, "
                                         "freezing and snapshots, as it last reported."), "paragraph"))
-        self.body.append(common.secondary(security.DISCLAIMER, "paragraph"))
+        self.body.append(common.secondary(security.not_a_certificate(), "paragraph"))
         self.body.append(self.totals_group(table))
         self.body.append(self.machines_group(table))
         self.body.append(self.audit_group())

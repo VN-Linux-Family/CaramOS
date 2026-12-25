@@ -46,7 +46,8 @@ class Journal:
     """`id` is that of accounts.json, `names` are the packages to install, `starts` the starts of the computer that went on
     with it, `upgrade` is the plan of Mint's own upgrade (None on 22.3), `moves` the files that move aside. `left_out` has
     the recommended apps that could not be installed, each with the reason: they are not in `names` any more, so no later
-    try begins with them again. Without `names` it is what read() makes of a journal that cannot be read."""
+    try begins with them again. `accounts` are those that were there at the beginning, uid -> name: a network drive may be
+    away when accounts.json is written. Without `names` it is what read() makes of a journal that cannot be read."""
 
     id: str
     stage: str
@@ -56,6 +57,7 @@ class Journal:
     upgrade: dict | None = None
     moves: list[Move] = field(default_factory=list)
     left_out: dict[str, str] = field(default_factory=dict)
+    accounts: dict[int, str] = field(default_factory=dict)
 
 
 def read(root: Path) -> Journal | None:
@@ -79,13 +81,14 @@ def read(root: Path) -> Journal | None:
 
 
 def _parse(data: dict) -> Journal:
-    """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names."""
+    """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names. One of
+    1.0.0 has no `accounts`: the list is made of who is there now, as that version did."""
     from .mint_upgrade import MintUpgrade  # not above: these modules need this one
     from .sources import FOLDERS
 
     moves = [Move(move["from"], move["to"], move["kind"]) for move in data["moves"]]
     found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves,
-                    data["left_out"])
+                    data["left_out"], {int(uid): user for uid, user in data.get("accounts", {}).items()})
     if not (
         data["schema"] == SCHEMA
         and IDENT.fullmatch(found.id)
@@ -95,6 +98,7 @@ def _parse(data: dict) -> Journal:
         and type(found.starts) is int
         and isinstance(found.upgrade, dict | None)
         and isinstance(found.left_out, dict) and all(isinstance(why, str) for why in found.left_out.values())
+        and all(isinstance(user, str) for user in found.accounts.values())
         # A file of a kind that nobody knows would never move, and nobody would say so.
         and all(move.source.startswith("/") and ASIDE.fullmatch(move.to) and move.kind in FOLDERS for move in moves)
     ):
@@ -116,6 +120,7 @@ def write(root: Path, journal: Journal) -> None:
         "upgrade": journal.upgrade,
         "moves": [{"from": move.source, "to": move.to, "kind": move.kind} for move in journal.moves],
         "left_out": journal.left_out,
+        "accounts": {str(uid): user for uid, user in journal.accounts.items()},
     }
     cut.point("journal", root)
     replace_file(root / JOURNAL, json.dumps(data, indent=1) + "\n")

@@ -1,3 +1,75 @@
+caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.7.0.1: small faults found on the way to 1.7.0, and the right
+    click in the Start menus of the Windows and macOS looks. No new migration.
+  * CaramOS Looks, from caramos-looks 16c143b:
+    - The Windows key pressed while a look changes no longer ends Cinnamon;
+      the classic look, whose menu is Cinnamon's own, still can.
+    - A person's own wallpaper comes back as it was after a look was tried,
+      also when a change stopped half way.
+    - "CaramOS cổ điển" has a dark mode; names of desktop icons can be read on
+      a pale picture; an app that is scrolled out of sight takes no click.
+    - Cinnamon: Up, Down and Enter act in the small menu of a right click, not
+      behind it.
+    - Xfce: a change does not wait for a taskbar that does not run, and ends one
+      that hangs.
+  * On a computer that runs on the packages, with "Automatic updates" off, a
+    release that brings packages only waits for a click on Update. "Update
+    complete" is shown only when the version rose.
+  * "What's new" gives each note its own paragraph. A new account is not told
+    of an update that was done before it was made.
+  * The daily check and the system update leave the live USB alone. A failed
+    install of caramos-ota itself is in the daily count.
+  * The background system update no longer takes a new kernel for which a DKMS
+    driver of the computer (VirtualBox, DisplayLink, Realtek Wi-Fi) does not
+    build: dpkg stayed broken and the kernel had no initrd. It also looks at
+    the room on the disk and in /boot first. The Update Center says what waits.
+  * The Print Queue speaks Vietnamese also on a computer without Ubuntu's
+    language pack. Mint's Software Sources shows the CaramOS PPA as on.
+  * Release notes (vi): Sửa lỗi nhỏ, chuột phải ở mọi menu Start
+    - Menu Start kiểu Windows và Launchpad kiểu macOS: bấm chuột phải vào một
+      app là có Đưa ra màn hình nền và Gỡ cài đặt, giống menu Start của
+      CaramOS.
+    - Bản Xfce: mở menu Start bằng phím Windows rồi bấm một lần là app mở ngay.
+      Gõ liền "maytinh" cũng tìm ra Máy tính. Chữ trên màn hình nền giờ là
+      tiếng Việt hết, như Thùng rác thay cho Trash. Chỉnh thanh tác vụ xong,
+      thanh không còn thỉnh thoảng biến mất tới lần đăng nhập sau.
+    - Đổi giao diện: thử giao diện khác rồi bấm Hoàn tác thì hình nền riêng của
+      bạn vẫn còn như trước. Vừa đổi xong bấm phím Windows là menu Start mở được
+      ngay. Giao diện CaramOS cổ điển giờ chọn được Tối ngay trong CaramOS
+      Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.
+    - Máy có VirtualBox, màn hình cắm qua USB (DisplayLink) hay vài loại USB
+      Wi-Fi Realtek: khi driver chưa chạy được với nhân Linux mới, máy giữ nhân
+      đang dùng, các bản vá khác vẫn cài bình thường. Trung tâm cập nhật cho bạn
+      biết máy đang chờ driver nào.
+    - Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.
+    - Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập
+      nhật rồi mới lên phiên bản CaramOS mới. Trên bản Cinnamon, biểu tượng của
+      LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng trên thanh tác vụ
+      không còn bị cắt khi phóng to 200%.
+  * Release notes (en): Small fixes, and a right click in every Start menu
+    - The Windows-style Start and the macOS-style Launchpad: a right click on
+      an app offers Add to the desktop and Uninstall, as in the CaramOS menu.
+    - Xfce edition: after the Windows key, the first click in the Start menu
+      starts the app. A name typed without spaces is found. In a Vietnamese
+      session nothing on the desktop is in English any more. The taskbar no
+      longer goes missing now and then after you change its settings.
+    - Changing the look: Undo brings your own wallpaper back just as it was.
+      The Windows key opens the Start menu right after a change. The classic
+      CaramOS look can be set to Dark in CaramOS Looks. Icon names are easier
+      to read on a pale wallpaper.
+    - Computers with VirtualBox, a DisplayLink USB display or certain Realtek
+      USB Wi-Fi adapters: when the driver does not work with a new Linux kernel
+      yet, the computer keeps the kernel it has and still gets all other fixes.
+      The Update Center names the driver it is waiting for.
+    - What's new gives every note a paragraph of its own.
+    - New installs from 1.7.0: with Automatic updates off, a new CaramOS
+      version waits until you click Update. On the Cinnamon edition,
+      LibreOffice's icons are clear in light and dark mode, and taskbar icons
+      are no longer cut off at 200%.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 09:00:00 +0700
+
 caramos-ota (1.7.0-0caramos1) noble; urgency=medium
 
   * CaramOS 1.7.0: the look, the settings and the defaults of CaramOS are

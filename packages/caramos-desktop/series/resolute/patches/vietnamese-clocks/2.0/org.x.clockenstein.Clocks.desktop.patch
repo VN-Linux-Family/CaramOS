@@ -6,3 +6,8 @@
 +Comment[vi]=Đặt báo thức
 +Keywords[vi]=clock;alarm;wake;báo thức;đồng hồ;hẹn giờ;bao thuc;dong ho;hen gio;
  Icon=clockenstein-clocks
+@@ -147,3 +150,3 @@
+ Keywords=clock;alarm;wake;
+-StartupWMClass=org.x.clockenstein.Clocks
++StartupWMClass=Clocks_app.py
+ StartupNotify=true

@@ -20,14 +20,19 @@ from test_seed_in_fakeroot import deb_of
 COMMON = "caramos-settings-common"
 NEW = ("unfold", "xepub", "clockenstein-calendar", "clockenstein-clocks")  # programs that Mint 22.3 does not have
 OWNERS = {
-    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport", *NEW, "velocitty", "superlight"),
-    "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport", *NEW),
+    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport", "mintsysadm", *NEW, "velocitty", "superlight"),
+    "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport", "mintsysadm",
+             "xfce4-terminal", *NEW),
 }
 # Mint 27's own programs, whose names in the menu are in Vietnamese with the packages for resolute.
-VIETNAMESE = tuple(f"vietnamese-{name}" for name in ("calendar", "clocks", "unfold", "xepub", "velocitty", "superlight", "screenshot"))
+VIETNAMESE = tuple(f"vietnamese-{name}" for name in ("calendar", "clocks", "unfold", "xepub", "velocitty", "superlight", "screenshot",
+                                                      "xfce4-terminal", "mintsysadm"))
 SETTINGS = {"Cinnamon": "caramos-settings-cinnamon", "Xfce": "caramos-settings-xfce"}
 # Patches of 22.3's versions that do not fit any more, each with the one that does the same on Mint 27.
 FOLLOWED = {"mintreport-look": "mintreport-name"}
+# Both editions have the two programs whose words these patches let through (test_vietnamese_words.py).
+WORDS = ("captain-buttons", "mintsysadm-menu")
+OWNERS = {edition: tuple(dict.fromkeys((*packages, "captain", "mintsysadm"))) for edition, packages in OWNERS.items()}
 
 
 def sha256(path: Path) -> str:
@@ -115,7 +120,7 @@ class HalfwayTests(Computers):
     computer that somebody upgraded without our update source."""
 
     # What only the packages for resolute change. Without them the file is Mint's own.
-    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "mintreport-name", *VIETNAMESE)
+    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "mintreport-name", "mintsysadm-password", *VIETNAMESE)
     PANEL = "/usr/share/cinnamon/js/ui/panel.js"
 
     def assertGood(self, root: FakeRoot, edition: str) -> None:
@@ -124,7 +129,7 @@ class HalfwayTests(Computers):
         self.assertGreater(len(items), 3)
         for item in items:
             with self.subTest(path=item.path):
-                wanted = sha256(item.file) if item.patch in self.ONLY_LATER else item.patched_sha256
+                wanted = sha256(item.file) if item.patch in (*self.ONLY_LATER, *WORDS) else item.patched_sha256
                 self.assertEqual(sha256(root.base / item.path[1:]), wanted)
 
     def test_mints_packages_come_first(self) -> None:

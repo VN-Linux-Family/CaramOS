@@ -185,7 +185,7 @@ msgid "New Tab"
 msgstr "Tab mới"
 
 msgid "New Terminal Opens"
-msgstr "Terminal mới mở"
+msgstr "Mở trình dòng lệnh mới"
 
 msgid "New Window"
 msgstr "Cửa sổ mới"
@@ -209,7 +209,7 @@ msgid "Open Link"
 msgstr "Mở liên kết"
 
 msgid "Opens when the terminal launches"
-msgstr "Mở cùng lúc với terminal"
+msgstr "Mở cùng lúc với trình dòng lệnh"
 
 msgid "Palette"
 msgstr "Bảng màu"
@@ -323,7 +323,7 @@ msgid "Tabs"
 msgstr "Tab"
 
 msgid "Terminal"
-msgstr "Terminal"
+msgstr "Trình dòng lệnh"
 
 msgid "Terminal Emulator"
 msgstr "Cửa sổ dòng lệnh"
@@ -353,7 +353,7 @@ msgid "Visual Bell"
 msgstr "Báo bằng hình"
 
 msgid "Whole Word"
-msgstr "Cả từ"
+msgstr "Nguyên từ"
 
 msgid "Windows"
 msgstr "Cửa sổ"

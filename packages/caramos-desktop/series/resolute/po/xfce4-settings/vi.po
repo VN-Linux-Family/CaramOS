@@ -1,0 +1,1697 @@
+# xfce4-settings 4.20.1 of Ubuntu 26.04 in Vietnamese.
+# The English texts: Copyright 2008-2015 Xfce development team (https://gitlab.xfce.org/xfce/xfce4-settings), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-settings 4.20.1\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%.1f s"
+msgstr "%.1f giây"
+
+#, c-format
+msgid "%.2f Hz"
+msgstr "%.2f Hz"
+
+#, c-format
+msgid "%d MIME type found"
+msgid_plural "%d MIME types found"
+msgstr[0] "Tìm thấy %d loại MIME"
+
+#, c-format
+msgid "%d MIME type selected"
+msgid_plural "%d MIME types selected"
+msgstr[0] "Đang chọn %d loại MIME"
+
+#, c-format
+msgid "%d Xfce Panel"
+msgid_plural "%d Xfce Panels"
+msgstr[0] "%d thanh tác vụ"
+
+#, c-format
+msgid "%g ms"
+msgstr "%g ms"
+
+#, c-format
+msgid "%g px"
+msgstr "%g px"
+
+#, c-format
+msgid "(%i, %i)"
+msgstr "(%i, %i)"
+
+msgid "(Disabled)"
+msgstr "(Đang tắt)"
+
+msgid "1x (no scaling)"
+msgstr "1x (giữ nguyên cỡ)"
+
+msgid "2x"
+msgstr "2x"
+
+msgid "<b><big>Would you like to keep this configuration?</big></b>"
+msgstr "<b><big>Bạn muốn giữ thiết lập này không?</big></b>"
+
+msgid "<b>Connecting Displays</b>"
+msgstr "<b>Khi cắm màn hình</b>"
+
+msgid "<b>Identifying Displays</b>"
+msgstr "<b>Nhận ra màn hình</b>"
+
+msgid "<b>No devices found.</b>"
+msgstr "<b>Không thấy thiết bị nào.</b>"
+
+msgid "<b>No profiles for the selected device.</b>"
+msgstr "<b>Thiết bị đang chọn chưa có hồ sơ màu.</b>"
+
+msgid "<b>Profile Name</b>"
+msgstr "<b>Tên cấu hình</b>"
+
+msgid "<b>Profiles</b>"
+msgstr "<b>Cấu hình đã lưu</b>"
+
+msgid "<b>Use system defaults</b>"
+msgstr "<b>Dùng mặc định của máy</b>"
+
+msgid "<big><b>You have made changes to your previously active profile</b></big>"
+msgstr "<big><b>Bạn đã đổi cấu hình màn hình đang dùng</b></big>"
+
+msgid "A profile of this name already exists."
+msgstr "Đã có cấu hình mang tên này."
+
+msgid "ATI Settings"
+msgstr "Cài đặt ATI"
+
+msgid "A_pplication Shortcuts"
+msgstr "_Phím tắt ứng dụng"
+
+msgid "A_pply"
+msgstr "Á_p dụng"
+
+msgid "Acceleratio_n:"
+msgstr "_Tăng tốc:"
+
+msgid "Acceleration _profile:"
+msgstr "_Kiểu tăng tốc:"
+
+msgid "Acceleration t_ime:"
+msgstr "Thời gian t_ăng tốc:"
+
+msgid "Acceptance _delay:"
+msgstr "_Giữ phím trong:"
+
+msgid "Accessibility"
+msgstr "Trợ năng"
+
+msgid "Active device in the dialog"
+msgstr "Thiết bị đang chọn trong hộp thoại"
+
+msgid "Adaptive pointer acceleration"
+msgstr "Tăng tốc theo tốc độ đưa chuột"
+
+#, c-format
+msgid "Add Color Profile to %s"
+msgstr "Thêm hồ sơ màu cho %s"
+
+msgid "Add Profile to Device"
+msgstr "Thêm hồ sơ màu cho thiết bị"
+
+msgid "Add a profile to the currently selected device"
+msgstr "Thêm hồ sơ màu cho thiết bị đang chọn"
+
+msgid "Adjust the system-wide display scaling"
+msgstr "Chỉnh độ phóng to cho cả máy"
+
+msgid "All Files"
+msgstr "Mọi tệp"
+
+msgid "All _Settings"
+msgstr "Mọi cài _đặt"
+
+msgid "All files"
+msgstr "Mọi tệp"
+
+msgid "Allow high _resolution scrolling (experimental)"
+msgstr "Cho phép cuộn mị_n (đang thử nghiệm)"
+
+msgid "Always"
+msgstr "Luôn luôn"
+
+#, c-format
+msgid "An unknown error, exit code is %d"
+msgstr "Lỗi chưa rõ, mã thoát là %d"
+
+msgid "Anti-aliasing, or font smoothing, can improve the look of text on the screen"
+msgstr "Khử răng cưa làm chữ trên màn hình mịn và dễ nhìn hơn"
+
+msgid "Appearance"
+msgstr "Giao diện"
+
+msgid "Application Chooser Button"
+msgstr "Nút chọn ứng dụng"
+
+msgid "Apply"
+msgstr "Áp dụng"
+
+msgid "Apply the currently selected display profile."
+msgstr "Dùng cấu hình màn hình đang chọn."
+
+#, c-format
+msgid "Are you sure you want to reset channel \"%s\" and all its properties?"
+msgstr "Bạn muốn đặt lại kênh \"%s\" cùng mọi thuộc tính của nó?"
+
+#, c-format
+msgid "Are you sure you want to reset content type \"%s\" to its default value?"
+msgstr "Bạn muốn đặt loại \"%s\" về mặc định?"
+
+#, c-format
+msgid "Are you sure you want to reset property \"%s\"?"
+msgstr "Bạn muốn đặt lại thuộc tính \"%s\"?"
+
+msgid "Array"
+msgstr "Mảng"
+
+msgid "Assistive _Technologies"
+msgstr "Công nghệ hỗ _trợ"
+
+msgid "Assistive technologies will be available the next time you login"
+msgstr "Công nghệ hỗ trợ sẽ dùng được từ lần đăng nhập sau"
+
+msgid "Associate preferred applications with MIME types"
+msgstr "Chọn ứng dụng cho từng loại tệp"
+
+msgctxt "Automatically generated profile"
+msgid "Automatic"
+msgstr "Tự động"
+
+msgid "BGR"
+msgstr "BGR"
+
+msgid "B_uttons and Feedback"
+msgstr "_Nút và tốc độ"
+
+msgid "Beha_vior"
+msgstr "_Cách hoạt động"
+
+msgid "Bind a keyboard shortcut to xfce4-find-cursor to get visual feedback of the mouse pointer's current location."
+msgstr "Đặt một phím tắt cho lệnh xfce4-find-cursor để máy chỉ cho bạn chỗ con trỏ chuột đang đứng."
+
+msgid "Blink _delay:"
+msgstr "Nhịp nhấp _nháy:"
+
+msgid "Boolean"
+msgstr "Đúng/sai"
+
+msgid "Both"
+msgstr "Cả hai"
+
+msgid "Both Horizontal"
+msgstr "Cả hai chiều ngang"
+
+msgid "Bounce Keys"
+msgstr "Bỏ qua lần nhấn lặp"
+
+msgid "Bounce keys"
+msgstr "Bỏ qua lần nhấn lặp"
+
+msgid "Bounce keys are disabled"
+msgstr "Đã thôi bỏ qua lần nhấn lặp"
+
+msgid "Bounce keys are enabled"
+msgstr "Đang bỏ qua lần nhấn lặp"
+
+msgid "Browse the file system"
+msgstr "Xem các thư mục và tệp"
+
+msgid "Browse the file system to choose a custom command."
+msgstr "Tìm trong các thư mục để chọn lệnh khác."
+
+msgid "Browse the web"
+msgstr "Lướt web"
+
+msgid "Built-in Webcam"
+msgstr "Webcam gắn sẵn"
+
+msgid "Buttons"
+msgstr "Các nút"
+
+msgid "Calibrate"
+msgstr "Cân chỉnh"
+
+msgid "Camera"
+msgstr "Máy ảnh"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Change la_yout option"
+msgstr "Phím chuyển _bố cục"
+
+msgid "Channel"
+msgstr "Kênh"
+
+msgid "Choose Application..."
+msgstr "Chọn ứng dụng…"
+
+msgid "Choose Preferred Application"
+msgstr "Chọn ứng dụng ưa dùng"
+
+msgid "Choose a custom File Manager"
+msgstr "Chọn trình quản lý tệp khác"
+
+msgid "Choose a custom Mail Reader"
+msgstr "Chọn trình đọc thư khác"
+
+msgid "Choose a custom Terminal Emulator"
+msgstr "Chọn trình dòng lệnh khác"
+
+msgid "Choose a custom Web Browser"
+msgstr "Chọn trình duyệt web khác"
+
+msgid "Circular scrolling"
+msgstr "Cuộn theo vòng tròn"
+
+msgid "Clear"
+msgstr "Xóa hết"
+
+msgid "Clear filter"
+msgstr "Xóa bộ lọc"
+
+msgid "Click m_ethod:"
+msgstr "Kiểu _bấm:"
+
+msgid "Click with 1, 2 or 3 fingers as a left, right, or middle click"
+msgstr "Bấm bằng 1, 2 hoặc 3 ngón để có nút trái, phải hoặc giữa"
+
+msgid "Clockwise"
+msgstr "Theo chiều kim đồng hồ"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Co_mpose key"
+msgstr "Phím _soạn ký tự (Compose)"
+
+msgid "Color Profiles"
+msgstr "Hồ sơ màu"
+
+msgid "Colorspace:"
+msgstr "Không gian màu:"
+
+msgid "Colorspace: "
+msgstr "Không gian màu: "
+
+msgid "Comm_and:"
+msgstr "_Lệnh:"
+
+msgid "Command"
+msgstr "Lệnh"
+
+msgid "Command:"
+msgstr "Lệnh:"
+
+msgid "Compatible Profiles"
+msgstr "Hồ sơ phù hợp"
+
+msgid "Configure pointer device behavior and appearance"
+msgstr "Chỉnh chuột, bàn di chuột và con trỏ"
+
+msgid "Configure screen settings and layout"
+msgstr "Chỉnh màn hình và cách xếp màn hình"
+
+msgid "Configure..."
+msgstr "Thiết lập…"
+
+msgid "Could not create the mime dialog."
+msgstr "Chưa tạo được hộp thoại loại tệp."
+
+msgid "Could not create the settings dialog."
+msgstr "Chưa tạo được hộp thoại cài đặt."
+
+msgid "Counterclockwise"
+msgstr "Ngược chiều kim đồng hồ"
+
+msgid "Create"
+msgstr "Tạo"
+
+msgid "Create a new display profile."
+msgstr "Lưu thành cấu hình màn hình mới."
+
+msgid "Cursor"
+msgstr "Con trỏ"
+
+msgid "Cursor si_ze:"
+msgstr "Cỡ _con trỏ:"
+
+msgid "Custom _DPI setting:"
+msgstr "Tự đặt _DPI:"
+
+msgid "Customize the look of your desktop"
+msgstr "Chỉnh giao diện máy theo ý bạn"
+
+msgid "Customize your desktop"
+msgstr "Chỉnh máy theo ý bạn"
+
+msgid "DEVICE NAME"
+msgstr "TÊN THIẾT BỊ"
+
+msgid "DPI"
+msgstr "DPI"
+
+msgid "D_istance:"
+msgstr "_Khoảng cách:"
+
+msgid "De_vice:"
+msgstr "_Thiết bị:"
+
+msgid "Default"
+msgstr "Mặc định"
+
+msgid "Default Application"
+msgstr "Ứng dụng mặc định"
+
+msgid "Default Applications"
+msgstr "Ứng dụng mặc định"
+
+msgctxt "Colorspace fallback"
+msgid "Default CMYK"
+msgstr "CMYK mặc định"
+
+msgid "Default Fon_t"
+msgstr "_Phông chữ mặc định"
+
+msgctxt "Colorspace fallback"
+msgid "Default Gray"
+msgstr "Xám mặc định"
+
+msgctxt "Colorspace fallback"
+msgid "Default RGB"
+msgstr "RGB mặc định"
+
+msgid "Default _Monospace Font"
+msgstr "Phông chữ đơn _cách mặc định"
+
+msgid "Default: "
+msgstr "Mặc định: "
+
+msgid "Define shortcuts for la_unching applications:"
+msgstr "Đặt phím tắt để _mở ứng dụng:"
+
+msgid "Defines whether GTK dialogs may place widgets such as buttons in the dialog's header bar. Implies in Client Side Decoration. Only affects newly opened dialogs."
+msgstr "Cho hộp thoại GTK đặt nút ngay trên thanh tiêu đề. Khi đó, ứng dụng tự vẽ khung cửa sổ. Chỉ có tác dụng với hộp thoại mở sau này."
+
+msgid "Delete"
+msgstr "Xóa"
+
+msgid "Delete Profile"
+msgstr "Xóa cấu hình"
+
+msgid "Delete the currently selected display profile."
+msgstr "Xóa cấu hình màn hình đang chọn."
+
+msgid "Delete the currently selected profile"
+msgstr "Xóa hồ sơ màu đang chọn"
+
+msgid "Desktop icons"
+msgstr "Biểu tượng trên màn hình nền"
+
+msgid "Device"
+msgstr "Thiết bị"
+
+msgid "Digital display"
+msgstr "Màn hình số"
+
+msgid "Disable sticky keys if two keys are _pressed"
+msgstr "Tắt phím dính khi nhấn _hai phím cùng lúc"
+
+msgid "Disable touchpad _while typing"
+msgstr "Tắt bàn di chuột _khi đang gõ"
+
+msgid "Disabled"
+msgstr "Tắt"
+
+msgid "Display"
+msgstr "Màn hình"
+
+msgid "Display:"
+msgstr "Màn hình:"
+
+msgid "Displays"
+msgstr "Màn hình"
+
+msgid "Do _not show this message again"
+msgstr "_Không hiện lại thông báo này"
+
+msgid "Do not wait for a window manager on startup"
+msgstr "Không chờ trình quản lý cửa sổ khi khởi động"
+
+msgid "Do nothing"
+msgstr "Không làm gì"
+
+#, c-format
+msgid "Do you want to delete the display profile '%s'?"
+msgstr "Bạn muốn xóa cấu hình màn hình '%s'?"
+
+msgid "Double"
+msgstr "Số thực"
+
+msgid "Double Click"
+msgstr "Nhấp đúp"
+
+msgid "Drag and Drop"
+msgstr "Kéo và thả"
+
+msgid "Duratio_n:"
+msgstr "Trong _bao lâu:"
+
+msgid "Edge scrolling"
+msgstr "Cuộn ở mép"
+
+msgid "Edit Property"
+msgstr "Sửa thuộc tính"
+
+msgid "Edit keyboard settings and application shortcuts"
+msgstr "Chỉnh bàn phím và phím tắt mở ứng dụng"
+
+msgid "Edit selected property"
+msgstr "Sửa thuộc tính đang chọn"
+
+msgid "Empty"
+msgstr "Trống"
+
+msgid "Enable"
+msgstr "Bật"
+
+msgid "Enable _event sounds"
+msgstr "Bật âm _thanh báo sự kiện"
+
+#, c-format
+msgid "Enable color management for %s"
+msgstr "Bật quản lý màu cho %s"
+
+msgid "Enable e_ditable accelerators"
+msgstr "Cho _sửa phím tắt ngay trong menu"
+
+msgid "Enable header bars in dialo_gs"
+msgstr "Đặt nút trên thanh tiêu đề của _hộp thoại"
+
+msgid "Enable hori_zontal scrolling"
+msgstr "Cho phép cuộn _ngang"
+
+msgid "Enable input feedbac_k sounds"
+msgstr "Bật âm thanh khi _bấm và gõ"
+
+msgid "Enable or disable event sounds globally (requires \"Canberra\" support)"
+msgstr "Bật hoặc tắt âm thanh báo sự kiện cho cả máy (cần có \"Canberra\")"
+
+msgid "Enable the selected profile"
+msgstr "Bật hồ sơ màu đang chọn"
+
+msgid "Enter the command you want to trigger with a shortcut."
+msgstr "Nhập lệnh bạn muốn chạy bằng phím tắt."
+
+msgid "Event sounds"
+msgstr "Âm thanh báo sự kiện"
+
+msgid "Executable Files"
+msgstr "Tệp chạy được"
+
+msgid "Extend"
+msgstr "Mở rộng"
+
+msgid "Extend down"
+msgstr "Mở rộng xuống dưới"
+
+msgid "Extend left"
+msgstr "Mở rộng sang trái"
+
+msgid "Extend right"
+msgstr "Mở rộng sang phải"
+
+msgid "Extend to the right"
+msgstr "Mở rộng sang phải"
+
+msgid "Extend up"
+msgstr "Mở rộng lên trên"
+
+#, c-format
+msgid "Failed to add new application \"%s\""
+msgstr "Chưa thêm được ứng dụng mới \"%s\""
+
+#, c-format
+msgid "Failed to connect to xfconf daemon. Reason: %s"
+msgstr "Chưa kết nối được với dịch vụ xfconf. Lý do: %s"
+
+msgid "Failed to create temporary directory"
+msgstr "Chưa tạo được thư mục tạm"
+
+msgid "Failed to display Xfwm4 Settings"
+msgstr "Chưa mở được Cài đặt Xfwm4"
+
+msgid "Failed to execute default File Manager"
+msgstr "Chưa mở được trình quản lý tệp mặc định"
+
+msgid "Failed to execute default Mail Reader"
+msgstr "Chưa mở được trình đọc thư mặc định"
+
+msgid "Failed to execute default Terminal Emulator"
+msgstr "Chưa mở được trình dòng lệnh mặc định"
+
+msgid "Failed to execute default Web Browser"
+msgstr "Chưa mở được trình duyệt web mặc định"
+
+msgid "Failed to extract archive"
+msgstr "Chưa giải nén được tệp"
+
+msgid "Failed to install theme"
+msgstr "Chưa cài được chủ đề"
+
+#, c-format
+msgid "Failed to launch shortcut \"%s\""
+msgstr "Chưa mở được phím tắt \"%s\""
+
+#, c-format
+msgid "Failed to open %s for writing"
+msgstr "Chưa mở được %s để ghi"
+
+#, c-format
+msgid "Failed to set application \"%s\" for mime type \"%s\"."
+msgstr "Chưa đặt được ứng dụng \"%s\" cho loại \"%s\"."
+
+msgid "Failed to set default File Manager"
+msgstr "Chưa đặt được trình quản lý tệp mặc định"
+
+msgid "Failed to set default Mail Reader"
+msgstr "Chưa đặt được trình đọc thư mặc định"
+
+msgid "Failed to set default Terminal Emulator"
+msgstr "Chưa đặt được trình dòng lệnh mặc định"
+
+msgid "Failed to set default Web Browser"
+msgstr "Chưa đặt được trình duyệt web mặc định"
+
+msgid "File Manager"
+msgstr "Trình quản lý tệp"
+
+msgid "File is too large, installation aborted"
+msgstr "Tệp quá lớn nên đã dừng cài đặt"
+
+msgid "Find Cursor"
+msgstr "Tìm con trỏ"
+
+msgid "First try to automatically enable a profile:"
+msgstr "Trước hết thử tự dùng một cấu hình đã lưu:"
+
+msgid "Font quality on a TFT or LCD screen can be greatly improved by choosing the correct sub-pixel order of the screen"
+msgstr "Chọn đúng thứ tự điểm ảnh phụ của màn hình giúp chữ trên màn hình LCD rõ hơn nhiều"
+
+msgid "Fork to the background"
+msgstr "Chạy nền"
+
+msgid "Full"
+msgstr "Tối đa"
+
+msgid "General"
+msgstr "Chung"
+
+msgid "Graphical Settings Manager for Xfce"
+msgstr "Nơi mở mọi mục cài đặt của Xfce"
+
+msgid "Graphical Settings Manager for Xfce 4"
+msgstr "Nơi mở mọi mục cài đặt của Xfce 4"
+
+msgid "Graphical settings editor for Xfconf"
+msgstr "Sửa cài đặt Xfconf bằng cửa sổ"
+
+msgid "Half (left-handed)"
+msgstr "Nửa vòng (tay trái)"
+
+msgctxt "Profile quality"
+msgid "High Quality"
+msgstr "Chất lượng cao"
+
+msgid "Hintin_g:"
+msgstr "_Tinh chỉnh nét chữ:"
+
+msgid "Horizontal"
+msgstr "Ngang"
+
+msgid "Horizontal and Vertical"
+msgstr "Ngang và dọc"
+
+msgid "Icons"
+msgstr "Biểu tượng"
+
+msgid "If selected, keyboard shortcuts for menu items can be changed by hovering the mouse over the menu item and pressing the new key combination for the shortcut"
+msgstr "Khi chọn, bạn đổi được phím tắt của một mục bằng cách đưa chuột lên mục đó trong menu rồi nhấn tổ hợp phím mới"
+
+msgid "If you don't update the profile your changes will be lost upon restarting your session or disconnecting or connecting a display."
+msgstr "Nếu bạn không cập nhật cấu hình, các thay đổi sẽ mất khi bạn đăng nhập lại hoặc khi cắm, rút màn hình."
+
+msgid "Import color profile files (*.icc)"
+msgstr "Nhập tệp hồ sơ màu (*.icc)"
+
+msgid "Improve keyboard and mouse accessibility"
+msgstr "Giúp dùng bàn phím và chuột dễ hơn"
+
+#, c-format
+msgid "Install %s theme"
+msgstr "Cài chủ đề %s"
+
+msgid "Int"
+msgstr "Số nguyên"
+
+msgid "Int64"
+msgstr "Số nguyên 64 bit"
+
+msgid "Integer"
+msgstr "Số nguyên"
+
+#, c-format
+msgid "Invalid helper type \"%s\""
+msgstr "Loại ứng dụng \"%s\" không có"
+
+msgid "Inverted"
+msgstr "Ngược"
+
+msgid "K_eystroke delay:"
+msgstr "_Cách nhau ít nhất:"
+
+msgid "Keep this configuration"
+msgstr "Giữ thiết lập này"
+
+msgid "Key_board layout"
+msgstr "_Bố cục bàn phím"
+
+msgid "Keyboa_rd"
+msgstr "Bàn _phím"
+
+msgid "Keyboard"
+msgstr "Bàn phím"
+
+msgid "Keyboard layout selection"
+msgstr "Chọn bố cục bàn phím"
+
+msgid "Laptop"
+msgstr "Máy tính xách tay"
+
+msgid "Laptop Screen"
+msgstr "Màn hình máy tính xách tay"
+
+msgid "Launch the default helper of TYPE with the optional PARAMETER, where TYPE is one of the following values."
+msgstr "Mở ứng dụng mặc định của TYPE, có thể kèm PARAMETER. TYPE là một trong các giá trị dưới đây."
+
+msgid "Layout"
+msgstr "Bố cục"
+
+msgid "Le_ft-handed"
+msgstr "Tay t_rái"
+
+msgid "Left"
+msgstr "Trái"
+
+msgid "Locked"
+msgstr "Đã khóa"
+
+msgctxt "Profile quality"
+msgid "Low Quality"
+msgstr "Chất lượng thấp"
+
+msgid "MIME Type"
+msgstr "Loại MIME"
+
+msgid "Ma_ximum speed:"
+msgstr "Tốc độ cao _nhất:"
+
+msgid "Mail Reader"
+msgstr "Trình đọc thư"
+
+msgid "Many fonts contain information that provides extra hints as to how best draw the font; pick whichever looks best according to personal preference"
+msgstr "Nhiều phông chữ có sẵn chỉ dẫn để vẽ chữ rõ hơn. Bạn chọn mức nào mình thấy dễ nhìn nhất."
+
+msgid "Medium"
+msgstr "Vừa"
+
+msgctxt "Profile quality"
+msgid "Medium Quality"
+msgstr "Chất lượng vừa"
+
+msgid "Menus and Buttons"
+msgstr "Menu và nút"
+
+msgid "Minimal interface to set up an external output"
+msgstr "Cửa sổ nhỏ để chọn nhanh màn hình ngoài"
+
+msgid "Mirror"
+msgstr "Chiếu giống nhau"
+
+msgid "Mirror Displays"
+msgstr "Chiếu giống nhau"
+
+msgid "Mirror Screens"
+msgstr "Chiếu giống nhau"
+
+msgid "Model:"
+msgstr "Mẫu máy:"
+
+msgid "Monitor"
+msgstr "Màn hình"
+
+#, c-format
+msgid "Monitor %s"
+msgstr "Theo dõi %s"
+
+msgid "Mouse (relative)"
+msgstr "Chuột (vị trí tương đối)"
+
+msgid "Mouse Emulation"
+msgstr "Dùng bàn phím thay chuột"
+
+msgid "Mouse and Touchpad"
+msgstr "Chuột và bàn di"
+
+msgid "Move currently selected item down by one row"
+msgstr "Đưa mục đang chọn xuống một dòng"
+
+msgid "Move currently selected item up by one row"
+msgstr "Đưa mục đang chọn lên một dòng"
+
+msgid "Never"
+msgstr "Không bao giờ"
+
+msgid "New Property"
+msgstr "Thuộc tính mới"
+
+msgid "New property"
+msgstr "Thuộc tính mới"
+
+msgid "No"
+msgstr "Không"
+
+msgid "No AT-SPI provider was found on your system"
+msgstr "Máy này chưa có dịch vụ AT-SPI"
+
+msgid "No application selected"
+msgstr "Chưa chọn ứng dụng"
+
+msgid "No command specified"
+msgstr "Chưa nhập lệnh"
+
+#, c-format
+msgid "No helper defined for \"%s\"."
+msgstr "Chưa đặt ứng dụng cho \"%s\"."
+
+msgid "None"
+msgstr "Không"
+
+msgid "None (right-handed)"
+msgstr "Không xoay (tay phải)"
+
+msgid "None available"
+msgstr "Không có"
+
+msgid "Not a valid theme package"
+msgstr "Đây không phải là gói chủ đề"
+
+msgid "Notifications"
+msgstr "Thông báo"
+
+msgid "Once a display profile is deleted it cannot be restored."
+msgstr "Cấu hình màn hình đã xóa thì không lấy lại được."
+
+#, c-format
+msgid "Only %s (1)"
+msgstr "Chỉ %s (1)"
+
+#, c-format
+msgid "Only %s (2)"
+msgstr "Chỉ %s (2)"
+
+msgid "Only Display 1"
+msgstr "Chỉ màn hình 1"
+
+msgid "Only Display 2"
+msgstr "Chỉ màn hình 2"
+
+msgid "Only supported on some mice (mostly Logitech) and requires driver support. On supported devices makes scrolling more precise."
+msgstr "Chỉ một số chuột dùng được (phần lớn là Logitech) và cần có driver phù hợp. Khi đó, việc cuộn chính xác hơn."
+
+msgid "Open"
+msgstr "Mở"
+
+#, c-format
+msgid "Open <i>%s</i> and other files of type \"%s\" with:"
+msgstr "Mở <i>%s</i> và các tệp khác loại \"%s\" bằng:"
+
+#, c-format
+msgid "Open <i>%s</i>, other files of type \"%s\", and %d other selected MIME type with:"
+msgid_plural "Open <i>%s</i>, other files of type \"%s\", and %d other selected MIME types with:"
+msgstr[0] "Mở <i>%s</i>, các tệp khác loại \"%s\" và %d loại MIME đang chọn bằng:"
+
+msgid "Open with..."
+msgstr "Mở bằng…"
+
+msgid "Other Applications"
+msgstr "Ứng dụng khác"
+
+msgid "Override the detected monitor resolution if fonts look too large or too small"
+msgstr "Tự đặt mật độ điểm ảnh nếu chữ quá to hoặc quá nhỏ"
+
+msgid "Pen (absolute)"
+msgstr "Bút (vị trí tuyệt đối)"
+
+msgid "Perl Scripts"
+msgstr "Tập lệnh Perl"
+
+msgid ""
+"Please choose your preferred File Manager\n"
+"now and click OK to proceed."
+msgstr ""
+"Bạn hãy chọn trình quản lý tệp\n"
+"muốn dùng rồi bấm OK."
+
+msgid ""
+"Please choose your preferred Mail Reader\n"
+"now and click OK to proceed."
+msgstr ""
+"Bạn hãy chọn trình đọc thư\n"
+"muốn dùng rồi bấm OK."
+
+msgid ""
+"Please choose your preferred Terminal\n"
+"Emulator now and click OK to proceed."
+msgstr ""
+"Bạn hãy chọn trình dòng lệnh\n"
+"muốn dùng rồi bấm OK."
+
+msgid ""
+"Please choose your preferred Web\n"
+"Browser now and click OK to proceed."
+msgstr ""
+"Bạn hãy chọn trình duyệt web\n"
+"muốn dùng rồi bấm OK."
+
+#, c-format
+msgid "Please report bugs to <%s>."
+msgstr "Bạn hãy báo lỗi tới <%s>."
+
+msgid "Pointer Speed"
+msgstr "Tốc độ con trỏ"
+
+msgid "Press left mouse button to change the selected application."
+msgstr "Bấm chuột trái để đổi ứng dụng đang chọn."
+
+msgid "Preview"
+msgstr "Xem trước"
+
+msgid "Primary Display:"
+msgstr "Màn hình chính:"
+
+msgid "Print version information and exit"
+msgstr "In thông tin phiên bản rồi thoát"
+
+msgid "Printer"
+msgstr "Máy in"
+
+msgid "Property"
+msgstr "Thuộc tính"
+
+msgid "Property names can only include the ASCII characters A-Z, a-z, 0-9, '_', '-', ':', '.', ',', '[', ']', '{', '}', '<' and '>', as well as '/' as a separator"
+msgstr "Tên thuộc tính chỉ dùng được các ký tự A-Z, a-z, 0-9, '_', '-', ':', '.', ',', '[', ']', '{', '}', '<' và '>', cùng dấu '/' để ngăn cách"
+
+msgid "Property names cannot end with a '/' character"
+msgstr "Tên thuộc tính không được kết thúc bằng dấu '/'"
+
+msgid "Property names cannot have two or more consecutive '/' characters"
+msgstr "Tên thuộc tính không được có hai dấu '/' liền nhau"
+
+msgid "Property names must start with a '/' character"
+msgstr "Tên thuộc tính phải bắt đầu bằng dấu '/'"
+
+msgid "Python Scripts"
+msgstr "Tập lệnh Python"
+
+msgid "Query the default helper of TYPE, where TYPE is one of the following values."
+msgstr "Hỏi ứng dụng mặc định của TYPE. TYPE là một trong các giá trị dưới đây."
+
+msgid "Question"
+msgstr "Câu hỏi"
+
+msgid "RGB"
+msgstr "RGB"
+
+msgid "R_epeat interval:"
+msgstr "Nhịp _lặp lại:"
+
+msgid "R_esolution:"
+msgstr "Độ _phân giải:"
+
+msgid "Read your email"
+msgstr "Đọc thư"
+
+msgid "Recommended Applications"
+msgstr "Ứng dụng nên dùng"
+
+msgid "Ref_lection:"
+msgstr "_Lật:"
+
+msgid "Refresh"
+msgstr "Làm mới"
+
+msgid "Refresh _rate:"
+msgstr "Tần số _quét:"
+
+msgid "Rendering"
+msgstr "Cách vẽ chữ"
+
+msgid "Repe_at speed:"
+msgstr "_Tốc độ lặp:"
+
+msgid "Replace running xsettings daemon (if any)"
+msgstr "Thay tiến trình xsettings đang chạy (nếu có)"
+
+msgid "Reset selected property"
+msgstr "Đặt lại thuộc tính đang chọn"
+
+msgid "Reset to Default"
+msgstr "Đặt về mặc định"
+
+msgid "Reset to Defaults"
+msgstr "Đặt lại về mặc định"
+
+msgid "Reset to _Defaults"
+msgstr "Đặt lại về _mặc định"
+
+msgid "Resetting a channel will permanently remove those custom settings."
+msgstr "Đặt lại một kênh sẽ xóa hẳn các cài đặt bạn đã đổi."
+
+msgid "Resetting a property will permanently remove those custom settings."
+msgstr "Đặt lại một thuộc tính sẽ xóa hẳn cài đặt bạn đã đổi."
+
+msgid "Resolution:"
+msgstr "Độ phân giải:"
+
+msgid "Restore num l_ock state on startup"
+msgstr "Nhớ trạng thái _Num Lock khi khởi động"
+
+msgid "Restore the previous configuration"
+msgstr "Đặt lại thiết lập cũ"
+
+msgid "Reverse scroll d_irection"
+msgstr "Đảo chiều _cuộn"
+
+msgid "Ri_ght-handed"
+msgstr "Tay _phải"
+
+msgid "Right"
+msgstr "Phải"
+
+msgid "Ro_tation:"
+msgstr "_Xoay:"
+
+msgid "Ruby Scripts"
+msgstr "Tập lệnh Ruby"
+
+msgid "SOCKET ID"
+msgstr "SOCKET ID"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Scanner"
+msgstr "Máy quét"
+
+msgid "Scrolling"
+msgstr "Cuộn"
+
+msgid "Scrolling _mode:"
+msgstr "Kiểu _cuộn:"
+
+msgid "Select Application"
+msgstr "Chọn ứng dụng"
+
+msgid "Select ICC Profile File"
+msgstr "Chọn tệp hồ sơ màu ICC"
+
+msgid "Select a default font"
+msgstr "Chọn phông chữ mặc định"
+
+msgid "Select a default monospace font"
+msgstr "Chọn phông chữ đơn cách mặc định"
+
+msgid "Select a monitor to change its properties; drag it to rearrange its placement."
+msgstr "Bấm vào một màn hình để chỉnh, kéo để xếp lại vị trí."
+
+msgid "Select an Application"
+msgstr "Chọn một ứng dụng"
+
+msgid "Select application"
+msgstr "Chọn ứng dụng"
+
+msgid "Select command"
+msgstr "Chọn lệnh"
+
+msgid "Selected output not disabled"
+msgstr "Chưa tắt màn hình đang chọn"
+
+msgid "Sensitivit_y:"
+msgstr "Độ _nhạy:"
+
+msgid "Set color profiles"
+msgstr "Đặt hồ sơ màu"
+
+msgid "Set matching <a href=\"xfwm4-settings:\">Xfwm4 theme</a> if there is one"
+msgstr "Dùng luôn <a href=\"xfwm4-settings:\">chủ đề Xfwm4</a> cùng tên nếu có"
+
+msgid "Set the acceleration and sensitivity for the selected device to the default values"
+msgstr "Đặt lại độ nhạy và tốc độ của thiết bị đang chọn về mặc định"
+
+msgid "Setti_ngs"
+msgstr "_Cài đặt"
+
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid "Settings Editor"
+msgstr "Cài đặt nâng cao"
+
+msgid "Settings Manager"
+msgstr "Cài đặt hệ thống"
+
+msgid "Settings dialog to show"
+msgstr "Mục cài đặt cần mở"
+
+msgid "Settings manager socket"
+msgstr "Socket của trình quản lý cài đặt"
+
+msgid "Shell Scripts"
+msgstr "Tập lệnh Shell"
+
+msgid "Shortcut"
+msgstr "Phím tắt"
+
+msgid "Shortcut Command"
+msgstr "Lệnh của phím tắt"
+
+msgid "Shortcut command may not be empty."
+msgstr "Lệnh của phím tắt không được để trống."
+
+msgid "Shortcut:"
+msgstr "Phím tắt:"
+
+msgid "Show _blinking"
+msgstr "Con trỏ _nhấp nháy"
+
+msgid "Show detailed information about the selected profile"
+msgstr "Xem chi tiết hồ sơ màu đang chọn"
+
+msgid "Show dialog"
+msgstr "Hiện hộp thoại"
+
+msgid "Show images in _menus"
+msgstr "Hiện hình trong _menu"
+
+msgid "Show images on _buttons"
+msgstr "Hiện hình trên _nút"
+
+msgid "Show location of pointer on keypress"
+msgstr "Chỉ chỗ con trỏ khi nhấn phím"
+
+msgid "Show popup windows to identify displays"
+msgstr "Hiện số trên từng màn hình để dễ nhận ra"
+
+msgid "Size"
+msgstr "Kích thước"
+
+msgid "Slight"
+msgstr "Nhẹ"
+
+msgid "Slow Keys"
+msgstr "Phím chậm"
+
+msgid "Slow keys"
+msgstr "Phím chậm"
+
+msgid "Slow keys are disabled"
+msgstr "Phím chậm đang tắt"
+
+msgid "Slow keys are enabled"
+msgstr "Phím chậm đang bật"
+
+msgid ""
+"Specify the application you want to use\n"
+"as default File Manager for Xfce:"
+msgstr ""
+"Chọn ứng dụng bạn muốn dùng làm\n"
+"trình quản lý tệp mặc định:"
+
+msgid ""
+"Specify the application you want to use\n"
+"as default Mail Reader for Xfce:"
+msgstr ""
+"Chọn ứng dụng bạn muốn dùng làm\n"
+"trình đọc thư mặc định:"
+
+msgid ""
+"Specify the application you want to use\n"
+"as default Terminal Emulator for Xfce:"
+msgstr ""
+"Chọn ứng dụng bạn muốn dùng làm\n"
+"trình dòng lệnh mặc định:"
+
+msgid ""
+"Specify the application you want to use\n"
+"as default Web Browser for Xfce:"
+msgstr ""
+"Chọn ứng dụng bạn muốn dùng làm\n"
+"trình duyệt web mặc định:"
+
+msgid "Specify whether icons should be displayed next to items in menus"
+msgstr "Hiện biểu tượng cạnh các mục trong menu"
+
+msgid "Specify whether icons should be displayed next to text in buttons"
+msgstr "Hiện biểu tượng cạnh chữ trên các nút"
+
+msgid "Specify whether mouse clicks and other user input will cause event sounds to play"
+msgstr "Phát âm thanh khi bạn bấm chuột hoặc thao tác khác"
+
+msgid "Specify whether or not the text cursor blinks"
+msgstr "Con trỏ gõ chữ có nhấp nháy hay không"
+
+msgid "St_yle"
+msgstr "_Kiểu"
+
+msgid "Standard Space"
+msgstr "Không gian màu chuẩn"
+
+msgid "Start With Session"
+msgstr "Mở cùng phiên làm việc"
+
+msgid "Status"
+msgstr "Trạng thái"
+
+msgid "Sticky Keys"
+msgstr "Phím dính"
+
+msgid "Sticky keys"
+msgstr "Phím dính"
+
+msgid "Sticky keys are disabled"
+msgstr "Phím dính đang tắt"
+
+msgid "Sticky keys are enabled"
+msgstr "Phím dính đang bật"
+
+msgid "String"
+msgstr "Chuỗi"
+
+msgid "Sub-_pixel order:"
+msgstr "Thứ tự điểm ảnh p_hụ:"
+
+msgid "Supported ICC profiles"
+msgstr "Các tệp ICC dùng được"
+
+msgid "TYPE [PARAMETER]"
+msgstr "TYPE [PARAMETER]"
+
+msgid "T_ouchpad"
+msgstr "Bàn _di chuột"
+
+msgid "Tab_let"
+msgstr "Bảng _vẽ"
+
+msgid "Tap touchpad to clic_k"
+msgstr "C_hạm bàn di để bấm"
+
+msgid "Television"
+msgstr "Ti vi"
+
+msgid "Terminal Emulator"
+msgstr "Trình dòng lệnh"
+
+msgid "Test Profile"
+msgstr "Hồ sơ thử"
+
+msgid "Test profile: "
+msgstr "Hồ sơ thử: "
+
+msgid "Text"
+msgstr "Chữ"
+
+msgid "Text next to icons"
+msgstr "Chữ cạnh biểu tượng"
+
+msgid "Text under icons"
+msgstr "Chữ dưới biểu tượng"
+
+msgid "Th_reshold:"
+msgstr "Khoảng _kéo:"
+
+msgid "The Xfce Settings Daemon"
+msgstr "Dịch vụ cài đặt Xfce"
+
+msgid "The Xfce development team. All rights reserved."
+msgstr "Nhóm phát triển Xfce. Giữ mọi quyền."
+
+msgid "The amount of time, in milliseconds, required between keystrokes"
+msgstr "Hai lần nhấn phím phải cách nhau ít nhất bao nhiêu mili giây"
+
+msgid "The amount of time, in milliseconds, that must elapse before a keystroke will be accepted"
+msgstr "Phải giữ phím bao nhiêu mili giây thì phím mới được nhận"
+
+msgid "The command may not be empty."
+msgstr "Lệnh không được để trống."
+
+msgid "The default File Manager will be used to browse the contents of folders."
+msgstr "Trình quản lý tệp mặc định dùng để xem các thư mục."
+
+msgid "The default Mail Reader will be used to compose emails when you click on email addresses."
+msgstr "Trình đọc thư mặc định dùng để soạn thư khi bạn bấm vào một địa chỉ email."
+
+msgid "The default Terminal Emulator will be used to run commands that require a CLI environment."
+msgstr "Trình dòng lệnh mặc định dùng để chạy các lệnh cần gõ chữ."
+
+msgid "The default Web Browser will be used to open hyperlinks and display help contents."
+msgstr "Trình duyệt web mặc định dùng để mở liên kết và xem phần trợ giúp."
+
+msgid "The delay, in milliseconds, between successive blinks of the cursor"
+msgstr "Thời gian giữa hai lần con trỏ nháy, tính bằng mili giây"
+
+msgid "The factor at which the pointer's speed will increase as the mouse is moved"
+msgstr "Con trỏ chạy nhanh thêm bao nhiêu khi bạn đưa chuột"
+
+msgid "The last active output must not be disabled, the system would be unusable."
+msgstr "Không được tắt màn hình cuối cùng đang bật, nếu tắt thì bạn không nhìn thấy gì nữa."
+
+msgid "The maximum pointer speed after acceleration"
+msgstr "Tốc độ cao nhất của con trỏ sau khi tăng tốc"
+
+msgid "The mouse pointer cannot move farther than this distance between two clicks for them to be considered a double click"
+msgstr "Giữa hai lần bấm, con trỏ không được chạy xa hơn khoảng này thì mới tính là nhấp đúp"
+
+msgid "The number of pixels the pointer must move before a drag operation will start"
+msgstr "Con trỏ phải chạy bao nhiêu điểm ảnh thì việc kéo mới bắt đầu"
+
+msgid "The number of pixels the pointer must move in a short time before it starts accelerating"
+msgstr "Con trỏ phải chạy bao nhiêu điểm ảnh trong thời gian ngắn thì bắt đầu tăng tốc"
+
+#, c-format
+msgid "The previous configuration will be restored in <b>%i seconds</b> if you do not reply to this question."
+msgstr "Thiết lập cũ sẽ được đặt lại sau <b>%i giây</b> nếu bạn không trả lời."
+
+msgid "The previous configuration will be restored in <b>10 seconds</b> if you do not reply to this question."
+msgstr "Thiết lập cũ sẽ được đặt lại sau <b>10 giây</b> nếu bạn không trả lời."
+
+msgid "The primary display can be configured to show:"
+msgstr "Màn hình chính hiện:"
+
+msgid "The ramp used to reach maximum pointer speed"
+msgstr "Con trỏ tăng dần tới tốc độ cao nhất theo kiểu nào"
+
+msgid "The rate at which keystrokes are generated while a key is pressed"
+msgstr "Phím lặp lại nhanh tới đâu khi bạn giữ phím"
+
+msgid "The root element ('/') is not a valid property name"
+msgstr "Không dùng được phần gốc ('/') làm tên thuộc tính"
+
+msgid "The system defaults will be restored next time you log in."
+msgstr "Mặc định của máy sẽ có lại từ lần đăng nhập sau."
+
+msgid "The time, in milliseconds, before a pressed key begins repeating"
+msgstr "Phải giữ phím bao lâu thì phím bắt đầu lặp lại, tính bằng mili giây"
+
+msgid "The time, in milliseconds, between repeated motion events"
+msgstr "Thời gian giữa hai lần con trỏ nhích, tính bằng mili giây"
+
+msgid "The time, in milliseconds, between the initial key press and first repeated motion event"
+msgstr "Từ lúc nhấn phím tới lúc con trỏ bắt đầu chạy liên tục, tính bằng mili giây"
+
+msgid "The time, in milliseconds, to get to maximum speed"
+msgstr "Thời gian để con trỏ đạt tốc độ cao nhất, tính bằng mili giây"
+
+msgid "This font will be used as the default font used when drawing user interface text"
+msgstr "Phông chữ mặc định cho chữ trong các cửa sổ"
+
+msgid "This font will be used as the default monospace font, for example by terminal emulators."
+msgstr "Phông chữ đơn cách mặc định, ví dụ cho cửa sổ dòng lệnh."
+
+msgid "This will remove your custom mime-association and restore the system-wide default."
+msgstr "Lựa chọn của bạn sẽ bị xóa và máy dùng lại ứng dụng mặc định."
+
+msgid "This will reset all shortcuts to their default values. Do you really want to do this?"
+msgstr "Mọi phím tắt sẽ trở về mặc định. Bạn muốn làm vậy không?"
+
+msgid "Ti_me:"
+msgstr "Thời _gian:"
+
+msgid "To help prevent accidental keystrokes, slow keys requires that a key is held for a certain minimum amount of time before the keystroke will be accepted."
+msgstr "Để tránh nhấn nhầm, phím chậm chỉ nhận một phím khi bạn giữ phím đó đủ lâu."
+
+msgid "To help prevent accidental multiple keystrokes, bounce keys imposes a minimum delay between keystrokes."
+msgstr "Để tránh nhấn lặp ngoài ý muốn, máy bỏ qua lần nhấn quá sát lần trước."
+
+msgid "Toggles between adaptive and flat acceleration profile. Adaptive takes the current speed of the device into account when deciding on acceleration. Custom acceleration profile is not supported via xfce4-settings."
+msgstr "Chọn để con trỏ tăng tốc theo tốc độ đưa chuột, bỏ chọn để con trỏ luôn chạy đều. xfce4-settings chưa hỗ trợ kiểu tăng tốc tự đặt."
+
+msgid "Trac_king mode:"
+msgstr "_Chế độ:"
+
+msgid "Two mouse clicks in less than this length of time (in milliseconds) will be considered a double click"
+msgstr "Hai lần bấm cách nhau ít hơn khoảng này (mili giây) được coi là nhấp đúp"
+
+msgid "Two-finger scrolling"
+msgstr "Cuộn bằng hai ngón"
+
+msgid "Type"
+msgstr "Loại"
+
+#, c-format
+msgid "Type '%s --help' for usage."
+msgstr "Gõ '%s --help' để xem cách dùng."
+
+msgid "Typing Settings"
+msgstr "Cách gõ"
+
+msgid "Unable to initialize GTK+."
+msgstr "Chưa khởi động được GTK+."
+
+msgid "Unable to launch the proprietary driver settings"
+msgstr "Chưa mở được phần cài đặt của driver"
+
+msgid "Unable to query the version of the RandR extension being used"
+msgstr "Không đọc được phiên bản RandR đang dùng"
+
+#, c-format
+msgid "Unable to start \"%s\""
+msgstr "Chưa mở được \"%s\""
+
+msgid "Unable to start the Xfce Display Settings"
+msgstr "Chưa mở được Cài đặt màn hình Xfce"
+
+msgctxt "Monitor vendor"
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Unknown format, only archives and directories are supported"
+msgstr "Không nhận ra định dạng này, chỉ dùng được tệp nén và thư mục"
+
+msgid "Unsigned Int"
+msgstr "Số nguyên không dấu"
+
+msgid "Unsigned Int64"
+msgstr "Số nguyên 64 bit không dấu"
+
+msgid "Update Display Profile"
+msgstr "Cập nhật cấu hình màn hình"
+
+msgid "Update an existing profile."
+msgstr "Cập nhật một cấu hình đã lưu."
+
+#, c-format
+msgid "Update changed display profile '%s'?"
+msgstr "Cập nhật cấu hình màn hình '%s' đã đổi?"
+
+msgid "Use _bounce keys"
+msgstr "_Bỏ qua lần nhấn lặp"
+
+msgid "Use _startup notification"
+msgstr "_Báo khi đang mở ứng dụng"
+
+msgid "Use a c_ustom command:"
+msgstr "Dùng _lệnh khác:"
+
+msgid "Use a custom application which is not included in the above list."
+msgstr "Dùng ứng dụng không có trong danh sách trên."
+
+msgid "Use a custom command for an application that is not available from the above application list."
+msgstr "Tự nhập lệnh cho ứng dụng không có trong danh sách trên."
+
+msgid "Use bottom areas as left, middle or right buttons"
+msgstr "Dùng mép dưới làm nút trái, giữa và phải"
+
+msgid "Use slow _keys"
+msgstr "Dùng phím _chậm"
+
+msgid "Use the command line"
+msgstr "Dùng dòng lệnh"
+
+msgid "User Set"
+msgstr "Bạn chọn"
+
+msgid "Value"
+msgstr "Giá trị"
+
+msgid "Variant"
+msgstr "Biến thể"
+
+msgid "Vendor:"
+msgstr "Nhà sản xuất:"
+
+msgid "Version information"
+msgstr "Thông tin phiên bản"
+
+msgid "Vertical"
+msgstr "Dọc"
+
+msgid "Vertical BGR"
+msgstr "BGR dọc"
+
+msgid "Vertical RGB"
+msgstr "RGB dọc"
+
+msgid "Warning"
+msgstr "Chú ý"
+
+#, c-format
+msgid "Warning: this icon theme has no cache file. You can create this by running <i>gtk-update-icon-cache -f -t %s/</i> in a terminal emulator."
+msgstr "Chú ý: chủ đề biểu tượng này chưa có bộ nhớ đệm. Bạn tạo bằng cách chạy lệnh <i>gtk-update-icon-cache -f -t %s/</i> trong Trình dòng lệnh."
+
+msgid "Warning: this icon theme is incomplete. It only provides a base set of icons from which other themes can inherit."
+msgstr "Chú ý: chủ đề biểu tượng này chưa đủ. Nó chỉ có các biểu tượng cơ bản để chủ đề khác dùng lại."
+
+msgid "Warning: this icon theme is incomplete. Some icons will be missing."
+msgstr "Chú ý: chủ đề biểu tượng này chưa đủ. Một số biểu tượng sẽ không hiện."
+
+msgid "Web Browser"
+msgstr "Trình duyệt web"
+
+msgid "Webcam"
+msgstr "Webcam"
+
+msgid "When a display is connected"
+msgstr "Khi cắm thêm màn hình"
+
+msgid "When a display is connected:"
+msgstr "Khi cắm thêm màn hình:"
+
+msgid "When a display is disconnected"
+msgstr "Khi rút màn hình"
+
+msgid "When enabled, modifier keys (such as Control, Alt, and Shift) do not need to be held down (they can be pressed and then released) when multiple keys would normally need to be pressed at the same time."
+msgstr "Khi bật, bạn không phải giữ các phím Control, Alt, Shift cùng lúc với phím khác. Bạn nhấn rồi thả chúng, sau đó nhấn phím tiếp theo."
+
+msgid "When enabled, the mouse pointer can be controlled using the keyboard number pad."
+msgstr "Khi bật, bạn điều khiển được con trỏ chuột bằng phần phím số."
+
+msgid "When enabled, the session manager will start the required applications for screen readers and magnifiers."
+msgstr "Khi bật, máy sẽ mở sẵn các ứng dụng cần cho trình đọc màn hình và kính lúp."
+
+msgid "When selected, modifier keys (such as Control, Alt, and Shift) will remain locked in the pressed state until pressed again"
+msgstr "Khi chọn, các phím Control, Alt, Shift giữ trạng thái nhấn cho tới khi bạn nhấn lại"
+
+msgid "When selected, pressing and holding down a key emits the same character over and over again"
+msgstr "Khi chọn, nhấn giữ một phím thì chữ đó được gõ liên tục"
+
+msgid "When selected, the \"sticky keys\" feature will be disabled if two keys are pressed simultaneously"
+msgstr "Khi chọn, phím dính sẽ tắt nếu bạn nhấn hai phím cùng lúc"
+
+msgid "When selected, the mouse pointer can be controlled using the keyboard number pad"
+msgstr "Khi chọn, bạn điều khiển được con trỏ chuột bằng phần phím số"
+
+msgid "When selected, the scroll wheel will work in the opposite direction"
+msgstr "Khi chọn, con lăn cuộn theo chiều ngược lại"
+
+msgid "When selected, the touchpad will be disabled when the keyboard is being used"
+msgstr "Khi chọn, bàn di chuột tắt trong lúc bạn gõ phím"
+
+#, c-format
+msgid "Workspace %d"
+msgstr "Không gian làm việc %d"
+
+msgid "Xfce Panel"
+msgstr "Thanh tác vụ"
+
+msgid "Xfce Settings Daemon"
+msgstr "Dịch vụ cài đặt Xfce"
+
+msgid "Yes"
+msgstr "Có"
+
+msgid "Your compositor does not seem to support the wlr-output-management protocol"
+msgstr "Trình ghép hình của bạn có vẻ chưa hỗ trợ giao thức wlr-output-management"
+
+msgid "_Acceleration delay:"
+msgstr "Chờ trước khi tăn_g tốc:"
+
+msgid "_Add"
+msgstr "_Thêm"
+
+msgid "_Advanced"
+msgstr "_Nâng cao"
+
+msgid "_Behavior"
+msgstr "Cách _hoạt động"
+
+msgid "_Browse..."
+msgstr "_Duyệt…"
+
+msgid "_Cancel"
+msgstr "_Hủy"
+
+msgid "_Close"
+msgstr "Đón_g"
+
+msgid "_Devices"
+msgstr "Thiết _bị"
+
+msgid "_Edit"
+msgstr "_Sửa"
+
+msgid "_Enable anti-aliasing"
+msgstr "_Khử răng cưa"
+
+msgid "_Enable assistive technologies"
+msgstr "_Bật công nghệ hỗ trợ"
+
+msgid "_Enable key repeat"
+msgstr "_Lặp lại khi giữ phím"
+
+msgid "_Filter:"
+msgstr "_Lọc:"
+
+msgid "_Fonts"
+msgstr "_Phông chữ"
+
+msgid "_General"
+msgstr "_Chung"
+
+msgid "_Help"
+msgstr "_Trợ giúp"
+
+msgid "_Icons"
+msgstr "_Biểu tượng"
+
+msgid "_Import"
+msgstr "_Nhập"
+
+msgid "_Internet"
+msgstr "_Internet"
+
+msgid "_Keyboard model"
+msgstr "_Kiểu bàn phím"
+
+msgid "_Layout"
+msgstr "Bố _cục"
+
+msgid "_Lock sticky keys"
+msgstr "_Khóa phím dính"
+
+msgid "_Mirror displays"
+msgstr "_Chiếu giống nhau trên các màn hình"
+
+msgid "_Monitor"
+msgstr "_Theo dõi"
+
+msgid "_Mouse"
+msgstr "_Chuột"
+
+msgid "_OK"
+msgstr "_OK"
+
+msgid "_Open"
+msgstr "_Mở"
+
+msgid "_Other..."
+msgstr "_Khác…"
+
+msgid "_Others"
+msgstr "_Loại khác"
+
+msgid "_Property:"
+msgstr "_Thuộc tính:"
+
+msgid "_Remove"
+msgstr "_Xóa"
+
+msgid "_Repeat delay:"
+msgstr "_Chờ trước khi lặp:"
+
+msgid "_Reset"
+msgstr "Đặt _lại"
+
+msgid "_Reset Channel"
+msgstr "Đặt lại _kênh"
+
+msgid "_Reset to Defaults"
+msgstr "Đặt _lại mặc định"
+
+msgid "_Rotation:"
+msgstr "_Xoay:"
+
+msgid "_Scale:"
+msgstr "Tỷ _lệ:"
+
+msgid "_Test area:"
+msgstr "Gõ _thử tại đây:"
+
+msgid "_Theme"
+msgstr "_Chủ đề"
+
+msgid "_Type:"
+msgstr "_Loại:"
+
+msgid "_Update"
+msgstr "_Cập nhật"
+
+#, c-format
+msgid "_Update '%s'"
+msgstr "_Cập nhật '%s'"
+
+msgid "_Use mouse emulation"
+msgstr "_Dùng bàn phím thay chuột"
+
+msgid "_Use sticky keys"
+msgstr "Dùng phím _dính"
+
+msgid "_Utilities"
+msgstr "_Tiện ích"
+
+msgid "_Value:"
+msgstr "_Giá trị:"
+
+msgid "_Window Scaling"
+msgstr "Phóng _to cửa sổ"
+
+msgid "msec"
+msgstr "mili giây"
+
+msgid "pixels/sec"
+msgstr "điểm ảnh/giây"
+
+msgid "reset"
+msgstr "đặt lại"
+
+#, c-format
+msgid "start monitoring channel \"%s\""
+msgstr "bắt đầu theo dõi kênh \"%s\""

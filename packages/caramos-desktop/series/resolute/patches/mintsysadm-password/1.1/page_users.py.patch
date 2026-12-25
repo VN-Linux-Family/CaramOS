@@ -1,0 +1,51 @@
+--- a/usr/lib/linuxmint/mintsysadm/page_users.py
++++ b/usr/lib/linuxmint/mintsysadm/page_users.py
+@@ -17,0 +18,14 @@
++# CARAMOS_PASSWORD_START: every new account gets a password; Mint 27 asks for one only with an encrypted home, and an
++# account without one is open to anybody at the login screen. The words of the form in Vietnamese while Mint has none.
++_mint = _
++def _(text, _vi={"Password": "Mật khẩu", "Add": "Thêm", "Cancel": "Hủy", "Full Name": "Họ và tên",
++                 "Username": "Tên đăng nhập", "Administrator": "Quản trị viên",
++                 "Encrypted Home Directory": "Mã hóa thư mục cá nhân",
++                 "The password must be at least 8 characters long.": "Mật khẩu cần ít nhất 8 ký tự.",
++                 "The new account signs in with this password. Write it down and give it to the person who will use it; they can change it later.":
++                 "Tài khoản mới đăng nhập bằng mật khẩu này. Hãy ghi lại và đưa cho người dùng tài khoản này; họ có thể đổi sau."}):
++    done = _mint(text)
++    if done == text and text in _vi and os.environ.get("LANGUAGE", os.environ.get("LANG", "")).startswith("vi"):
++        return _vi[text]
++    return done
++# CARAMOS_PASSWORD_END
+@@ -54 +68 @@
+-            self.password_explanation.set_markup("<small>%s</small>" % _("A password is needed to encrypt the home directory. Make sure to communicate it to the user."))
++            self.password_explanation.set_markup("<small>%s</small>" % _("The new account signs in with this password. Write it down and give it to the person who will use it; they can change it later."))
+@@ -77,6 +90,0 @@
+-            self.password_label.set_no_show_all(True)
+-            self.password_entry.set_no_show_all(True)
+-            self.password_explanation.set_no_show_all(True)
+-            self.password_label.hide()
+-            self.password_entry.hide()
+-            self.password_explanation.hide()
+@@ -122 +130 @@
+-        if self.encrypt_home_switch.get_active():
++        if True:  # CaramOS: always
+@@ -134,9 +141,0 @@
+-        if state:
+-            self.password_label.show()
+-            self.password_entry.show()
+-            self.password_explanation.show()
+-        else:
+-            self.password_label.hide()
+-            self.password_entry.hide()
+-            self.password_explanation.hide()
+-            self.password_entry.set_text("")
+@@ -596,0 +596,3 @@
++                password = dialog.password_entry.get_text()
++                new_user.set_password(password, "")
++                new_user.set_password_mode(AccountsService.UserPasswordMode.REGULAR)
+@@ -598,3 +599,0 @@
+-                    password = dialog.password_entry.get_text()
+-                    new_user.set_password(password, "")
+-                    new_user.set_password_mode(AccountsService.UserPasswordMode.REGULAR)
+@@ -616,2 +614,0 @@
+-                else:
+-                    new_user.set_password_mode(AccountsService.UserPasswordMode.NONE)

@@ -183,10 +183,10 @@ class PatchFilesTest(unittest.TestCase):
         self.assertEqual({patch.path: patch.name for patch in patches}, PATCHED)
         for patch in patches:
             with self.subTest(path=patch.path):
-                # The .1x- forms are not patches to check. Two have one for Mint 27's Cinnamon, which a computer of 1.x
+                # The .1x- forms are not patches to check. Three have one for Mint 27's Cinnamon, which a computer of 1.x
                 # meets in the middle of its upgrade.
                 series = (["1.6"] if patch.name == "mintreport-look" else
-                          ["6.6", "6.8"] if patch.name in ("running-dot", "taskbar-room") else ["6.6"])
+                          ["6.6", "6.8"] if patch.name in ("lunar", "running-dot", "taskbar-room") else ["6.6"])
                 self.assertEqual(sorted(patch.files), series)
                 for file in patch.files.values():
                     self.assertEqual(file.name, f"{Path(patch.path).name}.patch")
@@ -621,7 +621,7 @@ class WholeRunTest(unittest.TestCase):
         shutil.copytree(DESKTOP / "series", self.temp / "series", symlinks=True)
         status, lines = self.run_main(patches)
         self.assertEqual(status, 0, lines)
-        self.assertRegex(lines[-1], "^12 patched files apply to ")
+        self.assertRegex(lines[-1], "^13 patched files apply to ")
         shutil.rmtree(patches / "taskbar-room/6.8")
         shutil.copytree(DESKTOP / "patches/taskbar-room/6.8", self.temp / "series/resolute/patches/taskbar-room/6.8")
         _fits_and_breaks(patches)

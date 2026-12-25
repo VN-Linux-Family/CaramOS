@@ -21,6 +21,7 @@ const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow, parsePins, togglePin} = require('./recent');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // the keys in the small menu
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -80,10 +81,24 @@ function modified(path) {
     }
 }
 
+// The picture the desktop shows. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program
+// writes into picture-uri-list and empties picture-uri; the picture is then the first entry of that list. Cinnamon 6.6
+// (CaramOS 1.x) has no such key and reads picture-uri as before.
+function shownWallpaperUri(settings) {
+    const uri = settings.get_string('picture-uri');
+    if (uri || !settings.settings_schema.has_key('picture-uri-list')) return uri;
+    for (const entry of settings.get_value('picture-uri-list').deepUnpack()) {
+        let value = entry['picture-uri'];
+        if (value instanceof GLib.Variant) value = value.unpack();
+        if (value) return value;
+    }
+    return '';
+}
+
 function glassPicture() {
     let path = null;
     try {
-        const uri = new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}).get_string('picture-uri');
+        const uri = shownWallpaperUri(new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}));
         path = uri ? Gio.File.new_for_uri(uri).get_path() : null;
     } catch (e) {
         path = null;
@@ -350,6 +365,7 @@ var Launcher = class Launcher {
         this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
 
         const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
         scroll.add_actor(this.body);
@@ -359,6 +375,7 @@ var Launcher = class Launcher {
             // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
             const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
             const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: px(SIDE)});
+            sideScroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
             sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
             this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});
@@ -1253,6 +1270,9 @@ var Launcher = class Launcher {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
+        if (inMenu === 'close') this._closePinMenu();
+        if (inMenu) return Clutter.EVENT_STOP;
         // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
         if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape && this._menu) {

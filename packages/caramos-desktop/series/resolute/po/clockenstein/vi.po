@@ -193,7 +193,7 @@ msgstr "Không kết nối được máy chủ CalDAV"
 
 #, python-format
 msgid "Could not contact Online Accounts: %s"
-msgstr "Không mở được Tài khoản trực tuyến: %s"
+msgstr "Không liên lạc được với Tài khoản trực tuyến: %s"
 
 msgid "Could not delete alarm"
 msgstr "Không xóa được báo thức"
@@ -361,7 +361,7 @@ msgid "Offline, read only"
 msgstr "Mất kết nối, chỉ xem được"
 
 msgid "Online"
-msgstr "Đang kết nối"
+msgstr "Đã kết nối"
 
 msgid "Online Accounts returned no access token"
 msgstr "Tài khoản trực tuyến chưa cho phép truy cập"
@@ -476,7 +476,7 @@ msgstr "Bắt đầu"
 #, python-format
 msgid "Starts in %d minute"
 msgid_plural "Starts in %d minutes"
-msgstr[0] "Bắt đầu sau %d phút nữa"
+msgstr[0] "Còn %d phút nữa là bắt đầu"
 
 msgid "Starts now"
 msgstr "Bắt đầu ngay bây giờ"
@@ -491,7 +491,7 @@ msgid "Sync every 2 hours"
 msgstr "Đồng bộ mỗi 2 giờ"
 
 msgid "Sync range"
-msgstr "Đồng bộ đến"
+msgstr "Khoảng đồng bộ"
 
 msgid "Synchronization and reminders may be unavailable."
 msgstr "Có thể lịch sẽ không được đồng bộ và bạn sẽ không được nhắc."

@@ -103,7 +103,8 @@ class EnableTests(unittest.TestCase):
                       "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources", rules)
         self.assertEqual(Path("usr/share/caramos-ota/source/caramos-ppa.sources"), ppa_source.SHIPPED)
         self.assertEqual(Path("etc/apt/sources.list.d/caramos-ppa.sources"), ppa_source.TARGET)
-        self.assertNotIn("Enabled", SHIPPED.read_text(encoding="utf-8"))
+        # Without it Mint's Software Sources shows the source switched off (F3 of phase 3), though apt reads it.
+        self.assertIn("\nEnabled: yes\n", SHIPPED.read_text(encoding="utf-8"))
         self.assertIn(f"URIs: {OURS}\n", SHIPPED.read_text(encoding="utf-8"))
         self.assertTrue(os.access(ROOT / "debian/rules", os.X_OK))   # dpkg-buildpackage runs it
 

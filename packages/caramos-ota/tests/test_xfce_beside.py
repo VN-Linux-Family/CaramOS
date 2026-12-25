@@ -288,6 +288,37 @@ class NothingIsTouchedTests(BesideCase):
             self.assertEqual("motion session ", login("XFCE"))
             folder.unlink()
 
+    def test_light_or_dark_by_the_hour_starts_no_python_every_five_minutes(self) -> None:
+        """auto-dark.sh, which the account's timer runs: a switch that is due waits for the account's next Cinnamon
+        session. The engine would refuse it, and the switch would be due again five minutes later, all day."""
+        script = (ROOT / "usr/share/caramos-ota/customize/auto-dark.sh").read_text(encoding="utf-8")
+        ran, copy = self.tmp / "ran", self.tmp / "auto-dark.sh"
+        folders = [self.tmp / "1x", self.tmp / "package"]
+        for folder, path in zip(folders, ("/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce")):
+            file = f"{path}/{CHANNELS}/xfce4-panel.xml"
+            self.assertEqual(1, script.count(file), file)
+            script = script.replace(file, str(folder))
+        copy.write_text(script, encoding="utf-8")
+        (self.tmp / "engine.py").write_text(f"import sys\nopen({str(ran)!r}, 'a').write(sys.argv[1])", encoding="utf-8")
+        self.look.mkdir(parents=True, exist_ok=True)
+        due = self.look / "auto-dark.next"
+
+        def switched(desktop: str, when: str = "1") -> bool:
+            ran.unlink(missing_ok=True)
+            due.write_text(when + "\n", encoding="utf-8")
+            subprocess.run(["sh", str(copy)], check=True, env={
+                "HOME": str(self.home), "PATH": "/usr/bin:/bin", "DISPLAY": ":7", "XDG_CURRENT_DESKTOP": desktop})
+            self.assertEqual(when + "\n", due.read_text(encoding="utf-8"))   # still due for Cinnamon
+            return ran.exists()
+
+        self.assertFalse(switched("XFCE"))
+        self.assertTrue(switched("X-Cinnamon"))
+        self.assertFalse(switched("X-Cinnamon", "99999999999"))
+        for folder in folders:
+            folder.touch()
+            self.assertTrue(switched("XFCE"))
+            folder.unlink()
+
 
 class WhatThePersonSeesTests(BesideCase):
     def test_no_question_at_the_first_login_and_cinnamon_still_asks(self) -> None:
@@ -424,9 +455,12 @@ class BrokenBarTests(BesideCase):
         ran, engine = self.tmp / "ran", self.tmp / "engine.py"
         engine.write_text(f"import sys; open({str(ran)!r}, 'a').write(sys.argv[1])", encoding="utf-8")
         folders = [self.tmp / "1x", self.tmp / "package"]
+        # The mark of an update is this test's own too: one that a test before it left on the computer (as root) made
+        # the first login refresh.
         for real, copy in ((f"/etc/xdg/caramos-xfce/{CHANNELS}/xfce4-panel.xml", folders[0]),
                            (f"/usr/share/caramos/xfce/{CHANNELS}/xfce4-panel.xml", folders[1]),
-                           ("/usr/share/caramos-ota/customize/engine.py", engine)):
+                           ("/usr/share/caramos-ota/customize/engine.py", engine),
+                           ("/var/lib/caramos-ota/look-sources-changed", self.tmp / "look-sources-changed")):
             self.assertEqual(1, hook.count(real), real)
             hook = hook.replace(real, str(copy))
         script = self.tmp / "hook"

@@ -283,6 +283,43 @@ class DecisionTests(RunnerCase):
         self.assertEqual([], self.ran())
         self.assertIn("user-steps: new account", self.log_lines())
 
+    def test_new_account_loads_only_what_it_needs(self) -> None:
+        """The first login of a new account waits for the runner, which only stamps it: the parts that change settings
+        (session.py, input_method.py) and what they load of Python stay out."""
+        self.add_step(1)
+        self.write_accounts()
+        code = ("import sys; from pathlib import Path; sys.path.append(sys.argv[1])\n"
+                "from caramos_user_steps.main import main\n"
+                "main(['xfce'], root=Path(sys.argv[2])); print(' '.join(sys.modules))")
+        done = subprocess.run([sys.executable, "-IB", "-c", code, LIBRARY, self.root], env=self.environ,
+                              capture_output=True, text=True, check=True)
+        self.assertIn("user-steps: new account", self.log_lines())
+        loaded = done.stdout.split()
+        self.assertIn("caramos_user_steps.decide", loaded)
+        for name in ("caramos_user_steps.session", "caramos_user_steps.input_method", "caramos_user_steps.old_defaults",
+                     "subprocess", "xml.etree.ElementTree", "typing"):
+            self.assertNotIn(name, loaded)
+
+    def test_new_account_does_not_wait_for_the_disk(self) -> None:
+        """An fsync takes seconds on a disk that others keep busy, and the desktop waits for the runner. A new account
+        whose stamp a power cut took is a new account again at its next login. An account that a step changed waits."""
+        self.add_step(1)
+        self.write_accounts()
+        code = ("import os, sys; from pathlib import Path; sys.path.append(sys.argv[1])\n"
+                "from caramos_user_steps.main import main\n"
+                "real, synced = os.fsync, []; os.fsync = lambda descriptor: (synced.append(1), real(descriptor))\n"
+                "main(['xfce'], root=Path(sys.argv[2])); print(len(synced))")
+
+        def synced() -> int:
+            return int(subprocess.run([sys.executable, "-IB", "-c", code, LIBRARY, self.root], env=self.environ,
+                                      capture_output=True, text=True, check=True).stdout.split()[-1])
+
+        self.assertEqual(0, synced())
+        self.assertEqual(f"xfce 1\naccounts {ID}\n", self.stamp())
+        self.add_step(2)
+        self.assertGreater(synced(), 0)
+        self.assertEqual(f"xfce 2\naccounts {ID}\n", self.stamp())
+
     def test_new_account_after_96_wrote_dconf(self) -> None:
         # RUN-01: caramos-ota's 96 hooks ran just before and wrote dconf/user: newer than the handover → still new.
         self.add_step(1)

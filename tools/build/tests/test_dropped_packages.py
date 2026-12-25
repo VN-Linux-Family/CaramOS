@@ -12,7 +12,12 @@ import iso_image
 
 REPO = Path(__file__).resolve().parents[3]
 DESKTOP = REPO / "packages/caramos-desktop"
-PROGRAMS = ("baobab", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
+# A command that 1.x had, and the package of Ubuntu 26.04 that has it now.
+COMMANDS = {"fdisk": "fdisk", "cfdisk": "fdisk", "sfdisk": "fdisk", "dhclient": "isc-dhcp-client", "last": "wtmpdb",
+            "lsmem": "util-linux-extra", "newgrp": "util-linux-extra", "lslogins": "util-linux-extra"}
+# Libraries that programs from outside the archive (App Center, pip, AppImages) expect, as they did on 1.x.
+LIBRARIES = ("gir1.2-ayatanaappindicator3-0.1",)
+PROGRAMS = ("baobab", "yelp", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
 
 
 def had(edition: str) -> set[str]:
@@ -46,7 +51,7 @@ class DroppedPackagesTests(unittest.TestCase):
         rows = [f for _, f in iso_image._tsv_rows(iso_image.DROPPED_PACKAGES, 3, "")]
         for edition, more in (("cinnamon", ()), ("xfce", ("mugshot",))):
             names = recommended(edition)
-            self.assertLessEqual({*PROGRAMS, *more}, names)
+            self.assertLessEqual({*PROGRAMS, *LIBRARIES, *more}, names)
             known = [f[1] for f in rows if f[0] in ("both", edition)]
             self.assertEqual([n for n in names if any(fnmatch.fnmatchcase(n, one) for one in known)], [])
 
@@ -63,7 +68,30 @@ class DroppedPackagesTests(unittest.TestCase):
             self.assertTrue(any(fnmatch.filter(had(e), one) for e in editions), f"{edition} {one}")
 
     def test_the_list_of_1_x_is_made_from_two_manifests(self) -> None:
-        self.assertEqual(iso_image.last_1x("a\t1\nb:amd64\t2\n", "b:amd64\t2\nc\t3\n"), "cinnamon\ta\nboth\tb\nxfce\tc\n")
+        """What a 1.x computer keeps: each manifest without what its installer removes (plan-m27/gaps-review.md, I1)."""
+        self.assertEqual(iso_image.last_1x("a\t1\nb:amd64\t2\n", "b:amd64\t2\nc\t3\n", "", ""),
+                         "cinnamon\ta\nboth\tb\nxfce\tc\n")
+        self.assertEqual(iso_image.last_1x("a\t1\nb:amd64\t2\nd\t1\n", "b:amd64\t2\nc\t3\nd\t1\n", "a\nd\n", "c\n"),
+                         "both\tb\nxfce\td\n")
+
+    def test_the_list_of_1_x_is_what_a_computer_keeps(self) -> None:
+        for edition in iso_image.EDITIONS:
+            with self.subTest(edition):
+                self.assertTrue({"fdisk", "casper"} <= had(edition))
+                self.assertFalse({"ubiquity", "gparted", "language-pack-de", "mint-live-session"} & had(edition))
+
+    def test_what_the_installer_of_2_0_removes_is_lost(self) -> None:
+        for edition in iso_image.EDITIONS:
+            with self.subTest(edition):
+                self.assertEqual(iso_image.lost_since_1x(had(edition), edition, removed={"ubiquity"}), [])
+                [line] = iso_image.lost_since_1x(had(edition), edition, removed={"fdisk", "ubiquity"})
+                self.assertTrue(line.startswith("FAIL lost: fdisk was in CaramOS 1.x"), line)
+
+    def test_the_commands_people_type_are_there(self) -> None:
+        """What a Vietnamese guide tells a person to type, where Ubuntu 26.04 still has it (plan-m27/use-xfce-report.md)."""
+        for edition in iso_image.EDITIONS:
+            with self.subTest(edition):
+                self.assertLessEqual(set(COMMANDS.values()), recommended(edition))
 
 
 if __name__ == "__main__":

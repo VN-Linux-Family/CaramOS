@@ -66,6 +66,7 @@ struct _LnWinStart
   GtkWidget *fly_anchor; /* the button it belongs to; NULL for an app's */
   GtkGesture *press_first; /* sees a press before the tiles do (on_press_first) */
   GPtrArray *fly_items;
+  int fly_chosen;     /* the flyout's entry chosen with Up and Down, -1 for none */
   GPtrArray *rows;    /* borrowed: the items arrow keys move through */
   GPtrArray *recs;    /* borrowed: the recommendations at home */
   GPtrArray *titles;  /* borrowed: a list's group titles */
@@ -1023,6 +1024,7 @@ close_flyout (LnWinStart *ws)
     }
   ws->fly = NULL;
   ws->fly_anchor = NULL;
+  ws->fly_chosen = -1;
   g_ptr_array_set_size (ws->fly_items, 0);
   ln_files_hold (ws->files, FALSE);
 }
@@ -1331,6 +1333,20 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
   guint mods = state & gtk_accelerator_get_default_mod_mask ();
   int n = (int) ws->rows->len, move = 0;
 
+  /* An open menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
+  if (ws->fly != NULL)
+    switch (ln_menu_key (ws->fly_items, &ws->fly_chosen, keyval))
+      {
+      case LN_MENU_KEY_DONE:
+        return TRUE;
+      case LN_MENU_KEY_CLOSE:
+        close_flyout (ws);
+        return TRUE;
+      case LN_MENU_KEY_NONE:
+        if (keyval != GDK_KEY_Escape)
+          return FALSE;
+        break;
+      }
   switch (keyval)
     {
     case GDK_KEY_Menu:

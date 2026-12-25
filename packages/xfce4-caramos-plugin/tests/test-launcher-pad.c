@@ -676,6 +676,26 @@ test_commit (Fixture *f, gconstpointer data)
   account_clear (&a);
 }
 
+/* REVIEW: the menu the Menu key opened, used with the keys: Return should not start the app behind it. */
+static void
+test_review_menu_keys (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (f->pad)), "calc");
+  ln_pad_flush_search (f->pad);
+  flush ();
+  key (f, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_pad_get_menu (f->pad));
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Return, 0);
+  g_test_message ("launched: %s, menu open: %d", f->launched, ln_pad_get_menu (f->pad) != NULL);
+  g_assert_null (f->launched);
+  account_clear (&a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -710,6 +730,7 @@ main (int argc, char **argv)
       ADD ("change-while-open", test_change_while_open);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);
+      ADD ("review-menu-keys", test_review_menu_keys);
     }
   status = g_test_run ();
   return status;

@@ -55,6 +55,7 @@ class Stubs:
             echo "loginctl $*" >> {self.calls}
             case "$1" in
               show-seat) cat {tmp}/active 2>/dev/null ;;
+              show-user) cat "{tmp}/user-$2" 2>/dev/null || exit 1 ;;
               show-session) cat "{tmp}/session-$2" 2>/dev/null || exit 1 ;;
             esac
         """)
@@ -129,6 +130,15 @@ class FindTests(PersonCase):
         self.stubs.session("3", DESKTOP)
         self.assertIsNone(person.find(1001))
         self.assertIsNotNone(person.find(1000))
+
+    def test_session_from_afar_of_the_one_who_asked(self) -> None:
+        """conv-home: over xrdp the password was asked, and then no window and no word came."""
+        self.stubs.session("c3", {**DESKTOP, "Seat": "", "Display": ":10"}, active=False)
+        self.stubs.session("7", {**DESKTOP, "Seat": "", "Type": "tty", "Display": ""}, active=False)
+        (self.tmp / "user-1000").write_text("7 c3\n", encoding="utf-8")
+        self.assertIsNone(person.find(None), "nobody asked: no window on a screen far away")
+        self.assertIsNone(person.find(1001))
+        self.assertEqual(person.find(1000).uid, 1000)
 
     def test_environment_without_a_user_manager(self) -> None:
         self.stubs.session("3", DESKTOP)

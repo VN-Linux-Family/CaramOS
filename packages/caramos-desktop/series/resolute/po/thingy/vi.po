@@ -1,0 +1,135 @@
+# thingy 1.2.10 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2021 Linux Mint (https://github.com/linuxmint/thingy), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: thingy 1.2.10\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Audio"
+msgstr "Âm thanh"
+
+msgid "Books"
+msgstr "Sách"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Choose Example Files"
+msgstr "Chọn tệp làm mẫu"
+
+msgid "Choose a folder"
+msgstr "Chọn thư mục"
+
+msgid "Choose files to add their types."
+msgstr "Chọn vài tệp để thêm loại tệp của chúng."
+
+msgid "Clear"
+msgstr "Xóa"
+
+msgid "Clear Recent Documents"
+msgstr "Xóa danh sách tài liệu gần đây"
+
+msgid "Clear all recent documents?"
+msgstr "Xóa danh sách tài liệu gần đây?"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Databases"
+msgstr "Cơ sở dữ liệu"
+
+msgid "Documents"
+msgstr "Tài liệu"
+
+msgid "Drawings"
+msgstr "Bản vẽ"
+
+msgid "Edit"
+msgstr "Sửa"
+
+msgid "Enter a name, add at least one file type, and choose a folder if restricted."
+msgstr "Hãy nhập tên, thêm ít nhất một loại tệp, và chọn thư mục nếu bạn chỉ lấy tệp trong một thư mục."
+
+msgid "Favorites"
+msgstr "Yêu thích"
+
+msgid "File Types"
+msgstr "Loại tệp"
+
+msgid "Group"
+msgstr "Nhóm"
+
+msgid "Groups"
+msgstr "Các nhóm"
+
+msgid "Icon"
+msgstr "Biểu tượng"
+
+msgid "Move Down"
+msgstr "Chuyển xuống"
+
+msgid "Move Up"
+msgstr "Chuyển lên"
+
+msgid "Name"
+msgstr "Tên"
+
+msgid "Only include files in this folder"
+msgstr "Chỉ lấy tệp trong thư mục này"
+
+msgid "PDFs"
+msgstr "PDF"
+
+msgid "Pictures"
+msgstr "Hình ảnh"
+
+msgid "Presentations"
+msgstr "Trình chiếu"
+
+msgid "Remove"
+msgstr "Xóa"
+
+#, python-format
+msgid "Remove '%s'?"
+msgstr "Xóa '%s'?"
+
+msgid "Remove from recent documents"
+msgstr "Bỏ khỏi danh sách tài liệu gần đây"
+
+msgid "Reset"
+msgstr "Đặt lại"
+
+msgid "Reset to Defaults"
+msgstr "Đặt lại như ban đầu"
+
+msgid "Reset to defaults?"
+msgstr "Đặt lại như ban đầu?"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Spreadsheets"
+msgstr "Bảng tính"
+
+msgid "Text Files"
+msgstr "Tệp văn bản"
+
+msgid "This will clear the history of recent documents for all applications."
+msgstr "Danh sách tài liệu gần đây của mọi ứng dụng sẽ bị xóa."
+
+msgid "This will reset the group list to defaults and remove custom groups."
+msgstr "Danh sách nhóm sẽ trở lại như ban đầu, các nhóm bạn tạo sẽ bị xóa."
+
+msgid "Videos"
+msgstr "Video"

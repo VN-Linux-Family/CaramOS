@@ -3,8 +3,10 @@
 
   translations.py OUT      OUT is the package's tree
 
-They go into locale-langpack, where Ubuntu's language packs are: no file of Mint's is ever at the same path, and a program
-looks there only when /usr/share/locale has nothing for the language. So Mint's own translation counts from the day it comes.
+They go into locale-langpack, where Ubuntu's language packs are: no file of Mint's is ever at the same path. Ubuntu's libc
+and Python look for each text in /usr/share/locale first, and here for the ones that it does not have there. So a catalog
+may hold only what the program's own lacks, and every translation of the program counts from the day it comes. A text that
+the program's own catalog has wrong, or in English, cannot be changed from here: packages/caramos-ota/series/README.md.
 """
 
 from __future__ import annotations

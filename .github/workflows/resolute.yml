@@ -99,6 +99,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: The .deb of a changelog that says resolute, with its tests
         # As Launchpad does it: only the build dependencies are there, no GTK and no display.
+        # CI is not set there either: with it caramos-ota's tests ask for strace, which the suites above have.
         run: |
           export DEBIAN_FRONTEND=noninteractive
           apt-get install -y -qq --no-install-recommends build-essential
@@ -106,6 +107,6 @@ jobs:
           git config --global --add safe.directory '*'
           cd packages/caramos-ota
           sed -i '1s/([^)]*) [a-z]*;/(1.7.0~test0-0caramos1+26.04.1) resolute;/' debian/changelog
-          dpkg-buildpackage -us -uc -b
+          env -u CI dpkg-buildpackage -us -uc -b
           deb=$(printf '%s\n' ../caramos-ota_*_all.deb)
           dpkg-deb --fsys-tarfile "${deb}" | tar -xO ./etc/apt/sources.list.d/caramos-ppa.sources | grep -x 'Suites: resolute'

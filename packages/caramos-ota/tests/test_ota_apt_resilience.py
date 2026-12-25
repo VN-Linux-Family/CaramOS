@@ -218,6 +218,34 @@ class AptUpdateTests(unittest.TestCase):
             self.assertEqual([[]], self.calls)   # the PPA alone is not tried again: it is the one that failed
             self.assertIn("Could not reach the CaramOS update server", out.getvalue())
 
+    def test_a_ppa_without_this_series_is_no_missing_connection(self) -> None:
+        """A trial version before the first upload of its series (trial report of 2.0.0~test1): the Update Center said
+        that the computer had no connection, and caramos-ota-check.service failed. The check goes on and finds nothing
+        new. When other archives answer the same way, something in between answers for all, and it stays a failure."""
+
+        test_ppa = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu"
+        no_release = f"E: The repository '{test_ppa} resolute Release' does not have a Release file.\n" \
+                     "N: Updating from such a repository can't be done securely, and is therefore disabled by default.\n"
+        not_found = f"E: Failed to fetch {test_ppa}/dists/resolute/InRelease  404  Not Found [IP: 185.125.190.80 443]\n"
+        for stderr in (no_release, not_found + no_release, no_release + GITHUB_IO_FAILURE):
+            with self.subTest(stderr=stderr):
+                self.calls = []
+                with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update([done(100, stderr)])), \
+                        mock.patch.object(apt, "log_warn") as warn, redirect_stdout(io.StringIO()) as out:
+                    apt.apt_update()
+                self.assertEqual([[]], self.calls)
+                self.assertIn("has no updates for this version yet", out.getvalue())
+                self.assertNotIn("Could not reach", out.getvalue())
+                self.assertIn("nothing for this series", warn.call_args_list[0].args[0])
+        for stderr in (no_release + no_release.replace(test_ppa, "http://archive.ubuntu.com/ubuntu"),
+                       no_release + PPA_FAILURE):
+            with self.subTest(stderr=stderr):
+                with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update([done(100, stderr)])), \
+                        redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as stopped:
+                    apt.apt_update()
+                self.assertEqual(apt.EXIT_APT, stopped.exception.code)
+                self.assertIn("Could not reach the CaramOS update server", out.getvalue())
+
     def test_another_source_warning_with_success_goes_on(self) -> None:
         warning = "W: Failed to fetch http://archive.example.org/ubuntu/dists/noble/InRelease  Could not resolve\n"
         with mock.patch.object(apt, "_apt_get_update", side_effect=self.fake_update([done(0, warning)])), \

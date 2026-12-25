@@ -37,6 +37,19 @@ case "$1" in
         ;;
 esac
 
+# The version being replaced is a trial version (caramos_ota/trial.py): postinst then makes sure that the package's own
+# source no longer names the test PPA, also where somebody changed that file and dpkg keeps it. Nothing here may fail
+# the upgrade.
+case "$1" in
+    upgrade)
+        mark="$DPKG_ROOT/run/caramos-ota/trial-before"
+        rm -f "$mark" || true
+        if [ -s "$DPKG_ROOT/usr/share/caramos-ota/trial" ]; then
+            mkdir -p "${mark%/*}" && touch "$mark" || true
+        fi
+        ;;
+esac
+
 #DEBHELPER#
 
 exit 0

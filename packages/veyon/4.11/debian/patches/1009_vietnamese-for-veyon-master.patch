@@ -1,0 +1,1681 @@
+Description: Vietnamese for Veyon Master and the questions a student meets
+ Veyon's Vietnamese catalog had 170 of 1208 messages, nearly all of them in
+ Veyon Configurator, so a teacher in a CaramOS computer lab saw Veyon Master in
+ English: the buttons Monitoring, Demo, Lock, the menus of a computer, the
+ questions before a reboot or a power down. A student saw the messages about a
+ file that is collected or a computer that will power down in English too.
+ .
+ This adds 294 messages: Veyon Master's window and menus, the features a
+ teacher uses (demo, lock, screenshots, remote view and control, file
+ distribution and collection, text messages, websites and applications,
+ power and logon) and the dialogs that these open on a student's computer.
+ The words follow CaramOS's own Phòng máy window ("máy học sinh", "phòng",
+ "khóa", "trình chiếu"). Veyon Configurator, the command line and the LDAP
+ settings stay as they were.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+---
+--- a/translations/veyon_vi.ts
++++ b/translations/veyon_vi.ts
+@@ -1024,43 +1024,43 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>ComputerControlListModel</name>
+     <message>
+         <source>Name: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên: %1</translation>
+     </message>
+     <message>
+         <source>Location: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phòng: %1</translation>
+     </message>
+     <message>
+         <source>Active features: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đang bật: %1</translation>
+     </message>
+     <message>
+         <source>[no user]</source>
+-        <translation type="unfinished"></translation>
++        <translation>[chưa ai đăng nhập]</translation>
+     </message>
+     <message>
+         <source>Online and connected</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đang bật và đã kết nối</translation>
+     </message>
+     <message>
+         <source>Establishing connection</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đang kết nối</translation>
+     </message>
+     <message>
+         <source>Computer offline or switched off</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy mất mạng hoặc đã tắt</translation>
+     </message>
+     <message>
+         <source>Veyon Server unreachable or not running</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không liên lạc được với Veyon trên máy này, hoặc Veyon chưa chạy</translation>
+     </message>
+     <message>
+         <source>Authentication failed or access denied</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy này không nhận máy giáo viên (sai khóa hoặc bị từ chối)</translation>
+     </message>
+     <message>
+         <source>Disconnected</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã ngắt kết nối</translation>
+     </message>
+     <message>
+         <source>No user logged on</source>
+@@ -1068,27 +1068,27 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Logged on user: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Người đang dùng: %1</translation>
+     </message>
+     <message>
+         <source>Hostname: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên máy: %1</translation>
+     </message>
+     <message>
+         <source>unknown</source>
+-        <translation type="unfinished"></translation>
++        <translation>không rõ</translation>
+     </message>
+     <message>
+         <source>IP address: %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Địa chỉ IP: %1</translation>
+     </message>
+     <message>
+         <source>Hostname could not be resolved</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không tìm thấy máy theo tên</translation>
+     </message>
+     <message>
+         <source>No features active</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không bật chức năng nào</translation>
+     </message>
+ </context>
+ <context>
+@@ -1130,11 +1130,11 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>ComputerManager</name>
+     <message>
+         <source>User</source>
+-        <translation type="unfinished"></translation>
++        <translation>Người dùng</translation>
+     </message>
+     <message>
+         <source>Logged in since</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập từ</translation>
+     </message>
+     <message>
+         <source>Missing network object directory plugin</source>
+@@ -1146,19 +1146,19 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Computer name;Hostname;User</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên máy;Tên mạng;Người dùng</translation>
+     </message>
+     <message>
+         <source>%1 days</source>
+-        <translation type="unfinished"></translation>
++        <translation>%1 ngày</translation>
+     </message>
+     <message>
+         <source>1 day</source>
+-        <translation type="unfinished"></translation>
++        <translation>1 ngày</translation>
+     </message>
+     <message>
+         <source>Location detection failed</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không xác định được phòng</translation>
+     </message>
+     <message>
+         <source>The location of this computer could not be determined. This indicates a problem with the system configuration. No locations and computers will be displayed in the &quot;Locations &amp; computers&quot; panel.</source>
+@@ -1166,38 +1166,38 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Unknown location</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phòng không rõ</translation>
+     </message>
+ </context>
+ <context>
+     <name>ComputerSelectPanel</name>
+     <message>
+         <source>Search computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tìm máy</translation>
+     </message>
+     <message>
+         <source>Add location</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thêm phòng</translation>
+     </message>
+     <message>
+         <source>Save computer/user list</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lưu danh sách máy và người dùng</translation>
+     </message>
+     <message>
+         <source>Select output filename</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chọn tên tệp để lưu</translation>
+     </message>
+     <message>
+         <source>CSV files (*.csv)</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp CSV (*.csv)</translation>
+     </message>
+     <message>
+         <source>File error</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lỗi tệp</translation>
+     </message>
+     <message>
+         <source>Could not write the computer and users list to %1! Please check the file access permissions.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không lưu được danh sách máy và người dùng vào %1. Bạn xem lại quyền ghi của thư mục đó.</translation>
+     </message>
+ </context>
+ <context>
+@@ -1302,7 +1302,7 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>DemoClient</name>
+     <message>
+         <source>Veyon Demo</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trình chiếu của giáo viên</translation>
+     </message>
+ </context>
+ <context>
+@@ -1356,94 +1356,94 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>DemoFeaturePlugin</name>
+     <message>
+         <source>Demo</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trình chiếu</translation>
+     </message>
+     <message>
+         <source>Stop demo</source>
+-        <translation type="unfinished"></translation>
++        <translation>Dừng trình chiếu</translation>
+     </message>
+     <message>
+         <source>Share your screen or allow a user to share his screen with other users.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu màn hình của bạn, hoặc màn hình của một học sinh, lên các máy khác.</translation>
+     </message>
+     <message>
+         <source>Full screen demo</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu toàn màn hình</translation>
+     </message>
+     <message>
+         <source>Window demo</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu trong cửa sổ</translation>
+     </message>
+     <message>
+         <source>Share your own screen in fullscreen mode</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu màn hình của bạn, toàn màn hình</translation>
+     </message>
+     <message>
+         <source>In this mode your screen is being displayed in full screen mode on all computers while the input devices of the users are locked.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Màn hình của bạn hiện toàn màn hình trên mọi máy, chuột và bàn phím của học sinh bị khóa.</translation>
+     </message>
+     <message>
+         <source>Share your own screen in a window</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu màn hình của bạn trong một cửa sổ</translation>
+     </message>
+     <message>
+         <source>In this mode your screen being displayed in a window on all computers. The users are able to switch to other windows as needed.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Màn hình của bạn hiện trong một cửa sổ trên mọi máy. Học sinh vẫn chuyển sang cửa sổ khác được.</translation>
+     </message>
+     <message>
+         <source>Share selected user&apos;s screen in fullscreen mode</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu màn hình của học sinh đang chọn, toàn màn hình</translation>
+     </message>
+     <message>
+         <source>In this mode the screen of the selected user is being displayed in full screen mode on all computers while the input devices of the users are locked.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Màn hình của học sinh đang chọn hiện toàn màn hình trên mọi máy, chuột và bàn phím của học sinh bị khóa.</translation>
+     </message>
+     <message>
+         <source>Share selected user&apos;s screen in a window</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chiếu màn hình của học sinh đang chọn trong một cửa sổ</translation>
+     </message>
+     <message>
+         <source>In this mode the screen of the selected user being displayed in a window on all computers. The users are able to switch to other windows as needed.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Màn hình của học sinh đang chọn hiện trong một cửa sổ trên mọi máy. Học sinh vẫn chuyển sang cửa sổ khác được.</translation>
+     </message>
+     <message>
+         <source>Please select a user screen to share.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn chọn màn hình của một học sinh để chiếu.</translation>
+     </message>
+     <message>
+         <source>Please select only one user screen to share.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn chỉ chọn một màn hình để chiếu thôi.</translation>
+     </message>
+     <message>
+         <source>All screens</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mọi màn hình</translation>
+     </message>
+     <message>
+         <source>Give a demonstration by screen broadcasting</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trình chiếu màn hình cho cả lớp</translation>
+     </message>
+ </context>
+ <context>
+     <name>DesktopAccessDialog</name>
+     <message>
+         <source>Desktop access dialog</source>
+-        <translation type="unfinished"></translation>
++        <translation>Hỏi trước khi cho xem màn hình</translation>
+     </message>
+     <message>
+         <source>Confirm desktop access</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cho xem màn hình?</translation>
+     </message>
+     <message>
+         <source>The user %1 at computer %2 wants to access your desktop. Do you want to grant access?</source>
+-        <translation type="unfinished"></translation>
++        <translation>%1 ở máy %2 muốn xem màn hình của bạn. Bạn có đồng ý không?</translation>
+     </message>
+     <message>
+         <source>Never for this session</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không cho trong lần đăng nhập này</translation>
+     </message>
+     <message>
+         <source>Always for this session</source>
+-        <translation type="unfinished"></translation>
++        <translation>Luôn cho trong lần đăng nhập này</translation>
+     </message>
+ </context>
+ <context>
+@@ -1501,39 +1501,39 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>DesktopServicesFeaturePlugin</name>
+     <message>
+         <source>Start application</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở ứng dụng</translation>
+     </message>
+     <message>
+         <source>Click this button to start an application on all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để mở một ứng dụng trên mọi máy.</translation>
+     </message>
+     <message>
+         <source>Open website</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở trang web</translation>
+     </message>
+     <message>
+         <source>Click this button to open a website on all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để mở một trang web trên mọi máy.</translation>
+     </message>
+     <message>
+         <source>Start application &quot;%1&quot;</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở ứng dụng “%1”</translation>
+     </message>
+     <message>
+         <source>Custom application</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ứng dụng khác</translation>
+     </message>
+     <message>
+         <source>Open website &quot;%1&quot;</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở trang web “%1”</translation>
+     </message>
+     <message>
+         <source>Custom website</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trang web khác</translation>
+     </message>
+     <message>
+         <source>Start apps and open websites in user sessions</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở ứng dụng và trang web trên máy học sinh</translation>
+     </message>
+ </context>
+ <context>
+@@ -1744,157 +1744,157 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>FileCollectController</name>
+     <message>
+         <source>The collection was cancelled.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã hủy việc thu bài.</translation>
+     </message>
+     <message>
+         <source>The file transfer was interrupted.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Việc chép tệp bị ngắt giữa chừng.</translation>
+     </message>
+     <message>
+         <source>The announced file size is invalid.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Kích thước tệp báo về không đúng.</translation>
+     </message>
+     <message>
+         <source>The file name is not supported on this computer.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy này không dùng được tên tệp đó.</translation>
+     </message>
+     <message>
+         <source>The output path contains a hidden directory.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đường dẫn lưu có một thư mục ẩn.</translation>
+     </message>
+     <message>
+         <source>The output directory could not be created.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không tạo được thư mục lưu.</translation>
+     </message>
+     <message>
+         <source>The output path is outside of the collection directory.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đường dẫn lưu nằm ngoài thư mục thu bài.</translation>
+     </message>
+     <message>
+         <source>The output file already exists.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp đã có sẵn ở chỗ lưu.</translation>
+     </message>
+     <message>
+         <source>The output file could not be opened for writing. It may be a link or belong to another user.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không ghi được tệp. Có thể nó là một liên kết hoặc thuộc về người khác.</translation>
+     </message>
+     <message>
+         <source>The file is larger than announced.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp lớn hơn kích thước đã báo.</translation>
+     </message>
+     <message>
+         <source>The output file could not be written.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không ghi được tệp.</translation>
+     </message>
+     <message>
+         <source>The file was skipped on the computer because it is still open in an application.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy học sinh bỏ qua tệp này vì nó đang mở trong một ứng dụng.</translation>
+     </message>
+     <message>
+         <source>The file transfer was not started.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chưa bắt đầu chép tệp.</translation>
+     </message>
+ </context>
+ <context>
+     <name>FileCollectDialog</name>
+     <message>
+         <source>File transfer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thu bài</translation>
+     </message>
+     <message>
+         <source>Settings</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cài đặt</translation>
+     </message>
+     <message>
+         <source>Subfolder handling</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thư mục con</translation>
+     </message>
+     <message>
+         <source>*.* or *.docx;*.pdf (leave empty for all files)</source>
+-        <translation type="unfinished"></translation>
++        <translation>*.* hoặc *.docx;*.pdf (để trống thì lấy mọi tệp)</translation>
+     </message>
+     <message>
+         <source>File pattern</source>
+-        <translation type="unfinished"></translation>
++        <translation>Loại tệp</translation>
+     </message>
+     <message>
+         <source>Local destination directory</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lưu vào thư mục trên máy bạn</translation>
+     </message>
+     <message>
+         <source>Relative (Documents/) or absolute (/tmp/ or C:\TMP) or empty for configured directory</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tương đối (Documents/), tuyệt đối (/tmp/), hoặc để trống để dùng thư mục đã đặt</translation>
+     </message>
+     <message>
+         <source>Source directory on remote computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lấy từ thư mục trên máy học sinh</translation>
+     </message>
+     <message>
+         <source>Default</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mặc định</translation>
+     </message>
+     <message>
+         <source>Files in source directory only</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ tệp trong thư mục đó</translation>
+     </message>
+     <message>
+         <source>Files in source directory and subdirectories</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp trong thư mục đó và các thư mục con</translation>
+     </message>
+     <message>
+         <source>Collected files</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp đã thu</translation>
+     </message>
+     <message>
+         <source>Overall progress</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tiến độ chung</translation>
+     </message>
+     <message>
+         <source>Start</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bắt đầu</translation>
+     </message>
+     <message>
+         <source>Select destination directory</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chọn thư mục lưu</translation>
+     </message>
+     <message>
+         <source>Open output directory</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở thư mục đã lưu</translation>
+     </message>
+     <message>
+         <source>Enter collection name</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đặt tên cho lần thu bài</translation>
+     </message>
+     <message>
+         <source>Please enter a name for this file collection:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn đặt tên cho lần thu bài này:</translation>
+     </message>
+     <message>
+         <source>Output directory creation failed</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không tạo được thư mục lưu</translation>
+     </message>
+     <message>
+         <source>The output directory &quot;%1&quot; does not exist and could not be created. Please check the configuration and the file permissions for the configured destination directory.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thư mục “%1” chưa có và không tạo được. Bạn xem lại cài đặt và quyền ghi của thư mục lưu.</translation>
+     </message>
+     <message>
+         <source>&lt;b&gt;Warning:&lt;/b&gt; The collection was cancelled. Files that were not collected are marked in the list above.</source>
+-        <translation type="unfinished"></translation>
++        <translation>&lt;b&gt;Lưu ý:&lt;/b&gt; Đã hủy việc thu bài. Những tệp chưa thu được đánh dấu trong danh sách ở trên.</translation>
+     </message>
+     <message>
+         <source>&lt;b&gt;Warning:&lt;/b&gt; 1 file could not be collected. It is marked in the list above, the reason is shown as tooltip.</source>
+-        <translation type="unfinished"></translation>
++        <translation>&lt;b&gt;Lưu ý:&lt;/b&gt; Có 1 tệp không thu được. Tệp đó được đánh dấu ở trên, đưa chuột vào để xem lý do.</translation>
+     </message>
+     <message>
+         <source>&lt;b&gt;Warning:&lt;/b&gt; %1 files could not be collected. They are marked in the list above, the reason is shown as tooltip.</source>
+-        <translation type="unfinished"></translation>
++        <translation>&lt;b&gt;Lưu ý:&lt;/b&gt; Có %1 tệp không thu được. Các tệp đó được đánh dấu ở trên, đưa chuột vào để xem lý do.</translation>
+     </message>
+ </context>
+ <context>
+     <name>FileCollectTreeModel</name>
+     <message>
+         <source>Progress</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tiến độ</translation>
+     </message>
+     <message>
+         <source>Name</source>
+@@ -1902,19 +1902,19 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Number of files</source>
+-        <translation type="unfinished"></translation>
++        <translation>Số tệp</translation>
+     </message>
+     <message>
+         <source>1 file could not be collected.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Có 1 tệp không thu được.</translation>
+     </message>
+     <message>
+         <source>%1 files could not be collected.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Có %1 tệp không thu được.</translation>
+     </message>
+     <message>
+         <source>%1 (%2 not collected)</source>
+-        <translation type="unfinished"></translation>
++        <translation>%1 (%2 tệp không thu được)</translation>
+     </message>
+ </context>
+ <context>
+@@ -2060,125 +2060,125 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>FileTransferController</name>
+     <message>
+         <source>Could not open file %1 for reading. Please check your permissions. The file will be skipped, remaining files will still be transferred.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không đọc được tệp %1, bạn xem lại quyền đọc. Tệp này được bỏ qua, các tệp khác vẫn được gửi.</translation>
+     </message>
+ </context>
+ <context>
+     <name>FileTransferDialog</name>
+     <message>
+         <source>File transfer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tệp</translation>
+     </message>
+     <message>
+         <source>Options</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tùy chọn</translation>
+     </message>
+     <message>
+         <source>Destination directory on remote computers:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lưu vào thư mục trên máy học sinh:</translation>
+     </message>
+     <message>
+         <source>Relative (Desktop/) or absolute (/tmp/ or C:\TMP) or empty for configured directory</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tương đối (Desktop/), tuyệt đối (/tmp/), hoặc để trống để dùng thư mục đã đặt</translation>
+     </message>
+     <message>
+         <source>Overwrite existing files</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ghi đè tệp đã có</translation>
+     </message>
+     <message>
+         <source>Transfer only</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ gửi</translation>
+     </message>
+     <message>
+         <source>Transfer and open file(s) with associated program</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi rồi mở tệp bằng ứng dụng mặc định</translation>
+     </message>
+     <message>
+         <source>Transfer and open destination folder</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi rồi mở thư mục chứa tệp</translation>
+     </message>
+     <message>
+         <source>Files</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tệp</translation>
+     </message>
+     <message>
+         <source>Start</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bắt đầu</translation>
+     </message>
+     <message>
+         <source>File transfer error</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lỗi khi gửi tệp</translation>
+     </message>
+ </context>
+ <context>
+     <name>FileTransferPlugin</name>
+     <message>
+         <source>Distribute</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tệp</translation>
+     </message>
+     <message>
+         <source>Click this button to distribute files from your computer to all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để gửi tệp từ máy bạn tới mọi máy.</translation>
+     </message>
+     <message>
+         <source>Collect</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thu bài</translation>
+     </message>
+     <message>
+         <source>Click this button to collect files from all computers to your computer.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để thu tệp từ mọi máy về máy bạn.</translation>
+     </message>
+     <message>
+         <source>Select one or more files to transfer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chọn tệp để gửi</translation>
+     </message>
+     <message>
+         <source>File transfer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tệp</translation>
+     </message>
+     <message>
+         <source>Received file %1.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã nhận tệp %1.</translation>
+     </message>
+     <message>
+         <source>The file %1 is to be collected, but is still open in an application.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Giáo viên đang thu tệp %1, nhưng tệp còn mở trong một ứng dụng.</translation>
+     </message>
+     <message>
+         <source>The file %1 is to be collected, but is still open in the application &lt;b&gt;%2&lt;/b&gt;.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Giáo viên đang thu tệp %1, nhưng tệp còn mở trong &lt;b&gt;%2&lt;/b&gt;.</translation>
+     </message>
+     <message>
+         <source>Please save your changes and close the program so that the transfer can be completed.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn lưu bài rồi đóng ứng dụng đó để gửi xong tệp nhé.</translation>
+     </message>
+     <message>
+         <source>Are you sure you want to skip transferring the file %1?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn bỏ qua, không gửi tệp %1?</translation>
+     </message>
+     <message>
+         <source>Could not receive the file because the destination directory is invalid.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không nhận được tệp vì thư mục lưu không hợp lệ.</translation>
+     </message>
+     <message>
+         <source>Could not receive the file because the destination directory could not be created.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không nhận được tệp vì không tạo được thư mục lưu.</translation>
+     </message>
+     <message>
+         <source>Could not receive the file because its name is invalid.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không nhận được tệp vì tên tệp không hợp lệ.</translation>
+     </message>
+     <message>
+         <source>Could not receive file %1 as it already exists.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không nhận được tệp %1 vì đã có tệp cùng tên.</translation>
+     </message>
+     <message>
+         <source>Could not receive file %1 as it could not be opened for writing!</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không nhận được tệp %1 vì không ghi được.</translation>
+     </message>
+     <message>
+         <source>Transfer files between computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi và thu tệp giữa các máy</translation>
+     </message>
+ </context>
+ <context>
+@@ -3156,26 +3156,26 @@ Make sure that the names of the keys belonging to each other are identical on al
+     <name>LocationDialog</name>
+     <message>
+         <source>Select location</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chọn phòng</translation>
+     </message>
+     <message>
+         <source>enter search filter...</source>
+-        <translation type="unfinished"></translation>
++        <translation>gõ để tìm...</translation>
+     </message>
+ </context>
+ <context>
+     <name>MainToolBar</name>
+     <message>
+         <source>Configuration</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cài đặt</translation>
+     </message>
+     <message>
+         <source>Disable tooltips</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt chú thích khi đưa chuột</translation>
+     </message>
+     <message>
+         <source>Show icons only</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ hiện biểu tượng</translation>
+     </message>
+ </context>
+ <context>
+@@ -3202,19 +3202,19 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>&amp;File</source>
+-        <translation type="unfinished"></translation>
++        <translation>&amp;Tệp</translation>
+     </message>
+     <message>
+         <source>&amp;Help</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trợ &amp;giúp</translation>
+     </message>
+     <message>
+         <source>&amp;View</source>
+-        <translation type="unfinished"></translation>
++        <translation>&amp;Xem</translation>
+     </message>
+     <message>
+         <source>&amp;Quit</source>
+-        <translation type="unfinished"></translation>
++        <translation>T&amp;hoát</translation>
+     </message>
+     <message>
+         <source>Ctrl+Q</source>
+@@ -3246,7 +3246,7 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>About Qt</source>
+-        <translation type="unfinished"></translation>
++        <translation>Về Qt</translation>
+     </message>
+     <message>
+         <source>Reset configuration</source>
+@@ -3254,19 +3254,19 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>&amp;Standard</source>
+-        <translation type="unfinished"></translation>
++        <translation>&amp;Thường</translation>
+     </message>
+     <message>
+         <source>&amp;Advanced</source>
+-        <translation type="unfinished"></translation>
++        <translation>&amp;Nâng cao</translation>
+     </message>
+     <message>
+         <source>Adjust size of computer icons automatically</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tự chỉnh cỡ ô của các máy</translation>
+     </message>
+     <message>
+         <source>Auto</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tự động</translation>
+     </message>
+     <message>
+         <source>About</source>
+@@ -3274,35 +3274,35 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Search users and computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tìm học sinh và máy</translation>
+     </message>
+     <message>
+         <source>Align computers to grid</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xếp các máy thẳng hàng</translation>
+     </message>
+     <message>
+         <source>Only show powered on computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ hiện máy đang bật</translation>
+     </message>
+     <message>
+         <source>Locations &amp;&amp; computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phòng &amp;&amp; máy</translation>
+     </message>
+     <message>
+         <source>Screenshots</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ảnh chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Slideshow</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem lần lượt</translation>
+     </message>
+     <message>
+         <source>Spotlight</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phóng to</translation>
+     </message>
+     <message>
+         <source>Only show computers with logged on users</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ hiện máy có người đang đăng nhập</translation>
+     </message>
+     <message>
+         <source>Veyon Configurator %1</source>
+@@ -3366,11 +3366,11 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>Authentication impossible</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không xác thực được</translation>
+     </message>
+     <message>
+         <source>No authentication key files were found or your current ones are outdated. Please create new key files using Veyon Configurator. Alternatively set up logon authentication using Veyon Configurator. Otherwise you won&apos;t be able to access computers using Veyon.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không tìm thấy khóa xác thực, hoặc khóa đã cũ. Bạn mở Phòng máy và đặt lại máy giáo viên; nếu chưa được thì tạo khóa mới trong Veyon Configurator. Chưa có khóa thì không vào được máy học sinh.</translation>
+     </message>
+     <message>
+         <source>Access denied</source>
+@@ -3378,29 +3378,31 @@ Make sure that the names of the keys belonging to each other are identical on al
+     </message>
+     <message>
+         <source>According to the local configuration you&apos;re not allowed to access computers in the network. Please log in with a different account or let your system administrator check the local configuration.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Theo cài đặt của máy này, tài khoản của bạn không được vào các máy trong mạng. Bạn đăng nhập bằng tài khoản khác, hoặc nhờ người quản trị xem lại cài đặt.</translation>
+     </message>
+     <message>
+         <source>Feature active</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chức năng vẫn đang chạy</translation>
+     </message>
+     <message>
+         <source>The feature &quot;%1&quot; is still active. Please stop it before closing Veyon.</source>
+-        <translation type="unfinished"></translation>
++        <translation>“%1” vẫn đang chạy. Bạn dừng nó trước khi đóng Veyon.</translation>
+     </message>
+     <message>
+         <source>Use custom computer arrangement.
+ 
+ Press and hold to load arrangement from a file or save current arrangement to a file.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xếp các máy theo ý bạn.
++
++Bấm giữ để mở cách xếp từ một tệp, hoặc lưu cách xếp hiện giờ vào tệp.</translation>
+     </message>
+     <message>
+         <source>Load computer positions</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở cách xếp máy</translation>
+     </message>
+     <message>
+         <source>Save computer positions</source>
+-        <translation type="unfinished"></translation>
++        <translation>Lưu cách xếp máy</translation>
+     </message>
+ </context>
+ <context>
+@@ -3730,11 +3732,11 @@ Press and hold to load arrangement from a file or save current arrangement to a
+     <name>MonitoringMode</name>
+     <message>
+         <source>Monitoring</source>
+-        <translation type="unfinished"></translation>
++        <translation>Theo dõi</translation>
+     </message>
+     <message>
+         <source>This mode allows you to monitor all computers at one or more locations.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem màn hình của mọi máy trong một hay nhiều phòng.</translation>
+     </message>
+     <message>
+         <source>Query application version of the server</source>
+@@ -3750,88 +3752,88 @@ Press and hold to load arrangement from a file or save current arrangement to a
+     </message>
+     <message>
+         <source>Identify users</source>
+-        <translation type="unfinished"></translation>
++        <translation>Hỏi tên học sinh</translation>
+     </message>
+     <message>
+         <source>Click this button to ask the users in guest sessions on the selected computers to enter their names again.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để học sinh dùng tài khoản khách trên các máy đang chọn nhập lại tên.</translation>
+     </message>
+     <message>
+         <source>Identification request</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhập tên</translation>
+     </message>
+     <message>
+         <source>Please enter your name:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn nhập họ tên:</translation>
+     </message>
+     <message>
+         <source>First name + last name</source>
+-        <translation type="unfinished"></translation>
++        <translation>Họ và tên</translation>
+     </message>
+     <message>
+         <source>Builtin monitoring mode</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chế độ theo dõi có sẵn</translation>
+     </message>
+ </context>
+ <context>
+     <name>NetworkObjectTreeModel</name>
+     <message>
+         <source>Locations/Computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phòng/Máy</translation>
+     </message>
+ </context>
+ <context>
+     <name>OpenWebsiteDialog</name>
+     <message>
+         <source>Open website</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở trang web</translation>
+     </message>
+     <message>
+         <source>e.g. Veyon</source>
+-        <translation type="unfinished"></translation>
++        <translation>ví dụ: Bài tập tuần 3</translation>
+     </message>
+     <message>
+         <source>Remember and add to website menu</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhớ và thêm vào danh sách trang web</translation>
+     </message>
+     <message>
+         <source>e.g. www.veyon.io</source>
+-        <translation type="unfinished"></translation>
++        <translation>ví dụ: www.google.com</translation>
+     </message>
+     <message>
+         <source>Please enter the URL of the website to open:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhập địa chỉ trang web cần mở:</translation>
+     </message>
+     <message>
+         <source>Name:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên:</translation>
+     </message>
+ </context>
+ <context>
+     <name>PasswordDialog</name>
+     <message>
+         <source>Veyon Logon</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập Veyon</translation>
+     </message>
+     <message>
+         <source>Please enter your username and password in order to access computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhập tên đăng nhập và mật khẩu để vào các máy.</translation>
+     </message>
+     <message>
+         <source>Username</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên đăng nhập</translation>
+     </message>
+     <message>
+         <source>Password</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mật khẩu</translation>
+     </message>
+     <message>
+         <source>Authentication error</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập không được</translation>
+     </message>
+     <message>
+         <source>Logon failed with given username and password. Please try again!</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên đăng nhập hoặc mật khẩu chưa đúng. Bạn thử lại nhé.</translation>
+     </message>
+ </context>
+ <context>
+@@ -3899,43 +3901,43 @@ Press and hold to load arrangement from a file or save current arrangement to a
+     </message>
+     <message>
+         <source>Power on</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bật máy</translation>
+     </message>
+     <message>
+         <source>Click this button to power on all computers. This way you do not have to power on each computer by hand.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để bật mọi máy cùng lúc, khỏi phải bật từng máy.</translation>
+     </message>
+     <message>
+         <source>Reboot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Khởi động lại</translation>
+     </message>
+     <message>
+         <source>Click this button to reboot all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để khởi động lại mọi máy.</translation>
+     </message>
+     <message>
+         <source>Power down</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt máy</translation>
+     </message>
+     <message>
+         <source>Click this button to power down all computers. This way you do not have to power down each computer by hand.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để tắt mọi máy cùng lúc, khỏi phải tắt từng máy.</translation>
+     </message>
+     <message>
+         <source>Power down now</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt ngay</translation>
+     </message>
+     <message>
+         <source>Install updates and power down</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cài bản cập nhật rồi tắt</translation>
+     </message>
+     <message>
+         <source>Power down after user confirmation</source>
+-        <translation type="unfinished"></translation>
++        <translation>Hỏi học sinh rồi mới tắt</translation>
+     </message>
+     <message>
+         <source>Power down after timeout</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt sau một lúc</translation>
+     </message>
+     <message>
+         <source>MAC ADDRESS</source>
+@@ -3947,27 +3949,27 @@ Press and hold to load arrangement from a file or save current arrangement to a
+     </message>
+     <message>
+         <source>Confirm reboot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Khởi động lại?</translation>
+     </message>
+     <message>
+         <source>Do you really want to reboot &lt;b&gt;ALL&lt;/b&gt; computers?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn khởi động lại &lt;b&gt;TẤT CẢ&lt;/b&gt; các máy?</translation>
+     </message>
+     <message>
+         <source>Do you really want to reboot the selected computers?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn khởi động lại các máy đã chọn?</translation>
+     </message>
+     <message>
+         <source>Confirm power down</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt máy?</translation>
+     </message>
+     <message>
+         <source>Do you really want to power down &lt;b&gt;ALL&lt;/b&gt; computers?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn tắt &lt;b&gt;TẤT CẢ&lt;/b&gt; các máy?</translation>
+     </message>
+     <message>
+         <source>Do you really want to power down the selected computers?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn tắt các máy đã chọn?</translation>
+     </message>
+     <message>
+         <source>Invalid MAC address specified!</source>
+@@ -3975,17 +3977,19 @@ Press and hold to load arrangement from a file or save current arrangement to a
+     </message>
+     <message>
+         <source>The computer was remotely requested to power down. Do you want to power down the computer now?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Giáo viên muốn tắt máy này. Bạn tắt máy luôn nhé?</translation>
+     </message>
+     <message>
+         <source>The computer will be powered down in %1 minutes, %2 seconds.
+ 
+ Please save your work and close all programs.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy sẽ tắt sau %1 phút %2 giây.
++
++Bạn lưu bài và đóng các ứng dụng nhé.</translation>
+     </message>
+     <message>
+         <source>Power on/down or reboot a computer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bật, tắt hoặc khởi động lại máy</translation>
+     </message>
+     <message>
+         <source>Commands for controlling power status of computers</source>
+@@ -3996,38 +4000,38 @@ Please save your work and close all programs.</source>
+     <name>PowerDownTimeInputDialog</name>
+     <message>
+         <source>Power down</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tắt máy</translation>
+     </message>
+     <message>
+         <source>Please specify a timeout for powering down the selected computers:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Các máy đã chọn sẽ tắt sau:</translation>
+     </message>
+     <message>
+         <source>minutes</source>
+-        <translation type="unfinished"></translation>
++        <translation>phút</translation>
+     </message>
+     <message>
+         <source>seconds</source>
+-        <translation type="unfinished"></translation>
++        <translation>giây</translation>
+     </message>
+ </context>
+ <context>
+     <name>RemoteAccessFeaturePlugin</name>
+     <message>
+         <source>Remote view</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem màn hình</translation>
+     </message>
+     <message>
+         <source>Open a remote view for a computer without interaction.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem màn hình một máy, không điều khiển.</translation>
+     </message>
+     <message>
+         <source>Remote control</source>
+-        <translation type="unfinished"></translation>
++        <translation>Điều khiển</translation>
+     </message>
+     <message>
+         <source>Open a remote control window for a computer.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở cửa sổ để điều khiển một máy.</translation>
+     </message>
+     <message>
+         <source>Exchange clipboard contents</source>
+@@ -4039,61 +4043,61 @@ Please save your work and close all programs.</source>
+     </message>
+     <message>
+         <source>Remote access</source>
+-        <translation type="unfinished"></translation>
++        <translation>Vào máy từ xa</translation>
+     </message>
+     <message>
+         <source>No computer has been selected so you can enter a hostname or IP address of a computer for manual access:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chưa chọn máy nào. Bạn có thể nhập tên hoặc địa chỉ IP của máy cần vào:</translation>
+     </message>
+     <message>
+         <source>Remote view or control a computer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem hoặc điều khiển một máy</translation>
+     </message>
+ </context>
+ <context>
+     <name>RemoteAccessWidget</name>
+     <message>
+         <source>%1 - Veyon Remote Access</source>
+-        <translation type="unfinished"></translation>
++        <translation>%1 - Vào máy từ xa</translation>
+     </message>
+     <message>
+         <source>%1 - %2 - Veyon Remote Access</source>
+-        <translation type="unfinished"></translation>
++        <translation>%1 - %2 - Vào máy từ xa</translation>
+     </message>
+ </context>
+ <context>
+     <name>RemoteAccessWidgetToolBar</name>
+     <message>
+         <source>View only</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chỉ xem</translation>
+     </message>
+     <message>
+         <source>Remote control</source>
+-        <translation type="unfinished"></translation>
++        <translation>Điều khiển</translation>
+     </message>
+     <message>
+         <source>Select screen</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chọn màn hình</translation>
+     </message>
+     <message>
+         <source>Send shortcut</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi phím tắt</translation>
+     </message>
+     <message>
+         <source>Screenshot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Fullscreen</source>
+-        <translation type="unfinished"></translation>
++        <translation>Toàn màn hình</translation>
+     </message>
+     <message>
+         <source>Window</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cửa sổ</translation>
+     </message>
+     <message>
+         <source>Exit</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thoát</translation>
+     </message>
+     <message>
+         <source>Ctrl+Alt+Del</source>
+@@ -4129,127 +4133,127 @@ Please save your work and close all programs.</source>
+     </message>
+     <message>
+         <source>Connected.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã kết nối.</translation>
+     </message>
+     <message>
+         <source>Connecting...</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đang kết nối...</translation>
+     </message>
+     <message>
+         <source>All screens</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mọi màn hình</translation>
+     </message>
+ </context>
+ <context>
+     <name>ScreenLockFeaturePlugin</name>
+     <message>
+         <source>Lock</source>
+-        <translation type="unfinished"></translation>
++        <translation>Khóa</translation>
+     </message>
+     <message>
+         <source>Unlock</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở khóa</translation>
+     </message>
+     <message>
+         <source>To reclaim all user&apos;s full attention you can lock their computers using this button. In this mode all input devices are locked and the screens are blacked.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để cả lớp tập trung nghe giảng: chuột, bàn phím bị khóa và màn hình tối đi.</translation>
+     </message>
+     <message>
+         <source>Lock input devices</source>
+-        <translation type="unfinished"></translation>
++        <translation>Khóa chuột và bàn phím</translation>
+     </message>
+     <message>
+         <source>Unlock input devices</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở khóa chuột và bàn phím</translation>
+     </message>
+     <message>
+         <source>To reclaim all user&apos;s full attention you can lock their computers using this button. In this mode all input devices are locked while the desktop is still visible.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để cả lớp tập trung: chuột, bàn phím bị khóa nhưng màn hình vẫn hiện.</translation>
+     </message>
+     <message>
+         <source>Lock screen and input devices of a computer</source>
+-        <translation type="unfinished"></translation>
++        <translation>Khóa màn hình, chuột và bàn phím của máy</translation>
+     </message>
+ </context>
+ <context>
+     <name>Screenshot</name>
+     <message>
+         <source>unknown</source>
+-        <translation type="unfinished"></translation>
++        <translation>không rõ</translation>
+     </message>
+     <message>
+         <source>Could not take a screenshot as directory %1 doesn&apos;t exist and couldn&apos;t be created.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không chụp được màn hình vì thư mục %1 chưa có và không tạo được.</translation>
+     </message>
+     <message>
+         <source>Screenshot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ảnh chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Could not open screenshot file %1 for writing.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không ghi được ảnh chụp %1.</translation>
+     </message>
+ </context>
+ <context>
+     <name>ScreenshotFeaturePlugin</name>
+     <message>
+         <source>Screenshot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Use this function to take a screenshot of selected computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chụp màn hình các máy đang chọn.</translation>
+     </message>
+     <message>
+         <source>Screenshots taken</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Screenshot of %1 computer have been taken successfully.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đã chụp màn hình của %1.</translation>
+     </message>
+     <message>
+         <source>Take screenshots of computers and save them locally.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chụp màn hình các máy và lưu trên máy bạn.</translation>
+     </message>
+ </context>
+ <context>
+     <name>ScreenshotManagementPanel</name>
+     <message>
+         <source>All screenshots taken by you are listed here. You can take screenshots by clicking the &quot;Screenshot&quot; item in the context menu of a computer. The screenshots can be managed using the buttons below.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đây là các ảnh bạn đã chụp. Để chụp, bấm chuột phải vào một máy rồi chọn “Chụp màn hình”. Các nút bên dưới dùng để xem và xóa ảnh.</translation>
+     </message>
+     <message>
+         <source>User:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Người dùng:</translation>
+     </message>
+     <message>
+         <source>Computer:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Máy:</translation>
+     </message>
+     <message>
+         <source>Date:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ngày:</translation>
+     </message>
+     <message>
+         <source>Time:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Giờ:</translation>
+     </message>
+     <message>
+         <source>Show</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem</translation>
+     </message>
+     <message>
+         <source>Delete</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xóa</translation>
+     </message>
+     <message>
+         <source>Screenshot</source>
+-        <translation type="unfinished"></translation>
++        <translation>Ảnh chụp màn hình</translation>
+     </message>
+     <message>
+         <source>Do you really want to delete all selected screenshots?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn xóa các ảnh đã chọn?</translation>
+     </message>
+ </context>
+ <context>
+@@ -4542,85 +4546,85 @@ Example: HKEY_CURRENT_USER\Software\Example\ValueName</source>
+     <name>SlideshowPanel</name>
+     <message>
+         <source>Previous</source>
+-        <translation type="unfinished"></translation>
++        <translation>Trước</translation>
+     </message>
+     <message>
+         <source>Start/pause</source>
+-        <translation type="unfinished"></translation>
++        <translation>Chạy/dừng</translation>
+     </message>
+     <message>
+         <source>Next</source>
+-        <translation type="unfinished"></translation>
++        <translation>Sau</translation>
+     </message>
+     <message>
+         <source>Duration:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mỗi máy:</translation>
+     </message>
+     <message>
+         <source>View in separate window</source>
+-        <translation type="unfinished"></translation>
++        <translation>Xem trong cửa sổ riêng</translation>
+     </message>
+     <message>
+         <source>Veyon Master – Slideshow</source>
+-        <translation type="unfinished"></translation>
++        <translation>Veyon Master – Xem lần lượt</translation>
+     </message>
+ </context>
+ <context>
+     <name>SpotlightPanel</name>
+     <message>
+         <source>Add computers by clicking with the middle mouse button or clicking the first button below.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thêm máy bằng cách bấm nút giữa của chuột vào máy đó, hoặc bấm nút đầu tiên bên dưới.</translation>
+     </message>
+     <message>
+         <source>Add selected computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Thêm các máy đang chọn</translation>
+     </message>
+     <message>
+         <source>Remove selected computers</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bỏ các máy đang chọn</translation>
+     </message>
+     <message>
+         <source>Update computers in realtime</source>
+-        <translation type="unfinished"></translation>
++        <translation>Cập nhật hình liên tục</translation>
+     </message>
+     <message>
+         <source>Spotlight</source>
+-        <translation type="unfinished"></translation>
++        <translation>Phóng to</translation>
+     </message>
+     <message>
+         <source>Please select at least one computer to add.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn chọn ít nhất một máy để thêm.</translation>
+     </message>
+     <message>
+         <source>Please select at least one computer to remove.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn chọn ít nhất một máy để bỏ.</translation>
+     </message>
+ </context>
+ <context>
+     <name>StartAppDialog</name>
+     <message>
+         <source>Start application</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mở ứng dụng</translation>
+     </message>
+     <message>
+         <source>Name:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên:</translation>
+     </message>
+     <message>
+         <source>e.g. &quot;C:\Program Files\VideoLAN\VLC\vlc.exe&quot;</source>
+-        <translation type="unfinished"></translation>
++        <translation>ví dụ: libreoffice --writer</translation>
+     </message>
+     <message>
+         <source>Remember and add to application menu</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhớ và thêm vào danh sách ứng dụng</translation>
+     </message>
+     <message>
+         <source>e.g. VLC</source>
+-        <translation type="unfinished"></translation>
++        <translation>ví dụ: Soạn văn bản</translation>
+     </message>
+     <message>
+         <source>Please enter the applications to start on the selected computers. You can separate multiple applications by line.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhập lệnh mở ứng dụng trên các máy đang chọn. Mỗi ứng dụng một dòng.</translation>
+     </message>
+ </context>
+ <context>
+@@ -4656,46 +4660,46 @@ Example: HKEY_CURRENT_USER\Software\Example\ValueName</source>
+     <name>TextMessageDialog</name>
+     <message>
+         <source>Send text message</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tin nhắn</translation>
+     </message>
+     <message>
+         <source>Use the field below to type your message which will be sent to all selected users.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gõ tin nhắn vào ô bên dưới, tin sẽ gửi tới các máy đang chọn.</translation>
+     </message>
+     <message>
+         <source>Title:</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tiêu đề:</translation>
+     </message>
+     <message>
+         <source>Optional custom title for the message window</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tiêu đề cửa sổ tin nhắn (không bắt buộc)</translation>
+     </message>
+     <message>
+         <source>Message from teacher</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tin nhắn của giáo viên</translation>
+     </message>
+     <message>
+         <source>Message from %1</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tin nhắn của %1</translation>
+     </message>
+ </context>
+ <context>
+     <name>TextMessageFeaturePlugin</name>
+     <message>
+         <source>Text message</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tin nhắn</translation>
+     </message>
+     <message>
+         <source>Use this function to send a text message to all users e.g. to assign them new tasks.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tin nhắn cho cả lớp, ví dụ để giao bài mới.</translation>
+     </message>
+     <message>
+         <source>Message from teacher</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tin nhắn của giáo viên</translation>
+     </message>
+     <message>
+         <source>Send a message to a user</source>
+-        <translation type="unfinished"></translation>
++        <translation>Gửi tin nhắn cho học sinh</translation>
+     </message>
+ </context>
+ <context>
+@@ -4733,54 +4737,54 @@ Example: HKEY_CURRENT_USER\Software\Example\ValueName</source>
+     <name>UserLoginDialog</name>
+     <message>
+         <source>User login</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập cho học sinh</translation>
+     </message>
+     <message>
+         <source>Please enter a username and password for automatic login on all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Nhập tên đăng nhập và mật khẩu để đăng nhập trên mọi máy.</translation>
+     </message>
+     <message>
+         <source>Username</source>
+-        <translation type="unfinished"></translation>
++        <translation>Tên đăng nhập</translation>
+     </message>
+     <message>
+         <source>Password</source>
+-        <translation type="unfinished"></translation>
++        <translation>Mật khẩu</translation>
+     </message>
+ </context>
+ <context>
+     <name>UserSessionControlPlugin</name>
+     <message>
+         <source>Log in</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập</translation>
+     </message>
+     <message>
+         <source>Click this button to log in a specific user on all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để đăng nhập cùng một tài khoản trên mọi máy.</translation>
+     </message>
+     <message>
+         <source>Log off</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng xuất</translation>
+     </message>
+     <message>
+         <source>Click this button to log off users from all computers.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bấm nút này để đăng xuất trên mọi máy.</translation>
+     </message>
+     <message>
+         <source>Confirm user logoff</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng xuất?</translation>
+     </message>
+     <message>
+         <source>Do you really want to log off &lt;b&gt;ALL&lt;/b&gt; users?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn đăng xuất &lt;b&gt;TẤT CẢ&lt;/b&gt; học sinh?</translation>
+     </message>
+     <message>
+         <source>Do you really want to log off the selected users?</source>
+-        <translation type="unfinished"></translation>
++        <translation>Bạn có chắc muốn đăng xuất các máy đã chọn?</translation>
+     </message>
+     <message>
+         <source>User session control</source>
+-        <translation type="unfinished"></translation>
++        <translation>Đăng nhập, đăng xuất</translation>
+     </message>
+ </context>
+ <context>
+@@ -4866,11 +4870,11 @@ Example: HKEY_CURRENT_USER\Software\Example\ValueName</source>
+     <name>VeyonMaster</name>
+     <message>
+         <source>No write access</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không lưu được</translation>
+     </message>
+     <message>
+         <source>Could not save your personal settings! Please check the user configuration file path using Veyon Configurator.</source>
+-        <translation type="unfinished"></translation>
++        <translation>Không lưu được cài đặt của bạn. Bạn xem lại đường dẫn tệp cài đặt trong Veyon Configurator.</translation>
+     </message>
+ </context>
+ <context>

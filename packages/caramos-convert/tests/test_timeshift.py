@@ -139,6 +139,14 @@ class CreateTest(unittest.TestCase):
                 self.assertEqual(words[-1], "LC_ALL=C.UTF-8 LANGUAGE=unset")
                 self.assertTrue(any(NAME in line for line in logged.output), logged.output)
 
+    def test_the_caller_gets_the_name(self) -> None:
+        """caramos-upgrade goes back to this very copy, and gives it words of its own."""
+        for output in (RSYNC_OUTPUT, BTRFS_OUTPUT):
+            with self.subTest(output=output.splitlines()[0]):
+                self.stub(output)
+                self.assertEqual(timeshift.create(self.log, "Trước khi lên CaramOS 2"), NAME)
+                self.assertEqual(self.calls.read_text(encoding="utf-8").splitlines()[2], "Trước khi lên CaramOS 2")
+
     def test_failure_is_an_error(self) -> None:
         cases = (
             ("exit 1", RSYNC_OUTPUT.replace("Tagged", "Not tagged") + "E: Failed to create new snapshot\n", 1,

@@ -98,7 +98,7 @@ def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict 
 
 def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[int, int], None]) -> str:
     """Install the packages that the journal names. The caller holds locks.ota(). `progress` gets the percent of the
-    install and 100; a second try begins at 0 again. The result:
+    install and 100; a second try begins in the middle (halves). The result:
 
     converted      the packages are there, but for the apps in journal.left_out. The journal stays, for the stage `finish`
     undone         the computer is no CaramOS and has its files back. The journal is gone. Packages that came with the
@@ -121,13 +121,15 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
     return undo(view, journal, root)
 
 
-def repair(view: View, root: Path) -> bool:
+def repair(view: View, root: Path, bar: Callable[[int], None] | None = None) -> bool:
     """Bring the packages in order after an install that failed or was cut, from the files that are in the cache. True when
-    each one is there completely and has what it depends on."""
+    each one is there completely and has what it depends on. `bar` gets the percent of what dpkg has to finish: after a cut
+    late in the install that takes minutes."""
     try:
         cut.point("before-repair", root)
         # Only what locks.dpkg itself says: a script that calls apt gets no lock either, each time.
-        held = locks.OURS in locks.dpkg(root, ["--configure", "-a"]).stderr
+        waiting = len(unclean(view.states())) if bar else 0
+        held = locks.OURS in locks.dpkg(root, ["--configure", "-a"], bar=bar, packages=waiting).stderr
         cut.point("before-repair", root)
         # Who has waited for the lock in vain does not wait for it again.
         held = held or locks.HELD.search(why_not(view, [], "--fix-broken"))
@@ -205,8 +207,8 @@ def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, 
     """All together twice at most, then without the apps that keep it from getting through. The repair after the last time is
     for the packages of Ubuntu and Mint that came: they stay."""
     names = wanted(journal.names, journal.edition)
-    for _ in range(2):
-        why = _bring(view, names, root, lambda percent: progress(percent, 100))
+    for again in (0, 1):
+        why = _bring(view, names, root, *halves(progress, again))
         if not why:
             return True
         # At a start of the computer nobody can log in meanwhile: ten minutes once, and not for each try.
@@ -215,7 +217,14 @@ def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, 
     return _without_broken_apps(view, journal, root)
 
 
-def _bring(view: View, names: list[str], root: Path, bar: Callable[[int], None] | None = None) -> str:
+def halves(progress: Callable[[int, int], None], again: int) -> list[Callable[[int], None]]:
+    """The bar of an install and that of the repair behind it. After a cut the first install fails at once: the first half is
+    the repair's then, and the second one of the next try, for the bar never goes back."""
+    return [lambda percent: progress(50 + percent // 2 if again else percent, 100), lambda percent: progress(percent // 2, 100)]
+
+
+def _bring(view: View, names: list[str], root: Path, bar: Callable[[int], None] | None = None,
+           repair_bar: Callable[[int], None] | None = None) -> str:
     """Install these, with a repair when that fails. Empty when each one is there and dpkg is clean, else the reason."""
     cut.point("before-apt", root)
     why = why_not(view, names, bar=bar)
@@ -224,7 +233,7 @@ def _bring(view: View, names: list[str], root: Path, bar: Callable[[int], None] 
         # The repair would wait as long again.
         return why
     # apt also fails when a program of the person does after the install (DPkg::Post-Invoke), and does so each time.
-    return why if why and not (repair(view, root) and _are_installed(view, names)) else ""
+    return why if why and not (repair(view, root, repair_bar) and _are_installed(view, names)) else ""
 
 
 def _without_broken_apps(view: View, journal: Journal, root: Path) -> bool:

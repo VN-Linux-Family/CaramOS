@@ -712,6 +712,7 @@ typedef struct
   GtkWidget *head_title;
   GtkWidget *close_button;
   GtkWidget *body;
+  GtkWidget *scroll; /* around body: as high as body, or less (cc_inline_card_set_room) */
 } InlineCard;
 
 static InlineCard *
@@ -740,7 +741,13 @@ cc_inline_card_new (GCallback on_close, gpointer data)
   gtk_box_pack_end (GTK_BOX (head), card->close_button, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (box), head, FALSE, FALSE, 0);
   card->body = gtk_box_new (GTK_ORIENTATION_VERTICAL, 1);
-  gtk_box_pack_start (GTK_BOX (box), card->body, FALSE, FALSE, 0);
+  card->scroll = gtk_scrolled_window_new (NULL, NULL);
+  gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (card->scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+  gtk_container_add (GTK_CONTAINER (card->scroll), card->body);
+  /* The row that the keyboard reaches scrolls into sight. */
+  gtk_container_set_focus_vadjustment (GTK_CONTAINER (card->body),
+                                       gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (card->scroll)));
+  gtk_box_pack_start (GTK_BOX (box), card->scroll, FALSE, FALSE, 0);
   return box;
 }
 
@@ -764,6 +771,34 @@ cc_inline_card_clear (GtkWidget *widget)
   for (GList *child = children; child != NULL; child = child->next)
     gtk_widget_destroy (child->data);
   g_list_free (children);
+}
+
+/* How high the rows are, all of them. */
+int
+cc_inline_card_body_height (GtkWidget *widget)
+{
+  int height;
+
+  gtk_widget_get_preferred_height (inline_card (widget)->body, NULL, &height);
+  return height;
+}
+
+/* At most `height` pixels for the rows; -1: as high as they are. A long list (the Wi-Fi networks) on a low screen
+ * (1366x768) made the card taller than the screen, over the taskbar and past the edge. */
+void
+cc_inline_card_set_room (GtkWidget *widget, int height)
+{
+  GtkScrolledWindow *scroll = GTK_SCROLLED_WINDOW (inline_card (widget)->scroll);
+  int body = cc_inline_card_body_height (widget);
+
+  /* The scrolled window's minimum is what the card gets: as high as the rows, or the room. */
+  height = height < 0 ? body : MIN (height, body);
+  if (gtk_scrolled_window_get_min_content_height (scroll) == height
+      && gtk_scrolled_window_get_max_content_height (scroll) == height)
+    return;
+  gtk_scrolled_window_set_min_content_height (scroll, -1);
+  gtk_scrolled_window_set_max_content_height (scroll, height);
+  gtk_scrolled_window_set_min_content_height (scroll, height);
 }
 
 void

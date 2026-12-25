@@ -15,6 +15,14 @@
 #   4. apt-get update, then apt-get install of the file, without questions; waits while another installer runs
 #   5. opens the window "Chuyển sang CaramOS" for the person who typed sudo, or asks in this terminal without a screen
 # It never converts by itself, never adds a software source and never writes into /etc/apt or /etc/caramos-release.
+# `curl … | sudo sh`: the shell of that name cannot read what follows, and would end with words of its own. No
+# `if`: a download that is cut after its first letter would run a program called `i`.
+[ -n "${BASH_VERSION:-}" ] || {
+    echo "Dòng lệnh này cần bash, máy chưa đổi gì. Bạn chạy lại với chữ bash ở cuối:" >&2
+    echo "This needs bash, and nothing was changed. Run it again with bash at the end:" >&2
+    echo "    curl -fsSL https://caramos.vietnamlinuxfamily.net/install-caramos-mint.sh | sudo bash" >&2
+    exit 1
+}
 # Everything from here to the last line is in braces: bash runs nothing before it has read the closing one, so a download
 # that was cut runs nothing, wherever the cut is.
 {

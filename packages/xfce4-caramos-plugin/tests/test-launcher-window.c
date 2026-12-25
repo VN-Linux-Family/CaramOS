@@ -382,6 +382,45 @@ test_preedit (Fixture *f, gconstpointer data)
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
 }
 
+/* Lotus gives the word to the box and only then takes it out of its preedit: a search in between looks for the word twice
+ * and finds nothing, and the key that made Lotus let go comes before the next search (the lost Enter of 1.7.0, 4 of
+ * 340). The key waits for the search of what the box holds. */
+static void
+test_key_waits_for_search (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_window_get_entry (f->window);
+
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "calc");
+  flush ();
+  gtk_entry_set_text (GTK_ENTRY (entry), "calc");
+  flush (); /* "calccalc" */
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "calc.desktop");
+  g_assert_false (ln_window_is_open (f->window));
+  wait_recent ("calc.desktop");
+
+  /* Typed fast: Enter opens what the box says, not the first app of the search before. */
+  g_clear_pointer (&f->launched, g_free);
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (entry), "calc");
+  flush ();
+  gtk_entry_set_text (GTK_ENTRY (entry), "khongcoappnaonhuvay");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_null (f->launched);
+  /* An arrow key that hands over the word chooses the second app, as after any other search. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "");
+  g_signal_emit_by_name (entry, "preedit-changed", "te");
+  flush ();
+  gtk_entry_set_text (GTK_ENTRY (entry), "te");
+  flush ();
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  key (f, GDK_KEY_Right, 0);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+}
+
 /* The look: light or dark, translucent or opaque, as classes on the window that launcher.css reads. */
 static void
 test_look (Fixture *f, gconstpointer data)
@@ -1140,11 +1179,20 @@ test_power_menu (Fixture *f, gconstpointer data)
     GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
     int x, y, bx, by;
 
-    wait_for_menu (menu);
-    /* Its right side on the button's, 4 px under it, as on Cinnamon. */
-    gtk_widget_translate_coordinates (menu, top, gtk_widget_get_allocated_width (menu), 0, &x, &y);
-    gtk_widget_translate_coordinates (GTK_WIDGET (power), top, gtk_widget_get_allocated_width (GTK_WIDGET (power)),
-                                      gtk_widget_get_allocated_height (GTK_WIDGET (power)), &bx, &by);
+    gint64 end = g_get_monotonic_time () + 2 * G_USEC_PER_SEC;
+
+    /* Its right side on the button's, 4 px under it, as on Cinnamon. GTK lays a popover out at its next frame, which
+     * flush() does not wait for: read before that, the menu was 607 px away. */
+    for (;;)
+      {
+        gtk_widget_translate_coordinates (menu, top, gtk_widget_get_allocated_width (menu), 0, &x, &y);
+        gtk_widget_translate_coordinates (GTK_WIDGET (power), top, gtk_widget_get_allocated_width (GTK_WIDGET (power)),
+                                          gtk_widget_get_allocated_height (GTK_WIDGET (power)), &bx, &by);
+        if ((ABS (x - bx) <= 1 && ABS (y - by - 4) <= 1) || g_get_monotonic_time () > end)
+          break;
+        g_usleep (5000);
+        flush ();
+      }
     g_assert_cmpint (ABS (x - bx), <=, 1);
     g_assert_cmpint (ABS (y - by - 4), <=, 1);
   }
@@ -1916,6 +1964,7 @@ main (int argc, char **argv)
   ADD ("search", test_search);
   ADD ("app-center", test_app_center);
   ADD ("preedit", test_preedit);
+  ADD ("key-waits-for-search", test_key_waits_for_search);
   ADD ("look", test_look);
   ADD ("animation", test_animation);
   ADD ("new-model", test_new_model);

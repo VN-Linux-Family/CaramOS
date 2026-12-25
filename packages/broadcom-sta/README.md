@@ -38,7 +38,7 @@ Module `wl` do DKMS dựng trên máy nên không có chữ ký của Canonical.
 của máy (`/var/lib/shim-signed/mok/`). Khóa đó phải được nạp vào firmware một lần, ở màn hình xanh "Perform MOK
 management" khi khởi động lại, bằng mật khẩu đặt lúc cài. Chưa nạp thì nhân từ chối module, Wi-Fi không lên. Kiểm tra
 driver đã nói đúng điều này (`analysis.py`, `_mok_note` và câu "Secure Boot blocks it ... update-secureboot-policy
---enroll-key"). Chi tiết thử được và chưa thử được: `plan-m27/pkgs-report.md` của đợt việc m20-pkgs.
+--enroll-key").
 
 ## Giấy phép
 
@@ -50,8 +50,7 @@ Ubuntu trong `restricted`.
 - Kho mã CaramOS không chứa tệp nào của Broadcom: chỉ có `Makefile`, bản vá `debian/control` và SHA-256 của ba tệp nguồn
   Debian, tải về lúc dựng.
 - PPA: Launchpad cho phép nội dung theo "Ubuntu main and restricted Component License Policy". Gói này nằm trong
-  `restricted` của Ubuntu, nên hợp. **Chưa tải lên**: chủ dự án quyết có nhận điều khoản bồi thường không
-  (`plan-m27/pkgs-report.md`, "Cần anh quyết").
+  `restricted` của Ubuntu, nên hợp. **Chưa tải lên**: chủ dự án quyết có nhận điều khoản bồi thường không.
 
 ## Dựng và thử
 

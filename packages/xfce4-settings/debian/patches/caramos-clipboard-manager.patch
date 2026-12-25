@@ -4,7 +4,9 @@ Description: xfsettingsd keeps every picture: a clipboard manager of its own, wi
  program that ends) asks it to keep the picture. The program waits ten seconds for nothing, CopyQ gives up after five
  ("ELAPSED 5002 ms accessing [data:TIMESTAMP]"), and the request stays open: every later one is refused at once and its
  picture is gone. Xfce took that part out on 6 November 2026 (libxfce4ui 73db5028, issue 153); Xfce 4.18 had none.
- This is libxfce4ui 4.20.2's file with that commit, built into xfsettingsd. Drop it when libxfce4ui has the commit.
+ This is libxfce4ui 4.20.2's file with that commit, built into xfsettingsd, and one thing of CaramOS's: a program that
+ ends while it reads the clipboard does not end xfsettingsd (an X error that nobody expected).
+ Drop it when libxfce4ui has both.
 Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Origin: backport, https://gitlab.xfce.org/xfce/libxfce4ui/-/commit/73db502864b3562d182f0d5559b7974568e920f4
 Last-Update: 2026-12-25
@@ -12,7 +14,7 @@ Last-Update: 2026-12-25
 diff --color -ruN a/xfsettingsd/clipboard-manager.c b/xfsettingsd/clipboard-manager.c
 --- /dev/null
 +++ b/xfsettingsd/clipboard-manager.c
-@@ -0,0 +1,1150 @@
+@@ -0,0 +1,1159 @@
 +/* -*- Mode: C; tab-width: 8; indent-tabs-mode: nil; c-basic-offset: 8 -*-
 + *
 + * Copyright (C) 2007 Matthias Clasen
@@ -957,7 +959,16 @@ diff --color -ruN a/xfsettingsd/clipboard-manager.c b/xfsettingsd/clipboard-mana
 +                                GdkEvent *event,
 +                                XfsdClipboardManager *manager)
 +{
-+  if (clipboard_manager_process_event (manager, (XEvent *) xevent))
++  GdkDisplay *display = gdk_display_get_default ();
++  Bool handled;
++
++  /* CaramOS: a program that asked for the clipboard can be gone before its answer. Writing to its window is an X error
++   * then, and without a trap GDK ends xfsettingsd at it. */
++  gdk_x11_display_error_trap_push (display);
++  handled = clipboard_manager_process_event (manager, (XEvent *) xevent);
++  gdk_x11_display_error_trap_pop_ignored (display);
++
++  if (handled)
 +    {
 +      return GDK_FILTER_REMOVE;
 +    }

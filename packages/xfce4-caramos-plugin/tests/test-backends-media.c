@@ -629,6 +629,234 @@ body_network_dispose_pending (void)
   drop_root ();
 }
 
+/* ---- a new network is told ---- */
+
+#define NM "org.freedesktop.NetworkManager"
+#define NM_PATH "/org/freedesktop/NetworkManager"
+
+/* A NetworkManager with one Wi-Fi card and the profiles that the test gives it, and the notices that are shown. */
+static GDBusConnection *nm_bus;
+static GPtrArray *nm_profiles; /* what GetSettings of Settings/1, Settings/2 ... answers */
+static guint nm_state, nm_active; /* the card's state; the number of the profile it uses, 0 for none */
+static GString *told;
+
+static GVariant *
+nm_active_path (void)
+{
+  return g_variant_new_object_path (nm_active > 0 ? NM_PATH "/ActiveConnection/1" : "/");
+}
+
+static void
+nm_call (GDBusConnection *bus, const char *sender, const char *path, const char *interface, const char *method,
+         GVariant *arguments, GDBusMethodInvocation *call, gpointer data)
+{
+  if (g_str_equal (method, "Notify"))
+    {
+      const char *summary;
+
+      g_variant_get_child (arguments, 3, "&s", &summary);
+      g_string_append_printf (told, "%s;", summary);
+      g_dbus_method_invocation_return_value (call, g_variant_new ("(u)", 1));
+    }
+  else if (g_str_equal (method, "GetSettings"))
+    g_dbus_method_invocation_return_value (
+      call, g_variant_new_tuple ((GVariant *[]) { g_ptr_array_index (nm_profiles, atoi (strrchr (path, '/') + 1) - 1) }, 1));
+  else
+    g_dbus_method_invocation_return_value (
+      call,
+      g_variant_new_parsed (
+        "({objectpath '/org/freedesktop/NetworkManager': {'org.freedesktop.NetworkManager': "
+        "  {'Devices': <[objectpath '/org/freedesktop/NetworkManager/Devices/1']>,"
+        "   'AllDevices': <[objectpath '/org/freedesktop/NetworkManager/Devices/1']>,"
+        "   'ActiveConnections': <@ao []>, 'State': <uint32 20>, 'Version': <'1.46.0'>, 'WirelessEnabled': <true>}},"
+        " '/org/freedesktop/NetworkManager/Settings': {'org.freedesktop.NetworkManager.Settings':"
+        "  {'Connections': <@ao []>, 'CanModify': <true>}},"
+        " '/org/freedesktop/NetworkManager/Devices/1': {'org.freedesktop.NetworkManager.Device':"
+        "  {'Interface': <'wlan0'>, 'DeviceType': <uint32 2>, 'State': <uint32 30>, 'Managed': <true>,"
+        "   'ActiveConnection': <objectpath '/'>}, 'org.freedesktop.NetworkManager.Device.Wireless': {'Mode': <uint32 2>}}},)"));
+}
+
+static void
+nm_register (const char *path, const char *xml)
+{
+  static const GDBusInterfaceVTable calls = { .method_call = nm_call };
+  GError *error = NULL;
+  GDBusNodeInfo *node = g_dbus_node_info_new_for_xml (xml, &error);
+
+  g_assert_no_error (error);
+  g_dbus_connection_register_object (nm_bus, path, node->interfaces[0], &calls, NULL, NULL, &error);
+  g_assert_no_error (error);
+  g_dbus_node_info_unref (node);
+}
+
+static void
+nm_changed (const char *path, const char *interface, GVariant *changed)
+{
+  g_dbus_connection_emit_signal (nm_bus, NULL, path, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                                 g_variant_new ("(s@a{sv}as)", interface, changed, NULL), NULL);
+}
+
+static void
+nm_added (const char *path, const char *interface, GVariant *properties)
+{
+  g_dbus_connection_emit_signal (nm_bus, NULL, "/org/freedesktop", "org.freedesktop.DBus.ObjectManager",
+                                 "InterfacesAdded", g_variant_new ("(o@a{sa{sv}})", path,
+                                   g_variant_new_parsed ("{%s: %@a{sv}}", interface, properties)), NULL);
+}
+
+/* A profile is made. Its number. */
+static guint
+nm_profile (const char *name, const char *mode, guint64 used)
+{
+  GVariantBuilder paths;
+  char *uuid = g_strdup_printf ("11111111-2222-3333-4444-%012u", nm_profiles->len + 1);
+  char *path = g_strdup_printf (NM_PATH "/Settings/%u", nm_profiles->len + 1);
+  GVariant *ssid = g_variant_new_fixed_array (G_VARIANT_TYPE_BYTE, name, strlen (name), 1);
+
+  g_ptr_array_add (nm_profiles, g_variant_ref_sink (g_variant_new_parsed (
+    "{'connection': {'id': <%s>, 'uuid': <%s>, 'type': <'802-11-wireless'>, 'timestamp': <%t>},"
+    " '802-11-wireless': {'ssid': <%@ay>, 'mode': <%s>}}", name, uuid, used, ssid, mode)));
+  nm_register (path, "<node><interface name='" NM ".Settings.Connection'><method name='GetSettings'>"
+                     "<arg type='a{sa{sv}}' direction='out'/></method></interface></node>");
+  nm_added (path, NM ".Settings.Connection", g_variant_new_parsed ("{'Unsaved': <false>, 'Flags': <uint32 0>}"));
+  g_variant_builder_init (&paths, G_VARIANT_TYPE ("ao"));
+  for (guint i = 1; i <= nm_profiles->len; i++)
+    {
+      char *one = g_strdup_printf (NM_PATH "/Settings/%u", i);
+
+      g_variant_builder_add (&paths, "o", one);
+      g_free (one);
+    }
+  nm_changed (NM_PATH "/Settings", NM ".Settings",
+              g_variant_new_parsed ("{'Connections': <%@ao>}", g_variant_builder_end (&paths)));
+  g_free (path);
+  g_free (uuid);
+  pump (100);
+  return nm_profiles->len;
+}
+
+/* The card connects with a profile, or leaves (0). What was told by then. */
+static const char *
+nm_connect (guint profile)
+{
+  g_string_truncate (told, 0);
+  nm_active = profile;
+  nm_state = profile > 0 ? 100 : 30;
+  if (profile > 0)
+    {
+      char *path = g_strdup_printf (NM_PATH "/Settings/%u", profile);
+      char *uuid = g_strdup_printf ("11111111-2222-3333-4444-%012u", profile);
+      GVariant *about = g_variant_lookup_value (g_ptr_array_index (nm_profiles, profile - 1), "connection", NULL);
+      const char *id;
+
+      g_assert_true (g_variant_lookup (about, "id", "&s", &id));
+      nm_added (NM_PATH "/ActiveConnection/1", NM ".Connection.Active", g_variant_new_parsed (
+        "{'Connection': <%o>, 'Id': <%s>, 'Uuid': <%s>, 'Type': <'802-11-wireless'>, 'State': <uint32 2>,"
+        " 'Devices': <[objectpath '/org/freedesktop/NetworkManager/Devices/1']>}", path, id, uuid));
+      g_variant_unref (about);
+      g_free (uuid);
+      g_free (path);
+    }
+  else
+    g_dbus_connection_emit_signal (nm_bus, NULL, "/org/freedesktop", "org.freedesktop.DBus.ObjectManager",
+                                   "InterfacesRemoved", g_variant_new_parsed (
+                                     "(objectpath '/org/freedesktop/NetworkManager/ActiveConnection/1',"
+                                     " ['org.freedesktop.NetworkManager.Connection.Active'])"), NULL);
+  nm_changed (NM_PATH "/Devices/1", NM ".Device", g_variant_new_parsed (
+    "{'State': <%u>, 'StateReason': <(%u, uint32 0)>, 'ActiveConnection': <%@o>}", nm_state, nm_state,
+    nm_active_path ()));
+  pump (CC_NETWORK_CHANGE_DELAY_MS + 250);
+  return told->str;
+}
+
+/* nm-applet's key, as CaramOS Xfce has it. */
+static GSettings *
+applet_settings (void)
+{
+  char *file = g_build_filename (tmp_root, "a.gschema.xml", NULL);
+  char *argv[] = { (char *) "glib-compile-schemas", tmp_root, NULL };
+  GError *error = NULL;
+  int status;
+
+  g_file_set_contents (file, "<schemalist><schema id='org.gnome.nm-applet' path='/org/gnome/nm-applet/'>"
+                       "<key name='disable-connected-notifications' type='b'><default>true</default></key>"
+                       "</schema></schemalist>", -1, &error);
+  g_assert_no_error (error);
+  g_spawn_sync (NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, &status, &error);
+  g_assert_no_error (error);
+  g_assert_cmpint (status, ==, 0);
+  g_setenv ("GSETTINGS_SCHEMA_DIR", tmp_root, TRUE);
+  g_setenv ("GSETTINGS_BACKEND", "memory", TRUE);
+  g_free (file);
+  return g_settings_new ("org.gnome.nm-applet");
+}
+
+static void
+body_network_new_is_told (void)
+{
+  CcNetworkBackend *network;
+  GSettings *applet;
+  GError *error = NULL;
+  guint cafe, home, own, other;
+
+  make_root ();
+  start_bus ();
+  g_setenv ("DBUS_SESSION_BUS_ADDRESS", bus_address, TRUE);
+  g_setenv ("LC_ALL", "C.UTF-8", TRUE);
+  applet = applet_settings ();
+  told = g_string_new (NULL);
+  nm_profiles = g_ptr_array_new_with_free_func ((GDestroyNotify) g_variant_unref);
+  nm_bus = g_dbus_connection_new_for_address_sync (
+    bus_address, G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION, NULL,
+    NULL, &error);
+  g_assert_no_error (error);
+  nm_register ("/org/freedesktop", "<node><interface name='org.freedesktop.DBus.ObjectManager'>"
+               "<method name='GetManagedObjects'><arg type='a{oa{sa{sv}}}' direction='out'/></method></interface></node>");
+  nm_register ("/org/freedesktop/Notifications", "<node><interface name='org.freedesktop.Notifications'>"
+               "<method name='Notify'><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+               "<arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/>"
+               "<arg type='as' direction='in'/><arg type='a{sv}' direction='in'/><arg type='i' direction='in'/>"
+               "<arg type='u' direction='out'/></method></interface></node>");
+  g_bus_own_name_on_connection (nm_bus, NM, G_BUS_NAME_OWNER_FLAGS_NONE, NULL, NULL, NULL, NULL);
+  g_bus_own_name_on_connection (nm_bus, "org.freedesktop.Notifications", G_BUS_NAME_OWNER_FLAGS_NONE, NULL, NULL,
+                                NULL, NULL);
+  pump (100);
+  network = cc_network_backend_new ();
+  g_assert_true (WAIT (cc_network_backend_state (network)->wifi_available));
+
+  /* The first connection to a new network; not its later ones. */
+  cafe = nm_profile ("Quán cà phê", "infrastructure", 0);
+  g_assert_cmpstr (nm_connect (cafe), ==, "Connected to Wi-Fi “Quán cà phê”;");
+  g_assert_cmpstr (nm_connect (0), ==, "");
+  g_assert_cmpstr (nm_connect (cafe), ==, "");
+  nm_connect (0);
+  /* One that had a connection before; this computer's own hotspot. */
+  home = nm_profile ("Nhà", "infrastructure", 1766600000);
+  g_assert_cmpstr (nm_connect (home), ==, "");
+  nm_connect (0);
+  own = nm_profile ("Điểm phát", "ap", 0);
+  g_assert_cmpstr (nm_connect (own), ==, "");
+  nm_connect (0);
+  /* nm-applet tells it itself; the person wants no such notice ("Don't show this message again"). */
+  g_settings_set_boolean (applet, "disable-connected-notifications", FALSE);
+  other = nm_profile ("Khách sạn", "infrastructure", 0);
+  g_assert_cmpstr (nm_connect (other), ==, "");
+  nm_connect (0);
+  g_settings_set_boolean (applet, "disable-connected-notifications", TRUE);
+  other = nm_profile ("Sân bay", "infrastructure", 0);
+  g_assert_cmpstr (nm_connect (other), ==, "");
+
+  g_object_unref (network);
+  pump (100);
+  g_object_unref (applet);
+  g_dbus_connection_close_sync (nm_bus, NULL, NULL);
+  g_object_unref (nm_bus);
+  g_ptr_array_unref (nm_profiles);
+  g_string_free (told, TRUE);
+  stop_bus ();
+  drop_root ();
+}
+
 /* ---- VPN ---- */
 
 static char *nmcli_log;
@@ -871,6 +1099,7 @@ main (int argc, char **argv)
   g_test_add_data_func ("/media/network-without-nm", body_network_without_nm, in_subprocess);
   g_test_add_data_func ("/media/network-without-bus", body_network_without_bus, in_subprocess);
   g_test_add_data_func ("/media/network-dispose-pending", body_network_dispose_pending, in_subprocess);
+  g_test_add_data_func ("/media/network-new-is-told", body_network_new_is_told, in_subprocess);
   g_test_add_data_func ("/media/vpn-nmcli", body_vpn_nmcli, in_subprocess);
   g_test_add_data_func ("/media/vpn-without-nmcli", body_vpn_without_nmcli, in_subprocess);
   g_test_add_data_func ("/media/vpn-dispose-pending", body_vpn_dispose_pending, in_subprocess);

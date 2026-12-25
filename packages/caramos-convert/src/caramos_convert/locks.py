@@ -84,14 +84,17 @@ def remove_ota(root: Path) -> None:
         sync_folder(path.parent.parent)
 
 
-def dpkg(root: Path, args: list[str], timeout: float = 600) -> subprocess.CompletedProcess[str]:
+def dpkg(root: Path, args: list[str], timeout: float = 600, *, bar: Callable[[int], None] | None = None, packages: int = 0
+         ) -> subprocess.CompletedProcess[str]:
     """Run dpkg with a person's own configuration files left as they are, when no other program installs something. When
-    one still does after `timeout` seconds, the result is an error of dpkg's kind."""
+    one still does after `timeout` seconds, the result is an error of dpkg's kind. `bar` gets the percent of the `packages`
+    that wait for it."""
     where = [] if root == Path("/") else [f"--root={root}"]
     command = ["dpkg", *where, "--force-confdef", "--force-confold", *args]
     try:
         with frontend(root, timeout):
-            return run(command, {**package_environment(root), **UNATTENDED, "DPKG_FRONTEND_LOCKED": "1"})
+            return run(command, {**package_environment(root), **UNATTENDED, "DPKG_FRONTEND_LOCKED": "1"},
+                       bar if packages else None, packages=packages)
     except TimeoutError as error:
         log.error("%s: %s", " ".join(command), error)
         return subprocess.CompletedProcess(command, DPKG_TROUBLE, "", f"dpkg: error: {error}\n")
@@ -127,10 +130,11 @@ def _wait(take: Callable[[], None], name: str, timeout: float) -> None:
         time.sleep(0.2)
 
 
-def run(command: list[str], environment: dict[str, str], bar: Callable[[int], None] | None = None, *, together: bool = False
-        ) -> subprocess.CompletedProcess[str]:
+def run(command: list[str], environment: dict[str, str], bar: Callable[[int], None] | None = None, *, together: bool = False,
+        packages: int = 0) -> subprocess.CompletedProcess[str]:
     """Run a command of dpkg or apt to its end, and log it with everything it said. `bar` gets the percent that apt has
-    done of an install. Stopped, before it begins, when this program has been asked to end.
+    done of an install, or of dpkg the percent of so many `packages`. Stopped, before it begins, when this program has been
+    asked to end.
 
     The output goes into files: a pipe would stay open for as long as a server runs that a package has started. They are in
     the memory: on a full disk nobody would hear that it is full. `together`: all of it is in `stdout`, in the order in which
@@ -140,15 +144,16 @@ def run(command: list[str], environment: dict[str, str], bar: Callable[[int], No
     with open(os.memfd_create("out"), **form) as out, open(os.memfd_create("err"), **form) as err:
         reader, writer = os.pipe()
         if bar is not None:
-            command = [*command, "-o", f"APT::Status-Fd={writer}"]
+            command = [command[0], f"--status-fd={writer}", *command[1:]] if packages else [*command, "-o", f"APT::Status-Fd={writer}"]
         with open(reader, encoding="utf-8", errors="replace") as status:
             try:
                 process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out if together else err,
                                            pass_fds=() if bar is None else (writer,))
             finally:
                 os.close(writer)
+            done: set[str] = set()
             for line in status:
-                bar = _show(bar, line)
+                bar = _show(bar, _of_dpkg(line, done, packages) if packages else line)
             code = process.wait()
         if code == 0:
             # apt's own last number is less.
@@ -159,6 +164,14 @@ def run(command: list[str], environment: dict[str, str], bar: Callable[[int], No
     text = "\n".join([f"{shlex.join(command)}: {code}", *(result.stdout + result.stderr).splitlines()])
     log.log(logging.ERROR if code else logging.INFO, "%s", without_credentials(text))
     return result
+
+
+def _of_dpkg(line: str, done: set[str], packages: int) -> str:
+    """`status: <package>: installed` in apt's words. A package can come more than once, and so can one that was there before."""
+    name, _, state = line.strip().rpartition(": ")
+    if state == "installed":
+        done.add(name)
+    return f"pmstatus::{min(100, len(done) * 100 // packages)}"
 
 
 def _show(bar: Callable[[int], None] | None, line: str) -> Callable[[int], None] | None:

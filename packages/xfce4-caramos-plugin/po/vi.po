@@ -206,3 +206,14 @@ msgstr "Màn hình"
 #, c-format
 msgid "Turn %s on or off"
 msgstr "Bật hoặc tắt %s"
+
+#, c-format
+msgid "Connected to Wi-Fi “%s”"
+msgstr "Đã kết nối Wi-Fi “%s”"
+
+msgid "Connected to the wired network"
+msgstr "Đã kết nối mạng dây"
+
+#, c-format
+msgid "Connected to “%s”"
+msgstr "Đã kết nối “%s”"

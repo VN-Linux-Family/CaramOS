@@ -276,6 +276,18 @@ class SystemTests(LayerCase):
             self.on_the_copy(name)
         self.assertEqual(["/usr/share/x"], self.not_allowed())
 
+    def test_the_link_in_the_place_of_a_diverted_file(self) -> None:
+        """CaramOS 1.7.0.2 has one at /usr/bin/mintupgrade, which goes with the version that needs it no more."""
+        names = ("usr/bin/ours", "usr/bin/theirs", "usr/bin/elsewhere")
+        (self.lower / "var/lib/dpkg/diversions").write_text("".join(f"/{name}\n/{name}.distrib\ncommon\n" for name in names), encoding="utf-8")
+        self.listed(self.lower, "common", "/usr/libexec/caramos/ours")
+        self.on_the_computer(names[1])
+        for name, target in ((names[0], "../libexec/caramos/ours"), (names[2], "/srv/mine")):
+            (self.lower / name).symlink_to(target)
+        for name in names:
+            self.gone(name)
+        self.assertEqual(["/usr/bin/elsewhere", "/usr/bin/theirs"], sorted(self.not_allowed()))
+
     def test_what_the_conversion_puts_aside(self) -> None:
         self.on_the_computer("etc/apt/sources.list.d/lotus-of-mine.list")
         self.gone("etc/apt/sources.list.d/lotus-of-mine.list")

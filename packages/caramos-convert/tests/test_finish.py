@@ -319,6 +319,21 @@ class EndTests(FinishCase):
                         before = note["command"] == ["host", "load"]
                         self.assertEqual((note["mark"], note["journal"]), (not before, before), note["command"])
 
+    def test_a_login_after_the_end_is_told(self) -> None:
+        """Somebody was cut off from the terminal, and `caramos-convert --status` has gone with the package."""
+        for boot in (False, True):
+            with self.subTest(boot=boot):
+                computer = self.computer()
+                self.finish(computer, boot=boot)
+                note = computer.root / "run/motd.d/50-caramos-convert"
+                if boot:    # it restarts by itself
+                    self.assertFalse(note.exists())
+                    continue
+                self.assertEqual(0o644, note.stat().st_mode & 0o777)
+                vi, en = note.read_text(encoding="utf-8").splitlines()
+                self.assertIn("chuyển xong", vi)
+                self.assertIn("has been converted", en)
+
     def test_mark_is_there_before_the_journal_goes(self) -> None:
         """The runner converts the accounts when one of the two is missing at the wrong moment."""
         computer = self.computer()

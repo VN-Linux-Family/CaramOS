@@ -255,12 +255,23 @@ def owners(lower: Path, copy: Path, came: Iterable[str]) -> Owners:
             if listed.stem.partition(":")[0] in names:
                 states.update(line for line in lines if re.fullmatch(r"/var/lib/[^/]+", line))
         # The other name of a file that is diverted: every second line of three.
-        files.update(merged(line) for line in _lines(folder / "diversions")[1::3])
+        diverted = _lines(folder / "diversions")
+        files.update(merged(line) for line in diverted[1::3])
+        # What stands in its place is of a package as well when it is a link to a file of one (`*.replace` of caramos-desktop).
+        files.update(merged(line) for line in diverted[::3] if _target(root, line) in files)
         for link in (folder / "alternatives").glob("*"):
             files.update(_links(link))
         # A configuration file that its package keeps by itself.
         files.update(merged(line.partition(" ")[2]) for line in _lines(root / "var/lib/ucf/registry"))
     return Owners(frozenset(files), tuple(sorted(states - {"/var/lib/dpkg"})))
+
+
+def _target(root: Path, path: str) -> str:
+    """Where this link points to, as a path of that computer; "" when it is none."""
+    try:
+        return merged(os.path.normpath(os.path.join(os.path.dirname(path), os.readlink(root / path.lstrip("/")))))
+    except OSError:
+        return ""
 
 
 def _links(alternative: Path) -> list[str]:

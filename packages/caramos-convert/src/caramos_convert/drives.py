@@ -133,6 +133,8 @@ def ask(what: str, questions: Sequence[object]) -> dict[int, object]:
                 break
             chunk = os.read(process.stdout.fileno(), 1 << 16)
             if not chunk:
+                log.warning("the look at homes on other drives ended by itself, without %s of %s answers",
+                            len(questions) - len(found), len(questions))
                 break
             last = time.monotonic()
             *lines, rest = (rest + chunk).split(b"\n")

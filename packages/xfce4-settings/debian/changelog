@@ -10,6 +10,8 @@ xfce4-settings (4.20.1-1ubuntu2+caramos1) resolute; urgency=medium
     a screenshot no longer goes missing from the clipboard and from Super+V,
     and the program does not wait ten seconds. The clipboard manager is
     libxfce4ui's with Xfce's own correction of 6 November 2026.
+    A program that ends while it asks for the clipboard does not end
+    xfsettingsd.
     (debian/patches/caramos-clipboard-manager.patch)
   * The menu entries (Display, Appearance, Default Applications...) have a
     Vietnamese name, description and search words. The words of the windows

@@ -79,7 +79,7 @@ Last-Update: 2026-12-25
 +
 +#: dialogs/display-settings/xfce-display-settings.desktop.in
 +msgid "Configure screen settings and layout"
-+msgstr "Chỉnh độ phân giải, tỉ lệ và cách xếp các màn hình"
++msgstr "Chỉnh độ phân giải, tỷ lệ và cách xếp các màn hình"
 +
 +#: dialogs/display-settings/xfce-display-settings.desktop.in
 +msgid "display;settings;screen;resolution;refresh;rate;rotation;external;projectors;monitors;LCD;CRT;HiDPI;"

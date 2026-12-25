@@ -167,12 +167,20 @@ def label(markup: str = "", *, text: str | None = None, dim: bool = False, small
 
 
 class Controller:
-    """The window and its state. `send` writes one answer to the engine; `app` holds the inhibitor when there is one."""
+    """The window and its state. `send` writes one answer to the engine; `app` holds the inhibitor when there is one.
+
+    caramos-upgrade has a window of the same parts: its own class says here what is different."""
+
+    words = texts
+    icon = ICON
+    icons_shown = ICONS
+    # "Thử lại" when no engine hears it any more.
+    again = RETRY
 
     def __init__(self, *, env: Mapping[str, str], send: Callable[[dict], None], app: Gtk.Application | None = None,
                  home: Path | None = None, on_retry: Callable[[], None] | None = None,
                  run: Callable[[list[str]], None] | None = None) -> None:
-        self.lang = texts.language(env)
+        self.lang = self.words.language(env)
         self.log_pages = bool(env.get("CARAMOS_CONVERT_WINDOW_LOG"))  # for the tests that run it as a program
         self.send_line, self.app = send, app
         self.home = home or Path(env.get("HOME") or os.path.expanduser("~"))
@@ -199,7 +207,7 @@ class Controller:
         self.window.set_size_request(WIDTH, -1)
         self.window.set_resizable(False)
         self.window.set_position(Gtk.WindowPosition.CENTER)
-        self.window.set_icon_name(ICON)
+        self.window.set_icon_name(self.icon)
         self.window.connect("delete-event", self._on_delete)
         self.size: tuple[int, int] | None = None
         self.window.connect("size-allocate", self._on_size)
@@ -210,8 +218,8 @@ class Controller:
         switch.get_style_context().add_class("linked")
         self.lang_buttons = {}
         group = None
-        for lang in texts.LANGUAGES:
-            button = Gtk.RadioButton.new_with_label_from_widget(group, texts.word(lang, f"switch-{lang}"))
+        for lang in self.words.LANGUAGES:
+            button = Gtk.RadioButton.new_with_label_from_widget(group, self.words.word(lang, f"switch-{lang}"))
             button.set_mode(False)
             group = group or button
             button.set_active(lang == self.lang)
@@ -245,7 +253,7 @@ class Controller:
         """A symbolic icon takes the colour of the text, so that it can be seen in a dark theme too."""
         theme, style = Gtk.IconTheme.get_default(), self.window.get_style_context()
         icons = {}
-        for name in ICONS:
+        for name in self.icons_shown:
             for size in (48, 64):
                 info = theme.choose_icon([name, INSTEAD.get(name, name)], size, Gtk.IconLookupFlags.FORCE_SIZE)
                 try:
@@ -420,9 +428,9 @@ class Controller:
         else:
             self.engine_gone = True
             try:
-                self.run(list(RETRY))
+                self.run(list(self.again))
             except OSError as error:
-                log(f"could not start {RETRY[0]}: {error}")
+                log(f"could not start {self.again[0]}: {error}")
         self.quit()
 
     def _restart(self) -> None:
@@ -435,9 +443,9 @@ class Controller:
     def _save_way_back(self) -> None:
         try:
             path = save_way_back(self.home, self.lang, str(self.message.get("way_back", "")))
-            self.note = texts.word(self.lang, "way-back-saved", path=str(path))
+            self.note = self.words.word(self.lang, "way-back-saved", path=str(path))
         except OSError as error:
-            self.note = texts.word(self.lang, "way-back-failed", reason=error.strerror or str(error))
+            self.note = self.words.word(self.lang, "way-back-failed", reason=error.strerror or str(error))
         self.render()
 
     def _open_timeshift(self) -> None:
@@ -456,7 +464,7 @@ class Controller:
 
     def _copy(self, button: Gtk.Button, command: str) -> None:
         Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(command, -1)
-        button.set_label(texts.word(self.lang, "copied"))
+        button.set_label(self.words.word(self.lang, "copied"))
 
     def _inhibit(self) -> None:
         if self.inhibited:
@@ -464,7 +472,7 @@ class Controller:
         self.inhibited = True
         if self.app is not None:
             self.inhibit_cookie = self.app.inhibit(self.window, Gtk.ApplicationInhibitFlags.IDLE,
-                                                   texts.word(self.lang, "progress-title"))
+                                                   self.words.word(self.lang, "progress-title"))
 
     def _uninhibit(self) -> None:
         if self.inhibited and self.app is not None and self.inhibit_cookie:
@@ -501,7 +509,7 @@ class Controller:
 
     def _button(self, name: str, key: str, action: Callable[[], None], *, suggested: bool = False,
                 end: bool = True) -> Gtk.Button:
-        button = Gtk.Button(label=texts.word(self.lang, key))
+        button = Gtk.Button(label=self.words.word(self.lang, key))
         if suggested:
             button.get_style_context().add_class("suggested-action")
         button.connect("clicked", lambda *_: action())
@@ -511,7 +519,7 @@ class Controller:
 
     def _intro(self, title: str, lead: str = "") -> None:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        self._add_image(row, ICON, 48)
+        self._add_image(row, self.icon, 48)
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         column.set_valign(Gtk.Align.CENTER)
         column.pack_start(label(f'<span size="x-large" weight="bold">{escape(title)}</span>'), False, False, 0)
@@ -538,7 +546,7 @@ class Controller:
 
     def _details(self, text: str, *, mono: bool = True) -> None:
         """`mono`: the words of a program, as it wrote them; else sentences of ours."""
-        expander = Gtk.Expander(label=texts.word(self.lang, "details"))
+        expander = Gtk.Expander(label=self.words.word(self.lang, "details"))
         view = label(text=text, selectable=True, mono=mono, small=mono)
         view.set_margin_top(8)
         expander.add(view)
@@ -553,10 +561,10 @@ class Controller:
 
     def render(self) -> None:
         self._clear()
-        self.window.set_title(texts.word(self.lang, "app"))
-        self.header.set_title(texts.word(self.lang, "app"))
+        self.window.set_title(self.words.word(self.lang, "app"))
+        self.header.set_title(self.words.word(self.lang, "app"))
         for lang, button in self.lang_buttons.items():
-            button.set_label(texts.word(lang, f"switch-{lang}"))
+            button.set_label(self.words.word(lang, f"switch-{lang}"))
         kind = self.message.get("type")
         if self.page == "later" and kind == "result":
             self._page_later()
@@ -571,22 +579,22 @@ class Controller:
 
     def _page_looking(self) -> None:
         self.page = "looking"
-        self._intro(texts.word(self.lang, "offer-title"))
-        self._spinner_page(texts.word(self.lang, "looking"))
+        self._intro(self.words.word(self.lang, "offer-title"))
+        self._spinner_page(self.words.word(self.lang, "looking"))
         self._button("later", "later", self._later)
 
     def _page_wait(self) -> None:
         self.page = "wait"
-        self._intro(texts.word(self.lang, "offer-title"))
-        self._spinner_page(texts.word(self.lang, "busy"))
+        self._intro(self.words.word(self.lang, "offer-title"))
+        self._spinner_page(self.words.word(self.lang, "busy"))
         if not self.started:
             self._button("later", "later", self._later)
 
     def _page_offer(self) -> None:
         self.page = "offer"
         lang, offer = self.lang, self.message
-        self._intro(texts.word(lang, "offer-title"), texts.word(lang, "offer-lead"))
-        stopping, notes = texts.offer_problems(lang, offer)
+        self._intro(self.words.word(lang, "offer-title"), self.words.word(lang, "offer-lead"))
+        stopping, notes = self.words.offer_problems(lang, offer)
 
         def problems(heading: str, items: list[tuple[str, str, str]]) -> None:
             if items:
@@ -595,14 +603,14 @@ class Controller:
                     self._problem(sentence, command, details)
 
         # What stops comes first: on a small screen it is what has to be seen.
-        problems(texts.word(lang, "problems"), stopping)
-        for line in texts.offer_lines(lang, offer):
+        problems(self.words.word(lang, "problems"), stopping)
+        for line in self.words.offer_lines(lang, offer):
             self.body.pack_start(label(runs_markup(line)), False, False, 0)
-        problems(texts.word(lang, "notes"), notes)
+        problems(self.words.word(lang, "notes"), notes)
         if not stopping:
             self._timeshift_row(str(offer.get("timeshift", "missing")))
         # With a problem that stops there is no "Để sau" to choose.
-        note = texts.word(lang, "still-same-note" if stopping else "later-note", command=texts.PURGE)
+        note = self.words.word(lang, "still-same-note" if stopping else "later-note", command=self.words.PURGE)
         self.body.pack_start(label(text=note, dim=True, small=True, selectable=True), False, False, 0)
         if stopping:
             self._button("check", "check", self._check, suggested=True)
@@ -634,7 +642,7 @@ class Controller:
         if command:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)
-            copy = Gtk.Button(label=texts.word(self.lang, "copy"))
+            copy = Gtk.Button(label=self.words.word(self.lang, "copy"))
             copy.set_valign(Gtk.Align.CENTER)
             copy.connect("clicked", self._copy, command)
             row.pack_end(copy, False, False, 0)
@@ -644,16 +652,16 @@ class Controller:
 
     def _timeshift_row(self, state: str) -> None:
         if state == "ready":
-            check = Gtk.CheckButton(label=texts.word(self.lang, "snapshot"))
+            check = Gtk.CheckButton(label=self.words.word(self.lang, "snapshot"))
             check.set_active(self.snapshot)
             check.connect("toggled", lambda button: setattr(self, "snapshot", button.get_active()))
             self.body.pack_start(check, False, False, 0)
             self.buttons["snapshot"] = check
             return
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        row.pack_start(label(text=texts.no_timeshift(self.lang, self.message)), True, True, 0)
+        row.pack_start(label(text=self.words.no_timeshift(self.lang, self.message)), True, True, 0)
         if state == "off":
-            button = Gtk.Button(label=texts.word(self.lang, "open-timeshift"))
+            button = Gtk.Button(label=self.words.word(self.lang, "open-timeshift"))
             button.set_valign(Gtk.Align.CENTER)
             button.connect("clicked", lambda *_: self._open_timeshift())
             row.pack_end(button, False, False, 0)
@@ -663,14 +671,14 @@ class Controller:
     def _page_progress(self) -> None:
         self.page = "progress"
         lang, message = self.lang, self.message
-        self._intro(texts.word(lang, "progress-title"))
+        self._intro(self.words.word(lang, "progress-title"))
         self.bar = Gtk.ProgressBar()
         self._show_bar()
         self.body.pack_start(self.bar, False, False, 0)
         stage = str(message.get("stage", ""))
-        self.body.pack_start(label(text=texts.stage(lang, stage)), False, False, 0)
-        self.body.pack_start(label(text=texts.word(lang, "progress-close"), dim=True), False, False, 0)
-        if stage in texts.STOPPABLE:
+        self.body.pack_start(label(text=self.words.stage(lang, stage)), False, False, 0)
+        self.body.pack_start(label(text=self.words.word(lang, "progress-close"), dim=True), False, False, 0)
+        if stage in self.words.STOPPABLE:
             self._button("stop", "stop", self._stop).set_sensitive(not self.stopping)
 
     def _same_bar(self, before: dict) -> bool:
@@ -689,7 +697,8 @@ class Controller:
 
     def _page_ask(self) -> None:
         self.page = "ask"
-        self._status("dialog-warning-symbolic", texts.word(self.lang, "ask-title"), texts.word(self.lang, "ask-body"))
+        self._status("dialog-warning-symbolic", self.words.word(self.lang, "ask-title"),
+                     self.words.word(self.lang, "ask-body"))
         self._button("continue", "continue", lambda: self._answer("continue"))
         self._button("stop", "stop", lambda: self._answer("stop"))
 
@@ -698,11 +707,11 @@ class Controller:
         code, detail = str(message.get("code", "")), str(message.get("detail", ""))
         by_itself = message.get("by_itself") is not False
         changed = message.get("changed") is True
-        title, body = texts.result(lang, code, detail, by_itself=by_itself, changed=changed)
+        title, body = self.words.result(lang, code, detail, by_itself=by_itself, changed=changed)
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
-            missing, command = texts.left_out(lang, message)
+            missing, command = self.words.left_out(lang, message)
             if missing:
                 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
                 box.pack_start(self._centered(missing), False, False, 0)
@@ -725,17 +734,17 @@ class Controller:
             self.page = "failed"
             self._status("dialog-information-symbolic" if code == "stopped" else "dialog-error-symbolic", title, body)
             # The engine ends after `stopped`, and no try changes a refusal.
-            if code not in texts.REFUSALS and (code != "stopped" or self.on_retry is not None):
+            if code not in self.words.REFUSALS and (code != "stopped" or self.on_retry is not None):
                 self._button("retry", "check" if code == "rehearsal" else "retry", self._retry, suggested=True)
             self._button("close", "close", self.quit)
-        details = texts.result_details(code, detail, lang=lang, changed=changed)
+        details = self.words.result_details(code, detail, lang=lang, changed=changed)
         if details:
             self._details(details, mono=not changed)
 
     def _page_later(self) -> None:
         self.page = "later"
-        self._status("emblem-ok-symbolic", texts.result(self.lang, "converted")[0],
-                     texts.word(self.lang, "later-restart-first"))
+        self._status("emblem-ok-symbolic", self.words.result(self.lang, "converted")[0],
+                     self.words.word(self.lang, "later-restart-first"))
         self._button("restart", "restart", self._restart, suggested=True)
         self._button("close", "close", self.quit)
 
@@ -766,7 +775,7 @@ def application() -> Gtk.Application:
     return Gtk.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, controller_class: type[Controller] = Controller) -> int:
     """The window of the engine: the pipe on stdin and stdout."""
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     # Nothing of GTK's chatter may reach the pipe.
@@ -777,7 +786,7 @@ def main(argv: list[str] | None = None) -> int:
     def activate(application: Gtk.Application) -> None:
         if "controller" in state:
             return
-        controller = Controller(env=os.environ, send=_send_to(out), app=application)
+        controller = controller_class(env=os.environ, send=_send_to(out), app=application)
         state["controller"] = controller
         LineReader(0, controller.receive, controller.end_of_pipe)
         controller.send({"type": "ready"})
@@ -786,7 +795,8 @@ def main(argv: list[str] | None = None) -> int:
     return app.run([sys.argv[0]])
 
 
-def show(message: dict, *, on_retry: Callable[[], None] | None = None) -> int:
+def show(message: dict, *, on_retry: Callable[[], None] | None = None,
+         controller_class: type[Controller] = Controller) -> int:
     """One page without an engine: the reminder at login."""
     app = application()
     state: dict = {}
@@ -794,7 +804,7 @@ def show(message: dict, *, on_retry: Callable[[], None] | None = None) -> int:
     def activate(application: Gtk.Application) -> None:
         if "controller" in state:
             return
-        controller = Controller(env=os.environ, send=lambda _answer: None, app=application, on_retry=on_retry)
+        controller = controller_class(env=os.environ, send=lambda _answer: None, app=application, on_retry=on_retry)
         state["controller"] = controller
         controller.handle(message)
         # Mint's welcome window opens at the login too, and later. Afterwards Xfce puts the window with the keyboard on top;

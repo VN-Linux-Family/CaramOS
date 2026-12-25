@@ -11,7 +11,7 @@ from unittest import mock
 
 from aptrepo import PPA, UBUNTU, Machine
 
-from caramos_convert import checks, rehearse
+from caramos_convert import checks, offer, rehearse
 from caramos_convert.checks import look
 from caramos_convert.offer import INPUT_METHODS, input_methods, packages
 from caramos_convert.view import View
@@ -57,6 +57,19 @@ class PackageTests(OfferCase):
             self.machine.repositories[PPA].add(name, "1.7.0", recommends=f"app{number}, caramos-branding, vlc (>= 0)")
         names, skipped = packages(self.view(), "cinnamon")
         self.assertEqual((names, skipped), ([META, "vlc", "copyq", "app0", "app1", "app2", "app3"], []))
+
+    def test_rebuilt_packages_of_xfce(self) -> None:
+        """Ubuntu's own are there: the PPA's come in their place, and nothing that this computer does not have."""
+        names = ("xfce4-panel", "xfdesktop4")
+        for name in (*names, "xfdesktop4-data"):
+            self.machine.repositories[UBUNTU].add(name, "4.18.1-1")
+            self.machine.repositories[PPA].add(name, "4.18.1-1+caramos1")
+        for name in names:
+            self.machine.installed(name, "4.18.1-1")
+        view = self.view()
+        self.assertEqual(offer._recommended(view, "xfce", set(names))[-2:], list(names))
+        self.assertFalse({*names} & set(packages(view, "cinnamon")[0]))
+        self.assertEqual(sorted(view.simulate(list(names)).upgrades), list(names))
 
     def test_bad_recommend_is_skipped(self) -> None:
         """One that nobody has, one that cannot be installed, one that would throw a program of the person out."""

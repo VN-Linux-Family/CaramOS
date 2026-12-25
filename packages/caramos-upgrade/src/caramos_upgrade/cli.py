@@ -141,7 +141,7 @@ def upgrade(root: Path, lang: str, out: TextIO, inp: TextIO, arch: str, yes: boo
     say = _sayer(out)
     view, edition = _open(root, lang, say, arch)
     if not stages.is_open(root):
-        # Not "not this computer's turn yet": a pupil's computer has none.
+        # Not "not this computer's turn yet": a pupil's computer has none, it has to be put on the list.
         say(texts.word(lang, "pupil") if is_pupil(root) else endings.ENDS[lang]["closed"])
         return CANNOT
     try:
@@ -239,8 +239,9 @@ def _stoppable() -> Iterator[None]:
 
 
 def is_pupil(root: Path) -> bool:
-    """A pupil's computer in a Computer Lab, set up by the lab program or by hand with Veyon's keys. caramos-ota invites only
-    the teacher's computer and answers no for a pupil's (upgrade_offer.is_open), so nobody can take it up for now."""
+    """A pupil's computer in a Computer Lab, set up by the lab program or by hand with Veyon's keys. caramos-ota never invites
+    it, and lets it go only while the site takes volunteers and its administrator has put it on the list
+    (upgrade_offer.is_open): a closed offer means something else there."""
     try:
         if json.loads((root / LAB).read_text(encoding="utf-8")).get("role") == "student":
             return True
@@ -252,9 +253,6 @@ def is_pupil(root: Path) -> bool:
 def ask_for_root(root: Path, args: argparse.Namespace, argv: list[str], lang: str, env: Mapping[str, str], say: Callable[..., None]) -> int:
     """The same once more, with an administrator's password. Going back has a password of its own, each time: whoever typed
     one to begin the upgrade has not agreed to that."""
-    if args.window and is_pupil(root):
-        tell_on_screen(lang, texts.word(lang, "pupil"), env, say)
-        return CANNOT
     command = ["pkexec", WAY_BACK, "--restart"] if args.go_back else ["pkexec", PROGRAM, *argv]
     try:
         return subprocess.run(command, check=False).returncode

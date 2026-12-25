@@ -97,12 +97,12 @@ class ComputerTests(CheckCase):
 
     def test_veyon_lab(self) -> None:
         """A lab with Veyon 4.11 goes one computer at a time: 2.0 and 1.7 work together in one room (lab2-report, ruling C-4).
-        The teacher's computer is told so and may go; a pupil's is told that caramos-ota never lets it go."""
+        Each computer is told so and may go, the pupil's by its administrator."""
         for role in ("teacher", "student"):
             path = self.machine.write(f"/{computer.LAB}", f'{{"backend": "veyon", "role": "{role}"}}')
             self.assertEqual(computer.lab(self.machine.root), role)
         self.assertEqual(self.found(), [("veyon-pupil", "")])
-        self.assertTrue(self.examine().stops)
+        self.assertFalse(self.examine().stops, "a pupil's computer of a lab with Veyon 4.11 may go")
         path.write_text('{"backend": "veyon", "role": "teacher"}', encoding="utf-8")
         self.assertEqual(self.found(), [("veyon-lab", "")])
         self.assertFalse(self.examine().stops, "the teacher's computer of a lab with Veyon 4.11 may go")
@@ -157,6 +157,7 @@ class ComputerTests(CheckCase):
         self.assertEqual(self.found(), [("veyon-old", "")])
         lab = self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "student"}')
         self.assertEqual(self.found(), [("veyon-pupil", ""), ("veyon-old", "")])
+        self.assertTrue(self.examine().stops, "Veyon 4.7 stops a pupil's computer too")
         lab.write_text('{"backend": "veyon", "role": "teacher"}', encoding="utf-8")
         result = self.examine()
         self.assertEqual([(problem.code, problem.stops) for problem in result.problems], [("veyon-lab", False), ("veyon-old", True)],

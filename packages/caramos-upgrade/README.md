@@ -70,9 +70,31 @@ Thêm `--yes` để không hỏi gì (vẫn tự khởi động lại bằng tay
 - Xem hình mọi trang: `python3 tests/render_window.py --out THU_MUC` (cần Xvfb, `PYTHONPATH` như trong `Makefile`).
 
 `only_one.py` giữ cho cả máy chỉ có một việc nâng cấp một lúc. `reminder.py` nhớ tài khoản nào đã xem kết quả nào.
-Chương trình phía sau chết giữa chừng thì cửa sổ nói ra, chứ không đứng im. Máy học sinh của phòng máy không được mời:
-`caramos-ota --upgrade-offer ask` luôn trả lời không cho máy học sinh. Mở bằng lệnh thì cửa sổ nói điều đó trước khi hỏi
-mật khẩu, và trong Terminal `--upgrade` cũng nói vậy thay cho `closed`.
+Chương trình phía sau chết giữa chừng thì cửa sổ nói ra, chứ không đứng im. Máy học sinh của phòng máy không bao giờ được
+mời; người trông phòng máy nâng nó bằng tay (mục "Phòng máy" dưới đây). Trang đóng trên máy học sinh thì cửa sổ và
+`--upgrade` nói cách ghi tên máy, thay cho "chưa tới lượt".
+
+## Phòng máy
+
+Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng Veyon 4.11 được cả hai chiều (lab2-report), nên phòng máy lên từng máy
+một. Trước hết mọi máy trong phòng cần “Veyon 4.11 (bản mới)” của App Center; máy còn giữ “Veyon 4.7 (bản cũ)” dừng ở
+`veyon-old`. Phòng còn dùng Epoptes thì chuyển sang Veyon trước, ngay trên 1.7 (`epoptes-lab`).
+
+Máy giáo viên được mời trong Trung tâm cập nhật như máy khác, nhưng chỉ khi trang của CaramOS đang nhận máy tình nguyện và
+máy đã được ghi tên: tỉ lệ phần trăm không bao giờ mời máy trong phòng máy. Máy học sinh không bao giờ được mời, không có dòng
+nào trong Trung tâm cập nhật, và không tự làm gì. Người trông phòng máy nâng từng máy học sinh, ngoài giờ học, bằng mật khẩu
+quản trị của máy đó, trong Terminal:
+
+```bash
+sudo caramos-ota --upgrade-offer on   # ghi tên máy này vào danh sách tình nguyện
+sudo caramos-ota --get-upgrade        # cài caramos-upgrade, như nút trong Trung tâm cập nhật
+caramos-upgrade --window              # cửa sổ nâng cấp, hỏi mật khẩu quản trị; hay sudo caramos-upgrade --upgrade ngay trong Terminal
+```
+
+Bước hai chỉ cần ở máy chưa có caramos-upgrade. Tài khoản của học sinh không tự làm được: cả ba lệnh đều đòi mật khẩu quản
+trị (`caramos-ota` chỉ chạy bằng root, cửa sổ hỏi qua polkit `auth_admin_keep`). Phòng máy không có cách chạy một lệnh quản trị
+trên mọi máy cùng lúc: chương trình Phòng máy của CaramOS không làm việc đó, còn “Mở chương trình” của Veyon Master chạy lệnh
+bằng tài khoản đang đăng nhập ở máy học sinh, nên `sudo` vẫn hỏi mật khẩu trên từng màn hình.
 
 Điều người dùng đã đồng ý được so nguyên vẹn (`Report.agreed_to`): gói sẽ bị gỡ, kho sẽ tắt, kho sẽ đổi địa chỉ và cách quay
 về. Khác một điều thì cửa sổ hỏi lại (`other-offer`).
@@ -113,8 +135,8 @@ trong `texts.py`.
 | `file-system` | thư mục hệ thống nằm trên phân vùng không chạy thử được | dừng |
 | `cgroup1` | máy khởi động với cgroup v1, systemd của Ubuntu 26.04 không chạy | dừng |
 | `veyon-lab` | máy giáo viên của phòng máy Veyon: phòng lên từng máy một được, vì máy 2.0 và máy 1.7 dùng chung một phòng; mọi máy cần Veyon 4.11 trước | báo |
-| `veyon-pupil` | máy học sinh của phòng máy Veyon: `caramos-ota` không bao giờ cho máy học sinh lên | dừng |
-| `epoptes-lab` | máy giáo viên hay học sinh của phòng máy Epoptes, Ubuntu 26.04 không còn: cả phòng chuyển sang Veyon trước, rồi máy giáo viên lên | dừng |
+| `veyon-pupil` | máy học sinh của phòng máy Veyon: người trông phòng nâng từng máy bằng mật khẩu quản trị (mục "Phòng máy") | báo |
+| `epoptes-lab` | máy giáo viên hay học sinh của phòng máy Epoptes, Ubuntu 26.04 không còn: cả phòng chuyển sang Veyon trước, rồi lên từng máy | dừng |
 | `veyon-old` | máy giữ “Veyon 4.7 (bản cũ)” của App Center, bản này không cài được trên Ubuntu 26.04 | dừng |
 | `dpkg-broken` | có gói cài dở, hoặc danh sách gói bị hỏng | dừng |
 | `nvidia470` | driver NVIDIA 470 hoặc cũ hơn, Ubuntu 26.04 không còn | dừng |

@@ -144,7 +144,7 @@ class Engine:
         except ViewError as error:
             return endings.result("dpkg-broken", str(error))
         if not answer.code and not stages.is_open(self.root):
-            return endings.result("closed")
+            return endings.result("closed", "pupil" if cli.is_pupil(self.root) else "")
         if answer.code:
             return endings.result(answer.code)
         try:

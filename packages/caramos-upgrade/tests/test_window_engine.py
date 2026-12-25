@@ -13,7 +13,7 @@ import test_arm
 import wayback_standin
 
 from caramos_convert import person
-from caramos_upgrade import arm, cli, endings, engine, journal, rehearse, stages
+from caramos_upgrade import arm, cli, endings, engine, journal, pages, rehearse, stages
 
 # It answers each message with the next word that the test has for its kind, and writes down what came.
 WINDOW = """\
@@ -98,6 +98,18 @@ class EngineTests(test_arm.ArmTests):
         (self.base / "closed").touch()
         self.window(result_closed=["close"])
         self.assertEqual(self.kinds(), ["looking", "result:closed"])
+
+    def test_the_offer_is_closed_on_a_pupils_computer(self) -> None:
+        """It is never invited: its administrator has to put it on the list, and the page says how."""
+        (self.base / "closed").touch()
+        with mock.patch.object(cli, "is_pupil", return_value=True):
+            self.window(result_closed=["close"])
+        closed = next(one for one in self.came() if one.get("code") == "closed")
+        self.assertEqual(closed["detail"], "pupil")
+        for lang in ("vi", "en"):
+            shown = pages.result(lang, closed)
+            self.assertIn("sudo caramos-ota --upgrade-offer on", shown.body)
+            self.assertNotEqual(shown.title, pages.word(lang, "closed-title"))
 
     def test_stop(self) -> None:
         def trial(*_: object, say: object, **__: object) -> rehearse.Result:

@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 from caramos_convert.checks import Problem
 from caramos_convert.view import Simulation
 
-# With one of these the person may go on. Every other code stops. `veyon-lab` is the teacher's computer of a lab with Veyon:
-# 2.0 and 1.7 work together in one room, so the lab goes one computer at a time (lab2-report, ruling C-4 of batch 3).
-NOTES = ("veyon-lab", "untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
+# With one of these the person may go on. Every other code stops. `veyon-lab` and `veyon-pupil` are the computers of a lab with
+# Veyon: 2.0 and 1.7 work together in one room, so the lab goes one computer at a time (lab2-report, rulings C-4 and
+# question 1 of up3-u, batch 3).
+NOTES = ("veyon-lab", "veyon-pupil", "untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
          "metered-unknown")
 # What is about one account. Its name comes before the other words.
 OF_AN_ACCOUNT = ("place", "account", "closed", "away")
@@ -56,7 +57,7 @@ class Found:
     untried          the name of the edition (rehearse.UNTRIED). It only stops what comes after the rehearsal, for a
                      rehearsal is the way to have it tried
     veyon-lab        empty: the teacher's computer of a lab with Veyon
-    veyon-pupil      empty: a pupil's computer of a lab with Veyon, which caramos-ota never lets go (upgrade_offer.is_open)
+    veyon-pupil      empty: a pupil's computer of a lab with Veyon, which its administrator takes up
     epoptes-lab      `teacher` or `student`
     veyon-old        empty: Veyon 4.7, held by App Center's pin
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One

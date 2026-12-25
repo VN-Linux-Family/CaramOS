@@ -820,6 +820,23 @@ class PersonTests(Case):
                 root, _ran = self.handed_over(edition, lambda root: root.apt_get("remove", "gnome-calendar"))
                 self.assertNotIn("gnome-calendar", root.states())
 
+    def test_a_module_that_the_oldest_isos_never_had(self) -> None:
+        """The ISOs before 10/10/2026 had no fcitx5-frontend-gtk2 (TC-HO-21). Such a computer gets the metapackage all
+        the same, and the module does not come. Where it is, it stays, also through `apt autoremove`."""
+
+        module = "fcitx5-frontend-gtk2"
+        for edition in EDITIONS:
+            with self.subTest(edition=edition):
+                root, ran = self.handed_over(edition, lambda root: root.apt_get("remove", module))
+                self.assertNotIn(module, root.states())
+                self.assertNotIn("would bring back", ran.text)
+
+                root, _ran = self.handed_over(edition, lambda _root: None)
+                root.command("apt-mark", "auto", module)
+                root.apt_get("autoremove")
+                self.assertIn(module, root.states())
+                self.assertIn(meta(edition), root.states())
+
     def test_a_file_that_somebody_diverted(self) -> None:
         """A path of CaramOS 1.x to which somebody diverted another file stays, and the log names both, on a computer
         whose commands answer in Vietnamese."""

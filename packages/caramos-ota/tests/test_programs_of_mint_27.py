@@ -9,6 +9,10 @@ import unittest
 from pathlib import Path
 
 SHARE = Path(__file__).resolve().parents[1] / "usr/share/caramos-ota"
+# caramos-desktop beside this package, in the repository; the source package has only caramos-ota.
+DESKTOP = Path(__file__).resolve().parents[2] / "caramos-desktop"
+MINT27 = DESKTOP / "tests/data/mint-27"
+MENU = DESKTOP / "series/resolute/vendor/spices/patches/Cinnamenu@json/20-programs-of-mint-27.patch"
 CALENDARS = ["org.gnome.Calendar.desktop", "org.x.clockenstein.Calendar.desktop"]
 
 
@@ -45,11 +49,14 @@ class ProgramsOfMint27Tests(unittest.TestCase):
         for old in ("org.gnome.Terminal.desktop", "org.gnome.Calendar.desktop", "org.gnome.SystemMonitor.desktop",
                     "org.gnome.Screenshot.desktop", "org.gnome.FileRoller.desktop"):
             self.assertIn(old, newer)
-        mint27 = Path(__file__).resolve().parents[2] / "caramos-desktop/tests/data/mint-27"
-        for new in newer.values():
-            self.assertTrue(list(mint27.glob(f"*/usr/share/applications/{new}")), new)
         text = (SHARE / "customize/engine.py").read_text(encoding="utf-8")
         self.assertIn('look["pins"] = own_programs(pins) or own_programs(orig["pins"]) or orig["pins"]', text)
+
+    @unittest.skipUnless(MINT27.is_dir(), "caramos-desktop is not in the source package")
+    def test_mint_27_has_each_new_program(self) -> None:
+        """The successors are programs that Mint 27 really has (caramos-desktop's copy of its files)."""
+        for new in constant("NEWER_PROGRAMS").values():
+            self.assertTrue(list(MINT27.glob(f"*/usr/share/applications/{new}")), new)
 
     def test_a_dock_of_xfce_gets_the_new_programs(self) -> None:
         """What the account had in its dock on 1.x is not simply gone: the Calendar's place has the new one."""
@@ -68,6 +75,7 @@ class ProgramsOfMint27Tests(unittest.TestCase):
             (Path(folder) / "org.gnome.Calendar.desktop").touch()     # CaramOS 1.x
             self.assertEqual(names["xfce_pins"](pins)[0], "org.gnome.Calendar.desktop")
 
+    @unittest.skipUnless(MENU.is_file(), "caramos-desktop is not in the source package")
     def test_the_words_typed_in_start_find_the_programs_of_mint_27(self) -> None:
         """What people type ("đổi mật khẩu", "máy chiếu") finds Mint 27's own page for it, in CaramOS Looks' menus and in
         the Start menu of CaramOS 2.x (the resolute patch of Cinnamenu's copy of the same table)."""
@@ -75,8 +83,7 @@ class ProgramsOfMint27Tests(unittest.TestCase):
                       "cinnamon-display-panel.desktop": "cinnamon-settings-display.desktop"}
         rows = dict(re.findall(r"^    '([^']+\.desktop)': '([^']*)',", (SHARE / "customize/caramosSearch.js").read_text(
             encoding="utf-8"), re.M))
-        menu = (Path(__file__).resolve().parents[2] / "caramos-desktop/series/resolute/vendor/spices/patches"
-                / "Cinnamenu@json/20-programs-of-mint-27.patch").read_text(encoding="utf-8")
+        menu = MENU.read_text(encoding="utf-8")
         for old, new in successors.items():
             self.assertEqual(rows.get(new), rows[old], new)
             self.assertIn(f"+    '{new}': '{rows[old]}',", menu)

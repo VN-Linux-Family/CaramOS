@@ -62,6 +62,7 @@ class TelexSearchTests(unittest.TestCase):
                 self.assertEqual(["typed", "typed"], re.findall(r"caramosSearch\.(?:rank|appCenterApps)\((\w+),", text))
                 self.assertIn("const q = fold(typed);", text)
 
+    @unittest.skipUnless(DESKTOP.is_dir(), "caramos-desktop is not in the source package")
     def test_the_classic_menu(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "5.8/caramosSearch.js"

@@ -11,6 +11,7 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parents[1]
 SLIDES = PACKAGE / "usr/share/caramos-ota/slideshow"
 OVERLAY = PACKAGE.parents[1] / "config/includes.chroot/usr/share/ubiquity-slideshow"
+LOGO = PACKAGE.parents[1] / "assets/CaramOS_logo_dark.png"
 
 
 def files(root):
@@ -47,9 +48,10 @@ class InstallerSlidesTest(unittest.TestCase):
             for frames in re.findall(r"@keyframes\s+\w+\s*\{(?:[^{}]*\{[^{}]*\})*", sheet.read_text(encoding="utf-8")):
                 self.assertNotRegex(frames, r"\b(left|right|top|bottom)\s*:", sheet.name)
 
+    @unittest.skipUnless(LOGO.is_file(), "the assets are not in the source package")
     def test_the_logo_on_the_dark_card_is_the_one_for_dark_backgrounds(self):
         # The other one writes "OS" in black, which nobody can read there.
-        logo = PACKAGE.parents[1] / "assets/CaramOS_logo_dark.png"
+        logo = LOGO
         self.assertEqual(logo.read_bytes(), (SLIDES / "slides/screenshots/caramos-logo.png").read_bytes())
 
 

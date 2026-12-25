@@ -8,8 +8,10 @@ and no earlier answer is kept: the upgrade is an offer, never an update that som
 Who is invited:
 - a computer whose owner asked for it (`sudo caramos-ota --upgrade-offer on`), while the site takes volunteers;
 - any other one whose number of the rollout, 0 to 99 (rollout.bucket), is below the percentage of the site;
-- never a pupil's computer in a Computer Lab. A lab goes as a whole, by its teacher's computer, and only when somebody
-  has asked for it there: the percentage alone never invites a lab.
+- a computer of a Computer Lab only when somebody has asked for it there: the percentage alone never opens a lab. A lab
+  with Veyon 4.11 goes one computer at a time, for computers on 2.0 and on 1.7 work together in one room. The teacher's
+  computer is then invited; a pupil's computer never is, nor does anything start there by itself: whoever looks after
+  the room takes it up with the administrator's password (`sudo caramos-ota --upgrade-offer on`, then caramos-upgrade).
 The site hears nothing about the computer: the question is the same from every one.
 
 The invitation changes nothing. Only when a person clicks it does get_program() install caramos-upgrade from the CaramOS
@@ -173,8 +175,6 @@ def is_open(*, root: Path = Path("/"), opener: Callable | None = None, settings:
     """Whether the site lets this computer go now. Not whether anything on it stands in the way."""
 
     role = lab_role(root)
-    if role == STUDENT:
-        return False
     offer = ask(opener=opener)
     if offer.volunteers and volunteers(settings):
         return True
@@ -191,14 +191,16 @@ def is_open(*, root: Path = Path("/"), opener: Callable | None = None, settings:
 def invitation(*, root: Path = Path("/"), opener: Callable | None = None, settings: Path | None = None) -> str:
     """Whom the Update Center invites here, now: NOBODY, THIS_COMPUTER or THE_LAB."""
 
-    if next_series() is None or moved_by_mint(root) or upgrading(root) \
+    # A pupil's computer may go when its administrator says so (is_open), but nobody is invited there: not even the site
+    # is asked.
+    if next_series() is None or moved_by_mint(root) or upgrading(root) or lab_role(root) == STUDENT \
             or not is_open(root=root, opener=opener, settings=settings):
         return NOBODY
     from .upgrade_look import look
 
     stops = set(look(root))
     if lab_role(root) == TEACHER:
-        return NOBODY if stops - {"veyon-lab"} else THE_LAB
+        return NOBODY if stops else THE_LAB
     return NOBODY if stops else THIS_COMPUTER
 
 

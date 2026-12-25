@@ -205,10 +205,13 @@ class UpgradeTests(unittest.TestCase):
 
     def test_who_gets_which(self) -> None:
         now = datetime(2026, 12, 25, 9, tzinfo=timezone.utc)
-        for codes, moved, wanted in ((None, False, []), ([], False, ["up-ready"]), (["disk"], False, ["up-blocked"]),
-                                     ([], True, ["up-byhand"])):
-            with self.subTest(codes=codes, moved=moved), tempfile.TemporaryDirectory() as folder, \
+        # A computer of a lab with Veyon 4.11: the look finds nothing, but no percentage invites it.
+        for codes, moved, role, wanted in ((None, False, "", []), ([], False, "", ["up-ready"]),
+                                           ([], False, "teacher", []), ([], False, "student", []),
+                                           (["disk"], False, "", ["up-blocked"]), ([], True, "", ["up-byhand"])):
+            with self.subTest(codes=codes, moved=moved, role=role), tempfile.TemporaryDirectory() as folder, \
                     mock.patch("caramos_ota.upgrade_look.last", return_value=codes), \
+                    mock.patch("caramos_ota.upgrade_offer.lab_role", return_value=role), \
                     mock.patch("caramos_ota.release.moved_by_mint", return_value=moved):
                 here = notices.this_computer(now, Path(folder, "state.json"), Path(folder, "release"), timedelta(0))
                 self.assertEqual(wanted, [

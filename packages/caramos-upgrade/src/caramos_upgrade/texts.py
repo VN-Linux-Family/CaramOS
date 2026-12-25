@@ -18,7 +18,9 @@ WORDS = {
         "busy": "Máy đang cài phần mềm khác. Bạn chờ xong rồi thử lại.",
         "open-elsewhere": "Lệnh này đang chạy ở chỗ khác rồi. Bạn chờ bên đó xong nhé.",
         "need-root": "Cần quyền quản trị: thêm sudo vào trước lệnh rồi chạy lại.",
-        "pupil": "Đây là máy học sinh trong phòng máy. Cả phòng phải lên CaramOS 2 cùng nhau, nên thầy cô sẽ chọn lúc nào nâng.",
+        "pupil": "Máy học sinh chỉ lên CaramOS 2 được khi bọn mình đang nhận máy tình nguyện và máy này đã được ghi tên bằng "
+                 "lệnh sudo caramos-ota --upgrade-offer on. Bạn chạy lệnh đó rồi thử lại. Vẫn vậy thì xem lại mạng, hoặc để "
+                 "hôm khác nhé.",
         "again": "chạy lại sudo caramos-upgrade --check",
         "again-window": "bấm Kiểm tra lại",
         "once-more": "chạy lại sudo caramos-upgrade --rehearse",
@@ -73,7 +75,9 @@ WORDS = {
         "busy": "Other software is being installed. Wait for it to finish, then try again.",
         "open-elsewhere": "This command is already running somewhere else. Please let that one finish.",
         "need-root": "This needs an administrator: put sudo before the command and run it again.",
-        "pupil": "This is a student computer of a lab. The whole lab has to go to CaramOS 2 together, so the teacher decides when.",
+        "pupil": "A student computer can go to CaramOS 2 only while we take volunteers, and once it is on the list: sudo "
+                 "caramos-ota --upgrade-offer on. Run that, then try again. If nothing changes, check the network or try "
+                 "another day.",
         "again": "run sudo caramos-upgrade --check again",
         "again-window": "press Check again",
         "once-more": "run sudo caramos-upgrade --rehearse again",
@@ -178,12 +182,21 @@ PROBLEMS = {
                    "update-grub, khởi động lại rồi {again}.",
         "nvidia470": "Card NVIDIA của máy cần driver {detail}, mà CaramOS 2 không còn driver này. Bạn cứ dùng tiếp "
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
-        "veyon-lab": "Máy này thuộc một phòng máy dùng Veyon. Máy giáo viên và máy học sinh phải lên CaramOS 2 cùng nhau, "
-                     "nên bạn đừng nâng riêng từng máy. Mở Góp ý & hỗ trợ và nhắn cho bọn mình trước khi nâng cả phòng.",
+        "veyon-lab": "Đây là máy giáo viên của một phòng máy dùng Veyon. Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng "
+                     "được, nên máy này lên rồi thì cả phòng vẫn dạy học như thường. Máy học sinh có thể lên sau từng máy một, "
+                     "hoặc ở lại CaramOS 1.7. Mọi máy trong phòng cần có Veyon 4.11: trên từng máy, bạn mở App Center, tìm "
+                     "Veyon, máy nào đang cài “Veyon 4.7 (bản cũ)” thì cài “Veyon 4.11 (bản mới)”. Tên phòng, mã phòng và các "
+                     "máy đã ghép nối vẫn giữ nguyên. Bạn nên nâng ngoài giờ học, vì trong lúc nâng máy không dùng được.",
+        "veyon-pupil": "Đây là máy học sinh của một phòng máy dùng Veyon. Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng "
+                       "được, nên phòng máy lên từng máy một, máy nào chưa lên vẫn học như thường. Thầy cô hoặc người trông phòng "
+                       "máy nâng máy này bằng mật khẩu quản trị, vào lúc không có giờ học, vì trong lúc nâng máy không dùng được. "
+                       "Mọi máy trong phòng cần có Veyon 4.11 trước: máy nào đang cài “Veyon 4.7 (bản cũ)” thì vào App Center "
+                       "cài “Veyon 4.11 (bản mới)”.",
         "epoptes-lab": "Phòng máy này dùng Epoptes, mà CaramOS 2 không còn Epoptes: nâng xong, máy giáo viên không xem được máy "
                        "học sinh nữa. Bạn cho cả phòng chuyển sang Veyon trước, ngay trên CaramOS 1.7. Trên máy giáo viên, mở "
                        "Phòng máy, chọn “Thôi làm máy giáo viên” rồi thiết lập lại với Veyon. Trên từng máy học sinh, mở "
-                       "Phòng máy và chọn “Ghép nối lại”. Xong thì cả phòng cùng lên CaramOS 2.",
+                       "Phòng máy và chọn “Ghép nối lại”. Xong thì phòng máy lên CaramOS 2 được từng máy một, máy "
+                       "nào chưa lên vẫn học chung phòng.",
         "veyon-old": "Máy này đang giữ Veyon 4.7 (bản cũ), mà CaramOS 2 không cài được bản đó. Bạn mở App Center và cài “Veyon "
                      "4.11 (bản mới)”: tên phòng, mã phòng và các máy đã ghép nối vẫn giữ nguyên. Dạy thử vài buổi thấy ổn thì "
                      "{again}.",
@@ -254,14 +267,22 @@ PROBLEMS = {
                    "(/etc/default/grub), run sudo update-grub, restart, then {again}.",
         "nvidia470": "The NVIDIA card needs the driver {detail}, which CaramOS 2 no longer has. Please stay on CaramOS "
                      "1.7; it gets updates until April 2029.",
-        "veyon-lab": "This computer belongs to a lab with Veyon. The computers of the teacher and the students have to go "
-                     "to CaramOS 2 together, so please do not upgrade a single one. Open Feedback & Help and write to us "
-                     "before you upgrade the lab.",
+        "veyon-lab": "This is the teacher's computer of a lab with Veyon. Computers on CaramOS 2 and on CaramOS 1.7 work "
+                     "together in one room, so lessons go on as before once this one is upgraded. The students' computers can "
+                     "follow one by one, or stay on CaramOS 1.7. Every computer of the room needs Veyon 4.11: on each one, open App "
+                     "Center and look for Veyon; where the older Veyon 4.7 is installed, install “Veyon 4.11 (new)”. The room, "
+                     "its code and the paired computers stay as they are. Better upgrade outside lessons, since the computer "
+                     "cannot be used while it upgrades.",
+        "veyon-pupil": "This is a student computer of a lab with Veyon. Computers on CaramOS 2 and on CaramOS 1.7 work together "
+                       "in one room, so the lab goes one computer at a time and the others keep working. The teacher, or whoever "
+                       "looks after the lab, upgrades this one with the administrator password, outside lessons, since the "
+                       "computer cannot be used while it upgrades. Every computer of the room needs Veyon 4.11 first: where the "
+                       "older Veyon 4.7 is installed, install “Veyon 4.11 (new)” from App Center.",
         "epoptes-lab": "This lab uses Epoptes, which CaramOS 2 no longer has: after the upgrade the teacher would not see the "
                        "students' computers any more. Change the whole lab to Veyon first, still on CaramOS 1.7. On the "
                        "teacher's computer open Computer Lab, choose “Stop being the teacher's computer”, then set it up again "
-                       "with Veyon. On each student's computer open Computer Lab and choose “Pair again”. After that the whole "
-                       "lab goes to CaramOS 2 together.",
+                       "with Veyon. On each student's computer open Computer Lab and choose “Pair again”. After that the "
+                       "lab can go to CaramOS 2 one computer at a time, and those still on CaramOS 1.7 keep working with it.",
         "veyon-old": "This computer keeps Veyon 4.7, the older version, which cannot be installed on CaramOS 2. Open App Center "
                      "and install “Veyon 4.11 (new)”: the room, its code and the paired computers stay as they are. Use it for "
                      "a few lessons, and if it goes well, {again}.",

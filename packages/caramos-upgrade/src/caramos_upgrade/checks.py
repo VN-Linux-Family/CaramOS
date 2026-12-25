@@ -26,8 +26,10 @@ def examine(view: UpgradeView, edition: str) -> Found:
             found.add("file-system", detail)
     if (word := computer.cgroup1(root)) is not None:
         found.add("cgroup1", word)
-    if (role := computer.lab(root)) is not None:
-        found.add("veyon-lab", role)
+    if (role := computer.lab(root)) == "student":
+        found.add("veyon-pupil")
+    elif role is not None:
+        found.add("veyon-lab")
     if (role := computer.epoptes(root)) is not None:
         found.add("epoptes-lab", role)
     if findings := [item for item in homes.look(root, edition) if item.code in computer.HOMES]:

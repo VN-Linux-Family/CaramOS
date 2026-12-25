@@ -96,10 +96,16 @@ class ComputerTests(CheckCase):
             self.assertIsNone(computer.cgroup1(self.machine.root))
 
     def test_veyon_lab(self) -> None:
+        """A lab with Veyon 4.11 goes one computer at a time: 2.0 and 1.7 work together in one room (lab2-report, ruling C-4).
+        Each computer is told so and may go, the pupil's by its administrator."""
         for role in ("teacher", "student"):
             path = self.machine.write(f"/{computer.LAB}", f'{{"backend": "veyon", "role": "{role}"}}')
             self.assertEqual(computer.lab(self.machine.root), role)
-        self.assertEqual(self.found(), [("veyon-lab", "student")])
+        self.assertEqual(self.found(), [("veyon-pupil", "")])
+        self.assertFalse(self.examine().stops, "a pupil's computer of a lab with Veyon 4.11 may go")
+        path.write_text('{"backend": "veyon", "role": "teacher"}', encoding="utf-8")
+        self.assertEqual(self.found(), [("veyon-lab", "")])
+        self.assertFalse(self.examine().stops, "the teacher's computer of a lab with Veyon 4.11 may go")
         for text in ('{"backend": "epoptes", "role": "teacher"}', "[]", "{"):
             path.write_text(text, encoding="utf-8")
             self.assertIsNone(computer.lab(self.machine.root), text)
@@ -135,7 +141,7 @@ class ComputerTests(CheckCase):
         (wants / "epoptes.service").symlink_to("/usr/lib/systemd/system/epoptes.service")
         self.assertEqual(self.found(), [("epoptes-lab", "teacher")])
         self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "teacher"}')
-        self.assertEqual(self.found(), [("veyon-lab", "teacher")], "changed to Veyon in the lab program")
+        self.assertEqual(self.found(), [("veyon-lab", "")], "changed to Veyon in the lab program")
         (root / computer.LAB).unlink()
         for name in ("epoptes", "epoptes-client"):
             (units / f"{name}.service").unlink()
@@ -149,11 +155,17 @@ class ComputerTests(CheckCase):
         self.machine.installed("veyon-service", "4.7.5")
         self.machine.new[PPA].add("veyon-service", "4.11.7+caramos1")
         self.assertEqual(self.found(), [("veyon-old", "")])
-        self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "student"}')
-        self.assertEqual(self.found(), [("veyon-lab", "student"), ("veyon-old", "")])
+        lab = self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "student"}')
+        self.assertEqual(self.found(), [("veyon-pupil", ""), ("veyon-old", "")])
+        self.assertTrue(self.examine().stops, "Veyon 4.7 stops a pupil's computer too")
+        lab.write_text('{"backend": "veyon", "role": "teacher"}', encoding="utf-8")
+        result = self.examine()
+        self.assertEqual([(problem.code, problem.stops) for problem in result.problems], [("veyon-lab", False), ("veyon-old", True)],
+                         "Veyon 4.11 first: the old one still stops the teacher's computer")
         pin.unlink()
         result = self.examine()
         self.assertEqual([problem.code for problem in result.problems], ["veyon-lab"])
+        self.assertFalse(result.stops)
         self.assertIn("veyon-service", result.simulation.upgrades)
 
     def test_homes(self) -> None:

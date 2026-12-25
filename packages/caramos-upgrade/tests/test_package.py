@@ -181,6 +181,8 @@ class PackageTests(unittest.TestCase):
         units = self.root / "usr/lib/systemd/system"
         service = (units / "caramos-upgrade-tidy.service").read_text(encoding="utf-8")
         self.assertIn(f"ExecStart=/{LIBRARY}/way-back --tidy\n", service)
+        # Also on a computer that has only downloaded: either folder starts it.
+        self.assertIn("\nConditionPathIsDirectory=|/var/lib/caramos-upgrade\nConditionPathIsDirectory=|/var/cache/caramos-upgrade\n", service)
         # Not a day later: after the way back with our own copy the menu still has the entry of the copy until then.
         timer = (units / "caramos-upgrade-tidy.timer").read_text(encoding="utf-8")
         self.assertIn("\nOnBootSec=2min\n", timer)

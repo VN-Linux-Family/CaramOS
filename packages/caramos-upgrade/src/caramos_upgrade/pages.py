@@ -134,6 +134,10 @@ WORDS = {
         "other-update": "Máy đang chờ khởi động lại để cài một bản cập nhật khác. Bạn khởi động lại, rồi mở lại Lên CaramOS 2 "
                         "trong Trung tâm cập nhật.",
         "closed-title": "Chưa tới lượt máy này",
+        "closed-pupil-title": "Máy học sinh này chưa được ghi tên",
+        "closed-pupil": "Máy học sinh chỉ lên CaramOS 2 được khi bọn mình đang nhận máy tình nguyện và máy này đã được ghi tên. "
+                        "Bạn mở Terminal, chạy sudo caramos-ota --upgrade-offer on rồi bấm Thử lại. Vẫn vậy thì xem lại mạng, "
+                        "hoặc để hôm khác nhé. Máy vẫn là CaramOS 1.7, chưa đổi gì.",
         "closed": "CaramOS 2 được mở dần cho từng máy, hoặc máy chưa vào được trang của CaramOS. Máy vẫn là CaramOS 1.7, chưa đổi "
                   "gì. Bạn xem lại mạng rồi bấm Thử lại, hoặc để hôm khác nhé.",
         "note-kernel": "Máy vẫn đang chạy nhân Linux cũ. Bạn khởi động lại một lần nữa. Vẫn vậy thì mở Góp ý & hỗ trợ và nhắn cho "
@@ -266,6 +270,10 @@ WORDS = {
                 "again.",
         "interrupted": "The power went off before anything was changed. Press Try again when you are ready.",
         "closed-title": "Not this computer's turn yet",
+        "closed-pupil-title": "This student computer is not on the list",
+        "closed-pupil": "A student computer can go to CaramOS 2 only while we take volunteers, and once it is on the list. Open a "
+                        "Terminal, run sudo caramos-ota --upgrade-offer on, then press Try again. If nothing changes, check the "
+                        "network or come back another day. This is still CaramOS 1.7 and nothing has changed.",
         "closed": "CaramOS 2 is opened to a few computers at a time, or the CaramOS site could not be reached. This is still CaramOS "
                   "1.7 and nothing has changed. Check the network and press Try again, or come back another day.",
         "other-update": "Another update waits for a restart. Restart the computer, then open Upgrade to CaramOS 2 from the Update Center again.",
@@ -440,7 +448,8 @@ def result(lang: str, message: Mapping) -> Result:
     if code == "other-update":
         return Result(say("unbegun-title"), say(code), "info", ("restart", "close"))
     if code == "closed":
-        return Result(say("closed-title"), say(code), "info", ("retry", "close"))
+        key = "closed-pupil" if detail == "pupil" else code
+        return Result(say(f"{key}-title"), say(key), "info", ("retry", "close"))
     if code == "no-way-back":
         return Result(say("refused-title"), "", "warning", ("check", "close"), [_no_way(lang, {"why": detail, **way})])
     if code == "problems":

@@ -508,6 +508,13 @@ class AfterTests(WayBackCase):
         wayback.tidy(self.root, time.time() + 32 * DAY)
         self.assertFalse(aside.exists())
 
+    def test_the_downloads_go_after_the_way_back(self) -> None:
+        """The copy leaves them out (system.py), so the computer that is back has some gigabytes of 2.0 that nobody needs."""
+        (self.folder / wayback.MARK).write_text(json.dumps({**self.mark, "state": "restored"}))
+        work = self.write("var/cache/caramos-upgrade/archives/caramos-desktop_2.0.0_all.deb").parents[1]
+        wayback.tidy(self.root, time.time())
+        self.assertFalse(work.exists())
+
     def test_tidy_takes_a_half_copy(self) -> None:
         wayback.forget(self.root)
         self.assertTrue(cuts.killed("way-checked", self.make))
@@ -578,3 +585,50 @@ class AfterTests(WayBackCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DownloadTests(WayBackCase):
+    """What was downloaded and never used, such as after "Để sau", goes after 30 days. Never what an upgrade needs."""
+
+    def download(self, when: float) -> Path:
+        work = self.root / "var/cache/caramos-upgrade"
+        for name in ("archives/caramos-desktop_2.0.0_all.deb", "report.json", "archives", ""):
+            if name and "." in name:
+                self.write(f"var/cache/caramos-upgrade/{name}")
+            os.utime(work / name, (when, when))
+        return work
+
+    def test_an_unused_download(self) -> None:
+        now = time.time()
+        work = self.download(now)
+        # A clock that runs ahead for one look does not count, as for the way back.
+        for days in (0, 29, 9000, 29.5, 31):
+            wayback.tidy(self.root, now + days * DAY)
+            self.assertTrue(work.exists(), days)
+        wayback.tidy(self.root, now + 32 * DAY)
+        self.assertFalse(work.exists())
+        self.assertEqual(list((self.root / "var/lib/caramos-upgrade").iterdir()), [])
+        wayback.tidy(self.root, now + 33 * DAY)
+
+    def test_a_download_that_is_used(self) -> None:
+        now = time.time()
+        work = self.download(now)
+        wayback.tidy(self.root, now)
+        os.utime(work / "report.json", (now + 20 * DAY, now + 20 * DAY))
+        for days in (31, 32, 33):
+            wayback.tidy(self.root, now + days * DAY)
+        self.assertTrue(work.exists(), "rehearsed again on day 20")
+
+    def test_never_while_an_upgrade_is_armed_or_under_way(self) -> None:
+        now = time.time()
+        for name in back.UPGRADE:
+            with self.subTest(name=name):
+                work = self.download(now)
+                upgrade = self.write(name)
+                for days in (0, 31, 32, 100):
+                    wayback.tidy(self.root, now + days * DAY)
+                self.assertTrue(work.exists())
+                upgrade.unlink()
+                wayback.tidy(self.root, now + 101 * DAY)
+                self.assertFalse(work.exists())
+                (self.root / wayback.LOOKED).unlink(missing_ok=True)

@@ -1,7 +1,8 @@
 [Unit]
-Description=Forget the copy of CaramOS 1.7 when its 30 days are over
-# Nothing starts on a computer that has no such copy, and none was half made.
-ConditionPathIsDirectory=/var/lib/caramos-upgrade
+Description=Forget the copy of CaramOS 1.7 when its 30 days are over, and downloads that nobody uses
+# Nothing starts on a computer that has no such copy, none was half made, and nothing was downloaded.
+ConditionPathIsDirectory=|/var/lib/caramos-upgrade
+ConditionPathIsDirectory=|/var/cache/caramos-upgrade
 
 [Service]
 Type=oneshot

@@ -164,6 +164,17 @@ class GuideTests(unittest.TestCase):
         self.assertTrue(commands["vi"])
         self.assertEqual(commands["vi"], commands["en"])
 
+    def test_an_old_update_center_gets_the_command(self) -> None:
+        """Up to 1.5.0 the window never asks the archive: it says "up to date" at 1.0.12 and 1.3.3 for ever, and a broken
+        source of somebody else stops the daily check there. Section 1 says so and gives the command that helps."""
+        command = ("sudo apt-get update; sudo apt-get install -y -o Dpkg::Options::=--force-confdef "
+                   "-o Dpkg::Options::=--force-confold caramos-ota && sudo caramos-ota --upgrade --yes")
+        for language, path in GUIDES.items():
+            with self.subTest(language=language):
+                section = re.search(r"^## 1\. .*?(?=^## 2\. )", path.read_text(encoding="utf-8"), re.M | re.S)[0]
+                self.assertIn("1.5.0", section)
+                self.assertIn(command, [block.strip() for block in code_blocks(section, "")])
+
     def test_the_words_are_those_on_the_screen(self) -> None:
         vietnamese = translations(OTA / "po/caramos-ota/vi.po")
         words = [(text, vietnamese.get(text)) for text in TEXTS]

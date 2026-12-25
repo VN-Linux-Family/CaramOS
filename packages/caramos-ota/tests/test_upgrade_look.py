@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_ota import stats, upgrade_look, upgrade_offer
+from computer_1x import caramos_ota_of_1x
 from fake_landing import FakeLanding
 
 GIB = 1024 ** 3
@@ -19,6 +20,11 @@ MOUNTS = ("21 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw\n"
           "22 21 0:20 / /sys/fs/cgroup rw - cgroup2 cgroup2 rw\n")
 PACKAGES = {"caramos-settings-common": "install ok installed", "caramos-desktop-cinnamon": "install ok installed",
             "old": "deinstall ok config-files"}
+
+
+def setUpModule() -> None:  # noqa: N802 - unittest's name
+    """What the caramos-ota of CaramOS 1.x does: the one of 2.x has no upgrade to look at."""
+    unittest.enterModuleContext(caramos_ota_of_1x())
 
 
 class Computer(unittest.TestCase):

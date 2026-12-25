@@ -16,6 +16,7 @@ from unittest import mock
 
 from caramos_ota import release, series, stats
 from caramos_ota_update import registry, seed
+from computer_1x import caramos_ota_of_1x
 
 LIBRARY = Path(series.__file__).resolve().parents[1]
 NOBLE, RESOLUTE = series.ALL
@@ -177,6 +178,7 @@ class MovedByMintTests(unittest.TestCase):
     def test_what_hangs_on_it(self) -> None:
         old = "install ok installed|1.7.0.3-0caramos1"
         root = self.computer(caramos_ota=old, caramos_branding=old)
+        self.enterContext(caramos_ota_of_1x())   # the one that runs there
         self.assertTrue(release.moved_by_mint(root))
         self.assertFalse(release.upgrade_unfinished(root))
         self.assertEqual("resolute", stats.about_the_upgrade(root, look=root / "none")["series"], "the site's contract")

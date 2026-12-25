@@ -19,12 +19,18 @@ from caramos_ota import cli, own_apps, release, rollout, upgrade_look, upgrade_o
 from caramos_ota.constants import EXIT_APT, EXIT_ERROR, EXIT_LOCK, EXIT_OK, EXIT_PENDING
 from caramos_ota_notifier import app, ui
 from caramos_ota_notifier import upgrade_offer as window
-from computer_1x import on_noble as setUpModule  # noqa: F401 - the notices and the invitation of CaramOS 1.x
+from computer_1x import caramos_ota_of_1x, on_noble
 from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, PENDING
 from fake_landing import MODES, FakeLanding
 from gtk4_alone import gtk4
 
 OPEN = {"percent": 100}
+
+
+def setUpModule() -> None:  # noqa: N802 - unittest's name
+    """The notices and the invitation of CaramOS 1.x, by its caramos-ota."""
+    on_noble()
+    unittest.enterModuleContext(caramos_ota_of_1x())
 
 
 class Site(unittest.TestCase):

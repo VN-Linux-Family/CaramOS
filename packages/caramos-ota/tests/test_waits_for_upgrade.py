@@ -14,8 +14,14 @@ from unittest import mock
 from caramos_ota import auto_update, cli, release, stats, system_update
 from caramos_ota.constants import EXIT_ERROR, EXIT_OK
 from caramos_ota_notifier import app, ui
+from computer_1x import caramos_ota_of_1x
 
 JOURNAL, PROGRAM = "var/lib/caramos/upgrading", "usr/bin/caramos-upgrade"
+
+
+def setUpModule() -> None:  # noqa: N802 - unittest's name
+    """What the caramos-ota of CaramOS 1.x does: the one of 2.x has no upgrade to look at."""
+    unittest.enterModuleContext(caramos_ota_of_1x())
 
 
 class WentOn(Exception):

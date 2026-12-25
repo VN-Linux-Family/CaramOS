@@ -40,7 +40,7 @@ from typing import Any
 from caramos_ota_update import seed
 from caramos_ota_update.ledger import fsync_directory, replace_file
 
-from . import auto_update, diskspace, own_apps, release_packages, rollout, series
+from . import auto_update, diskspace, own_apps, release_packages, rollout, series, trial
 from .apt import candidate_version, english_environment, run_command
 from .constants import PPA_PATTERN, RELEASE_FILE, STATE_DIR
 from .logging_utils import log_info, log_warn
@@ -58,6 +58,9 @@ SOURCES_LIST = Path("etc/apt/sources.list")
 SOURCES_DIR = Path("etc/apt/sources.list.d")
 # The address of the PPA as a whole: PPA_PATTERN is also the beginning of the test PPA's (caram-os-test).
 ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?=/|\s|$)")
+# A trial version takes its updates from the test PPA (caramos_ota.trial, series/README.md): there that is the
+# CaramOS source, and the PPA too, for the last test build that brings the release back to it.
+TRIAL_ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?:-test)?(?=/|\s|$)")
 # What apt reads as "no" in a deb822 field (apt-pkg's StringToBool).
 NO = frozenset({"no", "false", "without", "off", "disable", "0"})
 ON, OFF, MISSING = "on", "off", "missing"
@@ -253,17 +256,17 @@ def edition_here(root: Path = Path("/")) -> str:
     raise HandoverError("neither /etc/linuxmint/info nor a mint-info package says Cinnamon or Xfce")
 
 
-def _list_on(text: str) -> bool:
+def _list_on(text: str, address: re.Pattern[str] = ADDRESS) -> bool:
     """A one-line source file: an enabled `deb` line of the PPA."""
 
     for line in text.split("\n"):
         words = line.split()
-        if words and words[0] == "deb" and ADDRESS.search(line):
+        if words and words[0] == "deb" and address.search(line):
             return True
     return False
 
 
-def _stanzas_on(text: str) -> bool:
+def _stanzas_on(text: str, address: re.Pattern[str] = ADDRESS) -> bool:
     """A deb822 source file: a stanza of type deb with the PPA's address that is not switched off. Only an empty line
     ends a stanza, as for apt (2.8.4); a line with a space does not."""
 
@@ -279,7 +282,7 @@ def _stanzas_on(text: str) -> bool:
                 key, _, value = line.partition(":")
                 key = key.strip().lower()
                 fields[key] = value.strip()
-        if ("deb" in fields.get("types", "").split() and ADDRESS.search(fields.get("uris", ""))
+        if ("deb" in fields.get("types", "").split() and address.search(fields.get("uris", ""))
                 and fields.get("enabled", "yes").strip().lower() not in NO):
             return True
     return False
@@ -287,7 +290,8 @@ def _stanzas_on(text: str) -> bool:
 
 def source_state(root: Path = Path("/")) -> str:
     """"on" when apt reads an enabled source of the CaramOS PPA; "off" when a source names it but is switched off
-    (Enabled: no, a commented line, a file apt does not read such as *.sources.disabled); "missing" else."""
+    (Enabled: no, a commented line, a file apt does not read such as *.sources.disabled); "missing" else. On a trial
+    version the test PPA counts as well: it is where that computer's updates come from."""
 
     folder = root / SOURCES_DIR
     files = [root / SOURCES_LIST]
@@ -295,18 +299,19 @@ def source_state(root: Path = Path("/")) -> str:
         files += sorted(folder.iterdir()) if folder.is_dir() else []
     except OSError:
         pass
+    address = TRIAL_ADDRESS if trial.number(root) else ADDRESS
     found = False
     for path in files:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if not ADDRESS.search(text):
+        if not address.search(text):
             continue
         found = True
         if path != files[0] and READ_BY_APT.fullmatch(path.name) is None:
             continue
-        if _stanzas_on(text) if path.name.endswith(".sources") else _list_on(text):
+        if _stanzas_on(text, address) if path.name.endswith(".sources") else _list_on(text, address):
             return ON
     return OFF if found else MISSING
 

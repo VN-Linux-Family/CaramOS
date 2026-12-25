@@ -483,6 +483,24 @@ class SourceTests(HandoverTestCase):
         self.assertEqual("on", self.state({listing: PPA_LINE.replace("/ubuntu noble", " noble")}),
                          "the address followed by a space")
 
+    def test_a_trial_version_takes_the_test_ppa_for_its_source(self) -> None:
+        """A trial version of 2.0 reads the test PPA (series/README.md): its Update Center said "the update source is
+        turned off" each time nothing new was there, and the button to turn it on could not."""
+
+        sources = "Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu\n" \
+                  "Suites: resolute\nComponents: main\n"
+        stanza = "etc/apt/sources.list.d/caramos-ppa.sources"
+        trial = "usr/share/caramos-ota/trial"
+        self.assertEqual("missing", self.state({stanza: sources}), "no trial version: the test PPA is not the source")
+        self.assertEqual("on", self.state({stanza: sources, trial: "2.0.0~test2\n"}))
+        self.assertEqual("off", self.state({stanza: sources + "Enabled: no\n", trial: "2.0.0~test2\n"}))
+        self.assertEqual("on", self.state({"etc/apt/sources.list.d/caramos-test.list": TEST_PPA_LINE, trial: "2.0.0~test2"}))
+        self.assertEqual("on", self.state({stanza: sources.replace("/caram-os-test/", "/caram-os/"), trial: "2.0.0~test2"}),
+                         "the last test build brings the PPA back")
+        self.assertEqual("missing", self.state({stanza: sources.replace("/caram-os-test/", "/caram-os-testing/"),
+                                                trial: "2.0.0~test2"}), "another archive whose name begins the same")
+        self.assertEqual("missing", self.state({stanza: sources, trial: "not a number"}))
+
     def test_stanzas_as_apt_splits_them(self) -> None:
         """apt 2.8.4: only an empty line ends a stanza, a line with a space does not; and apt skips a file whose name
         has other characters than letters, digits, _ . : and -, or begins with a dot."""

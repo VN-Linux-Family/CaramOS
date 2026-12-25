@@ -615,8 +615,8 @@ def cleanup(state: dict[str, Any]) -> None:
     """The weekly cleanup; last_cleanup is set when autoremove worked, else the next run tries again."""
 
     begun = auto_update.handover_begun()
-    keep = begun or moved_by_mint()
-    if keep:
+    no_autoremove = begun or moved_by_mint()
+    if no_autoremove:
         why = ("while the handover to the CaramOS packages has not ended" if begun
                else "on a computer that Linux Mint's own tool moved to Mint 27")
         log_info(f"System update: no apt-get autoremove {why}: it could remove them")
@@ -649,7 +649,7 @@ def cleanup(state: dict[str, Any]) -> None:
             log_warn(f"System update: flatpak uninstall --unused failed (exit code {code}): {_tail(output)}")
         else:
             log_info("System update: unused Flatpak runtimes removed")
-    if not keep:
+    if not no_autoremove:
         state["last_cleanup"] = _stamp()
 
 

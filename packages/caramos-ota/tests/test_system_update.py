@@ -897,8 +897,10 @@ class KernelWaitsTests(RunTestCase):
     def test_the_cleanup_leaves_the_kept_kernel(self) -> None:
         """Somebody starts the newest one once: for apt the kept one is then only the third."""
 
+        state: dict = {}
         with patch.object(old_kernel, "kept", return_value="6.14.0-37-generic"):
-            su.cleanup({})
+            su.cleanup(state)
+        self.assertIn("last_cleanup", state, "it is done: not again tomorrow")
         call = next(call for call in self.runner.calls if "autoremove" in call)
         self.assertIn(r"APT::NeverAutoRemove::=^linux-.*-6\.14\.0-37-generic$", call)
 

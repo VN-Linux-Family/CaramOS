@@ -7,6 +7,7 @@ import importlib
 import importlib.util
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,8 @@ from unittest import mock
 
 from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
+
+import iso_1x
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
@@ -87,11 +90,23 @@ def xcursor_images(path: Path) -> list[tuple[int, int, int, int, int, int, bytes
     return images
 
 
+def inherited(theme: Path) -> list[str]:
+    """The themes of the Inherits line, in libXcursor's order (it splits at "," and at ";")."""
+
+    for line in (theme / "index.theme").read_text(encoding="utf-8").splitlines():
+        if line.startswith("Inherits="):
+            return [name.strip() for name in re.split("[,;]", line.removeprefix("Inherits=")) if name.strip()]
+    return []
+
+
 class ThemeTests(unittest.TestCase):
     def test_it_inherits_every_other_cursor_from_bibata(self) -> None:
+        # From 1.7.0 the drawings are caramos-artwork's ...-base. Without that package (every machine that gets this
+        # file through an update before 1.7.0's packages), libXcursor goes on to the second name, the one of today.
         text = (THEME / "index.theme").read_text(encoding="utf-8")
         self.assertIn("[Icon Theme]\n", text)
-        self.assertIn("Inherits=Bibata-Modern-Classic\n", text)
+        self.assertIn("Inherits=Bibata-Modern-Classic-CaramOS-base,Bibata-Modern-Classic\n", text)
+        self.assertEqual(["Bibata-Modern-Classic-CaramOS-base", "Bibata-Modern-Classic"], inherited(THEME))
         self.assertEqual({"wait", "left_ptr_watch", "watch", "progress", "half-busy",
                           "00000000000000020006000e7e9ffc3f", "08e8e1c95fe2fc01f976f1e063a24ccd",
                           "3ecb610c1bf2410f44200f48c40d3599"},
@@ -157,6 +172,21 @@ class ThemeTests(unittest.TestCase):
         self.assertIn("Abdulkaiz Khatri", readme)
         self.assertIn("GNU General Public License v3.0", readme)
 
+    @unittest.skipUnless((REPO / "packages/caramos-artwork").is_dir() and (REPO / "packages/caramos-desktop").is_dir(),
+                         "the source package has no packages/caramos-artwork or packages/caramos-desktop")
+    def test_the_drawings_come_from_caramos_artwork(self) -> None:
+        # The first theme it inherits is one caramos-artwork ships, and caramos-branding brings that package along, at a
+        # version that exists.
+        first = inherited(THEME)[0]
+        shipped = REPO / "packages/caramos-artwork/files/usr/share/icons" / first
+        self.assertIn(f"Name={first}\n", (shipped / "index.theme").read_text(encoding="utf-8"))
+        depends = (REPO / "packages/caramos-desktop/debian/caramos-branding.d/50-artwork.depends").read_text(encoding="utf-8")
+        relations = [line.strip() for line in depends.splitlines() if line.strip() and not line.startswith("#")]
+        self.assertEqual(["caramos-artwork (>= 0.1)"], relations)
+        changelog = (REPO / "packages/caramos-artwork/debian/changelog").read_text(encoding="utf-8")
+        version = re.match(r"caramos-artwork \(([^)]+)\) ", changelog)[1]
+        self.assertEqual(0, subprocess.run(["dpkg", "--compare-versions", version, "ge", "0.1"]).returncode, version)
+
     def test_caramos_styles_and_dark_theme_name_it(self) -> None:
         styles = json.loads((ROOT / "usr/share/cinnamon/styles.d/30_caramos.styles").read_text(encoding="utf-8"))
         cursors = {variant["cursor"] for style in styles["styles"] for mode in ("light", "dark", "mixed")
@@ -188,23 +218,21 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.greeter_updated("[Greeter]\ncursor-theme-name=Adwaita\n"))
         self.assertEqual("", migration.xsettings_updated(XSETTINGS_1_5_4.replace("Bibata-Modern-Classic", "Adwaita")))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         files = (
-            ("config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override", migration.keyfile_updated),
-            ("config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme", migration.keyfile_updated),
-            ("config/includes.chroot/etc/lightdm/slick-greeter.conf", migration.greeter_updated),
-            ("config/includes.chroot/usr/bin/caramos-theme-apply", migration.script_updated),
-            ("config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
+            (iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override", migration.keyfile_updated),
+            (iso_1x.COMMON / "etc/dconf/db/local.d/00-caramos-theme", migration.keyfile_updated),
+            (iso_1x.COMMON / "etc/lightdm/slick-greeter.conf", migration.greeter_updated),
+            (iso_1x.COMMON / "usr/bin/caramos-theme-apply", migration.script_updated),
+            (iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
              migration.xsettings_updated),
         )
-        for name, updated in files:
-            text = (REPO / name).read_text(encoding="utf-8")
-            self.assertEqual("", updated(text), name)
-            self.assertIn("Bibata-Modern-Classic-CaramOS", text, name)
-        hook = (REPO / "config/hooks/live/0100-caramos-setup.hook.chroot").read_text(encoding="utf-8")
-        self.assertEqual(2, hook.count("cursor-theme='Bibata-Modern-Classic-CaramOS'"))
-        self.assertIn("Bibata-Modern-Classic.tar.xz", hook, "the theme it inherits from is still installed")
+        for path, updated in files:
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual("", updated(text), path.name)
+            self.assertIn("Bibata-Modern-Classic-CaramOS", text, path.name)
+        # Since 1.7.0 the pointer and the theme it inherits from come with caramos-artwork, and the defaults that name
+        # it with caramos-settings-cinnamon and -xfce (their own tests).
 
     def test_manifest(self) -> None:
         manifest = json.loads((MIGRATION_DIR / "manifest.json").read_text(encoding="utf-8"))

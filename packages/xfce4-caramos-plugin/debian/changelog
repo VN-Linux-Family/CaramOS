@@ -1,5 +1,129 @@
-xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.21.0) noble; urgency=medium
 
+  * Launcher: the icons of its home view are read in time before the first
+    opening after a login or a change of look, which is more than twice as
+    fast now. They were read before too, but in a way that GTK could not use
+    again, so the first opening read each of them once more.
+  * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
+    /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
+    /usr/share/caramos/xfce, the rest (each only where it exists); machines
+    with only the old folder get the order they had.
+  * caramos-launcher --use: without a panel that runs (before the desktop
+    starts, after a crash) it only changes the settings. It opened Xfce's
+    error window and waited until somebody closed it.
+  * The lunar calendar is written anew from the astronomy (the source of the
+    old calculation was not recorded): the dates come out of a table for the
+    lunar years 1800-2199, the same one as on Cinnamon. Every day before May
+    2054 is as before. A day outside the table shows no lunar date.
+  * Control Center: when the screen changes size, the bar of a CaramOS Looks
+    look gets its strip again at the new width (session.py strip-width of
+    CaramOS Looks), a second after the last change.
+  * Control Center: on a laptop's screen (768 or 800 lines) it keeps its top on
+    the screen when a part of it is open, or that part where not all of it fits.
+    "Suspend" and the heading of "Power", and the buttons above it, were beyond
+    the upper edge.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
+
+xfce4-caramos-plugin (2.20.0) noble; urgency=medium
+
+  * Launcher (launcher-6): with pins from CaramOS Looks, two rows of pinned
+    apps over the groups' folders, as on Cinnamon (owner 22/12); with the
+    groups' column they are its first group and what it opens on. A right
+    click on an app pins or unpins it (~/.config/caramos/menu-pins, the
+    same file on both editions). The search
+    box has no ground of its own, as there. The bubble is as tall as its home view (320 px at least), no
+    longer 656 px with nothing under the last row.
+  * Hot corner (hot-corner-1): caramos-hot-corner, CaramOS Looks' "Hot
+    corner" on Xfce, as on Cinnamon: the pointer in the corner picked shows
+    the desktop, or opens xfdashboard (Recommends) at its windows and
+    workspaces; xfdashboard runs only while open. It waits on XInput 2 raw
+    motion: nothing wakes it while the pointer stays still.
+  * Feedback & Help (feedback-1): the caramos-feedback plugin, as CaramOS
+    Cinnamon's applet: the question mark opens its menu (ask for help,
+    report a bug, send feedback, Driver Check, the requests VNLF accepted).
+    Its button is as wide as its icon and CSS, not a square as wide as the
+    panel is high as the launcher it replaces was (X8 of caramos-looks).
+  * Control Center: Power mode falls back to power-profile-balanced-symbolic
+    under a theme without preferences-system-power-symbolic, as the
+    Cinnamon applet now does (under Unity's Humanity it drew a colour
+    icon).
+  * Control Center: a tile's icon in the middle of its two lines, as the
+    Cinnamon applet's, not of the whole tile (1 px lower).
+  * Control Center: the sliders' track and value where the Cinnamon
+    applet's are (21/12: the track ran 5 px further left and 12 px further
+    right, the value sat 4 px nearer the arrow).
+  * Control Center (cc-icons-1): the icons at the sizes of the Cinnamon
+    applet's layout, drawn at that size (tiles 16, quick settings 20,
+    "Kính kiểu macOS" 18; round buttons 15, 16, 22), and centred in their
+    slot. Before, CaramOS Looks scaled 16 px icons, blurred, and the icon
+    theme drew another picture (MacTahoe's settings button: a gear where
+    Cinnamon has switches); under "Kính kiểu macOS" each tile's icon sat
+    on the left of its round badge (owner 21/12). The popup stands on the
+    screen's edge as the applet's (the quick settings 8 px off it, as
+    there; CaramOS's card and Windows 11's were 4 px off), and the Tahoe
+    sliders' parts are 8 px apart.
+  * App name: the name's box (#caramos-appname) takes :hover while the
+    pointer is over the plugin, so CaramOS Looks lights it as Cinnamon's
+    applet; GTK gives :hover only to a widget with a window (owner 21/12:
+    Xfce must look like Cinnamon).
+  * Control Center (cc-tiles): a tile left out hides where it is, as on
+    Cinnamon; the others keep their rows and a lone tile takes its row's
+    whole width. Before, the tiles shown packed two to a row, so under
+    "Kính kiểu macOS" Wi-Fi sat beside Bluetooth where Cinnamon has a row
+    each (owner 21/12: Xfce must look like Cinnamon).
+  * Control Center: while its popup is open the button stays :checked and
+    has no tooltip, as Cinnamon's applet while its menu is open; CaramOS
+    Looks lights it then (owner 21/12: Xfce must look like Cinnamon).
+  * Launcher: the search finds the files and folders of the home folder,
+    as CaramOS Looks' homesearch.js on Cinnamon (ln-files.c): after the
+    apps under "Tệp" in the launcher, after the apps in Launchpad, and in
+    the Windows 11 Start's "Tệp" group after the recent files. The walk
+    starts 250 ms after the last key, reads with Gio's async calls and
+    stops on the next key or when the menu closes; no hidden folders,
+    node_modules, __pycache__, snap, site-packages or other file systems,
+    6 folders deep, 4000 folders, 6 shown. Before, "2026" found nothing
+    though an image named "2026…" was in the home folder (owner 20/12).
+  * Control Center (cc-tahoe): under CaramOS Looks' "Kính kiểu macOS" the
+    popup is laid out as the Cinnamon applet's Tahoe copy: the toggles with
+    a round badge that switches them while their words open the details, a
+    module for each kind of slider with its name on top ("Âm thanh", "Mic",
+    "Màn hình"), no number after the track, the round buttons last and
+    without the battery. The popup gets .caramos-cc-tahoe; the look's
+    gtk.css draws the glass. Before, Xfce showed the plain card there
+    (owner 20/12: "Xfce PHẢI GIỐNG CINNAMON").
+  * Launcher (start-spin-1): button-spin (bool) turns the Start button's
+    star fruit a fifth of a turn in 300 ms, 8 % bigger half way, when the
+    pointer comes onto it, when it is pressed and when the launcher opens
+    (the Super key too): CaramOS Looks' "Khế động", as its Cinnamon
+    extension turns it. Drawn turned, not with CSS, so it turns where
+    animations are off for a machine without a graphics driver; only
+    "Chuyển động: Tắt" (motion.json "choice": "off") stops it.
+  * Launcher (launcher-5): layout = win11 opens the Windows 11 Start of
+    CaramOS Looks' "Start kiểu Windows 11", as Cinnamon draws it: a 640 px
+    card in the middle over the taskbar, search, "Đã ghim" (pins, pin-rows
+    1-3, six to a row, "Tất cả >" lists every app), "Đề xuất" (the recent
+    files, recommended 0/2/4/6, "Thêm >"), the user with its menu (account
+    settings, lock, sign out) and the power button with its menu (sleep,
+    shut down, restart). Search lists apps, App Center suggestions,
+    settings and files. Its sizes are winstart.css; its colours come from
+    the theme CaramOS Looks writes, winstart-colors.css under it. Before,
+    Xfce only had a grid of apps in the launcher (owner 20/12: "Xfce PHẢI
+    GIỐNG CINNAMON").
+  * Control Center: with CaramOS Looks installed, the Taskbar tile's place
+    opens CaramOS Looks and names the look in use, as on Cinnamon; its
+    looks lay the taskbar out themselves, so the tile only said
+    "Unavailable" there (QA 20/12).
+  * Launcher (launcher-4): frame = square and frame-colors (seven #rrggbb:
+    ground, line, search line, words, faint words, search icon, pointed
+    tile) draw the Hyprland look's square panel with a 2 px line, as
+    Cinnamon's ("Khung bảng: Vuông, viền tím", owner 20/12).
+  * Calendar: mùng 1 and rằm are CaramOS orange (#e8930c) in every look,
+    light and dark, as on Cinnamon (owner 20/12); before, red unless the
+    CaramOS look's date pill was on.
+  * Calendar: the card's width comes from style.css (min-width, the same
+    296 px as the size request it replaces), so CaramOS Looks can lay the
+    month out as Cinnamon's calendar of the look, narrower.
   * Clock (cc-date-css): the date pill of the new CaramOS look has its
     own class, caramos-cc-date, and is bold only at the fallback priority,
     so the theme and CaramOS Looks' CSS decide its weight (Cinnamon's
@@ -14,8 +138,19 @@ xfce4-caramos-plugin (2.20.0) UNRELEASED; urgency=medium
     its date and the date pill its lunar date under the date. In a row
     they were wider than the bar, over the window beside it. Back on a
     bar along an edge they are in a row again.
+  * Launcher: the bubble lies on a glass of the wallpaper (owner,
+    20/12): the blurred piece of the wallpaper under it, as Cinnamon's
+    launcher.js draws it, with the bubble's colour over it at opacity %
+    (CaramOS Looks' "Độ trong suốt" is how much of the picture shows).
+    The windows and the desktop's icons behind it never show through:
+    at opacity 100 (the default, the other looks' Start menus) or with
+    no blurred picture the bubble is solid; it was 98 % over the
+    desktop. The picture is the copy CaramOS Looks makes when it puts the
+    wallpaper on the desktop, blurred a little (owner 20/12, "Mờ vừa":
+    the wallpaper's shapes show through); else Launchpad's (the release
+    set's blur/ copy, <name>-blur.jpg), blurred 36 px.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 16 Dec 2026 23:10:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Tue, 22 Dec 2026 20:16:20 +0700
 
 xfce4-caramos-plugin (2.19.0) UNRELEASED; urgency=medium
 

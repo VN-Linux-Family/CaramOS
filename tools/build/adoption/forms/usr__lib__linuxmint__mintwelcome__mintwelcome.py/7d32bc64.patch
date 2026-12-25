@@ -1,0 +1,11 @@
+--- a/usr/lib/linuxmint/mintwelcome/mintwelcome.py
++++ b/usr/lib/linuxmint/mintwelcome/mintwelcome.py
+@@ -62,7 +62,7 @@
+             architecture = "32-bit"
+ 
+         # distro-specific
+-        dist_name = "Linux Mint"
++        dist_name = "CaramOS"
+         if os.path.exists("/usr/share/doc/debian-system-adjustments/copyright"):
+             dist_name = "LMDE"
+ 

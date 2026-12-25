@@ -1,0 +1,157 @@
+# The pictures of the boot screen (2c Task 6). caramos-branding ships six files in the Plymouth folder: caramos.plymouth,
+# animation-0001.png, throbber-0001.png, bullet.png, entry.png, lock.png. The link default.png there goes too: hook 0900
+# copied it from /usr/share/backgrounds/caramos, it leads nowhere and nothing reads it, and no package owns it, so a
+# purge would leave it behind for good. The seven old wallpapers in /usr/share/backgrounds/caramos stay: an account may
+# use one. The link default.png there stays too: caramos-branding ships it.
+# Both folders stay, the packages ship files in them. After the deletion: update-initramfs -u.
+
+# when: always
+/usr/share/plymouth/themes/caramos/animation-0002.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0003.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0004.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0005.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0006.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0007.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0008.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0009.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0010.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0011.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0012.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0013.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0014.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0015.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0016.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0017.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0018.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0019.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0020.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0021.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0022.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0023.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0024.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0025.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0026.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0027.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0028.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0029.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0030.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0031.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0032.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0033.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0034.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0035.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/animation-0036.png  # a frame of the boot animation, which the boot screen no longer has
+
+/usr/share/plymouth/themes/caramos/throbber-0002.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0003.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0004.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0005.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0006.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0007.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0008.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0009.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0010.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0011.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0012.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0013.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0014.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0015.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0016.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0017.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0018.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0019.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0020.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0021.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0022.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0023.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0024.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0025.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0026.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0027.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0028.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0029.png  # a frame of the boot animation, which the boot screen no longer has
+/usr/share/plymouth/themes/caramos/throbber-0030.png  # a frame of the boot animation, which the boot screen no longer has
+
+/usr/share/plymouth/themes/caramos/caramos-dark.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/caramos-light.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/caramos-wallpaper.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/default.png  # a link that leads nowhere, copied with the wallpapers; nothing uses it
+/usr/share/plymouth/themes/caramos/plymouth-logo.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/splash.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/wallpaper2.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/watermark.png  # nothing in the boot screen uses it
+
+/usr/share/backgrounds/caramos/animation-0001.png  # copied here for the boot screen; caramos-branding ships it in the Plymouth folder
+/usr/share/backgrounds/caramos/animation-0002.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0003.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0004.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0005.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0006.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0007.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0008.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0009.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0010.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0011.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0012.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0013.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0014.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0015.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0016.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0017.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0018.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0019.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0020.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0021.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0022.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0023.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0024.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0025.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0026.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0027.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0028.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0029.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0030.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0031.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0032.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0033.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0034.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0035.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/animation-0036.png  # copied here for the boot screen; nothing uses it
+
+/usr/share/backgrounds/caramos/throbber-0001.png  # copied here for the boot screen; caramos-branding ships it in the Plymouth folder
+/usr/share/backgrounds/caramos/throbber-0002.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0003.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0004.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0005.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0006.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0007.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0008.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0009.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0010.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0011.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0012.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0013.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0014.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0015.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0016.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0017.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0018.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0019.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0020.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0021.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0022.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0023.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0024.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0025.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0026.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0027.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0028.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0029.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/throbber-0030.png  # copied here for the boot screen; nothing uses it
+
+/usr/share/backgrounds/caramos/bullet.png  # copied here for the boot screen; caramos-branding ships it in the Plymouth folder
+/usr/share/backgrounds/caramos/entry.png  # copied here for the boot screen; caramos-branding ships it in the Plymouth folder
+/usr/share/backgrounds/caramos/lock.png  # copied here for the boot screen; caramos-branding ships it in the Plymouth folder
+/usr/share/backgrounds/caramos/plymouth-logo.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/splash.png  # copied here for the boot screen; nothing uses it
+/usr/share/backgrounds/caramos/watermark.png  # copied here for the boot screen; nothing uses it

@@ -1,0 +1,23 @@
+{
+  "schema": 2,
+  "unattended": "anytime",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "CaramOS Looks (dưới 1 MB)",
+  "size_en": "CaramOS Looks (under 1 MB)",
+  "title": "Mời thử giao diện mới của CaramOS",
+  "summary": "Lần đăng nhập sau, CaramOS Looks mời bạn thử giao diện CaramOS mới. Không bấm thì máy giữ nguyên giao diện đang dùng.",
+  "title_en": "An invitation to try CaramOS's new look",
+  "summary_en": "At your next login, CaramOS Looks invites you to try CaramOS's new look. Nothing changes unless you pick it.",
+  "release_notes_vi": [
+    "Lần đăng nhập sau, CaramOS Looks hiện một lần để mời bạn thử giao diện CaramOS mới: thanh tác vụ ở giữa, ô cài đặt nhanh và màn hình tối nhẹ mắt.",
+    "Không bấm gì thì giao diện đang dùng giữ nguyên. Muốn quay lại thì mở CaramOS Looks và chọn CaramOS cổ điển.",
+    "Tài khoản đã chọn kiểu Windows, macOS hay kiểu riêng thì không được hỏi."
+  ],
+  "release_notes_en": [
+    "At your next login CaramOS Looks shows once to invite you to try CaramOS's new look: the taskbar in the middle, quick settings and an easy-on-the-eyes dark screen.",
+    "If you pick nothing, your look stays as it is. To go back later, open CaramOS Looks and pick CaramOS classic.",
+    "Accounts that picked the Windows, macOS or their own look are not asked."
+  ]
+}

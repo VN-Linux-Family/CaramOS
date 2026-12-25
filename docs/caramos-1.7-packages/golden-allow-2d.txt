@@ -1,0 +1,130 @@
+# CaramOS 1.7, phase 2d: what differs between an ISO built from the packages and one built from main the old way
+# (TC-ISO-04), and nobody sees on the screen. Rules for single records, grouped by the line of "Golden differences" in
+# plan-phase-2d.md that they belong to; the format is that of tools/qa/README.md, section 5.
+#
+# 2e (plan-phase-2e.md, Task 11) joins this file with golden-allow-2c.txt and its own list for both editions, and
+# golden-allow-2d-xfce.txt with them for Xfce alone: what only the Xfce image loses must not be allowed on Cinnamon.
+#
+# A rule allows every change of its record, its loss too. So it names single files, not a folder in which something stays;
+# tests/test_coverage_2d.py of caramos-desktop refuses a wider one. When a file is here because its content changes, the
+# comparison does not say that it is gone; that test and the area's own do.
+#
+# The bold lines of that list, which a person sees, have no rules here: they go to the owner with 2e's list first. Their
+# records stand at the end, as comments.
+
+# 8. A new home: three links instead of 131 catalogs, no copies of the theme and wallpaper defaults.
+files:*:~/.config/cinnamon/spices/sound@cinnamon.org/*  # 8: the sound menu's default is in its settings-override.json
+files:*:~/.config/autostart/flameshot.desktop  # 8: the switched-off login entry of Flameshot is no longer in /etc/skel
+# The dconf keys below hold what an account sees. With their rules a wrong theme, icon set or wallpaper on the new ISO is no
+# difference here: look at the screenshots for it.
+dconf:*:/org/cinnamon/desktop/interface/gtk-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/icon-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/cursor-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/font-name  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/wm/preferences/titlebar-font  # 8: was copied by caramos-theme-apply; in the override now
+dconf:*:/org/cinnamon/desktop/wm/preferences/button-layout  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/theme/name  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/background/picture-uri  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/gnome/desktop/background/picture-uri  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/computer-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/home-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/network-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/trash-icon-visible  # 8: was copied by caramos-theme-apply; in the override now
+dconf:*:/org/nemo/desktop/volumes-visible  # 8: was copied by caramos-theme-apply; in the override now
+files:/etc/skel/.local/share/locale/*  # 8: the same in /etc/skel: three links of caramos-settings-cinnamon
+files:/etc/skel/.config/cinnamon  # 8: empty without the two below it
+files:/etc/skel/.config/cinnamon/*  # 8: no sound@cinnamon.org settings and no empty .gitkeep in /etc/skel
+files:/etc/skel/.config/autostart/flameshot.desktop  # 8: the switched-off login entry of Flameshot is gone
+files:/usr/share/cinnamon/applets/sound@cinnamon.org/settings-override.json  # 8: the default that /etc/skel had
+
+# 9. The system's dconf keyfiles and caramos-theme-apply.
+files:/etc/dconf/db/local.d/01-caramos-task17-panel  # 9: the panel's applets are in the gschema override
+files:/etc/dconf/db/local.d/02-caramos-screenshot-keys  # 9: joined into 01-caramos-shortcuts
+files:/etc/dconf/db/local.d/03-caramos-clipboard-key  # 9: joined into 01-caramos-shortcuts
+files:/etc/dconf/db/local.d/01-caramos-shortcuts  # 9: the three shortcuts of the relocatable custom keybindings
+files:/etc/dconf/db/local  # 9: compiled from the keyfiles above (and 2c's 00-caramos-theme)
+files:/usr/bin/caramos-theme-apply  # 9: gone; the gschema override has its values
+files:/etc/xdg/autostart/caramos-theme.desktop  # 9: gone with caramos-theme-apply
+# `dconf dump` of an account shows the values of the system's database too. When it is compiled without the old
+# keyfiles (on a new ISO, and on a computer in use at the handover's `dconf update`), these keys leave it; vm-cin1
+# saw them go on 23/12/2026, and every value read the same from the schema afterwards. A wrong default shows only
+# in the screenshots.
+dconf:*:/org/cinnamon/app-menu-icon-name  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/system-icon  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/favorite-apps  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panels-height  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-scale-text-icons  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-icon-sizes  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-symbolic-icon-sizes  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-text-sizes  # 9: from the old keyfiles; the schema's own default is the same
+dconf:*:/org/cinnamon/desktop/interface/clock-show-date  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/desktop/interface/clock-use-24h  # 9: from the old keyfiles; the schema's own default is the same
+dconf:*:/org/cinnamon/desktop/wm/preferences/theme  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/applets/grouped-window-list/group-apps  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/number-display  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/pinned-apps  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/title-display  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+
+# 10. Xfce's defaults have a folder of their package. /etc/xdg/caramos-xfce stays, with caramos-ota's order of the menu.
+files:/etc/xdg/caramos-xfce/autostart  # 10: empty without the file below
+files:/etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # 10: the overlay put it on both editions; Xfce's package has it
+# The login entries of Cinnamon that change; the three others of the folder stay as they are.
+files:/etc/xdg/xdg-cinnamon/autostart/blueman.desktop  # 10: Exec names 2c's wrapper in /usr/libexec/caramos
+files:/etc/xdg/xdg-cinnamon2d/autostart/blueman.desktop  # 10: Exec names 2c's wrapper in /usr/libexec/caramos
+files:/etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop  # 10: the same; gone from the Xfce image
+
+# 11. Diversions instead of edited files of Mint's packages, and the owners' files next to them.
+diversions:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js  # 11: patch running-dot
+diversions:/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py  # 11: patch wallpaper-collection
+diversions:/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # 11: patch lunar
+diversions:/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # 11: patch lunar
+diversions:/usr/share/cinnamon/js/misc/inputMethod.js  # 11: patch hidden-password
+diversions:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # 11: patch tray-order
+diversions:/usr/share/cinnamon/js/ui/panel.js  # 11: patch taskbar-room
+diversions:/usr/share/nemo/actions/change-background.nemo_action  # 11: patch nemo-menu-spaces
+diversions:/usr/share/cinnamon-background-properties/linuxmint.xml  # 11: hidden, Mint's collection after CaramOS's
+diversions:/usr/lib/linuxmint/mintreport/app.py  # 11: patch mintreport-look
+diversions:/usr/share/linuxmint/mintreport/mintreport.ui  # 11: patch mintreport-look
+files:/usr/share/cinnamon/*.real  # 11: Mint's files of the Cinnamon patches, where dpkg puts them
+files:/usr/share/nemo/actions/change-background.nemo_action.real  # 11: Mint's file of the Nemo patch
+files:/usr/share/cinnamon-background-properties/linuxmint.xml.distrib  # 11: Mint's hidden collection
+files:/usr/lib/linuxmint/mintreport/app.py.real  # 11: Mint's file of the System Reports patch
+files:/usr/share/linuxmint/mintreport/mintreport.ui.real  # 11: Mint's file of the System Reports patch
+files:/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # 11: the lunar days counted anew, the same until 2054
+files:/usr/share/caramos/patches  # 11: the folder of the patch files
+files:/usr/share/caramos/patches/*  # 11: the patch files and their manifests
+files:/usr/share/caramos/originals  # 11: the folder of the reference copies
+files:/usr/share/caramos/originals/*  # 11: reference copies of the owners' files
+files:/usr/share/caramos/user-steps/0001-cinnamon-wallpaper-collection.py  # 11: the user step that goes with linuxmint.xml
+
+# 12. Folders of the applets that Cinnamon 6.6 never loads, their translations, and two old backup files.
+files:/usr/share/cinnamon/applets/Cinnamenu@json/4.0  # 12: for Cinnamon 4.0 to 5.7, never loaded by 6.6
+files:/usr/share/cinnamon/applets/Cinnamenu@json/4.0/*  # 12: for Cinnamon 4.0 to 5.7, never loaded by 6.6
+files:/usr/share/cinnamon/applets/Cinnamenu@json/po  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/applets/Cinnamenu@json/po/*  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/utils.js  # 12: looks for its texts in /usr/share/locale
+files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/search.py  # 12: looks for its texts in /usr/share/locale
+files:/usr/share/cinnamon/applets/Cinnamenu@json/icon.svg  # 12: no program uses it
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.0  # 12: for older Cinnamon, never loaded by 6.6
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.0/*  # 12: for older Cinnamon, never loaded by 6.6
+files:/usr/share/cinnamon/applets/weather@mockturtl/po  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/applets/weather@mockturtl/po/*  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/po  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/po/*  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/LICENSE  # 12: in the package's copyright file
+files:/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/icon.png  # 12: same picture, time of the build
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup  # 12: nothing read it
+files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup  # 12: nothing read it
+
+# No rules, because a person sees them. The records of the bold lines, for 2e's list to the owner:
+#  1. files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
+#  2. files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/{settings-schema,settings-override}.json
+#     and files:*:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json: Cinnamon writes each account's
+#     settings anew for the new schema and keeps their values; the new options are what a person sees
+#  3. files:/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog, the folder and everything below it
+#  5. files:/etc/xdg/xdg-cinnamon2d/autostart/{mintupdate,org.gnome.Evolution-alarm-notify,print-applet}.desktop
+#  6. files:/usr/share/cinnamon/applets/weather@mockturtl/: 3.8/{AlertsWindow.py,LogSaver.py,weather-applet.js}, eight
+#     pictures and licence.txt in arrow-icons, four pictures and licence.txt in icons
+#  7. files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js, and the folder icons with everything below it
+# Line 4 (Flameshot) is the two records flameshot.desktop of line 8. The first page of System Reports ("CaramOS 1.7.0"),
+# files:/usr/lib/linuxmint/mintreport/app.py, is in 2c's bold line 2.

@@ -18,11 +18,19 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
 
-`xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (Tùy biến) and
+`xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (CaramOS Looks) and
 of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that
 program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged against
 `xdg-desktop-portal-gtk.pot`, made from upstream's sources of the version Ubuntu ships (1.15.1): xgettext over the
 `.c` and `.ui` files of upstream's `po/POTFILES.in`.
+
+`copyq` holds the words of the Super+V list that CopyQ itself draws ("Type to search", `<IMAGE>`, "(3 lines)"). CopyQ
+is a Qt program and version 7.1 has no Vietnamese, so its `vi.po` is compiled to a Qt catalog
+(`usr/share/caramos-ota/copyq/translations/copyq_vi.qm`, `msgfmt --qt`), and
+`etc/X11/Xsession.d/86caramos-clipboard-words` gives CopyQ that folder (`COPYQ_TRANSLATION_PREFIX`). `msgctxt` is the
+class in CopyQ's sources. Not in `/usr/share/copyq/translations`: a later CopyQ brings a `copyq_vi.qm` of its own there,
+and dpkg would refuse to install it over ours. Upstream's catalog is not taken over whole, because it renames
+"&clipboard", the tab that keeps the history: the history kept so far would no longer show.
 
 `tools/caramos-ota-testkit.sh compile` (run by the package build) compiles every `po/<domain>/<lang>.po` to
 `usr/share/locale/<lang>/LC_MESSAGES/<domain>.mo`, which `debian/install` ships. Build dependency: `gettext`.
@@ -30,16 +38,23 @@ program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged
 After changing user-visible strings, refresh the template and merge it into `vi.po`, then translate the new
 entries (no empty or fuzzy `msgstr`; the tests check this):
 
+Two entries of the template are kept by hand: `caramos_ota_notifier/reboot_notice.py` holds its title and body as plain
+constants (`TITLE`, `BODY`), which xgettext does not see. After the first `xgettext`, put "System updates installed"
+and "Restart the computer when convenient to use the new kernel." back into the `.pot` (references
+`reboot_notice.py:30` and `:31`), or `msgmerge` turns their translations into obsolete `#~` entries. After `msgmerge`,
+check `grep -c '^#~' po/caramos-ota/vi.po` is 0.
+
 ```bash
 cd packages/caramos-ota
 xgettext --language=Python --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 \
   --package-name=caramos-ota -o po/caramos-ota/caramos-ota.pot \
-  usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update}.py \
+  usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update,reboot_notice}.py \
   usr/lib/python3/dist-packages/caramos_ota_audit/{ui,cli}.py \
-  usr/lib/python3/dist-packages/caramos_ota/notices_window.py \
+  usr/lib/python3/dist-packages/caramos_ota/{notices_window,welcome}.py \
   $(find usr/share/caramos-ota/driver-check/caramos_driver_check -name '*.py' | sort) \
   $(find usr/share/caramos-ota/lab/caramos_lab -name '*.py' | sort) \
   usr/share/caramos-ota/open-document/caramos_open_document.py \
+  usr/share/caramos-ota/remove-application/caramos_remove_application.py \
   usr/bin/caramos-clipboard usr/bin/caramos-print-screen usr/bin/caramos-print-queue \
   $(find usr/share/caramos-ota/unicode/caramos_unicode usr/share/caramos-ota/windows-transfer/caramos_transfer \
     -name '*.py' | sort)

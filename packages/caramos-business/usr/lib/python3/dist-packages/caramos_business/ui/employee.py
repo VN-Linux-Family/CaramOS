@@ -18,7 +18,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from .. import AGENT_BOX_KEY, AGENT_STATE, ENROLL_ON_BOOT, OS_MACHINE_ID, client, protocol, role, text, \
+from .. import AGENT_BOX_KEY, AGENT_STATE, ENROLL_ON_BOOT, OS_MACHINE_ID, client, protocol, role, summaries, text, \
     transparency  # noqa: E402
 from ..i18n import _  # noqa: E402
 from . import common  # noqa: E402
@@ -90,6 +90,16 @@ def reboot_dialog(window: Any, heading: str, body: str, action: str, command: li
     dialog.present(window)
 
 
+def left_dialog(window: Any, result: dict[str, Any]) -> None:
+    """After the machine left: what could not be taken off it, if anything."""
+
+    problems = summaries.not_put_back_text(result)
+    if problems:
+        dialog = Adw.AlertDialog(heading=_("Not everything was taken off"), body=problems)
+        dialog.add_response("close", _("Close"))
+        dialog.present(window)
+
+
 class EmployeeView(Adw.Bin):
     def __init__(self, window: Any) -> None:
         super().__init__()
@@ -135,8 +145,14 @@ class EmployeeView(Adw.Bin):
         return common.status_page("dialog-warning-symbolic", title, description, again)
 
     def pair_again(self) -> None:
-        run_helper(["leave"], lambda ok, result: self.window.show_page() if ok else
-                   self.window.toast(result.get("error", "")))
+        def done(ok: bool, result: dict[str, Any]) -> None:
+            if not ok:
+                self.window.toast(result.get("error", ""))
+                return
+            self.window.show_page()
+            left_dialog(self.window, result)
+
+        run_helper(["leave"], done)
 
     # - a prepared model machine, and enrolling at the first boot of a copied disk -
 
@@ -287,6 +303,7 @@ class EmployeeView(Adw.Bin):
                 self.window.toast(result.get("error", ""))
                 return
             self.window.show_page()
+            left_dialog(self.window, result)
             if result.get("reboot"):
                 reboot_dialog(self.window, _("Restart to finish"),
                               _("The machine needs a restart to remove the company's settings for good."),
@@ -335,6 +352,7 @@ class EmployeeView(Adw.Bin):
                                 "join the company itself, and its copies would share its place.") if result.get(
                                   "enroll") else _("Do not start your machine again before its disk is copied."),
                               _("Shut down"), ["systemctl", "poweroff"])
+                left_dialog(self.window, result)  # on top: read before the disk is copied
 
             stdin = json.dumps({"enroll_file": str(choice["file"]) if choice["file"] else None})
             run_helper(["prepare-image"], done, stdin)

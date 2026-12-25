@@ -7,15 +7,19 @@ out of the memory of CaramOS's own GTK 4 windows while GTK opens the display.
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.machinery
 import os
 import re
+import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import gl_off, gtk_renderer, opengl_apps
+from caramos_ota import gl_off, gtk_renderer, opengl_apps, session_env
 
 ROOT = Path(__file__).resolve().parents[1]
 SNIPPET = ROOT / "etc/X11/Xsession.d/90caramos-gtk4-renderer"
@@ -137,7 +141,7 @@ class OpenGLAppsTests(unittest.TestCase):
     def test_postinst_runs_it(self) -> None:
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         configure = postinst[postinst.index("configure)"):postinst.index(";;")]
-        self.assertIn("python3 -I -m caramos_ota.opengl_apps || true", configure)
+        self.assertIn("python3 -IB -m caramos_ota.opengl_apps || true", configure)
 
 
 class GLOffTests(unittest.TestCase):
@@ -205,6 +209,78 @@ class GLOffTests(unittest.TestCase):
         source = (LIB / "caramos_ota/gl_off.py").read_text(encoding="utf-8")
         self.assertIn('FLAG = "gl-disable"', source)
         self.assertIn('environ.get("GSK_RENDERER") != "cairo"', source)
+
+
+class CaramOSLooksTests(unittest.TestCase):
+    """CaramOS Looks (customize.py and the first-login chooser, from caramos-looks) loads GTK 4 as it is imported:
+    its command, usr/bin/caramos-customize, which every way in starts, picks the renderer first, as CaramOS's own
+    programs do."""
+
+    COMMAND = ROOT / "usr/bin/caramos-customize"
+
+    def test_the_command_opens_gtk_inside_it(self) -> None:
+        source = self.COMMAND.read_text(encoding="utf-8")
+        guard = source.index("with gl_off.while_gtk_opens():")
+        opening = re.search(r"\n( +)from customize import App\b", source)
+        self.assertIsNotNone(opening, "the app is imported inside the guard")
+        self.assertLess(source.index("session_env.remember()"), source.index("gtk_renderer.apply()"))
+        self.assertLess(source.index("gtk_renderer.apply()"), guard)
+        self.assertLess(guard, opening.start())
+
+    def start(self, drivers: set[str], memory: int, **environ: str) -> dict[str, str | None]:
+        """Runs the command, not as __main__, with a stand-in customize.py: what the app saw in the environment as it
+        was imported, and what stays afterwards."""
+
+        seen: dict[str, str | None] = {}
+
+        class Loader(importlib.abc.Loader):
+            def create_module(self, spec):  # noqa: ANN001, ANN201
+                return None
+
+            def exec_module(self, module) -> None:  # noqa: ANN001
+                seen.update({name: os.environ.get(name) for name in ("GSK_RENDERER", "GDK_DEBUG")})
+                module.App = object
+
+        class Finder(importlib.abc.MetaPathFinder):
+            def find_spec(self, name, path=None, target=None):  # noqa: ANN001, ANN201
+                return importlib.machinery.ModuleSpec(name, Loader()) if name == "customize" else None
+
+        finder = Finder()
+        sys.meta_path.insert(0, finder)
+        self.addCleanup(sys.meta_path.remove, finder)
+        self.addCleanup(sys.modules.pop, "customize", None)
+        self.addCleanup(setattr, sys, "path", list(sys.path))
+        session_env.forget()
+        self.addCleanup(session_env.forget)
+        clean = {key: value for key, value in os.environ.items() if key not in ("GSK_RENDERER", "GDK_DEBUG")}
+        with mock.patch.dict(os.environ, {**clean, **environ}, clear=True), \
+                mock.patch.object(gtk_renderer, "gpu_drivers", return_value=drivers), \
+                mock.patch.object(gtk_renderer, "memory_kib", return_value=memory), \
+                mock.patch.object(session_env, "give_back_when_shown") as give_back:
+            runpy.run_path(str(self.COMMAND), run_name="caramos_customize_test")
+            seen["GDK_DEBUG afterwards"] = os.environ.get("GDK_DEBUG")
+            seen["given back when shown"] = "yes" if give_back.called else "no"
+        return seen
+
+    def test_cairo_and_no_opengl_without_a_graphics_card_driver(self) -> None:
+        seen = self.start(set(), 16 * 1024 * 1024)
+        self.assertEqual("cairo", seen["GSK_RENDERER"])
+        self.assertEqual("gl-disable", seen["GDK_DEBUG"])
+        self.assertIsNone(seen["GDK_DEBUG afterwards"])
+        self.assertEqual("yes", seen["given back when shown"], "the programs it starts get the session's renderer")
+
+    def test_cairo_with_8_gb_of_memory_or_less(self) -> None:
+        seen = self.start({"i915"}, 8 * 1024 * 1024)
+        self.assertEqual(("cairo", "gl-disable"), (seen["GSK_RENDERER"], seen["GDK_DEBUG"]))
+
+    def test_gtk_s_own_choice_with_a_graphics_card_and_much_memory(self) -> None:
+        seen = self.start({"amdgpu"}, 16 * 1024 * 1024)
+        self.assertEqual((None, None), (seen["GSK_RENDERER"], seen["GDK_DEBUG"]))
+
+    def test_the_user_s_renderer_and_flags_stay(self) -> None:
+        seen = self.start(set(), 2 * 1024 * 1024, GSK_RENDERER="ngl", GDK_DEBUG="misc")
+        self.assertEqual(("ngl", "misc"), (seen["GSK_RENDERER"], seen["GDK_DEBUG"]))
+        self.assertEqual("misc", seen["GDK_DEBUG afterwards"])
 
 
 if __name__ == "__main__":

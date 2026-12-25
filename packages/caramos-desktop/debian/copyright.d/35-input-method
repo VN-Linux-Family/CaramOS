@@ -1,0 +1,19 @@
+Files: payload/*/etc/apt/keyrings/fcitx5-lotus.gpg
+Copyright: 2026 Nguyen Hoang Ky <nhktmdzhg@gmail.com>
+License: GPL-3+
+Comment: The public key that signs the package repository of the input method Lotus, unchanged as
+ https://fcitx5-lotus.pages.dev/pubkey.gpg gives it to everybody who adds that repository
+ (321E097BA44B5A53DB8BA81D55991878A14D5828). It has no notice of its own; holder and licence are those of the package
+ fcitx5-lotus.
+
+Files: payload/caramos-settings-common/etc/xdg/autostart/org.fcitx.Fcitx5.desktop
+Copyright: 2015-2024 CSSlayer <wengxt@gmail.com>
+           2026 Vietnam Linux Family
+License: LGPL-2.1+
+Comment: The entry of the package fcitx5, changed by CaramOS: it starts Fcitx at every login.
+
+Files: tests/data/im-config/*
+Copyright: 2010-2023 Osamu Aoki <osamu@debian.org>
+           2012 Aron Xu <aron@debian.org>
+License: GPL-2+
+Comment: Unchanged files of Ubuntu's package im-config 0.57-2, which the tests run a login with.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import struct
 import unittest
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -40,6 +41,32 @@ class NotifierPackagingTests(unittest.TestCase):
         self.assertEqual(b"\x89PNG\r\n\x1a\n", data[:8])
         width, height = struct.unpack(">II", data[16:24])
         self.assertEqual((512, 512), (width, height))
+
+    def test_the_button_of_the_update_source(self) -> None:
+        """Plan 4b Task 9: its own polkit action, an administrator's password, active sessions only; the helper and
+        the copy of the source in the package."""
+
+        policy = ElementTree.parse(ROOT / "usr/share/polkit-1/actions/net.vietnamlinuxfamily.caramos-ota.policy")
+        action = policy.find("action[@id='net.vietnamlinuxfamily.caramos-ota.enable-source']")
+        self.assertIsNotNone(action)
+        self.assertEqual({"allow_any": "no", "allow_inactive": "no", "allow_active": "auth_admin"},
+                         {item.tag: item.text for item in action.find("defaults")})
+        annotations = {item.get("key"): item.text for item in action.findall("annotate")}
+        helper = "/usr/share/caramos-ota/source/caramos-enable-source-helper"
+        self.assertEqual({"org.freedesktop.policykit.exec.path": helper}, annotations)
+        self.assertTrue((ROOT / helper.lstrip("/")).is_file())
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        self.assertIn("\nusr/share/caramos-ota/source usr/share/caramos-ota/\n", install)
+        # Only the helper in the source tree: the copy of the source is made by debian/rules, never by hand.
+        folder = (ROOT / helper.lstrip("/")).parent
+        self.assertEqual(["caramos-enable-source-helper"], sorted(path.name for path in folder.iterdir()))
+        rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
+        recipe = rules.split("override_dh_install:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(["\tchmod 0644 debian/install", "\tdh_install",
+                          "\tinstall -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources "
+                          "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources",
+                          "\t! find debian/caramos-ota \\( -name __pycache__ -o -name '*.pyc' \\) -print | grep ."],
+                         recipe.splitlines())
 
 
 if __name__ == "__main__":

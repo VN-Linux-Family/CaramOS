@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 GUARD_DIR = ROOT / "usr/share/caramos-ota/remove-application"
+DESKTOP_CONTROLS = [REPO / f"packages/{name}/debian/control" for name in ("caramos-desktop", "caramos-artwork")]
 APP_CENTER_PROTECTED = REPO / "packages/caramos-app-center/usr/share/caramos-app-center/protected.json"
 MIGRATION_ID = "20261215120000_start_menu_keeps_typing"
 FOLDER = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations" / MIGRATION_ID
@@ -52,6 +54,19 @@ Remv gnome-calculator [1:46.1-1ubuntu1~24.04.1]
 AUTOREMOVE_NOTHING = "Reading package lists...\n0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n"
 AUTOREMOVE_OLD_KERNEL = "Reading package lists...\nRemv linux-image-6.8.0-40-generic [6.8.0-40.40]\n"
 
+CALCULATOR = "/usr/share/applications/org.gnome.Calculator.desktop"
+# The entries caramos-settings-common hides, with the package of each program (Linux Mint 22.3 and Ubuntu 24.04).
+HIDDEN = {
+    "mintupdate": "mintupdate",
+    "mintinstall": "mintinstall",
+    "mintwelcome": "mintwelcome",
+    "org.fcitx.Fcitx5": "fcitx5",
+    "org.fcitx.fcitx5-migrator": "fcitx5-config-qt",
+    "kbd-layout-viewer5": "fcitx5-config-qt",
+}
+LOCAL_FOLDER = "/usr/local/share/applications"
+HIDING_FOLDERS = (*(f"/usr/share/{session}/applications" for session in ("cinnamon", "cinnamon2d", "xfce4")),
+                  LOCAL_FOLDER)
 
 # A part of the App Center's protected.json, for the source package build (no submodule there).
 PROTECTED_PART = {
@@ -105,13 +120,16 @@ class GuardTests(unittest.TestCase):
             shutil.copy(APP_CENTER_PROTECTED, self.protected)
         else:  # the source package has no App Center submodule: the parts of its list these tests use
             self.protected.write_text(json.dumps(PROTECTED_PART), encoding="utf-8")
+        self.caramos_desktop = self.tmp / "caramos-settings-common"  # a computer of 1.7.0
+        self.caramos_desktop.touch()
         self.execs: list[tuple[str, list[str]]] = []
         self.refusals: list[list[str]] = []
 
     def uninstall(self, desktop: str, system: FakeSystem) -> int:
         return guard.main(["cinnamon-remove-application", desktop], run=system,
                           execv=lambda path, argv: self.execs.append((path, argv)),
-                          refuse=lambda locked: self.refusals.append(list(locked)), protected=self.protected)
+                          refuse=lambda locked: self.refusals.append(list(locked)), protected=self.protected,
+                          caramos_desktop=self.caramos_desktop)
 
     def test_fcitx5_entry_is_refused(self) -> None:
         system = FakeSystem({"/usr/share/applications/org.fcitx.Fcitx5.desktop": "fcitx5"}, {})
@@ -188,7 +206,7 @@ class GuardTests(unittest.TestCase):
             if content is not None:
                 missing.write_text(content, encoding="utf-8")
             locks = guard.read_locks(missing)
-            self.assertEqual(guard.FALLBACK, locks.packages)
+            self.assertEqual(guard.FALLBACK | guard.DESKTOP_PACKAGES, locks.packages)
             self.assertTrue(locks.locked("fcitx5-lotus"))
             self.assertFalse(locks.locked("gnome-calculator"))
 
@@ -201,6 +219,103 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(locks.locked("fcitx5-frontend-gtk3"))
         self.assertTrue(locks.locked("nvidia-driver-580"))  # a package pattern
         self.assertTrue(locks.locked("caramos-ota"))
+
+    @unittest.skipUnless(DESKTOP_CONTROLS[0].exists(), "the source package has no other packages")
+    def test_desktop_packages_are_those_of_the_control_files(self) -> None:
+        """A package added to packages/caramos-desktop or packages/caramos-artwork must be locked here too."""
+        built = set()
+        for control in DESKTOP_CONTROLS:
+            built |= set(re.findall(r"^Package: (\S+)$", control.read_text(encoding="utf-8"), re.MULTILINE))
+        self.assertEqual(built, set(guard.DESKTOP_PACKAGES))
+
+    def test_removal_that_takes_the_caramos_desktop_is_refused(self) -> None:
+        taken = REMOVE_CALCULATOR + "Remv caramos-settings-common [1.7.0]\nRemv caramos-desktop-cinnamon [1.7.0]\n"
+        for protected in (self.protected, self.tmp / "missing.json"):  # with and without the App Center's list
+            with self.subTest(protected=protected.name):
+                self.refusals.clear()
+                self.protected = protected
+                self.uninstall(CALCULATOR, FakeSystem({CALCULATOR: "gnome-calculator"}, {"gnome-calculator": taken}))
+                self.assertEqual([["caramos-desktop-cinnamon", "caramos-settings-common"]], self.refusals)
+                self.assertEqual([], self.execs)
+        self.assertEqual("It is part of CaramOS: the computer needs it to work properly.",
+                         guard.reason(self.refusals[0]))
+
+    def test_hidden_entry_means_the_program(self) -> None:
+        """"Uninstall" on a hidden entry that somebody has pinned: the program goes, never the CaramOS package that
+        hides it (caramos-settings-common, from 1.7.0 on)."""
+        for name, package in HIDDEN.items():
+            program = f"/usr/share/applications/{name}.desktop"
+            for folder in HIDING_FOLDERS:
+                with self.subTest(name=name, folder=folder):
+                    self.execs.clear()
+                    self.refusals.clear()
+                    entry = f"{folder}/{name}.desktop"
+                    owners = {program: package}
+                    if folder != LOCAL_FOLDER:
+                        owners[entry] = "caramos-settings-common"
+                    removal = REMOVE_CALCULATOR.replace("gnome-calculator", package)
+                    self.uninstall(entry, FakeSystem(owners, {package: removal}))
+                    if package.startswith("fcitx5"):  # locked, as it is from its own entry
+                        self.assertEqual(([[package]], []), (self.refusals, self.execs))
+                    else:
+                        self.assertEqual([], self.refusals)
+                        self.assertEqual([(guard.MINT_PROGRAM, [guard.MINT_PROGRAM, program])], self.execs)
+
+    def test_hidden_entry_of_a_program_that_is_needed(self) -> None:
+        """mintupdate and mintinstall take mint-meta-core along: refused, as they are from their own entries."""
+        for folder in (*HIDING_FOLDERS, "/usr/share/applications"):
+            with self.subTest(folder=folder):
+                self.refusals.clear()
+                removal = REMOVE_CALCULATOR.replace("gnome-calculator", "mintinstall") + "Remv mint-meta-core [22.3]\n"
+                system = FakeSystem({"/usr/share/applications/mintinstall.desktop": "mintinstall"},
+                                    {"mintinstall": removal})
+                with mock.patch.object(guard, "read_locks", lambda path: guard.Locks(frozenset({"mint-meta-core"}))):
+                    self.uninstall(f"{folder}/mintinstall.desktop", system)
+                self.assertEqual([["mint-meta-core"]], self.refusals)
+                self.assertEqual([], self.execs)
+
+    def test_hidden_entry_without_its_program(self) -> None:
+        """The program is gone. The entry of the package is a part of CaramOS; one in /usr/local is nobody's, and
+        Mint's program offers to delete it."""
+        for name in HIDDEN:
+            for folder in HIDING_FOLDERS:
+                with self.subTest(name=name, folder=folder):
+                    self.execs.clear()
+                    self.refusals.clear()
+                    entry = f"{folder}/{name}.desktop"
+                    if folder == LOCAL_FOLDER:
+                        self.uninstall(entry, FakeSystem({}, {}))
+                        self.assertEqual([], self.refusals)
+                        self.assertEqual([(guard.MINT_PROGRAM, [guard.MINT_PROGRAM, entry])], self.execs)
+                    else:
+                        self.uninstall(entry, FakeSystem({entry: "caramos-settings-common"}, {}))
+                        self.assertEqual(([["caramos-settings-common"]], []), (self.refusals, self.execs))
+
+    def test_other_folders_keep_their_own_owner(self) -> None:
+        entry = "/opt/applications/mintinstall.desktop"
+        system = FakeSystem({entry: "other-tool", "/usr/share/applications/mintinstall.desktop": "mintinstall"}, {})
+        self.uninstall(entry, system)
+        self.assertEqual([(guard.MINT_PROGRAM, [guard.MINT_PROGRAM, entry])], self.execs)
+        self.assertNotIn(["dpkg-query", "-S", "/usr/share/applications/mintinstall.desktop"], system.commands)
+
+    def test_computers_of_1x_ask_as_before(self) -> None:
+        """Without caramos-settings-common, a hidden entry (in /usr/local there) is nobody's, as it always was."""
+        self.caramos_desktop = self.tmp / "missing"
+        entry = f"{LOCAL_FOLDER}/mintinstall.desktop"
+        self.uninstall(entry, FakeSystem({"/usr/share/applications/mintinstall.desktop": "mintinstall"}, {}))
+        self.assertEqual([(guard.MINT_PROGRAM, [guard.MINT_PROGRAM, entry])], self.execs)
+
+    def test_paths_of_caramos_settings_common(self) -> None:
+        """The check and the package name the same folders, entries and program."""
+        payload = REPO / "packages/caramos-desktop/payload/caramos-settings-common"
+        if not payload.exists():
+            self.skipTest("the source package has no other packages")
+        self.assertTrue((payload / str(guard.CARAMOS_DESKTOP).lstrip("/")).is_file())
+        folders = {f"/{path.parent.relative_to(payload)}" for path in payload.glob("usr/share/*/applications/*.desktop")}
+        self.assertEqual(folders | {LOCAL_FOLDER}, set(guard.HIDING_FOLDERS))
+        for folder in folders:
+            self.assertEqual({f"{name}.desktop" for name in HIDDEN},
+                             {path.name for path in (payload / folder.lstrip("/")).iterdir()})
 
     def test_desktop_path_as_mint_reads_it(self) -> None:
         entry = self.tmp / "app.desktop"
@@ -221,7 +336,8 @@ class GuardTests(unittest.TestCase):
         self.assertIn("usr/share/caramos-ota/remove-application usr/share/caramos-ota/", install)
 
     def test_vietnamese_words(self) -> None:
-        po = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        # msgmerge breaks a long line where it likes: the text without the breaks.
+        po = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8").replace('"\n"', "")
         for words in ("Không gỡ được ứng dụng này", "gỡ đi thì máy không gõ được tiếng Việt nữa"):
             self.assertIn(words, po)
 
@@ -382,14 +498,6 @@ class MigrationTests(unittest.TestCase):
     def test_kept_entries_are_not_hidden(self) -> None:
         for name in ("fcitx5-configtool.desktop", "org.fcitx.Fcitx5.Addon.Lotus.Settings.desktop"):
             self.assertNotIn(name, migration.HIDDEN_ENTRIES)
-
-    @unittest.skipUnless((REPO / "scripts/customize.sh").exists(), "the source package has no scripts/ or config/")
-    def test_iso_build_checks_it(self) -> None:
-        customize = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
-        self.assertIn("mint-remove-application.distrib", customize)
-        self.assertIn('test -z "$(apt-mark showauto fcitx5)"', customize)
-        hook = (REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-        self.assertIn("install -y --no-install-recommends fcitx5 fcitx5-lotus", hook)
 
     def test_manifest(self) -> None:
         manifest = json.loads((FOLDER / "manifest.json").read_text(encoding="utf-8"))

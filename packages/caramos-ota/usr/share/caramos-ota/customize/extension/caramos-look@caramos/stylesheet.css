@@ -1,0 +1,42 @@
+/* "Nhắc thông báo mới" (extension.js, notify_summary): a small card above the bar at the right, as the Control
+   Center's popup: light, round, a faint outline and shadow; the bell in CaramOS green. */
+.caramos-notify-summary {
+  padding: 8px 16px 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background-color: rgba(250, 250, 248, 0.98);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  color: #1f2421;
+}
+
+.caramos-notify-summary:hover {
+  background-color: rgb(238, 243, 239);
+}
+
+.caramos-notify-summary-box {
+  spacing: 8px;
+}
+
+.caramos-notify-summary-icon {
+  icon-size: 16px;
+  color: #3a9c5b;
+}
+
+.caramos-notify-summary-text {
+  font-weight: 600;
+}
+
+.caramos-notify-summary-dark {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background-color: rgba(40, 42, 41, 0.98);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.40);
+  color: #f1f3f1;
+}
+
+.caramos-notify-summary-dark:hover {
+  background-color: rgb(52, 58, 54);
+}
+
+.caramos-notify-summary-dark .caramos-notify-summary-icon {
+  color: #6cc48a;
+}

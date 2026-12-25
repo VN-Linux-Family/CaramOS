@@ -1,0 +1,40 @@
+# Xfce's defaults (2d Task 7). Only when caramos-settings-xfce is installed and configured, or when Xfce is not
+# installed. On a computer with both desktops that has caramos-settings-cinnamon, all of this list stays: without it the
+# Xfce session would lose its panel, theme, shortcuts and login entries, and save Xfce's own layout instead.
+# A file that the administrator changed is not CaramOS's any more: it stays and goes on winning. default.xml is a link:
+# compare its target text, never the file it leads to. It goes before xfce4-panel.xml, and only when that one goes too:
+# next to an edited xfce4-panel.xml it still has to lead there.
+# /etc/xdg/caramos-xfce itself is not listed: caramos-ota 1.6.0 puts menus/applications-merged/caramos-order.menu there.
+
+# when: xfce
+/etc/xdg/caramos-xfce/xfce4/panel/default.xml  # a link; in /usr/share/caramos/xfce; the old folder stands in front of it
+
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce4/helpers.rc  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/xfce-mimeapps.list  # in /usr/share/caramos/xfce; the old folder stands in front of it
+
+/etc/xdg/caramos-xfce/autostart/org.fcitx.Fcitx5.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/mintreport.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/print-applet.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/xiccd.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/blueman.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+/etc/xdg/caramos-xfce/autostart/org.gnome.Evolution-alarm-notify.desktop  # in /usr/share/caramos/xfce; the old folder stands in front of it
+
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/  # made for these files
+/etc/xdg/caramos-xfce/xfce4/xfconf/  # made for these files
+/etc/xdg/caramos-xfce/xfce4/panel/  # made for these files
+/etc/xdg/caramos-xfce/xfce4/  # made for these files
+/etc/xdg/caramos-xfce/autostart/  # made for these files; on Cinnamon machines too, for mintupdate.desktop
+
+/etc/X11/Xsession.d/61caramos-xfce  # 62caramos-xfce-defaults takes its place
+/etc/dconf/db/local.d/03-caramos-xfce-nm-applet  # its value is in zz_caramos.gschema.override; the file would beat it on both desktops
+/usr/local/share/applications/thunar.desktop  # in /usr/share/xfce4/applications

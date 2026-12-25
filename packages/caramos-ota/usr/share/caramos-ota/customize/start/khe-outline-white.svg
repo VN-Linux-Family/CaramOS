@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-128 -128 256 256">
+  <!-- Khế viền: the outer line of the five petals (drawn wide, then the petals cut out of it), and the five seeds -->
+  <defs>
+    <path id="m" d="M 0,0 Q 50,-35 0,-100 -50,-35 0,0"/>
+    <path id="h" d="m 0,-50 q 10,20 0,40 -10,-20 0,-40"/>
+    <g id="p"><use href="#m"/><use href="#m" transform="rotate(72)"/><use href="#m" transform="rotate(144)"/><use href="#m" transform="rotate(216)"/><use href="#m" transform="rotate(288)"/></g>
+    <mask id="in" maskUnits="userSpaceOnUse" x="-128" y="-128" width="256" height="256">
+      <rect x="-128" y="-128" width="256" height="256" fill="#fff"/>
+      <use href="#p" fill="#000" stroke="#000" stroke-width="6" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g mask="url(#in)"><use href="#p" fill="#ffffff" stroke="#ffffff" stroke-width="34" stroke-linejoin="round"/></g>
+  <g fill="#ffffff"><use href="#h"/><use href="#h" transform="rotate(72)"/><use href="#h" transform="rotate(144)"/><use href="#h" transform="rotate(216)"/><use href="#h" transform="rotate(288)"/></g>
+</svg>

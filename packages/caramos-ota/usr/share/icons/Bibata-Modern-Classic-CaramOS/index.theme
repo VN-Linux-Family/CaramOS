@@ -1,4 +1,4 @@
 [Icon Theme]
 Name=Bibata-Modern-Classic-CaramOS
 Comment=Bibata Modern Classic with a busy cursor that turns evenly (CaramOS)
-Inherits=Bibata-Modern-Classic
+Inherits=Bibata-Modern-Classic-CaramOS-base,Bibata-Modern-Classic

@@ -1,0 +1,8 @@
+#!/bin/sh
+# CaramOS: the Start menu's "Uninstall" first asks caramos-ota's check, which refuses to remove the Vietnamese input
+# method or anything else the App Center locks (ticket H-1273), and then runs Linux Mint's program. Mint's program is
+# at /usr/bin/mint-remove-application.distrib (a diversion of caramos-settings-common).
+if [ -x /usr/share/caramos-ota/remove-application/caramos-remove-application ]; then
+    exec /usr/share/caramos-ota/remove-application/caramos-remove-application "$@"
+fi
+exec /usr/bin/mint-remove-application.distrib "$@"

@@ -1,0 +1,22 @@
+/* CaramOS: the names on the login screen read on a light and on a dark wallpaper. slick-greeter draws them in white.
+   A dark edge of at most 2 px: it draws each name into a surface of the name's size, which cuts a wider one off. */
+.lightdm label {
+  text-shadow: 0 1px 2px black, 0 0 2px black, 0 0 1px black;
+}
+/* The accounts not selected: a dark box as wide as the selected one's, which slick-greeter draws itself. It also fades
+   each row, name and box together, to 80, 60, 40 and 20 % away from the selected one, which no css changes. At 0.8
+   every name stands out from its box at least as much as the dark names of CaramOS 1.x did from a light wallpaper. */
+.lightdm > widget > widget > grid {
+  background-color: rgba(0, 0, 0, 0.8);
+  border-radius: 8px;
+}
+/* The back button beside the list of desktop sessions: a dark square like the list's box, so its white arrow shows
+   on a light wallpaper. */
+widget:not(.lightdm) > button.lightdm:not(.option-button):not(.toggle-button) {
+  background-image: none;
+  background-color: rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+}
+widget:not(.lightdm) > button.lightdm:not(.option-button):not(.toggle-button):hover {
+  background-color: rgba(0, 0, 0, 0.6);
+}

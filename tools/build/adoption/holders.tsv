@@ -1,0 +1,27 @@
+# Whose the files are that the diffs of forms/ hold lines of: adoption_tables.py puts these rows into forms/README.md,
+# and stops when a package with a diff has none.
+# <package>TAB<copyright>TAB<source>
+# The copyright is the one that the package's /usr/share/doc/<package>/copyright gives for "Files: *", or for the files
+# concerned when there is none for all, without the mail addresses; read on 22/12/2026 in the 1.5.4 images. The files of
+# mint-info and ubuntu-system-adjustments name no holder: their packager stands there. The source is the one that file
+# or dpkg names; without one, the source package in the repository of the distribution.
+
+base-files	1995-2011 Software in the Public Interest (written by Ian Murdock and Bruce Perens); changed by Ubuntu and Linux Mint	source package base-files of Linux Mint (packages.linuxmint.com)
+cinnamon-common	1989-2000 Free Software Foundation, Inc.; 1999-2001 Eazel, Inc.; 2000 Helix Code, Inc.; 2001 George Lebl; 2002 Sun Microsystems Inc.; 2006-2008 OpenedHand Ltd; 2007-2011 Red Hat, Inc.; 2008 Intel Corp; 2009 Marcelo Jorge Vieira (metal); 2011 Giovanni Campagna; 2013-2014 Jonas Kümmerlin	https://github.com/linuxmint/cinnamon
+mint-artwork	2012-2018 Linux Mint	source package mint-artwork of Linux Mint (packages.linuxmint.com)
+mint-common	2009-2014 Clement Lefebvre	source package mint-common of Linux Mint (packages.linuxmint.com)
+mint-info-cinnamon	no holder named; packaged by Clement Lefebvre	source package mint-info of Linux Mint (packages.linuxmint.com)
+mint-info-xfce	no holder named; packaged by Clement Lefebvre	source package mint-info of Linux Mint (packages.linuxmint.com)
+mintchat	2024 Clement Lefebvre	source package mintchat of Linux Mint (packages.linuxmint.com)
+mintdrivers	2013-2014 Clement Lefebvre	source package mintdrivers of Linux Mint (packages.linuxmint.com)
+mintreport	2017 Linux Mint	https://github.com/linuxmint/mintreport
+mintsources	2013-2014 Clement Lefebvre	https://github.com/linuxmint/mintsources
+mintupdate	2007-2015 Clement Lefebvre	https://github.com/linuxmint/mintupdate
+mintwelcome	2009-2014 Clement Lefebvre	https://github.com/linuxmint/mintwelcome
+nemo	1999-2008 Free Software Foundation, Inc.; 1999-2001 Eazel, Inc.; 1999-2004 Red Hat, Inc.; 2001 Maciej Stachowiak; 2002 Anders Carlsson, Bent Spoon Software, Christophe Fergeau, Darin Adler, Sun Microsystems, Inc.; 2003-2004 Marco Pesenti Gritti; 2003-2005 Christian Persch; 2004 James Willcox; 2005 Mr Jamie McCracken, Vincent Untz; 2006 Paolo Borelli; 2007 Martin Wehner, Novell, Inc.; 2007-2011 Amos Brocco; 2008-2010 Cosimo Cecchi; 2009 Alexander Larsson	https://github.com/linuxmint/nemo
+nemo-data	as nemo, whose source it is built from	https://github.com/linuxmint/nemo
+ubiquity-frontend-gtk	2005 Javier Carranza; 2005-2010 Canonical Ltd.; 2007 Mario Limonciello	source package ubiquity of Linux Mint (packages.linuxmint.com)
+ubuntu-system-adjustments	no holder named; packaged by Clement Lefebvre	source package ubuntu-system-adjustments of Linux Mint (packages.linuxmint.com)
+xfce4-docklike-plugin	2019-2023 Nicolas Szabo; 2020-2023 David Keogh; 2003-2023 The Xfce development team	https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin
+xfce4-panel	2005-2007 Jasper Huijsmans; 2007-2011 Nick Schermer; for the systray also 2002 Anders Carlsson, 2003-2004 Benedikt Meurer and Olivier Fourdan, 2003-2006 Vincent Untz	https://www.xfce.org/
+xfce4-whiskermenu-plugin	2013 Graeme Gott	https://archive.xfce.org/src/panel-plugins/xfce4-whiskermenu-plugin/

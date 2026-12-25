@@ -1,0 +1,178 @@
+# After a purge Xfce starts from Mint's own files in the accounts that CaramOS's look made (I2 of the first Xfce trial
+# of 1.7.0). Such an account's panel file holds only what the look changed: the bars name plugins of
+# xfce4-caramos-plugin, and numbers that stand for CaramOS's tray and Control Center in our defaults stand for launchers
+# in Mint's. Without our files the account had a strip with two launchers and no menu, clock or tray. The look's theme,
+# a layer of CaramOS Looks over CaramOS's theme, has no menus to read without it, and the look's own gtk.css belongs to
+# that theme. Each of these files goes to <file>.caramos-removed, whole, so that nothing of it is lost; Xfce then starts
+# from Mint's. Of xsettings.xml everything but the names of the theme, the icons and the pointer stays in use: the size
+# of the text and the font are the person's. Any other file of an account stays: its wallpaper, its shortcuts, its own
+# gtk.css. A file that stands alone stays too: a panel without our plugins whose every plugin is in the file itself.
+# Both desktops read gtk.css and the look writes the same one for both: it stays while caramos-settings-cinnamon is
+# installed.
+#
+# Only at a purge: a removal keeps the configuration, and the next install finds the account as it was. Root writes
+# nothing in a home: the work runs as the account (runuser, as caramos-ota's migrations did), which may follow its own
+# links. An account whose home is not there (not mounted, encrypted while its owner is logged out) is passed over. An
+# earlier copy is kept: the file takes the first free `.caramos-removed.<n>`, or the place of a copy that is the same
+# byte for byte. It is renamed there too, not deleted: that gives it the time of this purge (ctime), by which CaramOS
+# Looks knows that the look is to come back (set_aside_at_removal() in caramos-ota's customize/xfce.py). Nothing here can
+# make the purge fail, nor hold it: what runs as an account ends after 30 seconds.
+#
+# An open session keeps its panel, theme and menus until it ends: xfconfd holds the account's settings in memory and
+# writes them again when they change, at the latest when it ends. So an account with an open session also gets the same
+# work once more when that session ends: a unit of its systemd --user waits for the end of xfce4-session, and nothing of
+# it is a file. It cannot wait for the end of systemd --user instead: any program that outlives a logout (GeoClue's
+# agent, Mint's printer applet) keeps that, and with it xfconfd, which then gave the next login CaramOS's bars from its
+# memory. So the unit ends xfconfd first; the next login starts another one, which reads the files. At a restart
+# systemd --user stops the unit, after its D-Bus (Before=dbus.service): the same work. When this package is there again by
+# then, the account's files are in use again and stay.
+if [ "$1" = purge ]; then
+    program=$(cat <<'PROGRAM'
+mark='/* caramos-look-preview */'
+status() {
+    dpkg-query "--admindir=$CARAMOS_DPKG" -W -f '${db:Status-Status}' "$1" 2> /dev/null
+}
+# Ends the xfconfd of the account, whose session is over. TERM: it writes first what it has not written yet.
+xfconfd() {
+    n=50
+    pkill "-$1" -u "$(id -u)" -x xfconfd || return 0
+    while [ "$n" -gt 0 ] && pgrep -u "$(id -u)" -x xfconfd > /dev/null; do
+        sleep 0.1
+        n=$((n - 1))
+    done
+}
+if [ "$CARAMOS_WHEN" = later ]; then
+    xfconfd TERM
+    case $(status caramos-settings-xfce) in
+        '' | not-installed) ;;
+        *) exit 0 ;;
+    esac
+fi
+moved=
+failed=
+aside() {
+    to=$1.caramos-removed
+    n=0
+    while [ -e "$to" ] || [ -L "$to" ]; do
+        if [ -f "$to" ] && [ ! -L "$to" ] && cmp -s -- "$1" "$to"; then
+            if mv -f -T -- "$1" "$to"; then moved=yes; else failed=yes; fi
+            return
+        fi
+        n=$((n + 1))
+        to=$1.caramos-removed.$n
+    done
+    if mv -n -T -- "$1" "$to" && [ ! -e "$1" ]; then moved=yes; else failed=yes; fi
+}
+plain() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ]
+}
+panel=$CARAMOS_XFCONF/xfce4-panel.xml
+# A plugin of CaramOS's in the bars, or a bar that borrows from our defaults: it holds a plugin the file does not name,
+# or it is a second or third bar and the file does not say what it holds (Mint has one bar). xfconfd also writes what
+# comes from the defaults, without its value, as <property name="plugin-3" type="empty"/>: that names nothing.
+if plain "$panel" && awk '
+    /<property / {
+        name = $0
+        sub(/.*<property name="/, "", name)
+        sub(/".*/, "", name)
+        value = ""
+        if ($0 ~ / value="/) {
+            value = $0
+            sub(/.* value="/, "", value)
+            sub(/".*/, "", value)
+        }
+        if (depth == 1 && parent[1] == "plugins" && name ~ /^plugin-[0-9]+$/) {
+            if (value != "") named[substr(name, 8)] = 1
+            if (value ~ /^caramos-/) ours = 1
+        }
+        if (depth == 2 && parent[1] == "panels" && name == "plugin-ids" && / type="empty"/)
+            borrowed[substr(parent[2], 7)] = 1
+        if ($0 !~ /\/>[ \t]*$/) {
+            depth++
+            parent[depth] = name
+        }
+        next
+    }
+    /<\/property>/ {
+        if (depth > 0) depth--
+        next
+    }
+    /<value / {
+        id = $0
+        sub(/.* value="/, "", id)
+        sub(/".*/, "", id)
+        if (depth > 0 && parent[depth] == "plugin-ids") held[id] = 1
+        if (depth == 1 && parent[1] == "panels") bars[id] = 1
+    }
+    END {
+        for (id in held) if (!(id in named)) ours = 1
+        for (id in bars) if (id != 1 && (id in borrowed)) ours = 1
+        exit !ours
+    }' "$panel"; then
+    aside "$panel"
+fi
+settings=$CARAMOS_XFCONF/xsettings.xml
+if plain "$settings" && grep -Eq '<property name="ThemeName" type="string" value="caramos-look-[ab]"' "$settings"; then
+    # What stays in use is written first and gets its name last. A file that xfconfd did not write like this goes whole.
+    rest=$settings.caramos-new
+    themes='/^ *<property name="(Theme|IconTheme|CursorTheme)Name" type="string" value="[^"]*"\/>$/d'
+    rm -f -- "$rest"
+    if ! cp -p -- "$settings" "$rest" || ! sed -E "$themes" "$settings" > "$rest" || grep -q 'caramos-look-[ab]"' "$rest"; then
+        rm -f -- "$rest"
+    fi
+    aside "$settings"
+    if [ -f "$rest" ]; then
+        if [ -e "$settings" ] || ! mv -n -T -- "$rest" "$settings"; then rm -f -- "$rest"; fi
+    fi
+fi
+case $(status caramos-settings-cinnamon) in
+    '' | not-installed | config-files)
+        for css in "$CARAMOS_CONFIG/gtk-3.0/gtk.css" "$CARAMOS_CONFIG/gtk-4.0/gtk.css"; do
+            if plain "$css" && [ "$(head -c ${#mark} -- "$css")" = "$mark" ]; then
+                aside "$css"
+            fi
+        done
+        ;;
+esac
+# One that a program of the old session started meanwhile has read the files of before.
+[ "$CARAMOS_WHEN" != later ] || xfconfd KILL
+[ -z "$failed" ] || exit 11
+[ -z "$moved" ] || exit 10
+PROGRAM
+)
+    accounts=$(caramos_people) || {
+        caramos_log "xfce: the accounts cannot be read, their Xfce settings stay as they are"
+        accounts=
+    }
+    printf '%s\n' "$accounts" | while IFS=: read -r name uid home; do
+        [ -n "$name" ] || continue
+        config=$DPKG_ROOT$home/.config
+        xfconf=$config/xfce4/xfconf/xfce-perchannel-xml
+        status=0
+        timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_XFCONF=$xfconf" "CARAMOS_CONFIG=$config" \
+            "CARAMOS_DPKG=$DPKG_ADMINDIR" CARAMOS_WHEN=now sh -c "$program" < /dev/null || status=$?
+        case $status in
+            0) continue ;;
+            10) caramos_log "xfce: $name starts from Mint's panel and theme; the old files end in .caramos-removed" ;;
+            11) caramos_log "xfce: not every old file of $name could be set aside; Xfce may start with an incomplete panel" ;;
+            *)
+                caramos_log "xfce: the Xfce settings of $name could not be looked at (exit status $status)"
+                continue
+                ;;
+        esac
+        # The unit that an earlier purge in this session made is still there (its file goes with it): it does the work.
+        bus=$DPKG_ROOT/run/user/$uid/bus
+        unit=caramos-xfce-after-removal
+        if [ -S "$bus" ] && [ ! -e "$DPKG_ROOT/run/user/$uid/systemd/transient/$unit.service" ]; then
+            # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
+            timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" systemd-run --user --quiet --collect --no-block \
+                --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" \
+                --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \
+                --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
+                -p Before=dbus.service -p 'ExecStopPost=-sh -c ${CARAMOS_PROGRAM}' \
+                sh -c "pidwait -u $uid -x xfce4-session > /dev/null || :" < /dev/null > /dev/null 2>&1 ||
+                caramos_log "xfce: $name is logged in, and nothing could be set up to do the same again when that session ends"
+        fi
+    done || true
+fi

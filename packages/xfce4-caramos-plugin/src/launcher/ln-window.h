@@ -63,6 +63,9 @@ void ln_window_show (LnWindow *window, const GdkRectangle *shelf, guint32 time);
 /* The same, the Start button's left edge at BUTTON_X on the screen (-1: unknown): in the corner the bubble starts
  * there (ln_layout_compute). */
 void ln_window_show_at (LnWindow *window, const GdkRectangle *shelf, int button_x, guint32 time);
+/* Whether the panel is at a side of the screen (its mode is not horizontal): the Windows 11 Start then opens above the
+ * bottom of the monitor's work area, not above the panel. */
+void ln_window_set_side_bar (LnWindow *window, gboolean side);
 void ln_window_hide (LnWindow *window);
 gboolean ln_window_is_open (LnWindow *window);
 /* TRUE in the 300 ms after it closed: the click that closed it (a click outside, on its own button) must not open it
@@ -86,7 +89,21 @@ void ln_style_load (void);
  * buttons, the card (.caramos-ln). */
 int ln_window_get_columns (LnWindow *window);
 GtkWidget *ln_window_get_sidebar (LnWindow *window);
+
+/* "Đã ghim" (pins, launcher-6): whether the app ID is in it, and ID put at its end or taken out, as its right-click menu
+ * does. The account's list from then on (ln_pins_read). */
+gboolean ln_window_is_pinned (LnWindow *window, const char *id);
+void ln_window_toggle_pin (LnWindow *window, const char *id);
 GtkWidget *ln_window_get_card (LnWindow *window);
+
+/* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a
+ * zoomed wallpaper, the part under the bubble standing at X, Y, with the launcher's colour over it at OPACITY %; the
+ * colour solid with no picture or at OPACITY 100. For .caramos-ln, light and dark. The colour is CaramOS's light or
+ * dark one, or GROUND when given (frame = square: the look's own ground). A new string. */
+char *ln_window_glass_css (const char *uri, int width, int height, const GdkRectangle *monitor, int x, int y,
+                           int opacity, const char *ground);
+/* The bubble's background as GTK read it (ln_window_glass_css of the last opening): a new string, NULL before any. */
+char *ln_window_get_glass_css (LnWindow *window);
 /* power-buttons (launcher-3): the row's GtkStack ("buttons": Shut down, Log out, Lock; "question": the question, Cancel
  * and the answer), NULL while the row is hidden; and a stand-in for running their commands (TRUE: it ran it). */
 GtkWidget *ln_window_get_power (LnWindow *window);
@@ -97,6 +114,8 @@ void ln_window_set_command_hook (LnWindow *window, gboolean (*hook) (const char 
 /* Launchpad (layout = launchpad), which the window opens instead of the bubble. */
 typedef struct _LnPad LnPad;
 LnPad *ln_window_get_pad (LnWindow *window);
+typedef struct _LnWinStart LnWinStart;
+LnWinStart *ln_window_get_winstart (LnWindow *window);
 
 /* For the tests: the window, what it shows, its tiles (GtkButton) in keyboard order, the chosen one (-1: none), the
  * search box, and a stand-in for starting apps (NULL: the real one). */

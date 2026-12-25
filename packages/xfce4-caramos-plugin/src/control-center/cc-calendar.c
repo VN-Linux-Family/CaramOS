@@ -157,7 +157,7 @@ set_day (DayCell *cell, const GDate *date, int shown_month, const GDate *today, 
   char *lunar = cc_lunar_cell_text (day);
   char *when = format_date (date, "%A %x");
   char *lunar_text = cc_lunar_text ((GDate *) date, language);
-  char *name = g_strdup_printf ("%s, %s", when, lunar_text);
+  char *name = g_strjoin (*lunar_text != '\0' ? ", " : "", when, lunar_text, NULL);
 
   cell->date = *date;
   gtk_label_set_text (GTK_LABEL (cell->number), number);
@@ -389,8 +389,9 @@ build (CcCalendar *calendar)
     { &calendar->year_label, _("Previous year"), _("Next year"), G_CALLBACK (back_year), G_CALLBACK (forward_year) },
   };
 
+  /* Its width is style.css's (CC_CALENDAR_CARD_WIDTH): CaramOS Looks lays the month out as Cinnamon's calendar of the
+   * look, narrower. */
   cc_styled (card, "caramos-cc-calendar", NULL);
-  gtk_widget_set_size_request (card, CC_CALENDAR_CARD_WIDTH, -1);
 
   /* Today: the day of the week, the date and the lunar date. A click shows this month again. */
   home = cc_styled (gtk_button_new (), "caramos-cc-cal-home", NULL);

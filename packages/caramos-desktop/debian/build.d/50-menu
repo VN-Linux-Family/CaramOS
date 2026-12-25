@@ -1,0 +1,10 @@
+#!/bin/sh
+# The translations of "Create a desktop shortcut" (an action of Files), from po/, into the package's tree.
+set -e
+domain=create-desktop-shortcut@anaximeno
+for po in "po/$domain"/*.po; do
+    language=${po##*/}
+    folder=debian/caramos-settings-common/usr/share/locale/${language%.po}/LC_MESSAGES
+    mkdir -p "$folder"
+    msgfmt -c -o "$folder/$domain.mo" "$po"
+done

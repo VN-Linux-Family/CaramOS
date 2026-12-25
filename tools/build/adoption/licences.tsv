@@ -1,0 +1,341 @@
+# Whose content the pack of seeds may hold: iso-seeds.tar.xz is in a public repository, so it keeps the content of a
+# file only when a row here names a licence that allows passing it on. Every other file keeps its checksum only, and
+# `iso_seed.py add` prints what had no row. Pictures, programs and files over 1 MiB never keep their content.
+#
+# <path, * for any characters>TAB<licence>TAB<whose it is>, for files that no package owns; "-" instead of a licence
+# keeps the content out, for the files of packages too.
+# <package>TAB<licence>, for the files of a package: the licence that its /usr/share/doc/<package>/copyright gives for
+# the source as a whole, or all it gives when there is none for the whole; read on 22/12/2026 in the 1.5.4 and Mint
+# 22.3 images, on 23/12/2026 in the 1.6.0 and the older ones.
+#
+# Looked at and left out: firefox and thunderbird (Mint's builds have no copyright file), ubiquity-slideshow-mint (its
+# file names no licence), amd64-microcode and intel-microcode (partly not free), the extension
+# cinnamon-dynamic-wallpaper@TobiZog, mint-meta-codecs.desktop, Mint's mimeapps.list and /etc/default/alsa (nothing
+# says). In the 1.0.x images also what came with Google Chrome, WPS Office (its Desktop entry and templates) and
+# ttf-mscorefonts-installer (contrib): not free, or nothing says.
+
+/etc/skel/.local/share/ice/*	-	a Firefox profile that Mint ships, with ids and times of the person who made it
+/boot/grub/themes/caramos/*	GPL-3+	CaramOS (LICENSE of this repository)
+/etc/X11/Xsession.d/*caramos-*	GPL-3+	CaramOS
+/etc/apt/keyrings/fcitx5-lotus.gpg	public key	the key that Lotus publishes to check its packages with
+/etc/apt/sources.list.d/fcitx5-lotus.list	GPL-3+	CaramOS (hook 0150)
+/etc/apt/sources.list.d/official-package-repositories.list	GPL-3+	Mint's package sources, written by mintsources
+/etc/caramos-app-center/first-run	GPL-3+	CaramOS
+/etc/caramos-customized	GPL-3+	CaramOS
+/etc/caramos-release	GPL-3+	CaramOS
+/etc/dconf/db/ibus	LGPL-2.1+	compiled from the settings of ibus
+/etc/dconf/db/local	GPL-3+	compiled from CaramOS's local.d
+/etc/dconf/db/local.d/*	GPL-3+	CaramOS
+/etc/dconf/profile/user	GPL-3+	CaramOS
+/etc/default/console-setup	GPL-2+	written by console-setup when it is installed
+/etc/default/grub	GPL-3+	written by grub-pc when it is installed
+/etc/default/grub.d/60_caramos-theme.cfg	GPL-3+	CaramOS
+/etc/default/keyboard	GPL-2+	written by keyboard-configuration when it is installed
+/etc/default/mdadm	GPL-2+	written by mdadm when it is installed
+/etc/firefox/policies/policies.json	GPL-3+	CaramOS
+/etc/hostname	GPL-3+	CaramOS
+/etc/hosts	GPL-3+	CaramOS
+/etc/lightdm/slick-greeter.conf	GPL-3+	CaramOS
+/etc/linuxmint/mintSystem.conf	GPL-2+	written by mintsystem
+/etc/locale.conf	GPL-3+	CaramOS
+/etc/locale.gen	LGPL-2.1+	the list of languages of locales (glibc)
+/etc/profile.d/caramos-*	GPL-3+	CaramOS
+/etc/skel/.config/*	GPL-3+	CaramOS
+/etc/skel/.icons/.gitkeep	GPL-3+	CaramOS
+/etc/skel/.linuxmint/mintwelcome/norun.flag	GPL-3+	CaramOS
+/etc/skel/.local/share/locale/*/LC_MESSAGES/Cinnamenu@json.mo	GPL-3	compiled from the applet's po/
+/etc/skel/.local/share/locale/*/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo	GPL-3	compiled from the extension's po/
+/etc/skel/.local/share/locale/*/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo	GPL-2	compiled from the action's po/
+/etc/skel/.local/share/locale/*/LC_MESSAGES/weather@mockturtl.mo	MIT	compiled from the applet's po/
+/etc/skel/.themes/.gitkeep	GPL-3+	CaramOS
+/etc/skel/.xinputrc	GPL-3+	CaramOS
+/etc/skel/Desktop/caramos-app-center.desktop	GPL-3+	CaramOS
+/etc/skel/Desktop/mintinstall.desktop	GPL-2+	the entry of mintinstall, copied by migration v1_0_8
+/etc/skel/Desktop/nemo.desktop	GPL-2+	Nemo's entry, changed by CaramOS
+/etc/skel/Desktop/zalo.desktop	GPL-3+	CaramOS (hook 0300 up to 1.0.20), not Zalo's own
+/etc/systemd/system/caramos-*	GPL-3+	CaramOS
+/etc/systemd/system/earlyoom.service.d/caramos.conf	GPL-3+	CaramOS
+/etc/timezone	GPL-3+	CaramOS
+/etc/xdg/autostart/caramos-*	GPL-3+	CaramOS
+/etc/xdg/autostart/org.fcitx.Fcitx5.desktop	LGPL-2.1+	the entry of fcitx5, changed by CaramOS
+/etc/xdg/caramos-xfce/*	GPL-3+	CaramOS; the login entries are those of GPL packages (blueman, mintreport ...), changed
+/etc/xdg/fcitx5/conf/classicui.conf	GPL-3+	CaramOS
+/etc/xdg/xdg-cinnamon/autostart/*	GPL-2+	login entries of GPL and LGPL packages, changed by CaramOS
+/etc/xdg/xdg-cinnamon2d/autostart/*	GPL-2+	the same two entries (blueman, cinnamon), for the session without 3D
+/etc/xdg/xfce4/panel/whiskermenu-1.rc	GPL-3+	CaramOS
+/usr/bin/caramos-theme-apply	GPL-3+	CaramOS
+/usr/bin/mint-remove-application	GPL-3+	CaramOS: what starts Mint's program, which is mint-remove-application.distrib then
+/usr/lib/caramos/*	GPL-3+	CaramOS
+/usr/lib/systemd/system/caramos-*	GPL-3+	CaramOS
+/usr/lib/ubiquity/target-config/50caramos_root_label	GPL-3+	CaramOS
+/usr/lib/ubiquity/target-config/60caramos_language	GPL-3+	CaramOS
+/usr/local/bin/caramos-*	GPL-3+	CaramOS
+/usr/local/bin/neofetch	GPL-3+	CaramOS (hook 0200)
+/usr/local/libexec/caramos-*	GPL-3+	CaramOS
+/usr/local/sbin/caramos-*	GPL-3+	CaramOS
+/usr/local/share/applications/kbd-layout-viewer5.desktop	GPL-2+	the entry of fcitx5-config-qt, changed by CaramOS
+/usr/local/share/applications/mintinstall.desktop	GPL-2+	the entry of mintinstall, changed by CaramOS
+/usr/local/share/applications/mintupdate.desktop	GPL-3+	the entry of mintupdate, changed by CaramOS
+/usr/local/share/applications/org.fcitx.Fcitx5.desktop	LGPL-2.1+	the entry of fcitx5, changed by CaramOS
+/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop	GPL-2+	the entry of fcitx5-config-qt, changed by CaramOS
+/usr/local/share/applications/mimeinfo.cache	index	made by update-desktop-database from the entries beside it
+/usr/local/share/applications/thunar.desktop	GPL-2+	Thunar's entry, changed by CaramOS
+/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	GPL-3+	the service of flameshot, changed by CaramOS
+/usr/share/applications/mimeinfo.cache	index	made by update-desktop-database from the entries beside it
+/usr/share/applications/zalo.desktop	GPL-3+	CaramOS (hook 0300 up to 1.0.20), not Zalo's own
+/usr/share/caramos/*	GPL-3+	CaramOS
+/usr/share/cinnamon-background-properties/caramos.xml	GPL-3+	CaramOS
+/usr/share/cinnamon/applets/Cinnamenu@json/*	GPL-3	fredcw, jaszhix (plan-phase-2d.md, Task 5)
+/usr/share/cinnamon/applets/*.caramos-*-backup	GPL-2+	files of cinnamon-common, copied by CaramOS
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	GPL-2+	an old copy of cinnamon-common's file, changed by CaramOS
+/usr/share/cinnamon/applets/weather@mockturtl/*	MIT	Attila Greguss, mockturtl (plan-phase-2d.md, Task 5); its icons are never read
+/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/*	GPL-3	nailfarmer, klangman (LICENSE beside it)
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override	GPL-3+	CaramOS
+/usr/share/glib-2.0/schemas/gschemas.compiled	GPL-3+	compiled by glib-compile-schemas from the schemas beside it, of the packages below
+/usr/share/icons/Bibata-Modern-Classic/*	-	a cursor, which is a picture; a migration only asks whether it is there
+/usr/share/nemo/actions/copy-path-to-clipboard@claudiux*	GPL-2	claudiux (COPYING of linuxmint/cinnamon-spices-actions; plan-phase-2c.md, Task 12)
+/usr/share/nemo/actions/create-desktop-shortcut@anaximeno*	GPL-2	anaximeno (the same)
+/usr/share/nemo/actions/send-with-kdeconnect@rcalixte*	GPL-2	rcalixte (the same)
+/usr/share/pixmaps/.gitkeep	GPL-3+	CaramOS
+/usr/share/plymouth/themes/caramos/caramos.plymouth	GPL-2+	Red Hat, Inc., Ray Strode (spinner.plymouth of plymouth-theme-spinner), changed by CaramOS
+/usr/share/themes/Cinnamon-Delight/*	GPL-3	DrMcC0y (README.md of the theme), changed by CaramOS
+/usr/share/xfce4/panel/plugins/systray.desktop	GPL-2+	the entry of xfce4-panel, changed by CaramOS; the package's own is systray.desktop.distrib then
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop	GPL-2+	the entry of xfce4-whiskermenu-plugin, changed by CaramOS; the same
+/usr/share/xfce4/helpers/nemo.desktop	GPL-3+	CaramOS
+/var/lib/caramos-ota/*	GPL-3+	CaramOS: caramos-ota's records
+/var/lib/lightdm/.config/gtk-3.0/gtk.css	GPL-3+	CaramOS
+
+anacron	GPL-2+
+at-spi2-core	LGPL-2+
+baobab	GPL-2+
+base-files	GPL-2+
+bash	GPL-3+
+bash-completion	GPL-2+
+blueman	GPL-3+
+bluez	GPL-2+
+boot-repair	GPL-3+
+brasero-common	GPL-3+
+bulky	GPL-3+
+captain	GPL-2+
+caramos-app-center	GPL-3+
+caramos-ota	GPL-3+
+catfish	GPL-2+
+celluloid	GPL-3+
+cinnamon	GPL-2+
+cinnamon-common	GPL-2+
+cinnamon-control-center	GPL-2+
+cinnamon-control-center-data	GPL-2+
+cinnamon-desktop-data	LGPL-2+
+cinnamon-screensaver	GPL-2+
+cinnamon-session	GPL-2+
+cinnamon-session-common	GPL-2+
+cinnamon-settings-daemon	GPL-2+
+colord	GPL-2+
+compiz-core	GPL-2+
+compiz-gnome	GPL-2+
+compizconfig-settings-manager	GPL-2+
+compton	Expat
+copyq	GPL-3+
+cron	Paul Vixie's licence, GPL-2+, ISC
+cryptsetup	GPL-2+ with OpenSSL exception
+cups-browsed	Apache-2.0 with GPL-2 and LGPL-2 exception
+dbus	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
+dbus-user-session	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
+dbus-x11	GPL-2+ or AFL-2.1, and Expat and Tcl-BSDish
+distro-info-data	ISC
+drawing	GPL-3+
+earlyoom	Expat
+evolution-data-server	LGPL-2+
+evolution-data-server-common	LGPL-2+
+fastfetch	Expat
+fcitx5	LGPL-2.1+
+fcitx5-config-qt	GPL-2+
+fcitx5-frontend-qt5	LGPL-2.1+
+fcitx5-frontend-qt6	LGPL-2.1+
+fcitx5-lotus	GPL-3+
+file-roller	GPL-2+
+fingwit	GPL-3+
+flameshot	GPL-3+
+flatpak	LGPL-2+ and LGPL-2.1+
+fwupd	LGPL-2.1+
+gcr	LGPL-2.1+
+geoclue-2.0	GPL-2+
+gkbd-capplet	LGPL-2+
+gnome-calculator	GPL-2+
+gnome-calendar	GPL-3+ and LGPL-2+
+gnome-disk-utility	GPL-2+
+gnome-font-viewer	GPL-2+
+gnome-keyring	GPL-2+
+gnome-menus	GPL-2
+gnome-online-accounts	LGPL-2.1+
+gnome-online-accounts-gtk	GPL-3+
+gnome-power-manager	GPL-2+
+gnome-screenshot	GPL-2+
+gnome-settings-daemon-common	GPL-2+
+gnome-system-monitor	GPL-2+
+gnome-system-tools	GPL-2+
+gnome-terminal	GPL-3+
+gparted	GPL-2+
+gpg-agent	GPL-3+
+gsettings-desktop-schemas	LGPL-2.1+
+gsettings-ubuntu-schemas	LGPL-2.1+
+gucharmap	GPL-3+
+gufw	GPL-3+
+gvfs-backends	LGPL-2+
+hw-probe	LGPL-2.1+ or BSD-4-Clause
+hypnotix	GPL-3+
+ibus	LGPL-2.1+
+ibus-data	LGPL-2.1+
+im-config	GPL-2+
+indicator-sound	GPL-3
+info	GPL-3+
+irqbalance	GPL-2
+kerneloops	GPL-2
+language-selector-common	GPL-2+
+libatk-adaptor	LGPL-2+
+libgarcon-common	LGPL-2+, GPL-2 (its packaging)
+libgnomekbd-common	LGPL-2+
+libgoa-1.0-common	LGPL-2.1+
+libgtk-3-common	Expat, LGPL-2+, LGPL-2.1+
+libgtk-4-common	Apache-2.0, BSD-3-clause-Google, CC0-1.0, Expat, LGPL-2+, LGPL-2.1+, X11R5-permissive, ZPL-2.1, lcs-telegraphics-permissive, sun-permissive
+libgweather-4-common	GPL-2+
+libmateweather-common	GPL-2+, LGPL-2.1+, public-domain
+libnma-common	GPL-2+
+libreoffice-calc	MPL-2.0
+libreoffice-common	MPL-2.0
+libreoffice-draw	MPL-2.0
+libreoffice-impress	MPL-2.0
+libreoffice-writer	MPL-2.0
+libvte-2.91-common	Expat, GPL-3+, LGPL-3+
+libxapp1	LGPL-3
+libxfce4ui-common	LGPL-2+
+light-locker	GPL-2, GPL-2+
+light-locker-settings	GPL-3
+lightdm	GPL-3+
+lightdm-settings	GPL-3+
+mate-desktop	Expat, GPL-2+, LGPL-2+, public-domain
+mate-desktop-common	Expat, GPL-2+, LGPL-2+, public-domain
+mate-menus	GPL-2+, LGPL-2+, LGPL-2.1+, public-domain
+mate-panel	GFDL-1.1+, GPL-2+, LGPL-2+, MIT, public-domain
+mate-polkit-common	LGPL-2+, public-domain
+menulibre	GPL-3
+metacity	GPL-2+
+metacity-common	GPL-2+
+mint-artwork	GPL-3+
+mint-backgrounds-wallpapers	GPL-3
+mint-common	GPL-2+
+mint-info-cinnamon	GPL-2+
+mint-info-xfce	GPL-2+
+mint-live-session	GPL-3+
+mintbackup	GPL-2+
+mintchat	GPL-3+
+mintdesktop	GPL-2+
+mintdrivers	GPL-2+
+mintinstall	GPL-2+
+mintlocale	GPL-2+
+mintmenu	GPL-2+
+mintreport	GPL-3+
+mintsources	GPL-3+
+mintstick	GPL-2+
+mintsysadm	GPL-3+
+mintsystem	GPL-2+
+mintupdate	GPL-3+
+mintwelcome	GPL-3+
+modemmanager	GPL-2+
+mousetweaks	GPL-3+
+muffin	Expat, GPL-2+, LGPL-2+, LGPL-2.1+, NTP-BSD-variant, SGI-B-2.0
+muffin-common	Expat, GPL-2+, LGPL-2+, LGPL-2.1+, NTP-BSD-variant, SGI-B-2.0
+mugshot	GPL-3+
+nautilus-data	GPL-3+
+nemo	GPL-2+
+nemo-data	GPL-2+
+network-manager-gnome	GPL-2+
+networkd-dispatcher	GPL-3+
+nvidia-prime-applet	GPL-3+
+onboard	BSD-3-clause, GPL-3+
+openvpn	GPL-2 with OpenSSL exception
+orca	LGPL-2.1+
+passwd	BSD-3-clause
+pavucontrol	GPL-2+
+pix	GPL-2+
+pix-data	GPL-2+
+policykit-1-gnome	LGPL-2
+printer-driver-foo2zjs-common	GPL-2+
+python3.12	PSF-2
+rhythmbox	GPL-2+
+rhythmbox-data	GPL-2+
+rsync	GPL-3 with OpenSSL exception
+sane-utils	GPL-2+ with sane exception
+seahorse	GPL-2+
+simple-scan	GPL-3+
+slick-greeter	GPL-3
+smartmontools	GPL-2+
+sticky	GPL-2
+system-config-printer	GPL-2+
+systemd	LGPL-2.1+
+systemd-coredump	LGPL-2.1+
+systemd-resolved	LGPL-2.1+
+systemd-timesyncd	LGPL-2.1+
+systemd-zram-generator	MIT
+thingy	GPL-3+
+thunar	GPL and LGPL, no version named
+thunar-data	GPL and LGPL, no version named
+thunar-volman	GPL-2+
+timeshift	GPL-2+
+touchegg	GPL-3+
+transmission-gtk	GPL-2+-OpenSSL
+tumbler-common	GPL-2+ and LGPL-2+
+tzdata	public-domain
+ubiquity-frontend-gtk	GPL-2+
+ubuntu-system-adjustments	GPL-2+
+ufw	GPL-3
+vim-common	Vim
+warpinator	GPL-3+
+webapp-manager	GPL-3+
+x11-common	MIT
+xapps-common	LGPL-3
+xbrlapi	LGPL-2.1+
+xdg-desktop-portal-gtk	GPL-2+ and LGPL-2+
+xdg-desktop-portal-xapp	GPL-2+, LGPL-2+, LGPL-2.1+
+xdg-user-dirs	GPL-2+
+xdg-user-dirs-gtk	GPL-2+
+xed	GFDL-1.1+, GPL-2+, LGPL-2+
+xed-common	GFDL-1.1+, GPL-2+, LGPL-2+
+xfce4-appfinder	GPL-2+
+xfce4-caramos-plugin	GPL-2+
+xfce4-cpufreq-plugin	GPL-2+
+xfce4-datetime-plugin	GPL-2+
+xfce4-dict	GPL-2+
+xfce4-docklike-plugin	GPL-3
+xfce4-eyes-plugin	GPL-2+
+xfce4-helpers	GPL-2+
+xfce4-indicator-plugin	GPL-2+
+xfce4-mailwatch-plugin	GPL-2
+xfce4-notifyd	GPL-2+
+xfce4-panel	GPL-2+, LGPL-2.1+
+xfce4-places-plugin	GPL-2+
+xfce4-power-manager	GPL-2+
+xfce4-power-manager-plugins	GPL-2+
+xfce4-pulseaudio-plugin	GPL-2+
+xfce4-screenshooter	GPL-2+
+xfce4-session	GPL-2, GPL-2+, LGPL-2+, MIT/X11
+xfce4-settings	GPL-2+
+xfce4-systemload-plugin	BSD-2-clause
+xfce4-taskmanager	GPL-2+
+xfce4-terminal	GPL-2+, LGPL-2+
+xfce4-time-out-plugin	GPL-2+
+xfce4-timer-plugin	GPL-2+
+xfce4-verve-plugin	GPL-2+
+xfce4-weather-plugin	GPL-2+
+xfce4-whiskermenu-plugin	GPL-2+
+xfce4-xapp-status-plugin	LGPL-3+
+xfce4-xkb-plugin	BSD-2-clause
+xfdashboard	GPL-2+
+xfdesktop4	GPL-2+
+xfwm4	GPL-2+, LGPL
+xiccd	GPL-3+
+xreader	Afmparse, Expat, GFDL-1.1+, GPL-2+, LGPL-2+, LGPL-2.1+
+xviewer	GPL-2+ and LGPL-2+
+xviewer-plugins	GPL-2+
+xwayland	MIT
+yelp	GPL-2+

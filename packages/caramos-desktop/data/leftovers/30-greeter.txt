@@ -1,0 +1,4 @@
+# The login screen (2c Task 7): slick-greeter, on both editions. The folder belongs to lightdm.
+
+# when: always
+/etc/lightdm/slick-greeter.conf  # its values are the defaults of x.dm.slick-greeter in zz_caramos.gschema.override; the file would beat them

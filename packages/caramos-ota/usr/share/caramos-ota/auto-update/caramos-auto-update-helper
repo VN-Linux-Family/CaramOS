@@ -6,7 +6,9 @@ caramos_ota/auto_update.py."""
 
 import sys
 
-from caramos_ota.auto_update import helper_main
+sys.dont_write_bytecode = True  # as root: usr/bin/caramos-ota says why
+
+from caramos_ota.auto_update import helper_main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(helper_main(sys.argv[1:]))

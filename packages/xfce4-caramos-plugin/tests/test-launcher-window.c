@@ -632,6 +632,128 @@ test_sidebar (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 0), ==, ((LnApp *) ((LnFolder *) f->model->folders->pdata[0])->apps->pdata[0])->id);
 }
 
+/* pins over the folders (launcher-6, owner 22/12: the square groups, and well-known apps pinned over them): two rows at
+ * most, the apps the menu has in the pins' order, then the folders; an app may be in "Mở gần đây" too. */
+static void
+test_pinned (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+
+  g_strlcpy (s.pins, "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 2), ==, "caramos");
+  /* A folder and back, a search and back: the pins are still there. */
+  type (f, "tep");
+  type (f, "");
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_nonnull (gtk_bin_get_child (GTK_BIN (tile (f, 0))));
+  ln_window_hide (f->window);
+
+  s.show_recent = TRUE;
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop"); /* two rows of one */
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop"); /* "Mở gần đây" */
+  ln_window_hide (f->window);
+
+  s.pins[0] = '\0';
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "nemo.desktop"); /* "Mở gần đây" alone */
+}
+
+/* A right click's "Unpin" and "Pin to the top": the account's own list from then on, kept in a file, at the next opening
+ * too; every app of it shows, however many rows. */
+static void
+test_pin_menu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autofree char *path = g_build_filename (g_get_user_config_dir (), "caramos", "menu-pins", NULL);
+  g_autofree char *text = NULL;
+
+  g_unlink (path);
+  g_strlcpy (s.pins, "nemo.desktop,calc.desktop", sizeof s.pins);
+  s.show_recent = FALSE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_true (ln_window_is_pinned (f->window, "calc.desktop"));
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_false (ln_window_is_pinned (f->window, "calc.desktop"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 1), ==, "caramos-app-center.desktop");
+  g_assert_true (g_file_get_contents (path, &text, NULL, NULL));
+  g_assert_cmpstr (text, ==, "nemo.desktop\ncaramos-app-center.desktop\n");
+  ln_window_hide (f->window);
+
+  /* One column: the look's list would stop at two; the account's shows whole. An empty one leaves no section. */
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  s.columns = 1;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 2), ==, "calc.desktop");
+  ln_window_toggle_pin (f->window, "nemo.desktop");
+  ln_window_toggle_pin (f->window, "caramos-app-center.desktop");
+  ln_window_toggle_pin (f->window, "calc.desktop");
+  flush ();
+  g_assert_cmpstr (tile_id (f, 0), ==, "caramos");
+  g_assert_cmpint (g_unlink (path), ==, 0);
+}
+
+/* pins with groups = sidebar (launcher-6): "Đã ghim" heads the column and is what every opening shows, the
+ * apps the menu has in the pins' order, the first alternative it has; the bubble is as tall as that. */
+static void
+test_sidebar_pinned (Fixture *f, gconstpointer data)
+{
+  g_autoptr (GList) buttons = NULL;
+  int height;
+
+  apply (f, "groups", "sidebar", 0);
+  apply (f, "pins", "missing.desktop,missing.desktop|nemo.desktop,calc.desktop", 0);
+  open_it (f);
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Pinned");
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->next->data)), ==, "Recently opened");
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 2);
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  gtk_window_get_size (GTK_WINDOW (ln_window_get_widget (f->window)), NULL, &height);
+  g_assert_cmpint (height, >=, LN_MIN_HEIGHT);
+  g_assert_cmpint (height, <, LN_HEIGHT);
+
+  /* Another group, a search and back; the next opening is on the pins again. */
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (buttons, 2)));
+  flush ();
+  g_assert_false (has_class (buttons->data, "selected"));
+  type (f, "tep");
+  type (f, "");
+  g_assert_true (has_class (g_list_nth_data (buttons, 2), "selected"));
+  ln_window_hide (f->window);
+  open_it (f);
+  g_assert_true (has_class (buttons->data, "selected"));
+  g_assert_cmpstr (tile_id (f, 0), ==, "nemo.desktop");
+  ln_window_hide (f->window);
+
+  /* No pin on the computer, then none given: no such group. */
+  apply (f, "pins", "missing.desktop", 0);
+  open_it (f);
+  g_list_free (g_steal_pointer (&buttons));
+  buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
+  g_assert_cmpstr (gtk_button_get_label (GTK_BUTTON (buttons->data)), ==, "Recently opened");
+}
+
 /* groups = sidebar with show-recent = false from the start (CaramOS Looks writes both before the first opening): the
  * first group shows its apps, and again when chosen after another group. */
 static void
@@ -934,41 +1056,119 @@ test_change_while_open (Fixture *f, gconstpointer data)
   }
 }
 
-/* opacity 80: the bubble's background keeps 80 % of its alpha (0.98 x 0.8) with a compositor; 100 is the launcher of
- * 2.4.0; without a compositor (.opaque) it stays opaque. */
+/* The bubble's glass (owner, 20/12), as launcher.js on Cinnamon: the blurred picture over the monitor as a zoomed
+ * wallpaper, the part under the bubble; the colour over it at opacity %. The numbers are Cinnamon's for the same
+ * screen (1280 x 800, a 1280 x 720 picture, the bubble at 8, 80: 1423 x 800 at -79, -80). At opacity 100, or with
+ * no picture, the colour alone. */
 static void
-test_opacity (Fixture *f, gconstpointer data)
+test_glass_css (void)
+{
+  GdkRectangle screen = { 0, 0, 1280, 800 }, right = { 1280, 0, 1920, 1080 };
+  g_autofree char *css = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 70, NULL);
+  g_autofree char *second = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &right, 1288, 300, 90, NULL);
+  g_autofree char *none = ln_window_glass_css (NULL, 0, 0, &screen, 8, 80, 70, NULL);
+  g_autofree char *solid = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &screen, 8, 80, 100, NULL);
+
+  g_assert_nonnull (strstr (css, ".caramos-ln-window .caramos-ln { background-color: rgb(247, 249, 247); "
+                                 "background-image: linear-gradient(rgba(247, 249, 247, 0.700), "
+                                 "rgba(247, 249, 247, 0.700)), url(\"file:///w/glass.jpg\"); "
+                                 "background-size: auto, 1423px 800px; background-position: 0 0, -79px -80px;"));
+  g_assert_nonnull (strstr (css, ".caramos-ln-window.dark .caramos-ln { background-color: rgb(30, 35, 32); "
+                                 "background-image: linear-gradient(rgba(30, 35, 32, 0.700)"));
+  g_assert_nonnull (strstr (second, "rgba(247, 249, 247, 0.900)"));
+  g_assert_nonnull (strstr (second, "background-size: auto, 1920px 1080px; background-position: 0 0, -8px -300px;"));
+  for (guint i = 0; i < 2; i++)
+    {
+      const char *alone = i == 0 ? none : solid;
+
+      g_assert_null (strstr (alone, "url("));
+      g_assert_nonnull (strstr (alone, ".caramos-ln-window .caramos-ln { background-color: rgb(247, 249, 247); "
+                                       "background-image: none; }"));
+      g_assert_nonnull (strstr (alone, ".caramos-ln-window.dark .caramos-ln { background-color: rgb(30, 35, 32); "
+                                       "background-image: none; }"));
+    }
+}
+
+/* Without a blurred picture the bubble is solid at any opacity, light and dark: nothing behind it shows through.
+ * With one, the opened bubble lies on it. */
+static void
+test_glass (Fixture *f, gconstpointer data)
 {
   GtkStyleContext *context = gtk_widget_get_style_context (ln_window_get_card (f->window));
+  g_autofree char *dir = g_build_filename (g_get_user_config_dir (), "glass-test", NULL);
+  g_autofree char *wall = g_build_filename (dir, "wall.png", NULL);
+  g_autofree char *blur = g_build_filename (dir, "wall-blur.jpg", NULL);
+  g_autoptr (GdkPixbuf) picture = gdk_pixbuf_new (GDK_COLORSPACE_RGB, FALSE, 8, 64, 36);
+  g_autofree char *css = NULL;
   GdkRGBA *rgba = NULL;
 
+  apply (f, "opacity", NULL, 80);
   ln_window_set_look (f->window, FALSE, FALSE);
   gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
-  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.98, 0.002);
-  gdk_rgba_free (rgba);
-
-  apply (f, "opacity", NULL, 80);
-  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
-  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.784, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
   g_assert_cmpfloat_with_epsilon (rgba->red, 247.0 / 255.0, 0.002);
   gdk_rgba_free (rgba);
-
   ln_window_set_look (f->window, TRUE, FALSE);
   gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
-  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.784, 0.002);
+  g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
   g_assert_cmpfloat_with_epsilon (rgba->red, 30.0 / 255.0, 0.002);
   gdk_rgba_free (rgba);
+  ln_window_set_look (f->window, FALSE, FALSE);
 
-  ln_window_set_look (f->window, TRUE, TRUE);
+  g_assert_cmpint (g_mkdir_with_parents (dir, 0700), ==, 0);
+  gdk_pixbuf_fill (picture, 0x336699ff);
+  g_assert_true (gdk_pixbuf_save (picture, wall, "png", NULL, NULL));
+  g_assert_true (gdk_pixbuf_save (picture, blur, "jpeg", NULL, NULL));
+  g_setenv ("CARAMOS_LN_WALLPAPER", wall, TRUE);
+  open_it (f);
+  css = ln_window_get_glass_css (f->window);
+  g_setenv ("CARAMOS_LN_WALLPAPER", "", TRUE);
+  g_assert_nonnull (css);
+  /* GTK keeps the picture it read (as data:), under the colour at 80 %, light and dark. */
+  g_assert_nonnull (strstr (css, "background-image: linear-gradient(rgba(247,249,247,0.8), "
+                                 "rgba(247,249,247,0.8)), url("));
+  g_assert_nonnull (strstr (css, "background-image: linear-gradient(rgba(30,35,32,0.8), "
+                                 "rgba(30,35,32,0.8)), url("));
+  g_assert_nonnull (strstr (css, "background-origin: border-box;"));
   gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
   g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
   gdk_rgba_free (rgba);
+  g_remove (wall);
+  g_remove (blur);
+  g_rmdir (dir);
+}
 
+/* "Khung bảng: Vuông, viền tím" (the Hyprland look, launcher-4): the bubble is the look's own ground, as on Cinnamon
+ * (style.css: .caramos-ln-glass in HYBG), not CaramOS's green-grey; light and dark, with or without a picture.
+ * Before 21/12 the glass's colour won and the Hyprland panel was #1e2320, Cinnamon's #1e1e2e. */
+static void
+test_glass_frame (Fixture *f, gconstpointer data)
+{
+  GtkStyleContext *context = gtk_widget_get_style_context (ln_window_get_card (f->window));
+  g_autofree char *css = NULL;
+  GdkRGBA *rgba = NULL;
+
+  apply (f, "frame", "square", 0);
+  apply (f, "frame-colors", "#1e1e2e,#b4befe,#5b4a8a,#cdd6f4,#a6adc8,#f38ba8,#28283b", 0);
+  for (guint dark = 0; dark < 2; dark++)
+    {
+      ln_window_set_look (f->window, dark, FALSE);
+      open_it (f);
+      gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
+      g_assert_cmpfloat_with_epsilon (rgba->alpha, 1.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->red, 30.0 / 255.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->green, 30.0 / 255.0, 0.002);
+      g_assert_cmpfloat_with_epsilon (rgba->blue, 46.0 / 255.0, 0.002);
+      gdk_rgba_free (rgba);
+      ln_window_hide (f->window);
+      flush ();
+    }
+  css = ln_window_glass_css ("file:///w/glass.jpg", 1280, 720, &(GdkRectangle){ 0, 0, 1280, 800 }, 8, 80, 70,
+                             "#1e1e2e");
+  g_assert_nonnull (strstr (css, ".caramos-ln-window .caramos-ln { background-color: rgb(30, 30, 46); "
+                                 "background-image: linear-gradient(rgba(30, 30, 46, 0.700)"));
+  g_assert_nonnull (strstr (css, ".caramos-ln-window.dark .caramos-ln { background-color: rgb(30, 30, 46); "));
   ln_window_set_look (f->window, FALSE, FALSE);
-  apply (f, "opacity", NULL, 100);
-  gtk_style_context_get (context, gtk_style_context_get_state (context), "background-color", &rgba, NULL);
-  g_assert_cmpfloat_with_epsilon (rgba->alpha, 0.98, 0.002);
-  gdk_rgba_free (rgba);
 }
 
 static GdkRGBA
@@ -1107,6 +1307,95 @@ test_button (void)
   g_object_unref (box);
 }
 
+/* A square picture of one colour, written over the file that is there: the icon theme sees no change of its folder. */
+static void
+write_icon (const char *path, guint32 rgba)
+{
+  g_autoptr (GdkPixbuf) pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, 64, 64);
+  g_autofree char *data = NULL;
+  gsize size;
+  FILE *file;
+
+  gdk_pixbuf_fill (pixbuf, rgba);
+  g_assert_true (gdk_pixbuf_save_to_buffer (pixbuf, &data, &size, "png", NULL, NULL));
+  file = g_fopen (path, "wb");
+  g_assert_nonnull (file);
+  g_assert_cmpuint (fwrite (data, 1, size, file), ==, size);
+  fclose (file);
+}
+
+/* Red minus blue in the middle of a tile's icon, as the tile draws it. */
+static int
+redness (GtkWidget *tile, GtkWidget *image)
+{
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, gtk_widget_get_allocated_width (tile),
+                                                         gtk_widget_get_allocated_height (tile));
+  cairo_t *cr = cairo_create (surface);
+  const guchar *pixel;
+  int x, y, red;
+
+  gtk_widget_draw (tile, cr);
+  cairo_surface_flush (surface);
+  g_assert_true (gtk_widget_translate_coordinates (image, tile, gtk_widget_get_allocated_width (image) / 2,
+                                                   gtk_widget_get_allocated_height (image) / 2, &x, &y));
+  pixel = cairo_image_surface_get_data (surface) + y * cairo_image_surface_get_stride (surface) + x * 4;
+  red = pixel[2] - pixel[0];
+  cairo_destroy (cr);
+  cairo_surface_destroy (surface);
+  return red;
+}
+
+static void
+find_image (GtkWidget *widget, gpointer data)
+{
+  GtkWidget **image = data;
+
+  if (GTK_IS_IMAGE (widget) && *image == NULL)
+    *image = widget;
+  else if (GTK_IS_CONTAINER (widget))
+    gtk_container_forall (GTK_CONTAINER (widget), find_image, data);
+}
+
+/* The icons are read a few seconds after the apps, not by the first opening, which held its first frame for all of
+ * them (23/12: 260 of 617 ms on a 2-CPU VM). The icon's file turns blue after that; the opening still shows red. */
+static void
+test_icons_before_opening (Fixture *f, gconstpointer data)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default ();
+  g_autofree char *dir = g_dir_make_tmp ("ln-icons-XXXXXX", NULL);
+  g_autofree char *apps = g_build_filename (dir, "hicolor/48x48/apps", NULL);
+  g_autofree char *path = g_build_filename (apps, "calc.png", NULL);
+  gint64 end;
+  GtkWidget *image = NULL;
+
+  g_assert_cmpint (g_mkdir_with_parents (apps, 0700), ==, 0);
+  write_icon (path, 0xff0000ff);
+  gtk_icon_theme_append_search_path (theme, dir);
+  g_assert_true (gtk_icon_theme_has_icon (theme, "calc"));
+  ln_window_set_model (f->window, f->model);
+  for (end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC; g_get_monotonic_time () < end; g_usleep (5000))
+    flush ();
+  write_icon (path, 0x0000ffff);
+  open_it (f);
+  for (end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+       ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end; g_usleep (5000))
+    flush ();
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  find_image (tile (f, 0), &image);
+  g_assert_nonnull (image);
+  g_assert_cmpint (redness (tile (f, 0), image), >, 200);
+  /* The folders are taken away from the inside out. */
+  g_remove (path);
+  for (int up = 0; up < 4; up++)
+    {
+      g_autofree char *parent = g_path_get_dirname (apps);
+
+      g_rmdir (apps);
+      g_free (apps);
+      apps = g_steal_pointer (&parent);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1123,6 +1412,8 @@ main (int argc, char **argv)
   g_setenv ("XDG_CACHE_HOME", state, TRUE);
   /* Not Vietnamese, whatever the machine's: the menu's names are already (ln-names.c stays out of the way). */
   g_setenv ("LANGUAGE", "C", TRUE);
+  /* No wallpaper (xfconf is not asked): the bubble's glass is the colour alone, but in test_glass. */
+  g_setenv ("CARAMOS_LN_WALLPAPER", "", TRUE);
   if (g_getenv ("DISPLAY") == NULL || !gtk_init_check (&argc, &argv))
     {
       g_print ("no display: skipped\n");
@@ -1143,12 +1434,18 @@ main (int argc, char **argv)
   ADD ("list", test_list);
   ADD ("sidebar", test_sidebar);
   ADD ("sidebar-without-recent", test_sidebar_without_recent);
+  ADD ("sidebar-pinned", test_sidebar_pinned);
+  ADD ("pinned", test_pinned);
+  ADD ("pin-menu", test_pin_menu);
   ADD ("list-one-column", test_list_one_column);
   ADD ("cinnamenu", test_cinnamenu);
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
-  ADD ("opacity", test_opacity);
+  ADD ("glass", test_glass);
+  ADD ("glass-frame", test_glass_frame);
+  g_test_add_func ("/launcher-window/glass-css", test_glass_css);
   ADD ("looks", test_looks);
+  ADD ("icons-before-opening", test_icons_before_opening);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

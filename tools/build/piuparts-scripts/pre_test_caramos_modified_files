@@ -1,0 +1,10 @@
+#!/bin/sh
+# piuparts runs this in its chroot before it installs anything (tools/build/README.md). The edition base already holds
+# files that Mint changed after dpkg installed them (mintsystem rewrites some Xfce .desktop files), which piuparts'
+# own debsums check reports on every run; the workflow turns that check into a warning, and post_install_ and
+# post_purge_caramos_modified_files fail instead on any file changed after this list. /tmp is outside piuparts' file
+# comparison.
+set -e
+dpkg --verify | LC_ALL=C sort > /tmp/caramos-modified-before || true
+echo "Changed before the test (Mint's and Ubuntu's own):"
+cat /tmp/caramos-modified-before

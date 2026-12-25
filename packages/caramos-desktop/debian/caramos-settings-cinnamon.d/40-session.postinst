@@ -1,0 +1,37 @@
+# What a person deleted on a 1.x machine is deleted again (40-session.preinst). Only the package's own file, which dpkg
+# has just put there: with any other content it is one that a person made meanwhile. dpkg takes that for a person's wish
+# once it has a record of the file. After a power cut between the file and its record it gets none before the package's
+# next version, and that one puts the file there again: until then the line stays in the list.
+case "$1" in
+    configure)
+        list=$DPKG_ROOT/var/lib/caramos/session-deleted
+        if [ -f "$list" ]; then
+            waiting=
+            while IFS= read -r path; do
+                file=$DPKG_ROOT/$path
+                recorded=$(caramos_recorded_md5 caramos-settings-cinnamon "/$path")
+                if [ -z "$recorded" ]; then
+                    waiting="$waiting$path
+"
+                fi
+                if [ ! -f "$file" ] || [ -L "$file" ]; then
+                    continue
+                fi
+                sha256=$(caramos_sha256 "$file")
+                shipped=$(caramos_adopt_shipped "/$path")
+                if [ "$sha256" = "$shipped" ]; then
+                    rm -f -- "$file"
+                    caramos_log "session: /$path stays deleted"
+                fi
+            done < "$list"
+            # Last: after a kill the above needs it again.
+            if [ -n "$waiting" ]; then
+                rm -f -- "$list.caramos-new" # after a kill; never written through
+                printf '%s' "$waiting" > "$list.caramos-new"
+                caramos_settle "$list.caramos-new" "$list"
+            else
+                rm -f -- "$list" "$list.caramos-new"
+            fi
+        fi
+        ;;
+esac

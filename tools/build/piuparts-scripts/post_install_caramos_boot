@@ -1,0 +1,55 @@
+#!/bin/sh
+# The boot commands of caramos-branding outside a fake root, with the stand-ins of post_setup_caramos_boot: both ran at
+# the install, a failure of either never fails the postinst and is tried again, and the old menu stays whole. It ends
+# with both commands failing, so that piuparts' own removal and purge run with a full /boot
+# (post_remove_caramos_boot, post_purge_caramos_boot).
+set -e
+calls=/tmp/caramos-boot-calls
+fails=/tmp/caramos-boot-fails
+menu=/boot/grub/grub.cfg
+state=/var/lib/caramos/boot-files
+fail() { echo "FAIL: $*" >&2; cat "${calls}" >&2; exit 1; }
+# Called by caramos-branding itself: the variable is empty. Another package's own call has its name there.
+called() { grep -q "^$1 \[\] " "${calls}"; }
+configure() {
+  rm -f "${calls}" "${state}"
+  touch "${calls}"
+  DPKG_MAINTSCRIPT_PACKAGE=caramos-branding /var/lib/dpkg/info/caramos-branding.postinst configure "${version}" \
+    > /tmp/caramos-boot-output 2>&1 || { cat /tmp/caramos-boot-output >&2; fail "the postinst failed"; }
+}
+version=$(dpkg-query -W -f '${Version}' caramos-branding)
+
+for name in update-grub update-initramfs; do
+  called "${name}" || fail "the install did not run ${name}"
+done
+[ -s "${state}" ] || fail "no ${state} after the install"
+grep -q 'a new boot menu' "${menu}" || fail "the install did not write the boot menu"
+# The moving one, which caramos-ota brings, comes before this package's still one.
+[ "$(update-alternatives --query default.plymouth | sed -n 's/^Value: //p')" = \
+  /usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth ] || fail "CaramOS's boot screen is not the default"
+
+for name in update-grub update-initramfs; do
+  echo '# the old menu' > "${menu}"
+  echo "${name}" > "${fails}"
+  configure
+  grep -q "^boot: ${name} failed: .*No space left on device" /tmp/caramos-boot-output ||
+    fail "no line in the log about ${name}: $(cat /tmp/caramos-boot-output)"
+  [ ! -e "${state}" ] || fail "${state} is there after ${name} failed"
+  if [ "${name}" = update-grub ]; then
+    [ "$(cat "${menu}")" = '# the old menu' ] || fail "a failed update-grub changed the boot menu"
+  fi
+  rm "${fails}"
+  echo '# the old menu' > "${menu}"
+  configure
+  called update-grub && called update-initramfs || fail "not both commands ran again after ${name} had failed"
+  [ -s "${state}" ] || fail "no ${state} once ${name} worked again"
+  # Only our script ran, so this is our update-grub; at the install the spinner's own has written a menu too.
+  [ "$(cat "${menu}")" = '# a new boot menu without a theme' ] || fail "our update-grub did not write the boot menu"
+done
+[ "$(ls /boot/grub/grub.cfg*)" = "${menu}" ] || fail "something is left next to ${menu}"
+
+# As the real update-grub writes it.
+echo 'set theme=($root)/boot/grub/themes/caramos/theme.txt' > "${menu}"
+rm -f "${calls}" /tmp/caramos-boot-output
+printf '%s\n' update-grub update-initramfs > "${fails}"
+echo "Both boot commands ran, and a failure of either was a line in the log and a new try."

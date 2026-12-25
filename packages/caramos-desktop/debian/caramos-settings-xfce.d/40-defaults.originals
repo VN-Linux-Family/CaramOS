@@ -1,0 +1,3 @@
+# The postinst of caramos-ota 1.5.4.11 and later changed it on Xfce too, where the entry never shows
+# (Conditions=desktop;dbus org.Cinnamon;). On Cinnamon a patch of caramos-settings-cinnamon makes the change.
+/usr/share/nemo/actions/change-background.nemo_action nemo-data

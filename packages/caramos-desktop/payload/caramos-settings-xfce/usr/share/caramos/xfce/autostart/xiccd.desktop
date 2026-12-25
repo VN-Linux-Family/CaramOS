@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=xiccd
+GenericName=X color management daemon
+Comment=Applies color management profiles to your session
+Exec=xiccd
+Terminal=false
+Type=Application
+NotShowIn=GNOME;KDE;
+# CaramOS Xfce (caramos-ota): a copy of /etc/xdg/autostart/xiccd.desktop. Colour profiles for calibrated
+# screens (xiccd and colord, ~8 MiB) do not start at login. Session and Startup can turn them on again.
+Hidden=true

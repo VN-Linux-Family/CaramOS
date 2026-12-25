@@ -1,0 +1,14 @@
+#!/bin/sh
+# live-english: the "CaramOS (English)" entry of the USB boot menu (scripts/boot_config.sh), which puts
+# caramos.language=en on the kernel command line. caramos-live-english.service runs it before the login screen of the
+# live session; an installed system never has that word on its command line.
+#
+# en_US.UTF-8 is in the image already, so only /etc/default/locale changes. casper's own locale= would run locale-gen at
+# every start instead, about 30 s on a slow computer. The Vietnamese input method stays, switched off: Ctrl+Shift turns
+# it on. What the installer then does on the disk is in ../ubiquity/target-config/60caramos_language.
+ROOT=${CARAMOS_ROOT:-}
+. "${CARAMOS_LIB:-/usr/lib/caramos}/typing-off.sh"
+
+printf 'LANG=en_US.UTF-8\n' > "$ROOT/etc/default/locale"
+typing_off "$ROOT"
+exit 0

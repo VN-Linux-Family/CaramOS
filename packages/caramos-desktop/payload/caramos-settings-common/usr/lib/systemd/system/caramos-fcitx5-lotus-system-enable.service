@@ -1,0 +1,12 @@
+[Unit]
+Description=Enable Fcitx5 Lotus server for CaramOS desktop users
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/caramos/caramos-fcitx5-lotus-system-enable
+# Safety net: a oneshot has no start timeout by default and blocks multi-user.target.
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

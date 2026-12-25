@@ -1,0 +1,8 @@
+# Files of packages that the pack holds no content of, because their licence does not clearly allow it, and that Mint's
+# image does not have either. To tell whether such a file on an image is still the package's own, or a file of an account
+# a copy of it, adoption_tables.py compares the md5 that dpkg records with the one here. Both checksums were read from
+# the file in the ISO.
+# <path> TAB <sha256> TAB <md5> TAB <why there is no content>
+/usr/share/applications/google-chrome.desktop	76e22700e9231f6122a429f6d3ff1e0c75352a53115e6d1a21cba176ccfd1598	c59cafeb8a2c669ca22b00e2a04764ab	Chrome is not free software; its launcher lay on the desktop of the images up to 1.0.20
+/usr/share/applications/wps-office-prometheus.desktop	fcc1954933c20b500bc57dc32ff02de1519187b41baeecdaf4e39fa05e3773b7	5af99526dab2b62a175de3577f2ac460	WPS Office is not free software; its launcher lay on the desktop of the images up to 1.0.12
+/usr/share/package-data-downloads/ttf-mscorefonts-installer	5da289cdec46fcdada9980ea2da038e5742843a0ff886e0cb2137753738afdd3	90376271a4d7a1dba1df6ef07383bfdb	nothing says that it may be passed on (licences.tsv), on the images up to 1.0.20

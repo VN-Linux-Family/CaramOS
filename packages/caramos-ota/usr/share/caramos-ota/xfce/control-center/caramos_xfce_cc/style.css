@@ -616,9 +616,9 @@ window.caramos-cc {
   font-weight: bold;
 }
 
-/* Mùng 1 and rằm, as Vietnamese wall calendars mark them. */
+/* Mùng 1 and rằm in CaramOS orange, as on Cinnamon and in the plugin (owner 20/12). */
 .caramos-cc-cal-mark {
-  color: #d1493f;
+  color: #e8930c;
 }
 
 .caramos-cc-cal-other-month .caramos-cc-cal-day-number {
@@ -678,7 +678,7 @@ window.caramos-cc {
 }
 
 .dark .caramos-cc-cal-mark {
-  color: #ee6b5a;
+  color: #e8930c;
 }
 
 .dark .caramos-cc-cal-other-month .caramos-cc-cal-day-number {

@@ -1,0 +1,8 @@
+[Desktop Entry]
+# CaramOS (caramos-ota): hides /etc/xdg/autostart/mintupdate.desktop of the mintupdate package. The Update Manager
+# tray (~45 MB) does not start at login; CaramOS installs the system updates in the background. Session and Startup
+# can turn it on again.
+Type=Application
+Name=Update Manager
+Exec=mintupdate-launcher
+Hidden=true

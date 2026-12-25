@@ -199,6 +199,23 @@ test_values (void)
   set_string (&s, "start-group", "all");
   set_bool (&s, "power-buttons", TRUE);
 
+  /* launcher-4: the Hyprland look's square frame (owner 20/12, as Cinnamon's). */
+  g_assert_false (s.square);
+  g_assert_cmpstr (s.frame_colors[0], ==, "");
+  g_assert_true (set_string (&s, "frame", "square"));
+  g_assert_true (s.square);
+  g_assert_true (set_string (&s, "frame", "oval"));
+  g_assert_false (s.square);
+  g_assert_true (set_string (&s, "frame-colors", "#eff1f5,#7287fd,#8c7ae6,#4c4f69,#6c6f85,#d20f39,#e6e9ef"));
+  g_assert_cmpstr (s.frame_colors[0], ==, "#eff1f5");
+  g_assert_cmpstr (s.frame_colors[6], ==, "#e6e9ef");
+  g_assert_true (set_string (&s, "frame-colors", "#eff1f5,#7287fd")); /* not 7: none */
+  g_assert_cmpstr (s.frame_colors[0], ==, "");
+  g_assert_false (set_string (&s, "frame-colors", "#eff1f5,#7287fd,#8c7ae6,#4c4f69,#6c6f85,#d20f39,red"));
+  g_assert_cmpstr (s.frame_colors[0], ==, "");
+  set_string (&s, "frame", "square");
+  set_string (&s, "frame-colors", "#eff1f5,#7287fd,#8c7ae6,#4c4f69,#6c6f85,#d20f39,#e6e9ef");
+
   for (int i = 0; ln_settings_names[i] != NULL; i++)
     ln_settings_set (&s, ln_settings_names[i], NULL);
   g_assert_true (ln_settings_equal (&s, &defaults));
@@ -242,6 +259,37 @@ test_css (void)
   set_string (&s, "font", "Noto Sans Mono");
   font = ln_settings_css (&s);
   g_assert_cmpstr (font, ==, ".caramos-ln-window,\n.caramos-ln-window * {\n  font-family: \"Noto Sans Mono\";\n}\n");
+}
+
+/* launcher-4's square frame: Cinnamon's "Khung bảng: Vuông, viền tím" (caramos-looks start-menu/launcher style.css). */
+static void
+test_css_square (void)
+{
+  LnSettings s;
+  g_autofree char *square = NULL, *plain = NULL;
+
+  ln_settings_init (&s);
+  set_string (&s, "frame-colors", "#eff1f5,#7287fd,#8c7ae6,#4c4f69,#6c6f85,#d20f39,#e6e9ef");
+  plain = ln_settings_css (&s);
+  g_assert_cmpstr (plain, ==, ""); /* colours alone change nothing */
+  set_string (&s, "frame", "square");
+  square = ln_settings_css (&s);
+  g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln {\n  background-color: #eff1f5;\n"
+                                    "  border: 2px solid #7287fd;\n  border-radius: 0;\n  color: #4c4f69;\n}\n"));
+  g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln-search {\n  min-height: 48px;\n"
+                                    "  border-radius: 0;\n  background-color: transparent;\n"
+                                    "  border: 2px solid #8c7ae6;\n}\n"));
+  g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln-search-icon {\n  color: #d20f39;\n}\n"));
+  g_assert_nonnull (strstr (square, "  color: #6c6f85;\n")); /* hint and titles */
+  g_assert_nonnull (strstr (square, "button.caramos-ln-tile:hover,\n.caramos-ln-window button.caramos-ln-group:hover "
+                                    "{\n  background-color: #e6e9ef;\n}\n"));
+  g_assert_nonnull (strstr (square, "  box-shadow: inset 0 0 0 2px #7287fd;\n"));
+  g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln-folder {\n  border-radius: 0;\n}\n"));
+  ln_settings_set (&s, "frame-colors", NULL); /* square, no colours: the corners only */
+  g_clear_pointer (&square, g_free);
+  square = ln_settings_css (&s);
+  g_assert_null (strstr (square, "#"));
+  g_assert_nonnull (strstr (square, "border-radius: 0;"));
 }
 
 static void
@@ -347,6 +395,37 @@ test_place (void)
   g_assert_cmpint (l.y, ==, 32 + (1080 - 32 - 656) / 2);
 }
 
+/* As tall as the home view, between LN_MIN_HEIGHT and what the screen gives; against the shelf, under a top bar or in
+ * the middle. */
+static void
+test_fit (void)
+{
+  LnSettings s;
+  LnLayout l;
+  GdkRectangle screen = { 0, 0, 1920, 1080 };
+  GdkRectangle bottom = { 0, 1032, 1920, 48 };
+  GdkRectangle top = { 0, 0, 1920, 32 };
+
+  ln_settings_init (&s);
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 540, &l);
+  g_assert_cmpint (l.height, ==, 540);
+  g_assert_cmpint (l.y + l.height, ==, 1032 - 8);
+  ln_layout_fit (&s, FALSE, 100, &l);
+  g_assert_cmpint (l.height, ==, LN_MIN_HEIGHT);
+  g_assert_cmpint (l.y + l.height, ==, 1032 - 8);
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 3000, &l);
+  g_assert_cmpint (l.height, ==, 656);
+  ln_layout_compute (&s, &screen, &top, TRUE, -1, &l);
+  ln_layout_fit (&s, TRUE, 540, &l);
+  g_assert_cmpint (l.y, ==, 32 + 8);
+  set_string (&s, "place", "center");
+  ln_layout_compute (&s, &screen, &bottom, FALSE, -1, &l);
+  ln_layout_fit (&s, FALSE, 540, &l);
+  g_assert_cmpint (l.y, ==, (1032 - 540) / 2);
+}
+
 /* folders and sidebar: the menu's folders, CaramOS's first; flat: one group of every app by name. */
 static void
 test_groups (void)
@@ -406,8 +485,10 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/launcher-settings/values", test_values);
   g_test_add_func ("/launcher-settings/css", test_css);
+  g_test_add_func ("/launcher-settings/css-square", test_css_square);
   g_test_add_func ("/launcher-settings/sizes", test_sizes);
   g_test_add_func ("/launcher-settings/place", test_place);
+  g_test_add_func ("/launcher-settings/fit", test_fit);
   g_test_add_func ("/launcher-settings/groups", test_groups);
   return g_test_run ();
 }

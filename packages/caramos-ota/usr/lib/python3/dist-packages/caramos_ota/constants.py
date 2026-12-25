@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-TOOL_VERSION = "1.5.4.12-0caramos1"
+TOOL_VERSION = "1.6.0.1-0caramos2"
 TOOL_NAME = "caramos-ota"
 
 STATE_DIR = Path("/var/lib/caramos-ota")
@@ -47,3 +47,6 @@ EXIT_LATER = 9
 # through AptKit), the App Center, Driver Check, CaramOS's own system updates, apt in a terminal. Nothing went wrong:
 # the Update Center says so and offers Try again; automatic updates try again later (ticket H-1272).
 EXIT_APT_BUSY = 10
+# A step of the update waits (its turn in the rollout has not come, packages are not published or not downloaded yet):
+# nothing went wrong, the next check tries again.
+EXIT_PENDING = 11

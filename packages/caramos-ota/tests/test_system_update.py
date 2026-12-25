@@ -1,5 +1,6 @@
 """Tests for caramos_ota.system_update: one run of the background system updates, with a fake command runner."""
 
+import fcntl
 import json
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
+from caramos_ota import own_apps, release_packages  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 
@@ -23,8 +25,8 @@ NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
 BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4242 (apt-get)"
 
 
-def pkg(name, origins=UPDATES):
-    return Pkg(name, "1", "2", origins, False, False, False, ())
+def pkg(name, origins=UPDATES, *, removes=(), ppa=False, needs_held=()):
+    return Pkg(name, "1", "2", origins, False, False, False, removes, ppa, needs_held)
 
 
 class FakeRunner:
@@ -69,7 +71,9 @@ class RunTestCase(unittest.TestCase):
         self.snapshot = su.Snapshot([], set(), KERNEL)
         self.now = NOW
         self.logs = []
+        self.lock = root / "lock"
         self.enterContext(patch.object(auto_update, "SETTINGS_FILE", self.settings))
+        self.enterContext(patch.object(auto_update, "LOCK_FILE", self.lock))
         for name, value in (("STATE_FILE", self.state_file), ("NOTICE_FILE", self.notice),
                             ("POWER_SUPPLY", self.power), ("run_command", self.runner),
                             ("read_cache", lambda: self.snapshot), ("_now", lambda: self.now)):
@@ -78,6 +82,10 @@ class RunTestCase(unittest.TestCase):
             self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
                 f"{level}: {message}")))
         self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
+        # No handover to the CaramOS packages has begun (HandoverCleanupTests asks the real one).
+        self.begun = patch.object(auto_update, "handover_begun", return_value=False)
+        self.begun.start()
+        self.addCleanup(self.begun.stop)
 
     def state(self):
         return json.loads(self.state_file.read_text(encoding="utf-8"))
@@ -253,6 +261,44 @@ class PhaseTests(RunTestCase):
         self.assertIn("Dpkg::Options::=--force-confold", update)
 
 
+class SkippedLogTests(RunTestCase):
+    """Why a package waits, for whoever reads the log of a help request."""
+
+    def skipped(self, *packages):
+        self.packages(*packages)
+        self.assertEqual(su.run(), 0)
+        return [line for line in self.logs if "System update skipped" in line]
+
+    def test_an_upgrade_that_waits_for_the_caramos_ppa_names_the_package(self):
+        self.assertEqual(
+            self.skipped(pkg("a", SECURITY),
+                         pkg("openssl", SECURITY, removes=("(needs opensc from the CaramOS PPA)",))),
+            ["info: System update skipped: openssl [security] (would-remove: needs opensc from the CaramOS PPA)"])
+
+    def test_the_other_reasons_are_named_too(self):
+        self.write_state(last_phase="security")
+        self.assertEqual(
+            self.skipped(pkg("foo", removes=("old-lib", "old-tool")), pkg("bar", removes=("(broken dependencies)",)),
+                         pkg("fcitx5", ppa=True), pkg("nvidia-driver-580", removes=("x",)), pkg("a")),
+            ["info: System update skipped: bar (would-remove: broken dependencies), fcitx5 (caramos-ppa), "
+             "foo (would-remove: removes old-lib, old-tool), nvidia-driver-580 (protected)"])
+
+    def test_an_upgrade_that_needs_a_held_package_names_it(self):
+        self.assertEqual(
+            self.skipped(pkg("a", SECURITY), pkg("curl", SECURITY, needs_held=("libcurl4t64",)),
+                         pkg("tools", SECURITY, needs_held=("libcurl4t64", "libssl3t64"))),
+            ["info: System update skipped: curl [security] (needs-held: libcurl4t64), "
+             "tools [security] (needs-held: libcurl4t64, libssl3t64)"])
+
+    def test_only_the_member_that_waits_has_a_detail_in_the_kernel_group(self):
+        lines = self.skipped(pkg(KERNEL_MEMBERS[0], SECURITY, removes=("(needs opensc from the CaramOS PPA)",)),
+                             pkg(KERNEL_MEMBERS[1], SECURITY), pkg(KERNEL_MEMBERS[2]), pkg("a", SECURITY))
+        self.assertEqual(lines, [
+            "info: System update skipped: linux-headers-6.14.0-37-generic (group-blocked), "
+            "linux-image-generic-hwe-24.04 [security] (would-remove: needs opensc from the CaramOS PPA), "
+            "linux-modules-6.14.0-37-generic [security] (group-blocked)"])
+
+
 class AptUpdateErrorTests(RunTestCase):
     def test_a_failed_source_does_not_stop_the_run(self):
         self.packages(pkg("a", SECURITY))
@@ -261,27 +307,208 @@ class AptUpdateErrorTests(RunTestCase):
         self.assertTrue(self.runner.with_arg("install"))
 
 
+AUDIT = "The following packages are in a mess due to serious problems during installation: foo\n"
+
+
 class DpkgRepairTests(RunTestCase):
-    def test_half_configured_dpkg_is_repaired_before_the_install(self):
+    """What a killed dpkg left, before the plan. apt's simulation and the list of the PPA are given here; the real ones
+    are in caramos-desktop's test_apt_repair.py."""
+
+    REPAIR = [*su.INHIBIT, *su.APT_GET, *su.REPAIR_OPTIONS, "--fix-broken", "install", "--no-remove", "-y"]
+
+    def setUp(self):
+        super().setUp()
         self.packages(pkg("a", SECURITY))
-        self.runner.on(("dpkg", "--audit"), (0, "The following packages are only half configured: foo\n"))
+        self.simulated = []
+        self.answer = own_apps.Simulation(True, {"foo": "2"}, frozenset())
+        self.ppa = {}
+        listed = release_packages.ReleasePackages(frozenset({"caramos-branding"}), {"fcitx5": "2"}, {}, "1.7.0")
+        for name, value in (("simulate", self.simulate), ("ppa_package_names", lambda: set(self.ppa)),
+                            ("ppa_candidates", lambda names: {n: self.ppa[n] for n in names if n in self.ppa}),
+                            ("installed_engine", lambda: "1.7.0-0caramos1")):
+            self.enterContext(patch.object(own_apps, name, value))
+        self.enterContext(patch.object(release_packages, "load", lambda: listed))
+
+    def simulate(self, specs, **options):
+        self.simulated.append((specs, options))
+        return self.answer
+
+    def audits(self, *outputs):
+        self.runner.on(("dpkg", "--audit"), *[(0, output) for output in outputs])
+
+    def broken(self):
+        self.runner.on(("check",), (100, "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages"))
+
+    def repairs(self):
+        return [call for call in self.runner.calls if "--fix-broken" in call]
+
+    def assert_waits(self, reason):
+        """Refused: nothing is installed, not the plan either (apt would bring the refused packages along), one line
+        in the log says why, and the run has not failed."""
+
+        self.logs.clear()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.runner.installs())
+        lines = [line for line in self.logs if "System update waits" in line]
+        self.assertEqual(1, len(lines), self.logs)
+        self.assertIn(reason, lines[0])
+        self.assertEqual([], [line for line in self.logs if line.startswith("error")])
+        self.assertEqual(0, self.state()["failures"])
+        self.assertNotIn("last_phase", self.state())
+
+    def test_half_configured_dpkg_is_repaired_before_the_install(self):
+        self.audits("The following packages are only half configured: foo\n", "")
         self.assertEqual(su.run(), 0)
         names = [call[0] for call in self.runner.calls]
         self.assertNotIn("apt-get", names[:names.index("nmcli")] if "nmcli" in names else [])
         self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]), names.index("systemd-inhibit"))
 
     def test_clean_dpkg_is_left_alone(self):
-        self.packages(pkg("a", SECURITY))
         su.run()
         self.assertEqual(self.runner.with_arg("--configure"), [])
+        self.assertEqual([], self.simulated)
 
-    def test_failed_repair_stops_the_run(self):
-        self.packages(pkg("a", SECURITY))
-        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+    def test_a_package_that_never_configures_stops_the_run(self):
+        # Its postinst always fails: apt has nothing to install for it.
+        self.answer = own_apps.Simulation(True, {}, frozenset())
+        self.audits(AUDIT)
         self.runner.on(("--configure",), (1, "dpkg: error"))
         self.assertEqual(su.run(), 1)
         self.assertEqual(self.runner.installs(), [])
         self.assertEqual(self.state()["failures"], 1)
+        self.assertTrue(self.logged("error: "))
+
+    def test_a_package_that_a_killed_dpkg_left_half_installed_is_put_right_before_the_plan(self):
+        # dpkg --configure -a ends well and leaves it; apt then refuses every install, those of CaramOS too.
+        self.audits("network-manager must be reinstalled\n")
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]),
+                        self.runner.calls.index(self.REPAIR))
+        self.assertEqual(self.runner.installs()[-1], ["a"])
+        self.assertEqual(2, len(self.runner.with_arg("--no-remove")))
+
+    def test_the_repair_runs_though_dpkg_configure_failed(self):
+        """A package unpacked new whose library is still old or half installed: dpkg cannot configure it before the
+        repair, which is the way out of it."""
+
+        for check in (100, 0):   # 0 when apt has an archive for the half-installed library: it plans that first
+            with self.subTest(check=check):
+                self.runner.calls.clear()
+                self.runner.rules.clear()
+                self.audits(AUDIT, AUDIT, "")
+                self.runner.on(("--configure",), (1, "dpkg: dependency problems prevent configuration of user"))
+                self.runner.on(("check",), (check, ""))
+                self.assertEqual(su.run(), 0)
+                self.assertEqual([self.REPAIR], self.repairs())
+                self.assertEqual(self.runner.installs()[-1], ["a"])
+
+    def test_the_run_stops_when_the_repair_did_not_help_dpkg(self):
+        self.audits(AUDIT)
+        self.runner.on(("--configure",), (1, "dpkg: error"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertEqual(1, len(self.runner.with_arg("install")))
+
+    def test_a_half_installed_package_that_nothing_needs(self):
+        # dpkg --configure -a and apt-get check both end well.
+        self.audits("foo must be reinstalled\n")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+
+    def test_two_versions_side_by_side_are_put_right_though_dpkg_says_nothing(self):
+        # The daily check has run dpkg --configure -a before this run.
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertEqual(self.runner.installs()[-1], ["a"])
+
+    def test_apt_is_not_asked_to_repair_what_is_whole(self):
+        self.audits("half configured\n", "")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.repairs())
+        self.assertEqual([], self.simulated)
+
+    def test_a_repair_with_nothing_to_install_does_not_run(self):
+        # dpkg --audit also names packages that lack a file of its database, for ever.
+        self.answer = own_apps.Simulation(True, {}, frozenset())
+        self.audits("missing the md5sums control file\n")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.repairs())
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+    def test_a_repair_that_apt_cannot_do_leaves_the_run_as_it_was(self):
+        self.answer = own_apps.Simulation(False, {}, frozenset(), "E: foreign needs to be reinstalled")
+        self.audits("foreign must be reinstalled\n")
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.logged("foreign needs to be reinstalled"))
+        self.assertEqual([], self.repairs())
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+    def test_a_repair_that_fails_is_logged(self):
+        self.broken()
+        self.runner.on(("--fix-broken",), (100, "E: Sub-process /usr/bin/dpkg returned an error code (1)"))
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.logged("--fix-broken install failed"))
+
+    def test_what_is_simulated_is_what_runs(self):
+        self.broken()
+        su.run()
+        self.assertEqual([([], {"fix_broken": True, "options": ("--no-install-recommends",)})], self.simulated)
+        self.assertIn("--no-install-recommends", self.REPAIR)
+        for option in (*own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT):
+            self.assertIn(option, self.REPAIR)
+        # apt takes the last of two: this one does not wait for dpkg's lock.
+        self.assertGreater(self.REPAIR.index("DPkg::Lock::Timeout=0"), self.REPAIR.index("DPkg::Lock::Timeout=600"))
+
+    def test_another_program_began_after_the_simulation(self):
+        self.broken()
+        self.runner.on(("--fix-broken",), (100, BUSY))
+        self.assertEqual(su.run(), su.EXIT_RETRY)
+
+    def test_the_repair_never_goes_above_the_release_of_the_installed_caramos_ota(self):
+        """The archive has the next release already, whose turn has not come or which was stopped."""
+
+        self.broken()
+        for name, version, reason in (("caramos-branding", "1.7.0.1-0caramos1", "lists 1.7.0+"),
+                                      ("fcitx5", "3", "lists 2"), ("veyon", "1", "does not list"),
+                                      ("caramos-ota", "1.7.0.1-0caramos1", "it would bring in caramos-ota")):
+            with self.subTest(name=name):
+                self.ppa = {name: version}
+                self.answer = own_apps.Simulation(True, {"foo": "2", name: version}, frozenset())
+                self.assert_waits(reason)
+
+    def test_a_refusal_after_dpkg_configure_failed_is_no_failure_either(self):
+        self.audits(AUDIT)
+        self.runner.on(("--configure",), (1, "dpkg: dependency problems"))
+        self.ppa = {"fcitx5": "3"}
+        self.answer = own_apps.Simulation(True, {"fcitx5": "3"}, frozenset())
+        self.assert_waits("lists 2")
+
+    def test_caramos_packages_of_the_installed_release_are_repaired(self):
+        self.broken()
+        self.ppa = {"caramos-branding": "1.7.0-0caramos2", "fcitx5": "2"}
+        self.answer = own_apps.Simulation(True, dict(self.ppa), frozenset())
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+
+    def test_the_repair_removes_nothing(self):
+        self.broken()
+        self.answer = own_apps.Simulation(True, {}, frozenset({"by-hand"}))
+        self.assert_waits("it would remove by-hand")
+
+    def test_a_list_that_cannot_be_read_lets_nothing_in(self):
+        self.broken()
+        with patch.object(own_apps, "ppa_package_names", side_effect=OSError("could not read the APT list")):
+            self.assert_waits("could not read the APT list")
+
+    def test_without_a_list_of_the_ppa_ubuntus_packages_are_repaired(self):
+        self.broken()
+        with patch.object(own_apps, "ppa_candidates", side_effect=OSError("no package list")):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
 
 
 class AutoMarkTests(RunTestCase):
@@ -404,6 +631,85 @@ class CleanupTests(RunTestCase):
         self.assertNotIn("last_cleanup", self.state())
 
 
+class HandoverCleanupTests(RunTestCase):
+    """A cut before apt unpacked caramos-desktop-<edition> leaves the other packages of the handover marked as
+    automatically installed with nothing that needs them: autoremove would take CaramOS away (vm-cin1, finding 1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.begun.stop()       # the real one
+        from caramos_ota import handover
+
+        self.handover = handover
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(handover, "BEGUN", folder / "handover-begun"))
+        self.enterContext(patch.object(handover.seed, "runs_on_packages", return_value=False))
+        # Without the record, handover.begun() asks dpkg: none of the packages is there.
+        self.enterContext(patch.object(handover, "_states", return_value={}))
+        # What it does: test_boot_update.HandoverMarkTests.
+        self.keep = self.enterContext(patch.object(auto_update, "keep_handover_packages"))
+        # What it does: test_handover_download (the kernels autoremove names, nothing else).
+        from caramos_ota import handover_download
+
+        self.kernels = self.enterContext(patch.object(handover_download, "_remove_old_kernels", return_value=False))
+
+    def calls(self):
+        return self.runner.with_arg("autoremove"), self.runner.with_arg("--unused")
+
+    def test_no_autoremove_while_the_handover_has_begun(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.assertEqual(su.run(), 0)
+        autoremove, flatpak = self.calls()
+        self.assertEqual([], autoremove)
+        self.assertEqual(1, len(flatpak))            # harmless: it goes on
+        self.assertNotIn("last_cleanup", self.state())   # the cleanup comes once the handover has ended
+        self.assertTrue(self.logged("no apt-get autoremove while the handover"))
+        # The marks again: the start may have found apt busy, and a person's own autoremove takes unmarked packages.
+        self.keep.assert_called_once_with()
+        # The old kernels go all the same: the system update goes on installing new ones, and a handover that never
+        # ends would fill a small /boot (review of #455, M5).
+        self.kernels.assert_called_once_with(who="System update")
+        # The next day the record is still there: still none.
+        self.now = NOW + timedelta(days=1)
+        su.run()
+        self.assertEqual([], self.calls()[0])
+
+    def test_a_shutdown_while_the_kernels_go(self):
+        """finishing_before_stopping raises SystemExit once apt-get is done; this update finishes and saves its state."""
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.kernels.side_effect = SystemExit(143)
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(1, len(self.calls()[1]))
+        self.assertIn("last_run", self.state())
+
+    def test_after_the_handover_the_cleanup_comes_at_once(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        su.run()
+        self.handover.finished()
+        self.now = NOW + timedelta(days=1)
+        su.run()
+        self.assertEqual(1, len(self.calls()[0]))
+        self.assertEqual(self.state()["last_cleanup"], self.now.isoformat(timespec="seconds"))
+
+    def test_without_a_handover_nothing_changes(self):
+        su.run()
+        self.assertEqual(1, len(self.calls()[0]))
+        self.assertFalse(self.logged("no apt-get autoremove"))
+        self.keep.assert_not_called()
+        self.kernels.assert_not_called()   # autoremove takes them
+
+    def test_old_kernels_that_cannot_go_stop_nothing(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.kernels.side_effect = OSError("no apt-get")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(1, len(self.calls()[1]))   # the Flatpak part goes on
+        self.assertTrue(self.logged("the old kernels"))
+
+
 class RebootNoticeTests(RunTestCase):
     def kernel_group(self, origins):
         return [pkg(name, origins) for name in KERNEL_MEMBERS]
@@ -465,6 +771,38 @@ class BusyTests(RunTestCase):
         self.runner.on(("--configure",), (2, "dpkg: error: dpkg frontend lock was locked by another process"))
         self.assertEqual(su.run(), 75)
 
+    def test_ota_lock_of_another_run_is_exit_75(self):
+        """An update that somebody started, or the conversion of a Linux Mint computer, installs packages between two of
+        its own steps."""
+        self.packages(pkg("curl"))
+        with self.lock.open("w", encoding="utf-8") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            self.assertEqual(su.run(), 75)
+            self.assertFalse([call for call in self.runner.calls if {"apt-get", "dpkg"} & set(call)])
+            self.assertFalse(self.state_file.exists())
+            self.assertTrue(self.logged("holds the CaramOS update lock"))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["curl"]])
+
+    def test_a_run_that_is_not_due_does_not_come_back_for_the_lock(self):
+        self.supply("AC", "Mains", 0)
+        with self.lock.open("w", encoding="utf-8") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            self.assertEqual(su.run(), 0)
+
+    def test_ota_lock_is_only_asked_for(self):
+        """Kept, it would shut the Update Center for as long as the run takes."""
+
+        def read_cache():
+            with self.lock.open("w", encoding="utf-8") as other:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return su.Snapshot([pkg("curl")], set(), KERNEL)
+
+        self.lock.touch()
+        with patch.object(su, "read_cache", read_cache):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["curl"]])
+
     def test_other_failure_is_not_75(self):
         self.packages(pkg("a", SECURITY))
         self.runner.on(("install",), (1, "E: Unable to locate package"))
@@ -477,6 +815,60 @@ class PlanArgumentTests(unittest.TestCase):
         with patch.object(su, "run_command", FakeRunner()) as runner, patch.object(su, "log_warn"):
             su._install(["x", "y"])
         self.assertEqual(runner.calls, [[*su.INHIBIT, *command(Plan(install=["x", "y"]))]])
+
+
+class UnitFileTests(unittest.TestCase):
+    """The unit that runs it."""
+
+    UNIT = Path(__file__).resolve().parents[1] / "lib/systemd/system/caramos-ota-system-update.service"
+
+    TIMER = UNIT.with_suffix(".timer")
+
+    def values(self, key, unit=UNIT):
+        lines = unit.read_text(encoding="utf-8").splitlines()
+        return [line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")]
+
+    def test_a_restart_in_the_middle_of_network_managers_upgrade_does_not_wait_for_itself(self):
+        # The preinst of network-manager stops NetworkManager-wait-online.service. After the target of that service,
+        # systemd keeps its stop back until this unit has ended, and this unit waits for the preinst: 15 minutes of
+        # logo, then SIGKILL, and dpkg with a broken network-manager and everything unpacked before it. (Units before
+        # sysinit.target or basic.target, which plymouth's preinst stops, are kept back all the same.)
+        for key in ("After", "Requires", "BindsTo", "PartOf"):
+            self.assertNotIn("network-online.target", " ".join(self.values(key)).split(), key)
+
+    def test_the_shutdown_goes_on_beside_it(self):
+        # Many maintainer scripts call `invoke-rc.d dbus force-reload` (bluez, network-manager, avahi-daemon, ...) and
+        # wait for it. Ubuntu's dbus.service is no part of the shutdown and comes after sysinit.target and basic.target:
+        # with systemd's default dependencies those two would stop only after this unit, which waits for the script.
+        self.assertEqual(["no"], self.values("DefaultDependencies"))
+        self.assertEqual(["boot.mount boot-efi.mount"], self.values("After"))
+        # What the default dependencies did besides: the shutdown asks it to stop, and ends after it.
+        self.assertEqual(["shutdown.target"], self.values("Conflicts"))
+        self.assertEqual(["shutdown.target"], self.values("Before"))
+
+    def test_the_shutdown_goes_on_beside_its_timer_too(self):
+        # systemd orders a timer before the service that it starts, always. At a shutdown the timer therefore stops only
+        # after the service; with the default dependencies sysinit.target would wait for the timer, and so for dpkg.
+        self.assertEqual(["no"], self.values("DefaultDependencies", self.TIMER))
+        self.assertEqual([], self.values("After", self.TIMER))
+        self.assertEqual(["shutdown.target"], self.values("Conflicts", self.TIMER))
+        self.assertEqual(["shutdown.target"], self.values("Before", self.TIMER))
+        self.assertEqual([], self.values("OnCalendar", self.TIMER), "a clock that is not set yet would start it")
+
+    def test_the_drives_that_dpkg_writes_to_stay_until_it_has_ended(self):
+        # Without the default dependencies nothing else keeps a /boot or /var of its own mounted meanwhile.
+        paths = " ".join(self.values("RequiresMountsFor")).split()
+        for path in ("/usr", "/var/cache/apt/archives", "/var/lib/dpkg", "/var/log"):
+            self.assertIn(path, paths)
+        # An EFI partition that is broken, or `noauto`, would keep the update from ever starting if it were required.
+        self.assertFalse([path for path in paths if path.startswith("/boot")])
+        self.assertIn("boot-efi.mount", " ".join(self.values("After")).split())
+
+    def test_it_still_waits_for_the_network_when_it_starts(self):
+        self.assertEqual(["-/usr/bin/systemctl start network-online.target"], self.values("ExecStartPre"))
+        self.assertEqual([], self.values("Wants"), "a start that nothing waits for")
+        # The wait counts as the start of the unit, which systemd ends after 90 seconds by default, as a failure.
+        self.assertEqual(["5min"], self.values("TimeoutStartSec"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,112 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: the per-user steps (design 4.3). A new CaramOS version can bring a small step that fixes a value in the
+# accounts that already exist, as long as that value is still an old CaramOS default; a value the person chose stays.
+# /usr/lib/caramos/user-steps runs those steps once per account, as the person, before Cinnamon or the Xfce panel
+# starts: a panel that is rebuilt while it runs breaks. After caramos-ota's 96 hooks, so this person's queue of
+# automatic updates is drained first.
+# Every login passes here, so an account that is up to date starts no process at all: the newest step number of this
+# desktop (the names of /usr/share/caramos/user-steps/NNNN-<all|desktop>-*.py) is compared with the person's stamp
+# (~/.local/state/caramos/user-steps), and the id of /var/lib/caramos/accounts.json with the stamp's "accounts" lines,
+# with the shell's own globbing and read only. Xsession runs under set -e: nothing here may fail or change $@.
+# While the computer is being converted from Linux Mint (the journal), and until its restart after that (the mark), no
+# account is touched. The conversion makes the mark before it removes the journal, so the journal is looked for first.
+# An account that asked for Linux Mint's look (caramos-restore-mint-look) gets it from the runner too, also when it is
+# up to date.
+# A runner that fails or hangs is stopped, and killed 5 seconds later if it ignores that; the login goes on.
+# A conversion leaves CaramOS Looks' mark of a new account (~/.config/caramos/look/first-run, first_look.py) in an
+# account that it gave CaramOS's new defaults. caramos-ota's 97caramos-look-first-login, which puts CaramOS's look on
+# a new account before the desktop starts, has run before the runner: it runs once more, so that the account starts as
+# the first account of a computer installed from the ISO does.
+# Without the package (this file outlives a removal: it is a conffile) nothing happens.
+_caramos_us_runner=/usr/lib/caramos/user-steps
+_caramos_us_steps=/usr/share/caramos/user-steps
+_caramos_us_accounts=/var/lib/caramos/accounts.json
+_caramos_us_journal=/var/lib/caramos/converting
+_caramos_us_mark=/run/caramos-convert/converted
+_caramos_us_look=/etc/X11/Xsession.d/97caramos-look-first-login
+if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_caramos_us_runner" ]; then
+  case "${XDG_CURRENT_DESKTOP:-}:${DESKTOP_SESSION:-}" in
+    *[Cc]innamon*) _caramos_us_desktop=cinnamon ;;
+    *[Xx][Ff][Cc][Ee]*) _caramos_us_desktop=xfce ;;
+    *) _caramos_us_desktop= ;;
+  esac
+  if [ -n "$_caramos_us_desktop" ]; then
+    # The newest step of this desktop. test(1) reads 0010 as ten: only $(( )) would read it as an octal number.
+    _caramos_us_latest=0
+    for _caramos_us_step in "$_caramos_us_steps"/[0-9][0-9][0-9][0-9]-all-*.py \
+        "$_caramos_us_steps"/[0-9][0-9][0-9][0-9]-"$_caramos_us_desktop"-*.py; do
+      if [ -f "$_caramos_us_step" ]; then
+        _caramos_us_n=${_caramos_us_step##*/}
+        _caramos_us_n=${_caramos_us_n%%-*}
+        if [ "$_caramos_us_n" -gt "$_caramos_us_latest" ]; then
+          _caramos_us_latest=$_caramos_us_n
+        fi
+      fi
+    done
+    # The stamp: "<desktop> <number>[ <failed step> <tries>]" and an "accounts <id>" line for each accounts.json that
+    # this account has been through (S8). A relative XDG_STATE_HOME does not count (XDG base directory specification),
+    # as in the runner.
+    case "${XDG_STATE_HOME:-}" in
+      /*) _caramos_us_stamp=$XDG_STATE_HOME/caramos/user-steps ;;
+      *) _caramos_us_stamp=$HOME/.local/state/caramos/user-steps ;;
+    esac
+    _caramos_us_done=
+    _caramos_us_seen=
+    _caramos_us_go=
+    if [ -f "$_caramos_us_stamp" ] && [ -r "$_caramos_us_stamp" ]; then
+      if while read -r _caramos_us_key _caramos_us_value _caramos_us_rest || [ -n "$_caramos_us_key" ]; do
+          if [ "$_caramos_us_key" = "$_caramos_us_desktop" ]; then
+            _caramos_us_done=$_caramos_us_value
+          elif [ "$_caramos_us_key" = accounts ]; then
+            _caramos_us_seen="$_caramos_us_seen $_caramos_us_value"
+          elif [ "$_caramos_us_key" = look ]; then
+            # A conversion that is finished, and a login that ended before it wrote the mark of the first look.
+            _caramos_us_go=1
+          fi
+          _caramos_us_key=
+        done 2>/dev/null <"$_caramos_us_stamp"; then :; fi
+    fi
+    case $_caramos_us_done in
+      '' | *[!0-9]* | ??????????*) _caramos_us_done= ;;
+    esac
+    # The id of accounts.json: its line ` "id": "<id>",`, the first one there is.
+    _caramos_us_id=
+    if [ -f "$_caramos_us_accounts" ] && [ -r "$_caramos_us_accounts" ]; then
+      if while IFS= read -r _caramos_us_line || [ -n "$_caramos_us_line" ]; do
+          case $_caramos_us_line in
+            *'"id": "'*)
+              _caramos_us_id=${_caramos_us_line#*'"id": "'}
+              _caramos_us_id=${_caramos_us_id%%'"'*}
+              break
+              ;;
+          esac
+          _caramos_us_line=
+        done 2>/dev/null <"$_caramos_us_accounts"; then :; fi
+    fi
+    if [ -e "$HOME/.local/state/caramos/restore-mint-look" ]; then
+      _caramos_us_go=1
+    elif [ -z "$_caramos_us_done" ] || [ "$_caramos_us_done" -lt "$_caramos_us_latest" ]; then
+      _caramos_us_go=1
+    elif [ -n "$_caramos_us_id" ]; then
+      case "$_caramos_us_seen " in
+        *" $_caramos_us_id "*) ;;
+        *) _caramos_us_go=1 ;;
+      esac
+    fi
+    if [ -n "$_caramos_us_go" ]; then
+      _caramos_us_asked=
+      if [ -e "${HOME-}/.config/caramos/look/first-run" ]; then
+        _caramos_us_asked=1
+      fi
+      timeout -k 5 60 "$_caramos_us_runner" "$_caramos_us_desktop" </dev/null || true
+      if [ -z "$_caramos_us_asked" ] && [ -e "${HOME-}/.config/caramos/look/first-run" ] && \
+          [ -r "$_caramos_us_look" ]; then
+        . "$_caramos_us_look"
+      fi
+    fi
+  fi
+fi
+unset _caramos_us_runner _caramos_us_steps _caramos_us_accounts _caramos_us_journal _caramos_us_mark _caramos_us_look \
+  _caramos_us_asked _caramos_us_desktop _caramos_us_latest _caramos_us_step _caramos_us_n _caramos_us_stamp \
+  _caramos_us_done _caramos_us_seen _caramos_us_key _caramos_us_value _caramos_us_rest _caramos_us_id _caramos_us_line \
+  _caramos_us_go

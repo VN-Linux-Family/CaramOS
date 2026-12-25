@@ -113,3 +113,84 @@ msgstr ""
 #: src/appname/an-buttons.c:138
 msgid "Restore"
 msgstr ""
+
+#. The Windows 11 Start (ln-winstart.c, launcher-5): the words of CaramOS Looks' winstart.js on Cinnamon.
+msgid "Search for apps, settings and files"
+msgstr ""
+
+msgid "Pinned"
+msgstr ""
+
+#. A right click on an app of the launcher (ln-window.c, launcher-6), as launcher.js on Cinnamon.
+msgid "Unpin"
+msgstr ""
+
+msgid "Pin to the top"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "Recommended"
+msgstr ""
+
+msgid "More"
+msgstr ""
+
+msgid "Files you open will show up here."
+msgstr ""
+
+msgid "No results."
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Just now"
+msgstr ""
+
+#, c-format
+msgid "%d min ago"
+msgstr ""
+
+#, c-format
+msgid "%d h ago"
+msgstr ""
+
+#, c-format
+msgid "Yesterday at %s"
+msgstr ""
+
+msgid "Change account settings"
+msgstr ""
+
+msgid "Lock the screen"
+msgstr ""
+
+msgid "Sign out"
+msgstr ""
+
+msgid "Sleep"
+msgstr ""
+
+msgid "Restart"
+msgstr ""
+
+msgid "Power"
+msgstr ""
+
+msgid "Sound"
+msgstr ""
+
+msgid "Mic"
+msgstr ""
+
+msgid "Display"
+msgstr ""
+
+#, c-format
+msgid "Turn %s on or off"
+msgstr ""

@@ -1,0 +1,9 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/mintwelcome.desktop from the menu: it introduces Linux Mint, not CaramOS.
+Type=Application
+Name=Welcome Screen
+Name[vi]=Màn hình Chào mừng
+Exec=mintwelcome
+Icon=mintwelcome
+Categories=GNOME;GTK;Settings;DesktopSettings;
+NoDisplay=true

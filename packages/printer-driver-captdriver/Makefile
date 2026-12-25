@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := printer-driver-captdriver
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 
@@ -21,7 +21,7 @@ ORIG := $(BUILD)/$(PACKAGE)_$(UPSTREAM_VERSION).orig.tar.gz
 TREE := $(BUILD)/$(PACKAGE)-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help orig tree source deb test upload clean check-upstream record-upstream bump
+.PHONY: help orig tree source deb test upload upload-test clean check-upstream record-upstream bump
 
 help:
 	@printf '%s\n' 'printer-driver-captdriver: captdriver for Canon CAPT printers (LBP2900...)' '' \
@@ -29,7 +29,8 @@ help:
 	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
 	  '  make test     Install the .deb in a container: PPD check and device ID matching' \
-	  '  make upload   Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean    Remove build/' '' \
 	  '  make check-upstream   What changed upstream since the last review (upstream-refs.txt)' \
 	  '  make record-upstream  Save the current upstream state as reviewed' \
@@ -82,11 +83,12 @@ test:
 	  /usr/sbin/cupsd; sleep 2; \
 	  python3 /tests/match-device-id.py'
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	changes='$(BUILD)/$(PACKAGE)_$(VERSION)_source.changes'; \
-	  test -f "$$changes" || { echo 'Run: make source' >&2; exit 1; }; \
-	  gpg --verify "$$changes" >/dev/null 2>&1 || debsign -k'$(GPG_KEY)' "$$changes"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' printer-driver-captdriver --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' printer-driver-captdriver --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf $(BUILD)

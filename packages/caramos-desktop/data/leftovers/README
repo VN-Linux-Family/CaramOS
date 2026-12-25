@@ -1,0 +1,38 @@
+Which old files the move from CaramOS 1.x to the packages may delete.
+
+One file per area, <NN>-<area>.txt, read in the order of their names and joined into
+/usr/share/caramos/adoption/leftovers.txt. One path per line, two spaces, # and the reason. A line "# when: <word>"
+says when the paths after it may go, until the next such line; every list has one before its first path:
+
+    # when: always
+    /usr/local/bin/caramos-example  # ships in /usr/bin since 1.7.0
+    /etc/xdg/caramos-example/  # a folder, removed only when it is empty
+
+The words, read by caramos-ota's handover (caramos_ota_update/leftovers.py). "Installed" is dpkg's state "installed";
+Cinnamon is the package cinnamon, Xfce the package xfce4-session.
+
+    always       caramos-settings-common and caramos-branding are installed and configured
+    cinnamon     the same, and caramos-settings-cinnamon is configured too, or Cinnamon is not installed
+    no-cinnamon  the same as always, and Cinnamon is not installed
+    xfce         the same as always, and caramos-settings-xfce is configured too, or Xfce is not installed
+    unnamed      the same as always; the path goes last of all, when no file under /etc/xdg or /etc/systemd/system
+                 and no login entry of an account (~/.config/autostart) names it any more
+
+Other lines that are empty or start with # are left out of the joined file; it begins each list with a line
+"# list: <NN>-<area>", which the lists do not write themselves. A listed path is deleted only when its content is one that CaramOS
+wrote (../known-checksums.tsv) and no package owns it, so every path needs a row there: run
+`tools/build/adoption/adoption_tables.py --write` in the same pull request. List the paths of both editions:
+migrations wrote each edition's files on the other one too.
+
+A line may act only when what takes the file's place is there: the package that its "# when:" word names is installed
+and configured. A computer can have both desktops, but never the settings packages of both. There the files of the
+other desktop stay, all of them: without them it would lose CaramOS's defaults, with nothing in their place. The heads
+of 40-cinnamon-session.txt and 40-xfce-defaults.txt say so for their lists.
+
+Programs that another file may still name go last, after every other file of all lists, and only when nothing names
+them any more (unnamed); each of these lines says where to look. Links go first, folders after everything else.
+
+List a folder only when nobody but CaramOS 1.x puts files there: no Mint or Ubuntu package, and no package of ours.
+Every file in a listed folder goes into the table as CaramOS's.
+
+Being in known-checksums.tsv is not enough to be deleted: /etc/default/grub is there, and must stay.

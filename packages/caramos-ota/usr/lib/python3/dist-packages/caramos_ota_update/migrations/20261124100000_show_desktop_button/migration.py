@@ -36,7 +36,7 @@ import subprocess
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, look
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 from caramos_ota_update.desktop import CINNAMON, XFCE, current_desktop
 
@@ -193,6 +193,8 @@ def run_cinnamon(context: MigrationContext) -> None:
         context.log("add Show desktop to the end of the panel of every Cinnamon user")
         return
     for username, uid, home in users:
+        if look.keeps_custom_look(context, username, home):
+            continue
         if deferred.wait_for_login(context, MIGRATION, CINNAMON_STEP, username, uid):
             continue
         cinnamon_user(context, username, uid, home)
@@ -374,6 +376,8 @@ def run_xfce(context: MigrationContext) -> None:
         context.log("add Show desktop to the end of the taskbar of every Xfce user")
         return
     for username, uid, home in clipboard._desktop_users():
+        if look.keeps_custom_look(context, username, home):
+            continue
         xfce_user(context, username, uid, home)
 
 
@@ -403,4 +407,5 @@ def strip_at_login(session: deferred.Session) -> None:
         strip_for(lambda args: session.run([*lunar_clock.QUERY, *args]), session.log, session.username)
 
 
-LOGIN_ACTIONS = {CINNAMON_STEP: corner_bar_at_login, XFCE_STEP: strip_at_login}
+LOGIN_ACTIONS = {CINNAMON_STEP: look.unless_custom_look(corner_bar_at_login),
+                 XFCE_STEP: look.unless_custom_look(strip_at_login)}

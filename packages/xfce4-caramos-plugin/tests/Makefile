@@ -5,13 +5,14 @@
 # src/control-center/ except cc-plugin.c, which only holds the panel plugin entry point. A launcher test is
 # tests/test-launcher-NAME.c, NAME in LN_TESTS, linked with src/launcher/ except ln-plugin.c. test-appname is linked
 # with src/appname/ (the app name of the top bar; its plugin entry point is src/caramos-appname.c), test-workspaces with
-# src/workspaces/ (its entry point is src/caramos-workspaces.c).
-C_TESTS := lunar text look status copied-files widgets backends-dbus backends-system backends-media backends-hardware plugin \
+# src/workspaces/ (its entry point is src/caramos-workspaces.c), test-feedback with src/feedback/ (its entry point is
+# src/caramos-feedback.c), test-hotcorner with src/hotcorner/ (its program is src/caramos-hot-corner.c).
+C_TESTS := lunar text look status copied-files widgets tooltips backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
-LN_TESTS := model settings window follow pad appcenter
-AN_TESTS := appname workspaces
+LN_TESTS := model settings window follow pad appcenter winstart files spin
+AN_TESTS := appname workspaces feedback hotcorner
 # Python tests (they need nothing built).
-PY_TESTS := test-css-scope.py test-launcher.py
+PY_TESTS := test-css-scope.py test-launcher.py test-launcher-dirs.py test-launcher-use.py
 
 PKG_CONFIG ?= pkg-config
 PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-mainloop-glib xrandr x11 json-glib-1.0
@@ -31,6 +32,11 @@ AN_SRCDIR := ../src/appname
 AN_SOURCES := $(sort $(wildcard $(AN_SRCDIR)/*.c)) $(LN_SRCDIR)/ln-names.c
 WS_SRCDIR := ../src/workspaces
 WS_SOURCES := $(sort $(wildcard $(WS_SRCDIR)/*.c))
+FB_PACKAGES := gtk+-3.0 json-glib-1.0
+FB_SRCDIR := ../src/feedback
+FB_SOURCES := $(sort $(wildcard $(FB_SRCDIR)/*.c))
+HC_SRCDIR := ../src/hotcorner
+HC_SOURCES := $(sort $(wildcard $(HC_SRCDIR)/*.c))
 
 # One build directory per mode, so the normal and the sanitized programs do not overwrite one another.
 OUT ?= out
@@ -74,10 +80,21 @@ $(OUT)/test-workspaces: test-workspaces.c $(WS_SOURCES) $(wildcard $(WS_SRCDIR)/
 	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -I$(WS_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(AN_PACKAGES)) \
 	  -o $@ test-workspaces.c $(WS_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(AN_PACKAGES))
 
+$(OUT)/test-feedback: test-feedback.c $(FB_SOURCES) $(wildcard $(FB_SRCDIR)/*.h)
+	@mkdir -p $(OUT)
+	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -I$(FB_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(FB_PACKAGES)) \
+	  -o $@ test-feedback.c $(FB_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs $(FB_PACKAGES))
+
 # test-plugin-xfconf is test-plugin.c built with CC_TEST_PLUGIN_XFCONF.
 $(OUT)/test-plugin-xfconf: test-plugin.c
+
+$(OUT)/test-hotcorner: test-hotcorner.c $(HC_SOURCES) $(wildcard $(HC_SRCDIR)/*.h)
+	@mkdir -p $(OUT)
+	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -I$(HC_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags glib-2.0) \
+	  -o $@ test-hotcorner.c $(HC_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs glib-2.0)
 
 clean:
 	rm -rf out out-asan
 
 .PHONY: check check-asan clean
+

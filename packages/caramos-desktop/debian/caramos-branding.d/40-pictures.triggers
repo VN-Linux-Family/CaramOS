@@ -1,0 +1,4 @@
+# An icon theme that ships Mint's logo at a place of 15-mint-logos.overwrite (Yaru, HighContrast) puts it back with
+# every update; Mint's tool then gives that place CaramOS's logo again (20-caramos.overwrite), not only at the next
+# boot. mintsystem's own trigger on /usr/share/linuxmint/adjustments covers our file there.
+interest-noawait /usr/share/icons

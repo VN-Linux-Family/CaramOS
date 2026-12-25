@@ -1,0 +1,20 @@
+--- a/usr/lib/linuxmint/mintUpdate/rel_upgrade.py
++++ b/usr/lib/linuxmint/mintUpdate/rel_upgrade.py
+@@ -35,7 +35,7 @@
+         self.assistant.set_icon_name("mintupdate-release-upgrade")
+ 
+         if not os.path.exists("/etc/linuxmint/info"):
+-            self.show_message('/usr/lib/linuxmint/mintUpdate/rel_upgrades/failure.png', _("Your system is missing critical components. A package corresponding to your edition of Linux Mint should provide the virtual package 'mint-info' and the file /etc/linuxmint/info."))
++            self.show_message('/usr/lib/linuxmint/mintUpdate/rel_upgrades/failure.png', _("Your system is missing critical components. A package corresponding to your edition of CaramOS should provide the virtual package 'mint-info' and the file /etc/linuxmint/info."))
+         else:
+             self.current_codename = 'unknown'
+             self.current_edition = 'unknown'
+@@ -61,7 +61,7 @@
+                 self.rel_editions = config['general']['editions']
+                 if self.edition in self.rel_editions:
+                     label = Gtk.Label()
+-                    label.set_markup(_("A new version of Linux Mint is available!"))
++                    label.set_markup(_("A new version of CaramOS is available!"))
+                     self.vbox_intro.pack_start(label, False, False, 6)
+                     image = Gtk.Image.new_from_file(f"{rel_path}/{self.edition}.png")
+                     self.vbox_intro.pack_start(image, False, False, 0)

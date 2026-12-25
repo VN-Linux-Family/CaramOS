@@ -3,26 +3,35 @@ migrations' "unattended" classification and the packaging (caramos_ota.auto_upda
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 from xml.etree import ElementTree
 
-from caramos_ota import auto_update, cli
+import caramos_ota
+from caramos_ota import auto_update, cli, handover, handover_download, stats
+from caramos_ota.constants import EXIT_APT, EXIT_PENDING, EXIT_REPO
 from caramos_ota.diskspace import MIB, Shortage
+from caramos_ota_notifier import auto_update as notifier
+from caramos_ota_notifier import ui as notifier_ui
 from caramos_ota_update import cli as update_cli
+from caramos_ota_update import seed
 from caramos_ota_update.registry import (
     ANYTIME,
     NOBODY_LOGGED_IN,
+    MigrationPlan,
     MigrationRegistryError,
     _descriptor,
     discover_migrations,
@@ -53,6 +62,18 @@ def plan(*migrations) -> SimpleNamespace:
 
 def migration(migration_id: str, unattended: str = ANYTIME, desktops: tuple[str, ...] = ()) -> SimpleNamespace:
     return SimpleNamespace(migration_id=migration_id, unattended=unattended, desktops=desktops)
+
+
+def waiting_transaction(*reasons: str) -> dict:
+    """What the runner leaves in state.json when steps of the update wait (caramos_ota_update.state)."""
+
+    return {"id": "t", "status": "pending", "completed_migrations": [], "current_migration": None,
+            "pending": [{"id": f"2027010110000{index}_step", "reason": reason, "detail": ""}
+                        for index, reason in enumerate(reasons)]}
+
+
+# RunTests replaces it in the module.
+REAL_SKIP_REASON = auto_update.skip_reason
 
 
 class SettingTests(unittest.TestCase):
@@ -294,6 +315,22 @@ class SkipReasonTests(unittest.TestCase):
                 self.assertEqual(reason, self.reason())
                 getattr(self, check).return_value = self.checks[check]
 
+    def test_the_conditions_of_every_download_nobody_started(self) -> None:
+        """What the daily check asks before it installs CaramOS's packages (own_apps)."""
+
+        self.assertIsNone(auto_update.conditions())
+        for check, value, reason in (("low_disk", [Shortage("/", 1536 * MIB, 512 * MIB)], auto_update.DISK),
+                                     ("battery_low", True, auto_update.BATTERY), ("metered", True, auto_update.METERED)):
+            getattr(self, check).return_value = value    # the earlier ones stay: the order counts
+            self.assertEqual(reason, auto_update.conditions()[0])
+            self.assertEqual(auto_update.conditions(), auto_update.skip_reason(UPDATE, self.plan, {}))
+        self.assertEqual(auto_update.BATTERY, auto_update.conditions(offline=True)[0])
+        for check in ("live_session", "ota_busy", "apt_busy"):
+            getattr(self, check).assert_called()
+            getattr(self, check).reset_mock()
+            auto_update.conditions()
+            getattr(self, check).assert_not_called()
+
     def test_the_disk_detail_says_how_much_is_missing(self) -> None:
         self.low_disk.return_value = [Shortage("/", 1536 * MIB, 512 * MIB)]
         self.assertEqual((auto_update.DISK, "/: 512 MiB free, 1536 MiB needed"),
@@ -348,6 +385,7 @@ class RunTests(unittest.TestCase):
             mock.patch.object(auto_update, "skip_reason", return_value=None),
             mock.patch.object(auto_update, "RESULT_FILE", self.tmp / "auto-update.json"),
             mock.patch.object(auto_update, "REBOOT_REQUIRED", self.tmp / "reboot-required"),
+            mock.patch.object(auto_update, "BOOT_FLAG", self.tmp / "boot-update-pending"),
             mock.patch.object(auto_update, "log_info"),
             mock.patch.object(auto_update, "log_warn"),
             mock.patch.object(auto_update, "log_error"),
@@ -443,6 +481,111 @@ class RunTests(unittest.TestCase):
         self.assertEqual(auto_update.SKIPPED, self.last_try()["outcome"])
         self.assertEqual(auto_update.APT_BUSY, self.last_try()["reason"])
 
+    def test_three_checks_in_a_row_that_wait(self) -> None:
+        # TC-OTA-07: a step of the update says "not yet" (exit code 11), three days in a row. No failure anywhere, so
+        # each check tries it again, and nobody is told anything.
+        self.state["transactions"] = [waiting_transaction(auto_update.ROLLOUT)]
+        auto_update.skip_reason.side_effect = REAL_SKIP_REASON
+        checks = {"live_session": False, "overlay_root": False, "ota_busy": False, "apt_busy": False, "metered": False,
+                  "battery_low": False, "low_disk": []}
+        with mock.patch.multiple(auto_update, **{name: mock.Mock(return_value=value)
+                                                 for name, value in checks.items()}), \
+                mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "Waiting: x: rollout\n")) \
+                as upgrade:
+            for check in range(1, 4):
+                with self.subTest(check=check):
+                    self.assertEqual(0, auto_update.run())
+                    self.assertEqual(check, upgrade.call_count)
+                    self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, auto_update.update_key(UPDATE)),
+                                     tuple(self.last_try()[key] for key in ("outcome", "reason", "update")))
+                    self.assertFalse((self.tmp / "auto-update.json").exists())
+        # Nothing in between either: a computer that looks at state.json never finds a failure, and the update is
+        # still there, for the version the computer has.
+        self.assertEqual({auto_update.RUNNING, auto_update.SKIPPED},
+                         {state[auto_update.STATUS_KEY]["outcome"] for state in self.saved})
+        self.assertEqual(UPDATE, self.state["available_update"])
+        self.assertIsNone(self.state.get("installed_release"))
+        auto_update.log_error.assert_not_called()
+
+    def test_a_busy_apt_is_tried_in_fifteen_minutes(self) -> None:
+        self.state["transactions"] = [waiting_transaction(auto_update.APT_BUSY, auto_update.ROLLOUT)]
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "")):
+            self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.APT_BUSY), (self.last_try()["outcome"],
+                                                                       self.last_try()["reason"]))
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+
+    def test_a_restart_is_told_though_a_part_waits(self) -> None:
+        # The first steps installed a new kernel, the last one waits for room on the disk: the restart is told, as
+        # part of an update that is installed, not as an update that is done or failed.
+        self.state["transactions"] = [waiting_transaction(auto_update.DISK)]
+
+        def upgrade():
+            (self.tmp / "reboot-required").write_text("*** System restart required ***\n", encoding="utf-8")
+            return EXIT_PENDING, "Part of this update waits: disk.\n"
+
+        with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
+            self.assertEqual(0, auto_update.run())
+        result = json.loads((self.tmp / "auto-update.json").read_text(encoding="utf-8"))
+        self.assertEqual((auto_update.DONE, True, True, EXIT_PENDING),
+                         (result["outcome"], result["waiting"], result["restart"], result["exit_code"]))
+        self.assertEqual(auto_update.update_key(UPDATE), result["update_key"])
+        # The update still waits, and says why.
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK), (self.last_try()["outcome"], self.last_try()["reason"]))
+        auto_update.log_error.assert_not_called()
+
+        title, body, button = notifier.notification_texts(result)
+        self.assertEqual("Part of the CaramOS update is installed. Restart the computer to use it.", f"{title}. {body}")
+        self.assertEqual("See what's new", button)
+        self.assertEqual(title, notifier_ui.auto_updated_texts(result)[0])
+        if subprocess.run(["which", "msgfmt"], capture_output=True).returncode == 0:
+            catalog = self.tmp / "locale/vi/LC_MESSAGES"
+            catalog.mkdir(parents=True)
+            subprocess.run(["msgfmt", "-o", str(catalog / "caramos-ota.mo"), str(ROOT / "po/caramos-ota/vi.po")],
+                           check=True)
+            code = ("import json, sys\n"
+                    "from caramos_ota_notifier import auto_update as n\n"
+                    "print(json.dumps(n.notification_texts(json.loads(sys.argv[1]))))\n")
+            env = dict(os.environ, PYTHONPATH=str(DIST), CARAMOS_OTA_LOCALEDIR=str(self.tmp / "locale"), LANGUAGE="vi",
+                       LANG="vi_VN.UTF-8")
+            run = subprocess.run([sys.executable, "-c", code, json.dumps(result)], env=env, capture_output=True,
+                                 text=True, timeout=60)
+            self.assertEqual(0, run.returncode, run.stderr)
+            title, body, _button = json.loads(run.stdout)
+            self.assertEqual("CaramOS đã cài một phần bản cập nhật. Bạn khởi động lại máy để dùng nhé.",
+                             f"{title}. {body}")
+
+        # Without a new restart nothing is told: the update page says why the rest waits.
+        (self.tmp / "auto-update.json").unlink()
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "")):
+            self.assertEqual(0, auto_update.run())
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+
+    def test_what_is_left_is_the_update_that_waits(self) -> None:
+        # The run left only its last step: the try is recorded for what state.json offers now, so that the Update
+        # Center finds why it waits.
+        left = dict(UPDATE, migration_ids=["20270101120000_third"])
+        self.state["transactions"] = [waiting_transaction(auto_update.ROLLOUT)]
+
+        def upgrade():
+            self.state["available_update"] = left
+            return EXIT_PENDING, ""
+
+        with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
+            self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, auto_update.update_key(left)),
+                         tuple(self.last_try()[key] for key in ("outcome", "reason", "update")))
+
+    def test_the_reason_is_the_first_waiting_step_of_the_newest_update(self) -> None:
+        waits, done = waiting_transaction(auto_update.HELD, auto_update.DISK), {"id": "u", "status": "success"}
+        for transactions, reason in (([done, waits], auto_update.HELD), ([waits, done], ""), ([], ""),
+                                     ([waiting_transaction("a-code-of-a-later-version")], ""),
+                                     ([waiting_transaction()], ""), ([dict(waits, pending="held")], ""),
+                                     ([dict(waits, pending=["held"])], ""), (["broken"], "")):
+            with self.subTest(transactions=transactions):
+                self.state["transactions"] = transactions
+                self.assertEqual(reason, auto_update.pending_reason())
+
     def test_nothing_left_to_install(self) -> None:
         with mock.patch("caramos_ota.manifest.resolve_update_plan", return_value=SimpleNamespace(migrations=[],
                                                                                                  target_version="1.4.0")), \
@@ -455,6 +598,956 @@ class RunTests(unittest.TestCase):
                                                                    "reason": "metered", "release": "1.4.1"}})
         self.assertEqual(["Automatic updates:    on",
                           "Last automatic try:   2026-11-23T10:00 skipped (metered), CaramOS 1.4.1"], lines)
+
+
+# The handover's step and changes around it.
+OLD, STEP, HOTFIX = "20250101120000_old", "20270101120000_hand_over_to_packages", "20270102120000_hotfix"
+READY = handover_download.Readiness(True)
+NOT_ITS_TURN = "this computer's turn has not come (5%)"
+
+
+def waits(reason: str, detail: str = "") -> handover_download.Readiness:
+    return handover_download.Readiness(False, reason, detail)
+
+
+def error(text: str = "apt cannot install caramos-branding") -> handover_download.Readiness:
+    return handover_download.Readiness(False, error=text)
+
+
+class HandoverRunTests(unittest.TestCase):
+    """caramos-ota --auto-upgrade with the handover's step in the plan. The conditions, the step's answers and the
+    update are made up; the update removes what it installed from the plan and from state.json, as the next check
+    does."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-r", str(self.tmp)], check=False))
+        self.state: dict = {"schema": 2, "transactions": []}
+        self.conditions = {"live_session": False, "overlay_root": False, "ota_busy": False, "apt_busy": False,
+                           "metered": False, "battery_low": False, "low_disk": [], "desktop_sessions": []}
+        self.begun = False
+        # A 1.x computer; {"seeded": {...}} is one that was built from packages (superseded_here() is the real one).
+        self.ledger: dict = {"schema": 1, "applied_migrations": []}
+        self.log: list[str] = []
+        self.offer(STEP)
+        say = lambda text: self.log.append(text)   # noqa: E731
+        self.prepare = mock.Mock(return_value=READY)
+        self.check = mock.Mock(side_effect=AssertionError("only asked while automatic updates are off"))
+        self.upgrade = mock.Mock(side_effect=AssertionError("nothing may install"))
+        for patcher in (
+                mock.patch.object(auto_update, "is_enabled", return_value=True),
+                mock.patch("caramos_ota.state.load_state", side_effect=lambda: json.loads(json.dumps(self.state))),
+                mock.patch("caramos_ota.state.save_state", side_effect=self.save),
+                mock.patch("caramos_ota.release.detect_caramos",
+                           return_value=SimpleNamespace(version="1.7.0", codename="noble", channel="stable")),
+                mock.patch("caramos_ota.manifest.resolve_update_plan", side_effect=lambda *_a, **_k: self.plan),
+                mock.patch("caramos_ota_update.desktop.current_desktop", return_value="cinnamon"),
+                mock.patch.object(seed, "load_ledger", side_effect=lambda _path: self.ledger),
+                mock.patch.object(seed, "HANDOVER_DONE", self.tmp / "handover-done"),
+                mock.patch.multiple(auto_update, **{name: mock.Mock(side_effect=lambda name=name: self.conditions[name])
+                                                    for name in self.conditions}),
+                mock.patch.object(auto_update, "RESULT_FILE", self.tmp / "auto-update.json"),
+                mock.patch.object(auto_update, "REBOOT_REQUIRED", self.tmp / "reboot-required"),
+                mock.patch.object(auto_update, "BOOT_FLAG", self.tmp / "boot-update-pending"),
+                mock.patch.object(auto_update, "BOOT_GAVE_UP", self.tmp / "boot-update-gave-up"),
+                mock.patch.object(auto_update, "log_info", side_effect=say),
+                mock.patch.object(auto_update, "log_warn", side_effect=say),
+                mock.patch.object(auto_update, "log_error", side_effect=say),
+                mock.patch.object(auto_update, "run_upgrade", self.upgrade),
+                mock.patch.object(handover_download, "prepare", self.prepare),
+                mock.patch.object(handover, "check", self.check),
+                mock.patch.object(handover, "begun", side_effect=lambda: self.begun),
+                mock.patch("builtins.print")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def save(self, state) -> None:
+        self.state = json.loads(json.dumps(state))
+
+    def offer(self, *ids: str, release: str = "1.7.0.1", anytime: tuple[str, ...] = (HOTFIX,)) -> None:
+        """What the daily check found."""
+
+        self.plan = MigrationPlan("1.7.0", release, [
+            migration(name, ANYTIME if name in anytime else NOBODY_LOGGED_IN) for name in ids])
+        for item in self.plan.migrations:
+            item.superseded_by = "caramos-settings-common" if item.migration_id == STEP else ""
+        self.state["available_update"] = {"release": release, "current_version": "1.7.0", "migration_ids": list(ids),
+                                          "packages": [{"name": "x"}]}
+
+    def installs(self, *left: str, code: int = 0, pending: tuple[str, str] | None = None, failed: str = "",
+                 release: str | None = None) -> None:
+        """From now on an update may run; `left` is what it does not install, `failed` the migration that failed.
+        Without one a failed update ended before any migration: APT or the PPA could not be reached. What is left is
+        offered for `release`, by default the release that is offered when the update runs."""
+
+        def upgrade():
+            if failed:
+                self.state.setdefault("transactions", []).append({
+                    "id": f"failed-{self.upgrade.call_count}", "status": "failed", "current_migration": failed,
+                    "message": "why"})
+            if pending:
+                self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
+                    {"id": STEP, "reason": pending[0], "detail": pending[1]}]}]
+            if left and code == EXIT_PENDING:
+                self.offer(*left, release=release or self.plan.target_version)
+            return code, "output of the update\n"
+
+        self.upgrade.reset_mock()
+        self.upgrade.side_effect = upgrade
+
+    def last_try(self) -> tuple[str, str, str]:
+        last = self.state[auto_update.STATUS_KEY]
+        return last["outcome"], last["reason"], last["detail"]
+
+    def result(self) -> dict | None:
+        return auto_update.read_result()
+
+    def flag(self) -> bool:
+        return auto_update.BOOT_FLAG.exists()
+
+    # Not asked --------------------------------------------------------------------------------------
+
+    def test_a_plan_without_the_step_asks_nothing(self) -> None:
+        self.offer(HOTFIX)
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        handover.begun.assert_not_called()
+        self.prepare.assert_not_called()
+        self.upgrade.assert_called_once_with()
+
+    def test_what_stops_every_update_comes_before_the_step(self) -> None:
+        for name, reason in (("live_session", auto_update.LIVE), ("overlay_root", auto_update.OVERLAY),
+                             ("metered", auto_update.METERED), ("battery_low", auto_update.BATTERY),
+                             ("ota_busy", auto_update.OTA_BUSY), ("apt_busy", auto_update.APT_BUSY)):
+            for ids in ((STEP,), (STEP, HOTFIX)):
+                with self.subTest(reason=reason, ids=ids), mock.patch.dict(self.conditions, {name: True}):
+                    self.offer(*ids)
+                    self.assertEqual(auto_update.EXIT_RETRY if reason in auto_update.RETRY else 0, auto_update.run())
+                    self.assertEqual((auto_update.SKIPPED, reason, ""), self.last_try())
+        self.prepare.assert_not_called()
+
+    def test_without_the_module(self) -> None:
+        self.installs()
+        attribute = caramos_ota.handover
+        self.addCleanup(setattr, caramos_ota, "handover", attribute)
+        del caramos_ota.handover
+        with mock.patch.dict(sys.modules, {"caramos_ota.handover": None}):
+            self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(1, len([line for line in self.log if "andover" in line]), self.log)
+        self.prepare.assert_not_called()
+
+    def test_a_computer_on_packages_waits_for_no_handover(self) -> None:
+        # Installed from an ISO that was built from packages, or cut between the done marker and the ledger: the runner
+        # only records the step as done and writes the new version, and the step's row has nothing to say about it.
+        self.prepare.side_effect = AssertionError("nothing to prepare")   # and self.check raises as well
+        for name in ("seeded", "marker"):
+            with self.subTest(name=name):
+                if name == "seeded":
+                    self.ledger = {"schema": 1, "seeded": {"by": "caramos-settings-common"}, "applied_migrations": []}
+                else:
+                    self.ledger = {"schema": 1, "applied_migrations": []}
+                    seed.HANDOVER_DONE.write_text("{}\n", encoding="utf-8")
+                self.offer(STEP)
+                self.installs()
+                # Somebody works there: a step that changes nothing waits for no start.
+                self.conditions["desktop_sessions"] = ["lan"]
+                self.assertEqual(0, auto_update.run())
+                self.upgrade.assert_called_once_with()
+                self.assertEqual(auto_update.DONE, self.last_try()[0])
+                self.assertFalse(self.flag())
+                # With automatic updates off no wait is recorded: the login offers the version as every other.
+                self.state.pop(auto_update.STATUS_KEY)
+                with mock.patch.object(auto_update, "is_enabled", return_value=False):
+                    self.assertEqual(0, auto_update.run())
+                self.assertNotIn(auto_update.STATUS_KEY, self.state)
+        self.prepare.assert_not_called()
+        self.check.assert_not_called()
+
+    # Ready ------------------------------------------------------------------------------------------
+
+    def test_ready_and_nobody_logged_in(self) -> None:
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+
+    def test_ready_and_someone_logged_in(self) -> None:
+        # TC-HO-24
+        self.conditions["desktop_sessions"] = ["lan"]
+        self.assertEqual(0, auto_update.run())
+        self.prepare.assert_called_once()
+        self.assertTrue(self.flag())
+        # Who is logged in is for the log only.
+        self.assertEqual((auto_update.SKIPPED, auto_update.IN_USE, ""), self.last_try())
+
+    def test_someone_logs_in_while_it_downloads(self) -> None:
+        # The packages take minutes: what was asked before them counts no more.
+        self.offer(OLD, STEP)
+
+        def prepare(_step):
+            self.conditions["desktop_sessions"] = ["lan"]
+            return READY
+
+        self.prepare.side_effect = prepare
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(auto_update.IN_USE, self.last_try()[1])
+        self.assertTrue(self.flag())
+
+    # Waiting ----------------------------------------------------------------------------------------
+
+    def test_a_step_that_waits_does_not_hold_the_others(self) -> None:
+        self.offer(STEP, HOTFIX)
+        self.conditions["desktop_sessions"] = ["lan"]
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.installs(STEP, code=EXIT_PENDING, pending=(auto_update.ROLLOUT, NOT_ITS_TURN))
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertFalse(self.flag())
+        # What the step itself said in that run, with its detail (exit code 11).
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        self.assertIsNone(self.result())
+
+    def test_only_the_step_left_and_waiting(self) -> None:
+        for sessions in ([], ["lan"]):
+            for reason, detail in ((auto_update.ROLLOUT, NOT_ITS_TURN), (auto_update.HELD, "xfce4-whiskermenu-plugin"),
+                                   (auto_update.DISK, "/boot read-only"), (auto_update.PPA_DISABLED, "off"),
+                                   (auto_update.NOT_DOWNLOADED, "")):
+                with self.subTest(reason=reason, sessions=sessions):
+                    self.conditions["desktop_sessions"] = sessions
+                    self.prepare.return_value = waits(reason, detail)
+                    auto_update.write_boot_flag(self.state["available_update"], 2)
+                    for _check in range(3):
+                        self.assertEqual(0, auto_update.run())
+                        self.assertFalse(self.flag())
+                        self.assertFalse(auto_update.BOOT_GAVE_UP.exists())
+                        self.assertEqual((auto_update.SKIPPED, reason, detail), self.last_try())
+        self.upgrade.assert_not_called()
+        self.assertIsNone(self.result())
+
+    def test_a_step_that_waits_for_apt_is_tried_in_fifteen_minutes(self) -> None:
+        self.prepare.return_value = waits(auto_update.APT_BUSY)
+        self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.APT_BUSY, ""), self.last_try())
+
+    def test_the_others_wait_for_a_start_as_ever(self) -> None:
+        self.offer(OLD, STEP)
+        self.conditions["desktop_sessions"] = ["lan"]
+        for answer in (waits(auto_update.ROLLOUT), error()):
+            with self.subTest(answer=answer):
+                self.prepare.return_value = answer
+                self.assertEqual(0, auto_update.run())
+                self.assertTrue(self.flag())
+                self.assertEqual((auto_update.SKIPPED, auto_update.IN_USE, ""), self.last_try())
+                self.assertIsNone(self.result())
+                auto_update.clear_boot_flag()
+
+    # Room -------------------------------------------------------------------------------------------
+
+    def full(self, *_step) -> None:
+        self.conditions["low_disk"] = [Shortage("/", need=2000 * MIB, free=1260 * MIB)]
+
+    def test_a_full_disk_when_it_is_its_turn(self) -> None:
+        # Room was made: it installs.
+        self.full()
+
+        def make_room(_step):
+            self.conditions["low_disk"] = []
+            return READY
+
+        self.prepare.side_effect = make_room
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+        # It was not enough: how much is missing is told.
+        self.offer(STEP)
+        self.full()
+        self.prepare.side_effect = None
+        for answer in (READY, error()):
+            with self.subTest(answer=answer):
+                self.prepare.return_value = answer
+                self.state.pop(auto_update.STATUS_KEY)
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.assertEqual(1, self.upgrade.call_count)
+
+    def test_a_full_disk_before_its_turn(self) -> None:
+        self.full()
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        # The other changes need that room.
+        self.offer(STEP, HOTFIX)
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+
+    def test_a_full_disk_without_the_step(self) -> None:
+        self.offer(HOTFIX)
+        self.full()
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.prepare.assert_not_called()
+
+    # Errors -----------------------------------------------------------------------------------------
+
+    def test_an_error_of_the_only_step_is_told_once(self) -> None:
+        self.prepare.return_value = error("no packages for MATE")
+        for sessions in ([], ["lan"]):
+            with self.subTest(sessions=sessions):
+                self.conditions["desktop_sessions"] = sessions
+                self.state.pop(auto_update.STATUS_KEY, None)
+                auto_update.RESULT_FILE.unlink(missing_ok=True)
+                auto_update.write_boot_flag(self.state["available_update"], 1)
+                self.prepare.reset_mock()
+                self.assertEqual(1, auto_update.run())
+                self.assertEqual(auto_update.FAILED, self.last_try()[0])
+                self.assertFalse(self.flag())
+                told = self.result()
+                self.assertEqual((auto_update.FAILED, "no packages for MATE", "1.7.0.1", False),
+                                 (told["outcome"], told["output"], told["to_version"], told["restart"]))
+                # Every later check of this release asks again and tells nothing.
+                for _check in range(3):
+                    self.assertEqual(1, auto_update.run())
+                    self.assertEqual(auto_update.FAILED, self.last_try()[0])
+                self.assertEqual(told, self.result())
+                self.assertEqual(4, self.prepare.call_count)
+                # The next release says it once more, also when it brings nothing else.
+                self.offer(STEP, release="1.7.0.2")
+                self.assertEqual(1, auto_update.run())
+                self.assertEqual("1.7.0.2", self.result()["to_version"])
+                self.offer(STEP)
+
+    def test_a_passing_error_does_not_end_the_handover(self) -> None:
+        # dpkg-query failed once, or apt's lists were half written: the next check finds everything in order.
+        self.prepare.side_effect = [error("dpkg-query failed"), READY]
+        self.assertEqual(1, auto_update.run())
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+
+    def test_a_fault_of_the_network_does_not_end_the_handover(self) -> None:
+        # The step is ready, and Launchpad did not answer `--upgrade`: no migration has run.
+        for code in (EXIT_REPO, EXIT_APT):
+            with self.subTest(code=code):
+                self.state.pop(auto_update.STATUS_KEY, None)
+                auto_update.RESULT_FILE.unlink(missing_ok=True)
+                # An older failure of the step, of another release, is not this one's.
+                self.state["transactions"] = [{"id": "old", "status": "failed", "current_migration": STEP}]
+                self.installs(code=code)
+                self.assertEqual(code, auto_update.run())
+                told = self.result()
+                self.assertEqual(auto_update.FAILED, told["outcome"])
+                self.assertEqual(code, auto_update.run())
+                self.assertEqual(2, self.upgrade.call_count)
+                self.assertEqual(told, self.result(), "told once")
+                self.installs()
+                self.assertEqual(0, auto_update.run())
+                self.upgrade.assert_called_once_with()
+                self.offer(STEP)
+
+    def test_the_step_that_failed_itself_is_not_tried_again(self) -> None:
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        for check in range(4):
+            # An evening under overlayroot in between changes nothing.
+            frozen = check == 1
+            with self.subTest(check=check), mock.patch.dict(self.conditions, {"overlay_root": frozen}):
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.OVERLAY if frozen else auto_update.FAILED_BEFORE,
+                                  ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.prepare.assert_called_once()
+        self.assertEqual(told, self.result())
+        self.offer(STEP, release="1.7.0.2")
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(2, self.upgrade.call_count)
+        self.assertEqual("1.7.0.2", self.result()["to_version"])
+
+    def test_a_migration_for_the_other_edition_does_not_bring_the_failed_step_back(self) -> None:
+        """It is only recorded as done here, so the step is alone all the same."""
+
+        self.offer(STEP, HOTFIX)
+        self.plan.migrations[1].desktops = ("xfce",)
+        self.installs(code=1, failed=STEP)
+        with mock.patch("caramos_ota_update.desktop.current_desktop", return_value="cinnamon"):
+            self.assertEqual(1, auto_update.run())
+            for check in range(4):
+                with self.subTest(check=check):
+                    self.assertEqual(0, auto_update.run())
+                    self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+
+    def test_a_failure_of_the_step_counts_for_its_release_only(self) -> None:
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        # The first check of the next release only finds a frozen drive.
+        self.offer(STEP, release="1.7.0.2")
+        with mock.patch.dict(self.conditions, {"overlay_root": True}):
+            self.assertEqual(0, auto_update.run())
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_a_step_that_waits_after_its_failure_is_tried_again(self) -> None:
+        # The hotfix beside it could not install either, so the update stayed the same: the checks after it skip it
+        # until the next release brings another one, in which the step waits for its turn.
+        self.offer(STEP, HOTFIX)
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        for _check in range(3):
+            self.assertEqual(0, auto_update.run())
+            self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.offer(STEP, HOTFIX, release="1.7.0.2")
+        self.installs(STEP, code=EXIT_PENDING, pending=(auto_update.ROLLOUT, NOT_ITS_TURN))
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        self.assertEqual("1.7.0.2", self.state[auto_update.STATUS_KEY]["release"])
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(("1.7.0.2", auto_update.DONE),
+                         (self.state[auto_update.STATUS_KEY]["release"], self.last_try()[0]))
+
+    def test_an_updater_that_was_killed_in_the_step_is_no_failure_of_it(self) -> None:
+        # Out of memory: the transaction still says "running", and nobody knows what the step would have said.
+        self.installs(code=1, failed=STEP)
+        killed = self.upgrade.side_effect
+
+        def upgrade():
+            answer = killed()
+            self.state["transactions"][-1]["status"] = "running"
+            return answer
+
+        self.upgrade.side_effect = upgrade
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(2, self.upgrade.call_count)
+
+    def test_a_failure_of_the_step_is_told_after_a_passing_one(self) -> None:
+        # The page of the failure that ends the automatic handover has its own log, not that of an evening without a
+        # network; a passing error after it adds nothing.
+        self.prepare.return_value = error("dpkg-query failed")
+        self.assertEqual(1, auto_update.run())
+        first = self.result()
+        self.prepare.return_value = READY
+        self.begun = True       # what has begun is tried again whatever happened
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        second = self.result()
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual("output of the update\n", second["output"])
+        self.prepare.return_value = error("dpkg-query failed")
+        self.assertEqual(1, auto_update.run())
+        self.prepare.return_value = READY
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(second, self.result())
+
+    def test_a_failure_of_a_hotfix_is_not_the_steps(self) -> None:
+        self.offer(STEP, HOTFIX)
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.installs(code=1, failed=HOTFIX)
+        self.assertEqual(1, auto_update.run())
+        hotfix = self.result()
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+
+        # "Update now" in the Update Center: the hotfix installs, the step waits for its turn.
+        self.offer(STEP)
+        self.state["transactions"].append({"id": "by hand", "status": "pending", "pending": [
+            {"id": STEP, "reason": auto_update.ROLLOUT, "detail": NOT_ITS_TURN}]})
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(cli, "log_info"):
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        with mock.patch.object(notifier, "enabled", return_value=True):
+            self.assertEqual(notifier.LOGIN_SILENT, notifier.login_choice(
+                self.state["available_update"], self.state, path=self.tmp / "seen.json"))
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+
+        # An error of the step is told although the hotfix's was, for the same release: it has another log.
+        self.prepare.return_value = error("no packages for MATE")
+        self.assertEqual(1, auto_update.run())
+        self.assertNotEqual(hotfix["id"], self.result()["id"])
+        self.assertEqual("no packages for MATE", self.result()["output"])
+        self.assertEqual(auto_update.update_key(self.state["available_update"]), self.result()["update_key"])
+
+        # Its turn comes.
+        self.prepare.return_value = READY
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_a_hotfix_that_failed_and_came_by_hand_leaves_the_step_its_turn(self) -> None:
+        # As above, but nothing settled the record: the next check found the step alone.
+        self.offer(STEP, HOTFIX)
+        self.installs(code=1, failed=HOTFIX)
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(0, auto_update.run())
+        self.offer(STEP)
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_a_run_by_hand_settles_a_step_that_failed(self) -> None:
+        # The step failed, and by hand it waits: the automatic update tries it again.
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(0, auto_update.run())
+        with mock.patch.dict(self.conditions, {"overlay_root": True}):
+            self.assertEqual(0, auto_update.run())
+        self.state["transactions"].append({"id": "by hand", "status": "pending", "pending": [
+            {"id": STEP, "reason": auto_update.DISK, "detail": "/ 740"}]})
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(cli, "log_info"):
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_an_error_after_a_part_that_installed_is_told(self) -> None:
+        # The users heard that a part of this release is installed and needs a restart, not that something failed.
+        self.offer(STEP, HOTFIX)
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.installs(STEP, code=EXIT_PENDING, pending=(auto_update.ROLLOUT, NOT_ITS_TURN))
+        installed = self.upgrade.side_effect
+
+        def upgrade():
+            auto_update.REBOOT_REQUIRED.write_text("*** System restart required ***\n", encoding="utf-8")
+            return installed()
+
+        self.upgrade.side_effect = upgrade
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.DONE, True), (self.result()["outcome"], self.result()["waiting"]))
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.result()["outcome"])
+
+    def test_an_error_does_not_hold_the_others(self) -> None:
+        for sessions in ([], ["lan"]):
+            with self.subTest(sessions=sessions):
+                self.state.pop(auto_update.STATUS_KEY, None)
+                self.prepare.return_value = error()
+                self.offer(OLD, STEP, HOTFIX, anytime=(OLD, HOTFIX))
+                self.conditions["desktop_sessions"] = sessions
+                self.installs(code=1, failed=STEP)      # as the runner marks a plan whose step is refused
+                self.assertEqual(1, auto_update.run())
+                self.upgrade.assert_called_once_with()
+                self.assertEqual(auto_update.FAILED, self.last_try()[0])
+                told = self.result()
+                state = json.loads(json.dumps(self.state))
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.FAILED_BEFORE, self.last_try()[1])
+
+                # The real next check finds the step alone, so the update has another key. Its release is the same.
+                self.state = state
+                self.offer(STEP)
+                for _check in range(3):
+                    self.assertEqual(0, auto_update.run())
+                    self.assertEqual(auto_update.FAILED_BEFORE, self.last_try()[1])
+                self.upgrade.assert_called_once_with()
+                self.assertEqual(told, self.result())
+
+                # The next release: its hotfix installs, and the step says its error once more.
+                self.offer(STEP, "20270103120000_hotfix", release="1.7.0.2", anytime=("20270103120000_hotfix",))
+                self.assertEqual(1, auto_update.run())
+                self.assertEqual(2, self.upgrade.call_count)
+                self.assertNotEqual(told["id"], self.result()["id"])
+
+    def test_a_failure_of_another_change_is_tried_as_before(self) -> None:
+        # Not only the step is left: the failure counts for the same update only.
+        self.offer(OLD, STEP, HOTFIX, anytime=(OLD, HOTFIX))
+        self.installs(code=1)
+        self.assertEqual(1, auto_update.run())
+        self.offer(STEP, HOTFIX)
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(2, self.upgrade.call_count)
+
+    # An ordinary update that failed (design 4.5: tried again only by a person, or when another update comes) ------
+
+    def report(self) -> str | None:
+        """What the daily count sends to the site as `wait` (stats.waiting), from the state.json of now."""
+
+        saved = self.tmp / "state.json"
+        saved.write_text(json.dumps(self.state), encoding="utf-8")
+        return stats.waiting("1.7.0", saved, rollout_file=self.tmp / "no-rollout.json")
+
+    def fails_once(self) -> dict:
+        """A hotfix whose migration fails: the first check installs, fails and tells it."""
+
+        self.offer(HOTFIX)
+        self.installs(code=1, failed=HOTFIX)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        self.assertEqual(auto_update.FAILED, told["outcome"])
+        self.assertEqual(auto_update.FAILED, self.report())
+        return told
+
+    def test_three_checks_after_a_failure_install_once(self) -> None:
+        # The fault seen in the engine's VM run (qa-4a 20-ota-07): every second check ran the broken update again.
+        told = self.fails_once()
+        for check in (2, 3):
+            with self.subTest(check=check):
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result(), "one notification for one failed update")
+
+    def test_five_checks_with_other_reasons_in_between(self) -> None:
+        # A frozen drive, a battery, a metered connection and the rollout's turn do not wipe the failure out.
+        told = self.fails_once()
+        update = self.state["available_update"]
+        between = {
+            2: lambda: self.conditions.update(overlay_root=True),
+            3: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.BATTERY),
+            4: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.METERED),
+            5: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.ROLLOUT, NOT_ITS_TURN),
+        }
+        for check in range(2, 7):
+            with self.subTest(check=check):
+                self.conditions["overlay_root"] = False
+                if check in between:
+                    between[check]()
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result())
+        with mock.patch.object(notifier, "enabled", return_value=True):
+            self.assertEqual((auto_update.FAILED_BEFORE, ""), notifier.waiting(update, self.state))
+
+    def test_another_update_is_tried(self) -> None:
+        told = self.fails_once()
+        self.assertEqual(0, auto_update.run())
+        auto_update.record(auto_update.SKIPPED, self.state["available_update"], auto_update.BATTERY)
+        # The next release has a fix: its key is another one.
+        self.offer(HOTFIX, release="1.7.0.2")
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+        self.assertNotEqual(told["id"], self.result()["id"])
+        self.assertIsNone(self.report())
+
+    def test_a_run_by_hand_in_between_lets_it_be_tried_again(self) -> None:
+        self.fails_once()
+        self.assertEqual(0, auto_update.run())
+        auto_update.record(auto_update.SKIPPED, self.state["available_update"], auto_update.METERED)
+        # "Update now" in the Update Center gets past the failing migration; a step of the same update waits.
+        self.state["transactions"].append({"id": "by hand", "status": "pending", "pending": [
+            {"id": HOTFIX, "reason": auto_update.DISK, "detail": "/ 740"}]})
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(cli, "log_info"):
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.assertEqual(auto_update.DISK, self.report())
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+
+    def test_a_state_file_of_a_released_version_keeps_the_failure(self) -> None:
+        # Written by caramos-ota 1.6.0: the check after the failure, without the field that remembers it.
+        self.offer(HOTFIX)
+        update = self.state["available_update"]
+        self.state[auto_update.STATUS_KEY] = {
+            "at": "2026-12-23T17:01:11+07:00", "outcome": auto_update.SKIPPED, "reason": auto_update.FAILED_BEFORE,
+            "update": auto_update.update_key(update), "release": "1.7.0.1", "detail": "", "step_failed": False}
+        self.assertEqual(auto_update.FAILED, self.report())
+        for check in range(3):
+            with self.subTest(check=check):
+                self.conditions["battery_low"] = check == 1
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.upgrade.assert_not_called()
+        self.assertIsNone(self.result())
+        # Another update's old record is not this one's.
+        self.state[auto_update.STATUS_KEY]["update"] = "1.7.0.1:20261223200000_other"
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_the_handover_alone_keeps_its_own_rule(self) -> None:
+        # Its failure counts for the release, through skips; a failure of the preparation does not end it.
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        update = self.state["available_update"]
+        for check in range(5):
+            with self.subTest(check=check):
+                if check == 2:
+                    auto_update.record(auto_update.SKIPPED, update, auto_update.BATTERY)
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result())
+        # Another release: the preparation fails, and each check asks the step again.
+        self.offer(STEP, release="1.7.0.2")
+        self.prepare.return_value = error()
+        for _check in range(3):
+            self.assertEqual(1, auto_update.run())
+        self.assertEqual(4, self.prepare.call_count)
+        self.assertEqual(auto_update.FAILED, self.report())
+        # Then it waits for its turn: nothing has failed in that try, and the site hears why it waits.
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(auto_update.ROLLOUT, self.report())
+        self.prepare.return_value = READY
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_a_run_cut_after_the_done_marker_follows_a_failure(self) -> None:
+        # The preparation failed once (a mirror for a moment); the next check installs the handover alone and is cut
+        # between the done marker and the ledger. That try is decided by its own end, not by the failure before it:
+        # the next check finishes the update (the runner records the step), as without that failure.
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
+        self.prepare.return_value = READY
+
+        class Cut(BaseException):
+            pass
+
+        def cut():
+            seed.HANDOVER_DONE.write_text("{}\n", encoding="utf-8")
+            raise Cut()
+
+        self.upgrade.side_effect = cut
+        with self.assertRaises(Cut):
+            auto_update.run()
+        self.assertEqual(auto_update.RUNNING, self.last_try()[0])
+        self.assertIsNone(self.report(), "a try that runs is no failure yet")
+        self.installs()
+        for check in range(2):
+            with self.subTest(check=check):
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.DONE, self.last_try()[0])
+        self.assertEqual(2, self.upgrade.call_count, "the harness keeps offering it after DONE")
+        self.assertEqual(2, self.prepare.call_count, "a computer past the marker prepares nothing")
+
+    def test_a_handover_alone_that_waits_for_a_lock_after_a_failure_is_no_failure(self) -> None:
+        # The records that install() writes after its try began are of that try: a lock it waits for is reported as a
+        # lock, not as the failure of the try before it.
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.prepare.return_value = READY
+        for code, reason in ((auto_update.EXIT_LOCK, auto_update.OTA_BUSY),
+                             (auto_update.EXIT_APT_BUSY, auto_update.APT_BUSY)):
+            with self.subTest(reason=reason):
+                self.installs(code=code)
+                self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, reason, ""), self.last_try())
+                self.assertEqual(reason, self.report())
+
+    # Begun ------------------------------------------------------------------------------------------
+
+    def test_begun_is_not_held_by_a_failure(self) -> None:
+        self.begun = True
+        self.offer(OLD, STEP, anytime=(OLD,))
+        self.installs(code=1)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        self.assertEqual(auto_update.FAILED, told["outcome"])
+        # The same update, and the one that is left of it: tried again, told once.
+        self.assertEqual(1, auto_update.run())
+        self.offer(STEP)
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(3, self.upgrade.call_count)
+        self.assertEqual(told, self.result())
+        # An error of prepare() neither.
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
+        self.assertEqual(told, self.result())
+        self.assertEqual(3, self.upgrade.call_count)
+        # Another release tells it again, and an end is told.
+        self.offer(STEP, release="1.7.0.2")
+        self.assertEqual(1, auto_update.run())
+        self.assertNotEqual(told["id"], self.result()["id"])
+        self.prepare.return_value = READY
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(auto_update.DONE, self.result()["outcome"])
+
+    def test_two_failures_of_other_updates_are_both_told(self) -> None:
+        # Once per release is the rule of a handover that has begun only.
+        for ids in ((STEP, HOTFIX), (HOTFIX,)):
+            with self.subTest(ids=ids):
+                self.offer(*ids)
+                self.installs(code=1)
+                auto_update.run()
+                told = self.result()
+                self.state.pop(auto_update.STATUS_KEY)
+                auto_update.run()
+                self.assertNotEqual(told["id"], self.result()["id"])
+
+    def test_begun_holds_the_others(self) -> None:
+        self.begun = True
+        self.offer(STEP, HOTFIX)
+        self.prepare.return_value = waits(auto_update.DISK, "/var 120")
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/var 120"), self.last_try())
+        self.prepare.return_value = error("dpkg --configure failed")
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
+        self.assertEqual("dpkg --configure failed", self.result()["output"])
+        self.upgrade.assert_not_called()
+
+    # Automatic updates off --------------------------------------------------------------------------
+
+    def test_automatic_updates_off(self) -> None:
+        auto_update.is_enabled.return_value = False
+        for reason in sorted(auto_update.WAITS_ITS_TURN):
+            with self.subTest(reason=reason):
+                self.check.side_effect = [handover.Wait(reason, "why")]
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, reason, "why"), self.last_try())
+        self.assertIs(self.plan.migrations[0], self.check.call_args.args[0])
+        self.assertEqual({"manual": False}, self.check.call_args.kwargs)
+
+        # Its turn has come, or it is something that the person has to do or to read: offered as every update.
+        chosen = handover.Set("cinnamon", ("caramos-desktop-cinnamon=1.7.0-0caramos1",), {}, False)
+        for answer in (chosen, handover.Wait(auto_update.HELD, "x"), handover.Wait(auto_update.DISK, "/ 740"),
+                       handover.HandoverError("no packages for MATE"), RuntimeError("broken")):
+            with self.subTest(answer=answer):
+                self.state.pop(auto_update.STATUS_KEY, None)
+                self.check.side_effect = [answer]
+                self.assertEqual(0, auto_update.run())
+                self.assertNotIn(auto_update.STATUS_KEY, self.state)
+        # Nothing is fetched or installed.
+        self.prepare.assert_not_called()
+        self.upgrade.assert_not_called()
+        self.assertFalse(self.flag())
+
+    def test_automatic_updates_off_asks_for_the_step_alone(self) -> None:
+        auto_update.is_enabled.return_value = False   # self.check raises when it is asked
+        for ids in ((HOTFIX,), (STEP, HOTFIX), (OLD, STEP)):
+            with self.subTest(ids=ids):
+                self.offer(*ids)
+                self.assertEqual(0, auto_update.run())
+        self.offer(STEP)
+        for name in ("live_session", "overlay_root"):
+            with self.subTest(name=name), mock.patch.dict(self.conditions, {name: True}):
+                self.assertEqual(0, auto_update.run())
+        self.state["available_update"] = None
+        self.assertEqual(0, auto_update.run())
+        self.check.assert_not_called()
+        self.assertNotIn(auto_update.STATUS_KEY, self.state)
+
+    def check_by_hand(self, at: str, *arguments: str) -> None:
+        """`caramos-ota --check` at that time, as the timer and the Update Center run it."""
+
+        offered = self.state["available_update"]
+
+        def detect(_release, state):
+            state["available_update"] = offered
+            self.save(state)
+            return SimpleNamespace(release=(offered or {}).get("release")), ["x"] if offered else []
+
+        with contextlib.ExitStack() as stack:
+            for name in ("require_root", "init_log", "acquire_lock", "log_info", "banner", "verify_repo", "apt_update",
+                         "self_update_ota_if_needed", "finish_outside_packages", "update_own_apps"):
+                stack.enter_context(mock.patch.object(cli, name))
+            for patcher in (mock.patch.object(cli, "load_state",
+                                              side_effect=lambda: json.loads(json.dumps(self.state))),
+                            mock.patch.object(cli, "save_state", side_effect=self.save),
+                            mock.patch.object(cli, "detect_caramos", return_value=SimpleNamespace(version="1.7.0")),
+                            mock.patch.object(cli, "repair_unfinished", return_value=(False, {})),
+                            mock.patch.object(cli, "detect_updates", side_effect=detect),
+                            mock.patch.object(cli.stats, "run_from_check"),
+                            mock.patch.object(cli.zalo_update, "resume_in_background"),
+                            mock.patch.object(cli, "now_iso", return_value=at),
+                            mock.patch.object(auto_update, "now_iso", return_value=at)):
+                stack.enter_context(patcher)
+            self.assertEqual(0, cli.main(["--check", *arguments]))
+        self.assertEqual(at, self.state["last_check"])
+
+    def login(self, at: str) -> str:
+        with mock.patch.object(notifier, "enabled", side_effect=lambda: auto_update.is_enabled()):
+            return notifier.login_choice(self.state["available_update"], self.state,
+                                         now=datetime.fromisoformat(at), path=self.tmp / "seen.json")
+
+    def test_a_check_by_hand_records_the_wait_too(self) -> None:
+        # The Update Center that somebody opens runs --check and nothing after it: without a record of its own, its
+        # last_check would make the record of the daily check look old, and the login would open the window.
+        auto_update.is_enabled.return_value = False
+        self.check.side_effect = None
+        self.check.return_value = handover.Wait(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.check_by_hand("2027-01-04T08:20:00+07:00")
+        with mock.patch.object(auto_update, "now_iso", return_value="2027-01-04T08:20:30+07:00"):
+            self.assertEqual(0, auto_update.run())     # after the daily check
+        self.assertEqual("2027-01-04T08:20:30+07:00", self.state[auto_update.STATUS_KEY]["at"])
+        self.check_by_hand("2027-01-04T13:30:00+07:00")
+        self.assertEqual("2027-01-04T13:30:00+07:00", self.state[auto_update.STATUS_KEY]["at"])
+        self.assertEqual(notifier.LOGIN_SILENT, self.login("2027-01-04T14:00:00+07:00"))
+        # Its turn comes: the next daily check leaves the record as it is, and the login offers the update.
+        self.check.return_value = handover.Set("cinnamon", (), {}, False)
+        self.check_by_hand("2027-01-05T08:20:00+07:00")
+        self.assertEqual("2027-01-04T13:30:00+07:00", self.state[auto_update.STATUS_KEY]["at"])
+        self.assertEqual(notifier.LOGIN_WINDOW, self.login("2027-01-05T09:00:00+07:00"))
+
+    def test_the_check_asks_only_with_the_switch_off(self) -> None:
+        self.check_by_hand("2027-01-04T08:20:00+07:00")   # self.check raises when it is asked
+        auto_update.is_enabled.return_value = False
+        self.check_by_hand("2027-01-04T08:20:00+07:00", "--dry-run")
+        self.state["available_update"] = None
+        self.check_by_hand("2027-01-04T08:20:00+07:00")
+        self.check.assert_not_called()
+
+    # The detail -------------------------------------------------------------------------------------
+
+    def test_the_detail_is_not_reported(self) -> None:
+        self.prepare.return_value = waits(auto_update.HELD, "xfce4-whiskermenu-plugin")
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual("xfce4-whiskermenu-plugin", self.last_try()[2])
+        path = self.tmp / "state.json"
+        path.write_text(json.dumps(self.state), encoding="utf-8")
+        self.assertEqual(auto_update.HELD, stats.waiting("1.7.0", path, self.tmp / "no-rollout.json"))
+        self.assertNotIn("whisker", " ".join(auto_update.status_lines(self.state)))
+
+    def test_a_run_by_hand_that_waits_keeps_the_detail(self) -> None:
+        # cli.offer_what_is_left settles a failed automatic try with why the step waits now.
+        self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
+            {"id": STEP, "reason": auto_update.DISK, "detail": "/ 740"}]}]
+        auto_update.record(auto_update.FAILED, self.state["available_update"])
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(cli, "log_info"):
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+
+    def test_a_run_by_hand_that_leaves_the_step_opens_no_window(self) -> None:
+        # "Update now" with automatic updates off: everything but the step installs.
+        auto_update.is_enabled.return_value = False
+        self.check.side_effect = None
+        self.check.return_value = handover.Wait(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.state["last_check"] = "2027-01-04T13:30:00+07:00"
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(auto_update, "now_iso", return_value="2027-01-04T13:31:00+07:00"):
+            cli.offer_what_is_left(unattended=True)
+            self.assertNotIn(auto_update.STATUS_KEY, self.state)
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        self.assertEqual(notifier.LOGIN_SILENT, self.login("2027-01-04T14:00:00+07:00"))
+
+    def test_without_leaves_the_plan_alone(self) -> None:
+        self.offer(OLD, STEP, HOTFIX)
+        step = handover.step_in(self.plan)
+        others = auto_update.without(self.plan, step)
+        self.assertEqual([OLD, HOTFIX], [item.migration_id for item in others.migrations])
+        self.assertEqual(self.plan.target_version, others.target_version)
+        self.assertEqual(3, len(self.plan.migrations))
 
 
 class UnattendedRunTests(unittest.TestCase):
@@ -527,6 +1620,85 @@ class CliTests(unittest.TestCase):
             self.assertIn("--unattended", run.call_args.args[0])
             cli.run_migration_update("1.4.1", dry_run=False)
             self.assertNotIn("--unattended", run.call_args.args[0])
+
+    def test_the_codes_of_design_4_5(self) -> None:
+        codes = ("rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held")
+        constants = (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
+                     auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD)
+        self.assertEqual(codes, constants)
+        for code in (*codes, "boot-fat"):
+            self.assertIn(code, auto_update.REASONS)
+        self.assertEqual(len(auto_update.REASONS), len(set(auto_update.REASONS)))
+        self.assertFalse(auto_update.RETRY & set(codes))
+
+    def test_a_waiting_step_is_no_failure(self) -> None:
+        # What is left is offered again in state.json; not this computer's (tests/test_pending_outcome.py has that).
+        self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
+                mock.patch.object(cli.auto_update, "pending_reason", return_value="held"), \
+                mock.patch("builtins.print") as printed:
+            with self.assertRaises(SystemExit) as stopped:
+                cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertEqual(11, stopped.exception.code)
+        log_error.assert_not_called()
+        said = " ".join(str(call.args[0]) for call in printed.call_args_list)
+        # The reason, not a promise: a held package or a switched-off source waits for the person (plan 4b, Task 8).
+        self.assertIn("Part of this update waits: held.", said)
+        self.assertNotIn("tries again by itself", said)
+        self.assertNotIn("Update complete", said)
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
+                mock.patch.object(cli.auto_update, "pending_reason", return_value=""), \
+                mock.patch("builtins.print") as printed, self.assertRaises(SystemExit):
+            cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        # state.json that cannot be read or written: the words go, the exit code stays.
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
+                mock.patch.object(cli, "log_warn") as log_warn, \
+                mock.patch.object(cli.auto_update, "pending_reason", side_effect=PermissionError(13, "denied")), \
+                mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
+            cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertEqual(11, stopped.exception.code)
+        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        log_warn.assert_called_once()
+
+    def test_an_upgrade_with_a_waiting_step_ends_with_its_code(self) -> None:
+        # The whole `caramos-ota --upgrade --yes --unattended` that the automatic update starts, down to the runner.
+        release = SimpleNamespace(version="1.4.0")
+        updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
+        # Why it waits is read from state.json; not this computer's.
+        self.enterContext(mock.patch.object(cli.auto_update, "pending_reason", return_value="held"))
+        self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
+        with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
+                mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
+                mock.patch.object(cli, "log_error") as log_error, \
+                mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli, "save_state") as save_state, \
+                mock.patch.object(cli, "detect_caramos", return_value=release), mock.patch.object(cli, "banner"), \
+                mock.patch.object(cli, "verify_repo"), mock.patch.object(cli, "apt_update"), \
+                mock.patch.object(cli, "self_update_ota_if_needed"), \
+                mock.patch.object(cli, "finish_outside_packages"), mock.patch.object(cli, "update_own_apps"), \
+                mock.patch.object(cli.zalo_update, "resume_in_background"), \
+                mock.patch.object(cli, "detect_updates", return_value=(SimpleNamespace(release="1.4.1"), updates)), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=EXIT_PENDING),
+                                  side_effect=lambda *_a, **_k: save_state.reset_mock() or mock.DEFAULT) as runner, \
+                mock.patch("builtins.print") as printed:
+            with self.assertRaises(SystemExit) as stopped:
+                cli.main(["--upgrade", "--yes", "--unattended"])
+        self.assertEqual(EXIT_PENDING, stopped.exception.code)
+        self.assertEqual("/usr/bin/caramos-ota-update", runner.call_args.args[0][0])
+        log_error.assert_not_called()
+        # The runner wrote why it waits into state.json: this process must not write its older copy over it.
+        save_state.assert_not_called()
+        said = " ".join(str(call.args[0]) for call in printed.call_args_list if call.args)
+        self.assertNotIn("Update complete", said)
+        self.assertNotIn("is now on version", said)
 
     def test_the_restart_after_the_self_update_keeps_unattended(self) -> None:
         release = SimpleNamespace(version="1.4.0")
@@ -717,11 +1889,12 @@ class PackagingTests(unittest.TestCase):
     def test_the_daily_check_starts_the_automatic_update(self) -> None:
         check = unit(ROOT / "lib/systemd/system/caramos-ota-check.service")
         self.assertEqual(["caramos-ota-auto-update.service"], check["OnSuccess"])
-        self.assertEqual(["true"], check["ProtectHome"])
         self.assertEqual(["/usr/bin/caramos-ota --check"], check["ExecStart"])
         # A shutdown during its install: SIGTERM to caramos-ota alone, which lets dpkg finish (stopping.py).
         self.assertEqual(["mixed"], check["KillMode"])
         self.assertEqual(["15min"], check["TimeoutStopSec"])
+        # A check that never ends would keep every later one from starting; when it is stopped, dpkg still finishes.
+        self.assertEqual(["12h"], check["TimeoutStartSec"])
         # The upgrade that check runs must not restart the check or its timer: that restart waited for the check's
         # own stop, and the stop for it (debian/rules).
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
@@ -730,6 +1903,30 @@ class PackagingTests(unittest.TestCase):
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         self.assertIn("systemctl --no-block start caramos-ota-check.timer", postinst)
         self.assertNotRegex(postinst, r"systemctl (re)?start caramos-ota-check")
+
+    def test_no_unit_that_installs_packages_has_a_sandbox(self) -> None:
+        """The daily check installs CaramOS's packages too (own_apps). A 32-bit program in a script or a trigger of any
+        package of the same dpkg run (Steam, Wine) died under SystemCallArchitectures=native, at each check again; a
+        script writes where it has to, the home folders and the real /tmp too."""
+
+        units = [path for folder in ("lib", "usr/lib") for path in (ROOT / folder / "systemd/system").glob("*.service")
+                 if any("caramos-ota" in command for command in unit(path).get("ExecStart", []))]
+        self.assertLessEqual({f"caramos-ota-{name}.service" for name in ("check", "auto-update", "boot-update", "system-update")},
+                             {path.name for path in units})
+        for path in units:
+            with self.subTest(path.name):
+                self.assertEqual([], [key for key in unit(path) if re.match(
+                    r"(Private|Protect|Restrict|SystemCall|Lock|ReadOnly|Inaccessible|Capability|NoNew|MemoryDeny)", key)])
+
+    def test_a_removal_stops_every_timer_that_the_postinst_starts(self) -> None:
+        # A timer that is still on when its file goes stays behind as a failed unit until the next start.
+        # --no-block: a timer's stop waits for its service's stop, and a removal run by that very service, or one during
+        # a shutdown that is stopping it, would wait up to TimeoutStopSec (15 minutes) and then be killed with dpkg.
+        started = re.findall(r"systemctl --no-block start (\S+)", (ROOT / "debian/postinst").read_text(encoding="utf-8"))
+        self.assertEqual(["caramos-ota-check.timer", "caramos-ota-system-update.timer"], started)
+        self.assertIn(f"for timer in {' '.join(started)}; do\n                systemctl --no-block stop \"$timer\" || true\n"
+                      "                systemctl disable \"$timer\" || true\n",
+                      (ROOT / "debian/prerm").read_text(encoding="utf-8"))
 
     def test_the_check_runs_every_day_and_soon_after_each_start(self) -> None:
         # CaramOS 1.5.2.3: a computer that is never on at midnight, or one just installed from an older ISO, checks
@@ -748,8 +1945,6 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["exec"], service["Type"])   # systemd refuses RestartForceExitStatus for oneshot
         self.assertEqual([str(auto_update.EXIT_RETRY)], service["RestartForceExitStatus"])
         self.assertEqual(["mixed"], service["KillMode"])
-        self.assertNotIn("ProtectHome", service)
-        self.assertNotIn("SystemCallArchitectures", service)
         self.assertNotIn("WantedBy", service)
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
         self.assertNotIn("caramos-ota-auto-update", rules)   # package upgrades neither enable nor start it

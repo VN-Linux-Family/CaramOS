@@ -1,0 +1,25 @@
+Files: payload/caramos-settings-cinnamon/etc/xdg/*/autostart/blueman.desktop
+       tests/data/session-1.x/blueman.desktop
+Copyright: 2008 Valmantas Paliksa <walmis at balticum-tv dot lt>
+           2008 Tadas Dailyda <tadas at dailyda dot com>
+           2008-2020 blueman project
+           2026 Vietnam Linux Family (the comment and the Exec line)
+License: GPL-3+
+Comment: The login entry of the package blueman, started through a program of CaramOS.
+ https://github.com/blueman-project/blueman
+
+Files: payload/caramos-settings-cinnamon/etc/xdg/*/autostart/org.gnome.Evolution-alarm-notify.desktop
+       tests/data/session-1.x/org.gnome.Evolution-alarm-notify.desktop
+Copyright: 1999-2008 Novell, Inc.
+           2011-2019 Red Hat, Inc.
+           2026 Vietnam Linux Family (the comment and the Exec line)
+License: LGPL-2.0+
+Comment: The login entry of the package evolution-data-server, started through a program of CaramOS.
+ https://gitlab.gnome.org/GNOME/evolution-data-server
+
+Files: payload/caramos-settings-cinnamon/etc/skel/.config/autostart/mintreport.desktop
+Copyright: 2017 Linux Mint
+           2026 Vietnam Linux Family (the comment and the last line)
+License: GPL-3+
+Comment: The login entry of Linux Mint's package mintreport, switched off.
+ https://github.com/linuxmint/mintreport

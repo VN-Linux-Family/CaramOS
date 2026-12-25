@@ -1,0 +1,17 @@
+# Seed the migration ledger on a system built from packages (design 4.1.2): with neither a ledger nor
+# /etc/caramos-release, caramos-ota's helper marks every timestamp migration "superseded by package", records the
+# seed, then writes /etc/caramos-release. With either file there (a 1.x machine) it writes nothing. A seed cut between
+# the two writes is finished by the next run (dpkg --configure -a).
+# The helper comes with caramos-ota (>= 1.7.0~), the floor in debian/control. Without it (dpkg -i with an older
+# caramos-ota) this script fails before anything is seeded. Every path goes through $DPKG_ROOT (design 4.2, A6).
+# Only on configure: a trigger of another area runs this too, with `triggered`.
+case "$1" in
+    configure)
+        if [ ! -x "$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" ]; then
+            echo "caramos-settings-common: $DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper is missing:" \
+                "install caramos-ota (>= 1.7.0~) first" >&2
+            exit 1
+        fi
+        "$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" seed --root "${DPKG_ROOT:-/}" --by caramos-settings-common
+        ;;
+esac

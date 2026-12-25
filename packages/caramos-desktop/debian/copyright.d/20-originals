@@ -1,0 +1,60 @@
+Files: payload/*/usr/share/caramos/originals/*/usr/lib/os-release
+       payload/*/usr/share/caramos/originals/*/etc/lsb-release
+       payload/*/usr/share/caramos/originals/*/etc/issue
+       payload/*/usr/share/caramos/originals/*/etc/issue.net
+Copyright: 1995-2011 Software in the Public Interest
+           Clement Lefebvre <root@linuxmint.com> (Linux Mint's text)
+License: GPL-2+
+Comment: Unchanged files of Linux Mint's package base-files, which caramos-branding puts back.
+
+Files: payload/*/usr/share/caramos/originals/*/etc/linuxmint/info
+       payload/*/usr/share/caramos/originals/*/etc/default/grub.d/50_linuxmint.cfg
+Copyright: Clement Lefebvre <root@linuxmint.com>
+License: GPL-2+
+Comment: Unchanged files of Linux Mint's packages mint-info-cinnamon, mint-info-xfce and ubuntu-system-adjustments.
+ Their copyright files give the licence and no holder, so this is the author of every entry of their changelogs.
+
+Files: payload/*/usr/share/caramos/originals/*/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf
+       payload/*/usr/share/caramos/originals/*/usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: Unchanged files of Linux Mint's package mint-artwork.
+
+Files: payload/*/usr/share/caramos/originals/*/etc/systemd/zram-generator.conf
+Copyright: 2021-2022 Debian Rust Maintainers <pkg-rust-maintainers@alioth-lists.debian.net>
+           2021 Clay Stan <claystan97@gmail.com>
+           2022 Ben Westover <me@benthetechguy.net>
+           2022 Arnaud Ferraris <aferraris@debian.org>
+License: Expat
+ Permission is hereby granted, free of charge, to any person obtaining a copy of
+ this software and associated documentation files (the "Software"), to deal in
+ the Software without restriction, including without limitation the rights to
+ use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+ of the Software, and to permit persons to whom the Software is furnished to do
+ so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+Comment: Unchanged file of Ubuntu's package systemd-zram-generator (debian/zram-generator.conf in its source), which
+ caramos-settings-common puts back.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 2 can be found in /usr/share/common-licenses/GPL-2.

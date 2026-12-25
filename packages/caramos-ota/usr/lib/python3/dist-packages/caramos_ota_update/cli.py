@@ -6,14 +6,14 @@ import argparse
 import sys
 from pathlib import Path
 
-from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_OK
+from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING
 from caramos_ota.logging_utils import init_log, log_error, log_info
 from caramos_ota.privilege import acquire_lock
 from caramos_ota.release import detect_caramos, parse_key_value_file
 from caramos_ota.release_metadata import PRODUCT_VERSION
 
 from .context import MigrationContext
-from .runner import MigrationRunner, MigrationRunnerError, MigrationsLeftForLater
+from .runner import MigrationRunner, MigrationRunnerError, MigrationsLeftForLater, MigrationsPending
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -52,6 +52,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--unattended",
         action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    # The start that has only the handover's step to do, or does it first (caramos-ota --upgrade --offline).
+    parser.add_argument(
+        "--only",
+        metavar="MIGRATION_ID",
         help=argparse.SUPPRESS,
     )
     return parser
@@ -96,11 +102,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.unattended:
             log_info("Automatic update: open desktops change from their next login")
         runner = MigrationRunner(context=context)
-        runner.run(current_version=current_version, target_version=target_version)
+        runner.run(current_version=current_version, target_version=target_version, only=args.only)
     except MigrationsLeftForLater as exc:
         log_info(f"Migration runner stopped at its time limit: {exc}")
         print(f"Stopped at the time limit: {exc}")
         return EXIT_LATER
+    except MigrationsPending as exc:
+        log_info(f"Migration runner finished; {len(exc.items)} migration(s) wait for the next update")
+        for item in exc.items:
+            # Without the detail, which is in the log: the Update Center reads "error" or "failed" as a failure.
+            print(f"Waiting: {item['id']}: {item['reason']}")
+        return EXIT_PENDING
     except MigrationRunnerError as exc:
         log_error(str(exc))
         print(f"Error: {exc}", file=sys.stderr)

@@ -1,0 +1,22 @@
+# CaramOS: Super+Shift+S starts Flameshot's capture, Print Screen copies the whole screen to the clipboard, and Super+V
+# shows the clipboard history, as Win+V does on Windows. The list of the three (custom-list) and Cinnamon's own
+# screenshot keys, emptied, are defaults in zz_caramos.gschema.override. The three themselves are at relocatable paths,
+# whose defaults gschema overrides cannot set: dconf sets them here.
+# This file comes first on purpose: dconf takes the last file that has a key, so a file whose name sorts after this one
+# wins over it. To change a shortcut for every account, write a file of your own, such as 10-lab, and run `sudo dconf update` when
+# nobody is logged in to Cinnamon.
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom0]
+name='Flameshot'
+command='flameshot gui'
+binding=['<Super><Shift>s']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom1]
+name='Screenshot to clipboard'
+command='caramos-print-screen'
+binding=['Print']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom2]
+name='CopyQ'
+command='caramos-clipboard'
+binding=['<Super>v']

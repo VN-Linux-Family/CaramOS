@@ -1,0 +1,41 @@
+#!/bin/sh
+# Refuses a computer that CaramOS cannot convert, before anything is written: dpkg then leaves it as it was (design 4.6).
+set -e
+
+#SUPPORT#
+
+# caramos_convert_notify TEXT: show TEXT to the person who sits in front of the computer. A package installer with a
+# window may show what this script prints only behind "Details". It is a try: whatever goes wrong is ignored, and after
+# 3 seconds it is over.
+caramos_convert_notify() {
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    timeout -k 1 2 sh -c '
+        session=$(loginctl show-seat seat0 -p ActiveSession --value)
+        [ -n "$session" ] || exit 0
+        [ "$(loginctl show-session "$session" -p Class --value)" = user ] || exit 0
+        name=$(loginctl show-session "$session" -p Name --value)
+        runtime=$(loginctl show-user "$name" -p RuntimePath --value)
+        # Nothing of the environment of root goes to the process of the person. The text has letters that the C locale
+        # does not know. No option that notify-send of Linux Mint 21 lacks.
+        exec runuser -u "$name" -- env -i "PATH=$PATH" "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus" \
+            LC_ALL=C.UTF-8 notify-send --urgency=critical --icon=dialog-information CaramOS "$1"
+    ' notify "$1" >/dev/null 2>&1 </dev/null || true
+}
+
+case "$1" in
+    install | upgrade)
+        if ! answer=$(caramos_convert_support "$DPKG_ROOT" "$(dpkg --print-architecture)"); then
+            text=$(caramos_convert_refusal "${answer% *}")
+            printf '%s\n' "$text" >&2
+            # In a fake root or an image there is nobody.
+            if [ -z "${DPKG_ROOT:-}" ]; then
+                caramos_convert_notify "$text"
+            fi
+            exit 1
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

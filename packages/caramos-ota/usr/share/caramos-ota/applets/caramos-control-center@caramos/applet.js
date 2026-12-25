@@ -37,6 +37,13 @@ const WIFI_LIST_LIMIT = 7;
 const BT_LIST_LIMIT = 5;
 // BlueZ emits bursts of PropertiesChanged while discovering; coalesce list rebuilds.
 const BT_LIST_REFRESH_MS = 250;
+// The open Wi-Fi list is rebuilt at most this often, and only when what it shows changed: NetworkManager reports
+// every access point's strength while it scans, and each rebuild froze the shell and took the row under the pointer.
+const WIFI_LIST_REFRESH_MS = 500;
+// An inline panel's list scrolls when the screen has less room than this for it, and never gets less than this.
+const INLINE_LIST_MIN_ROOM = 160;
+// The inline card's padding and spacing round its head and its list.
+const INLINE_CARD_CHROME = 40;
 const VPN_LIST_LIMIT = 7;
 const NIGHT_LIGHT_SCHEMA = 'org.cinnamon.settings-daemon.plugins.color';
 const NIGHT_LIGHT_KEY = 'night-light-enabled';
@@ -81,13 +88,13 @@ const VOLUME_KEYS = [['volume-up', 'XF86AudioRaiseVolume', 1], ['volume-down', '
 // Do not disturb (ticket H-1179): Cinnamon keeps notifications without showing them while this is false.
 const NOTIFICATIONS_SCHEMA = 'org.cinnamon.desktop.notifications';
 const NOTIFICATIONS_KEY = 'display-notifications';
-// Ticket H-1181: the middle island, Cinnamon's window list, in the middle zone of the panel or in the left one next to
-// the menu, as Windows 11's taskbar alignment. The theme paints the island on the window list itself (migration
-// 20261120100100), so it goes along; the first move of a session loads the theme again from the disk, in case an
-// update changed it since the login.
-const TASKBAR_APPLET = 'grouped-window-list@cinnamon.org';
-const TASKBAR_ALIGNMENTS = ['center', 'left'];
-const TASKBAR_THEME_RELOAD_MS = 300;
+// CaramOS Looks (caramos-looks, shipped in this package): a look it applied has its own light and dark (theme, icons,
+// cursor, wallpaper) and its own taskbar, which CaramOS's theme styles and the island know nothing of. While one is in
+// use, dark mode asks its engine for the other half of the pair. Its tile took the place of the Taskbar tile (ticket
+// H-1181): Centre or next to Start is a choice of CaramOS Looks' taskbar now, CaramOS's own included.
+const LOOK_ENGINE = '/usr/share/caramos-ota/customize/engine.py';
+const LOOK_PRESETS = '/usr/share/caramos-ota/customize/presets';
+const LOOK_MODULES = '/usr/share/caramos-ota/customize/modules';
 // Ticket H-1183: the brightness of external monitors through DDC/CI (caramos-ddc, with ddcutil): a slider for each
 // monitor that answers, under the laptop's; none when no monitor does. Finding them can take seconds the first time.
 const DDC_HELPER = '/usr/share/caramos-ota/control-center/caramos-ddc';
@@ -474,6 +481,7 @@ class NetworkManagerWifiBackend {
             const key = this._networkKey(ssid, ap.mode, security.key);
             if (!grouped[key]) {
                 grouped[key] = {
+                    key,   // what a row's click finds it again by (_currentWifiNetwork)
                     ssid,
                     mode: ap.mode,
                     security: security.key,
@@ -1688,9 +1696,44 @@ function emptyNetworkState(snapshot, backend) {
     };
 }
 
+function readJsonFile(path) {
+    try {
+        const [ok, bytes] = GLib.file_get_contents(path);
+        return ok ? JSON.parse(new TextDecoder('utf-8').decode(bytes)) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+// The accent of the look's Control Center part (the Windows and macOS looks: 'blue'), one of ACCENTS, else null.
+function lookAccent(look) {
+    const chosen = look.modules && look.modules['control-center'];
+    if (!chosen || typeof chosen.use !== 'string' || !/^[a-z0-9-]+$/.test(chosen.use)) return null;
+    const module = readJsonFile(GLib.build_filenamev([LOOK_MODULES, 'control-center', chosen.use, 'module.json']));
+    const accent = module ? module.accent : null;
+    return ACCENTS.some(known => known.key === accent) ? accent : null;
+}
+
+// The look CaramOS Looks applied ({preset, dark, name, accent}), or null while CaramOS's own look is in use (none
+// applied yet, or "CaramOS" chosen again).
+function activeLook() {
+    if (!GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS)) return null;
+    const look = readJsonFile(GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos', 'look', 'active.json']));
+    if (!look || look.restore || typeof look.preset !== 'string' || !/^[a-z0-9-]+$/.test(look.preset)) return null;
+    const preset = readJsonFile(GLib.build_filenamev([LOOK_PRESETS, `${look.preset}.json`]));
+    // In the session's language, as CaramOS Looks says it: Vietnamese, else English.
+    const language = GLib.get_language_names()[0].startsWith('vi') ? 'vi' : 'en';
+    const names = preset && preset.name ? preset.name : {};
+    const name = [names[language], names.vi].find(n => typeof n === 'string' && n) || look.preset;
+    // "Kiểu Windows sáng" -> "Kiểu Windows", "Windows style, light" -> "Windows style", as CaramOS Looks' sidebar says it.
+    return { preset: look.preset, dark: look.variant === 'dark', name: name.replace(/( (sáng|tối)|, (light|dark))$/, ''),
+        accent: lookAccent(look) };
+}
+
 function spawnAllowed(command) {
     const allowed = {
         settings: 'cinnamon-settings',
+        customize: 'caramos-customize',
         soundSettings: 'cinnamon-settings sound',
         networkSettings: 'cinnamon-settings network',
         // The OpenConnect VPN editor needs libnma's NmaCertChooser, which cinnamon-settings network has not loaded
@@ -2018,34 +2061,6 @@ function loadAppearanceStyles() {
 }
 
 // Gio.Settings.new() aborts the whole shell on a missing schema, so optional schemas are looked up first.
-// 'center' or 'left' for the window list of the first panel in Cinnamon's enabled-applets, else null.
-function taskbarAlignment(enabledApplets) {
-    for (const entry of enabledApplets) {
-        const parts = entry.split(':');
-        if (parts.length < 5 || parts[0] !== 'panel1' || parts[3] !== TASKBAR_APPLET) continue;
-        return TASKBAR_ALIGNMENTS.indexOf(parts[1]) !== -1 ? parts[1] : null;
-    }
-    return null;
-}
-
-// enabled-applets with the window list in the middle zone, or in the left one after the applets there; null when
-// the window list is not where CaramOS puts it.
-function withTaskbarAlignment(enabledApplets, alignment) {
-    if (!taskbarAlignment(enabledApplets) || TASKBAR_ALIGNMENTS.indexOf(alignment) === -1) return null;
-    const leftOrders = enabledApplets.map(entry => entry.split(':'))
-        .filter(parts => parts.length >= 5 && parts[0] === 'panel1' && parts[1] === 'left' && parts[3] !== TASKBAR_APPLET)
-        .map(parts => parseInt(parts[2], 10))
-        .filter(order => !isNaN(order));
-    const order = alignment === 'left' && leftOrders.length ? Math.max(...leftOrders) + 1 : 0;
-    return enabledApplets.map(entry => {
-        const parts = entry.split(':');
-        if (parts.length < 5 || parts[0] !== 'panel1' || parts[3] !== TASKBAR_APPLET) return entry;
-        parts[1] = alignment;
-        parts[2] = String(order);
-        return parts.join(':');
-    });
-}
-
 // The monitors of `caramos-ddc list` (JSON) that the sliders can show: [{bus, name, percent, max}].
 function ddcDisplays(output) {
     let found;
@@ -2072,7 +2087,18 @@ function optionalSettings(schemaId) {
     return new Gio.Settings({ schema_id: schemaId });
 }
 
+// NAMES is one icon name or a list: the first one the icon theme has, as the Xfce plugin's cc_icon_set.
+function setIconNames(icon, names) {
+    if (Array.isArray(names)) icon.gicon = Gio.ThemedIcon.new_from_names(names);
+    else icon.icon_name = names;
+}
+
 function createIcon(iconName, styleClass) {
+    if (Array.isArray(iconName)) {
+        const icon = new St.Icon({ icon_type: St.IconType.SYMBOLIC, style_class: styleClass });
+        setIconNames(icon, iconName);
+        return icon;
+    }
     return new St.Icon({ icon_name: iconName, icon_type: St.IconType.SYMBOLIC, style_class: styleClass });
 }
 
@@ -2481,6 +2507,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._bluetoothSignalId = 0;
         this._bluetoothRefreshId = 0;
         this._bluetoothRenderSignature = '';
+        this._wifiRefreshId = 0;
+        this._wifiRenderSignature = '';
         this._inlineCloseButton = null;
         this._bluezBackend = new BluezBackend(state => this._onBluezStateChanged(state));
         this._bluezState = this._bluezBackend.snapshot();
@@ -2550,12 +2578,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             this._notificationSignalId = this._notificationSettings.connect(`changed::${NOTIFICATIONS_KEY}`,
                 () => this._refreshDoNotDisturbTile());
         }
-        this._taskbarThemeReloaded = false;
         this._ddcRows = new Map();
         this._ddcWrites = new Map();
         this._ddcBuses = '';
         this._ddcListing = false;
-        this._taskbarSignalId = global.settings.connect('changed::enabled-applets', () => this._refreshTaskbarTile());
         this._customAccentPath = null;
         this._customAccentTheme = null;
         this._customAccentClass = null;
@@ -2827,10 +2853,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             try { this._notificationSettings.disconnect(this._notificationSignalId); } catch (e) { /* disposed */ }
         }
         this._notificationSignalId = 0;
-        if (this._taskbarSignalId) {
-            try { global.settings.disconnect(this._taskbarSignalId); } catch (e) { /* disposed */ }
-        }
-        this._taskbarSignalId = 0;
         if (this._accentSettings && this._accentSignalId) {
             try { this._accentSettings.disconnect(this._accentSignalId); } catch (e) { /* disposed */ }
         }
@@ -2894,6 +2916,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (this._brightnessApplyId) Mainloop.source_remove(this._brightnessApplyId);
         if (this._brightnessSyncId) Mainloop.source_remove(this._brightnessSyncId);
         if (this._bluetoothRefreshId) Mainloop.source_remove(this._bluetoothRefreshId);
+        if (this._wifiRefreshId) Mainloop.source_remove(this._wifiRefreshId);
         if (this._wallpaperModeId) Mainloop.source_remove(this._wallpaperModeId);
         Object.keys(this._audioDeviceRefreshIds).forEach(type => {
             if (this._audioDeviceRefreshIds[type]) Mainloop.source_remove(this._audioDeviceRefreshIds[type]);
@@ -2913,6 +2936,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._brightnessPending = null;
         this._brightnessInFlight = false;
         this._bluetoothRefreshId = 0;
+        this._wifiRefreshId = 0;
         this._wallpaperModeId = 0;
         this._inlineCloseButton = null;
         this._menuAlignId = 0;
@@ -2978,6 +3002,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             this._refresh();
             if (this._askedLongAgo(this._vpnAskedAt)) this._refreshVpnState();
             if (this._askedLongAgo(this._ddcAskedAt)) this._refreshDdc();
+            // CaramOS Looks may have changed the look since (no setting tells this applet).
+            this._refreshLookTile();
+            this._refreshAppearanceTile();
             this._alignMenuToRightEdge();
             return false;
         });
@@ -3177,41 +3204,43 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._connectionsRow.add_child(this._vpnTile.actor);
         this._connectionsRow.add_child(this._bluetoothTile.actor);
 
+        // Unity's Humanity has no preferences-system-power-symbolic; Adwaita, which it inherits, has the profile's.
         this._powerModeTile = createSplitTile(
-            'preferences-system-power-symbolic',
+            ['preferences-system-power-symbolic', 'power-profile-balanced-symbolic'],
             _('Power mode'),
             _('Loading…'),
             false,
             () => this._openPowerModeOverlay(),
             () => this._openPowerModeOverlay()
         );
-        this._darkModeTile = createSimpleTile('dark-mode-symbolic', _('Dark mode'), _('Disabled'), false, () => this._toggleDarkMode());
         // dark-mode-symbolic is missing from Adwaita, Mint-Y and Mint-L; fall back to a moon.
-        this._darkModeTile.icon.gicon = Gio.ThemedIcon.new_from_names(['dark-mode-symbolic', 'weather-clear-night-symbolic']);
-        this._nightLightTile = createSimpleTile('night-light-symbolic', _('Night Light'), _('Turn Night Light on or off'), false, () => this._toggleNightLight());
+        this._darkModeTile = createSimpleTile(['dark-mode-symbolic', 'weather-clear-night-symbolic'], _('Dark mode'), _('Disabled'), false, () => this._toggleDarkMode());
+        this._nightLightTile = createSimpleTile(['night-light-symbolic', 'weather-clear-night-symbolic'], _('Night Light'), _('Turn Night Light on or off'), false, () => this._toggleNightLight());
         this._displayRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._displayRow.add_child(this._darkModeTile.actor);
         this._displayRow.add_child(this._nightLightTile.actor);
         this._powerRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._powerRow.add_child(this._powerModeTile.actor);
         // Translators: the colour of this popup's tiles and sliders, as Windows calls it ("accent color").
-        this._accentTile = createSimpleTile('applications-graphics-symbolic', _('Accent colour'), '', false, () => this._openAccentPanel());
-        this._accentTile.icon.gicon = Gio.ThemedIcon.new_from_names(['preferences-color-symbolic', 'color-select-symbolic', 'applications-graphics-symbolic']);
+        this._accentTile = createSimpleTile(['preferences-color-symbolic', 'color-select-symbolic', 'applications-graphics-symbolic'], _('Accent colour'), '', false, () => this._openAccentPanel());
         if (this._accentSettings) this._powerRow.add_child(this._accentTile.actor);
         this._refreshAccentTile();
-        this._dndTile = createSimpleTile('notifications-disabled-symbolic', _('Do not disturb'), _('Disabled'), false,
-            () => this._toggleDoNotDisturb());
-        this._dndTile.icon.gicon = Gio.ThemedIcon.new_from_names(['notifications-disabled-symbolic',
-            'preferences-system-notifications-symbolic']);
-        // Translators: tile of the Control Center: where the apps' island of the taskbar sits (centre or left).
-        this._taskbarTile = createSimpleTile('format-justify-center-symbolic', _('Taskbar'), '', false,
-            () => this._openTaskbarPanel());
+        this._dndTile = createSimpleTile(['notifications-disabled-symbolic', 'preferences-system-notifications-symbolic'],
+            _('Do not disturb'), _('Disabled'), false, () => this._toggleDoNotDisturb());
         this._notificationsRow = new St.BoxLayout({ vertical: false, style_class: 'caramos-cc-grid-row', x_expand: true, x_align: Clutter.ActorAlign.FILL });
         this._notificationsRow.layout_manager.homogeneous = true;   // two halves, as the tiles above
         this._notificationsRow.add_child(this._dndTile.actor);
-        this._notificationsRow.add_child(this._taskbarTile.actor);
         this._refreshDoNotDisturbTile();
-        this._refreshTaskbarTile();
+        // Translators: the last tile of the Control Center: opens CaramOS Looks (looks like macOS, Windows...). Its
+        // subtitle is the look in use. It took the place of the Taskbar tile, next to Do not disturb, so it is half
+        // as wide: the app's name, "CaramOS Looks", the same in Vietnamese, fits there.
+        // A palette: preferences-desktop-theme-symbolic is missing from Tela-circle, Fluent and MacTahoe, and GTK then
+        // falls back to a colour icon. The desktop menu's entry uses the same.
+        this._lookTile = createSimpleTile('applications-graphics-symbolic', _('CaramOS Looks'), 'CaramOS',
+            false, () => this._openSettings('customize'));
+        this._notificationsRow.add_child(this._lookTile.actor);
+        this._lookTile.actor.visible = GLib.file_test(LOOK_ENGINE, GLib.FileTest.EXISTS);
+        this._refreshLookTile();
 
         container.add_child(this._networkRow);
         container.add_child(this._connectionsRow);
@@ -3445,6 +3474,11 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             Mainloop.source_remove(this._bluetoothRefreshId);
             this._bluetoothRefreshId = 0;
         }
+        this._wifiRenderSignature = '';
+        if (this._wifiRefreshId) {
+            Mainloop.source_remove(this._wifiRefreshId);
+            this._wifiRefreshId = 0;
+        }
     }
 
     _updateThemeClassesOnce() {
@@ -3467,6 +3501,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._inlineAnimationGeneration++;
         this._expandedPanel.remove_all_transitions();
         this._expandedPanel.destroy_all_children();
+        this._expandedPanel.hide();
+        // The popup's height without any panel: what is left of the screen is the panel's.
+        const [, popupHeight] = this.menu.actor.get_preferred_height(-1);
         this._expandedKind = kind;
 
         const card = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-card', x_expand: true });
@@ -3496,7 +3533,17 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         card.add_child(head);
 
         const body = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-body', x_expand: true });
-        card.add_child(body);
+        // A long list scrolls inside the card, so the popup never grows past the screen (the Wi-Fi panel
+        // made it 1112 px tall on a 1080 px screen, owner 19/12).
+        const scroll = new St.ScrollView({
+            style_class: 'caramos-cc-inline-scroll',
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            overlay_scrollbars: true,
+            x_expand: true,
+        });
+        scroll.add_actor(body);
+        card.add_child(scroll);
         this._expandedBody = body;
         this._expandedPanel.add_child(card);
 
@@ -3513,11 +3560,13 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
         this._anchorRow = anchorRow;
         fillFn(body);
+        scroll.style = `max-height: ${this._inlineListRoom(popupHeight, head)}px;`;
 
         // Entrance animation: fade + slight slide down.
         this._expandedPanel.opacity = 0;
         this._expandedPanel.set_translation(0, -6, 0);
         this._expandedPanel.show();
+        this._positionMenuSurface();   // at once, not when a later list change moves it
         this._applyMotion(this._expandedPanel, {
             opacity: 255,
             translation_y: 0,
@@ -3532,6 +3581,22 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 this._focusFirstControl(body);
             }
         });
+    }
+
+    // The height an inline panel's list may take: the work area of the popup's monitor less the popup's own
+    // height, its edge margins and the panel's head.
+    _inlineListRoom(popupHeight, head) {
+        let areaHeight = global.screen_height;
+        try {
+            const monitor = (Main.layoutManager.findMonitorForActor && Main.layoutManager.findMonitorForActor(this.actor))
+                || Main.layoutManager.primaryMonitor;
+            areaHeight = global.workspace_manager.get_active_workspace().get_work_area_for_monitor(monitor.index).height;
+        } catch (e) {
+            global.logError(e);
+        }
+        const [, headHeight] = head.get_preferred_height(-1);
+        return Math.max(INLINE_LIST_MIN_ROOM,
+            Math.floor(areaHeight - 2 * POPUP_EDGE_MARGIN - popupHeight - headHeight - INLINE_CARD_CHROME));
     }
 
     _applyDim(dim) {
@@ -4062,60 +4127,6 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         send();
     }
 
-    _openTaskbarPanel() {
-        this._toggleInlinePanel('taskbar', 'format-justify-center-symbolic', _('Taskbar'),
-            body => this._fillTaskbarList(body), this._notificationsRow);
-    }
-
-    _fillTaskbarList(body) {
-        body = body || this._expandedBody;
-        if (!body) return;
-        const restoreFocus = this._parkInlineFocus(body);
-        body.destroy_all_children();
-        const current = taskbarAlignment(global.settings.get_strv('enabled-applets'));
-        const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
-        const choices = [
-            // Translators: taskbar choice: the apps' island in the middle of the screen.
-            ['center', 'format-justify-center-symbolic', _('Centre')],
-            // Translators: taskbar choice: the apps' island on the left, next to the menu button.
-            ['left', 'format-justify-left-symbolic', _('Left')],
-        ];
-        for (const [alignment, iconName, label] of choices) {
-            list.add_child(createPowerProfileRow(iconName, label, alignment === current,
-                () => this._setTaskbarAlignment(alignment)).actor);
-        }
-        body.add_child(list);
-        restoreFocus();
-    }
-
-    _setTaskbarAlignment(alignment) {
-        const applets = global.settings.get_strv('enabled-applets');
-        const moved = withTaskbarAlignment(applets, alignment);
-        if (!moved || moved.join('\n') === applets.join('\n')) return;
-        global.settings.set_strv('enabled-applets', moved);
-        if (this._taskbarThemeReloaded) return;
-        this._taskbarThemeReloaded = true;
-        this._addOneShot(TASKBAR_THEME_RELOAD_MS, () => {
-            try {
-                Main.themeManager._changeTheme();
-            } catch (e) {
-                global.logError(e);
-            }
-        });
-    }
-
-    _refreshTaskbarTile() {
-        const tile = this._taskbarTile;
-        if (!tile) return;
-        const alignment = taskbarAlignment(global.settings.get_strv('enabled-applets'));
-        setTileEnabled(tile, alignment !== null);
-        const label = alignment === 'left' ? _('Left') : alignment === 'center' ? _('Centre') : _('Unavailable');
-        tile.subtitleLabel.set_text(label);
-        tile.icon.icon_name = alignment === 'left' ? 'format-justify-left-symbolic' : 'format-justify-center-symbolic';
-        setAccessibleName(tile.button, _('%s: %s').format(_('Taskbar'), label));
-        if (this._expandedKind === 'taskbar' && this._expandedPanel && this._expandedPanel.visible) this._fillTaskbarList();
-    }
-
     _volumeIconName(percent, muted) {
         if (muted || percent <= 0) return 'audio-volume-muted-symbolic';
         if (percent < 34) return 'audio-volume-low-symbolic';
@@ -4311,7 +4322,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             }
             tile.loadingFrame = 0;
             tile.iconSlot.set_child(tile.icon);
-            tile.icon.set_icon_name(tile.normalIconName);
+            setIconNames(tile.icon, tile.normalIconName);
         }
     }
 
@@ -4430,8 +4441,18 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     }
 
     _currentAccentKey() {
-        if (this._accentChoice() === 'custom') return 'custom';
-        return accentKeyFor(this._accentChoice(), this._appearanceStyles, this._currentAppearance());
+        const choice = this._accentChoice();
+        if (choice === 'custom') return 'custom';
+        const look = ACCENTS.some(accent => accent.key === choice) ? null : activeLook();
+        if (look && look.accent) return look.accent;
+        return accentKeyFor(choice, this._appearanceStyles, this._currentAppearance());
+    }
+
+    // The colour of 'auto': a look of CaramOS Looks brings its own (design 7.13), else the theme's.
+    _themedAccentKey() {
+        const look = activeLook();
+        if (look && look.accent) return look.accent;
+        return accentFromAppearance(this._appearanceStyles, this._currentAppearance());
     }
 
     _applyAccentClass(actor) {
@@ -4529,7 +4550,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         body.destroy_all_children();
         const choice = this._accentChoice();
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
-        const themed = accentFromAppearance(this._appearanceStyles, this._currentAppearance());
+        const themed = this._themedAccentKey();
         const auto = choice !== 'custom' && !ACCENTS.some(accent => accent.key === choice);
         // Translators: first choice of the accent colour list: use the colour of the current theme.
         list.add_child(createAccentRow(accentColor(themed), _('Follow the theme'), auto, () => this._setAccent('auto')).actor);
@@ -4563,15 +4584,61 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             return;
         }
         const pending = this._appearancePending !== null;
-        const dark = pending ? this._appearancePending : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
+        const look = pending ? null : activeLook();
+        const dark = pending ? this._appearancePending
+            : look ? look.dark : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
         const label = dark ? _('Enabled') : _('Disabled');
-        tile.subtitleLabel.set_text(label);
+        // A CaramOS Looks look switches by its engine, some seconds: "Đang đổi…" with the spinner until it is done.
+        tile.subtitleLabel.set_text(pending ? _('Changing…') : label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Dark mode'), label));
         this._setSimpleTileState(tile, dark, pending);
     }
 
+    _refreshLookTile(look) {
+        const tile = this._lookTile;
+        if (!tile) return;
+        if (look === undefined) look = activeLook();
+        const name = look ? look.name : 'CaramOS';
+        tile.subtitleLabel.set_text(name);
+        setAccessibleName(tile.button, _('%s: %s').format(_('CaramOS Looks'), name));
+    }
+
+    // A CaramOS Looks look: its engine switches the whole look to its light or dark half (and Hoàn tác can take it back).
+    // That takes several seconds; the tile shows the new state meanwhile.
+    _switchLookVariant(wantDark) {
+        if (!this._runLookEngine(['variant', wantDark ? 'dark' : 'light'], () => {
+            this._appearancePending = null;
+            this._onAppearanceChanged();
+        })) return;
+        this._appearancePending = wantDark;
+        this._refreshAppearanceTile();
+    }
+
+    // Runs the look engine (it takes several seconds); done() once it ends, unless the applet went away. False when
+    // it could not start.
+    _runLookEngine(args, done) {
+        let pid = 0;
+        try {
+            [, pid] = GLib.spawn_async(null, ['python3', '-I', LOOK_ENGINE, ...args],
+                null, GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD, null);
+        } catch (e) {
+            global.logError(e);
+            return false;
+        }
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, pid, () => {
+            GLib.spawn_close_pid(pid);
+            if (!this._removed) done();
+        });
+        return true;
+    }
+
     _toggleDarkMode() {
         if (!this._themeSettings || this._appearancePending !== null) return;
+        const look = activeLook();
+        if (look) {
+            this._switchLookVariant(!look.dark);
+            return;
+        }
         this._appearanceStyles = loadAppearanceStyles();
         const current = this._currentAppearance();
         const wantDark = !appearanceIsDark(this._appearanceStyles, current);
@@ -4647,7 +4714,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             !!(state.available && state.hardwareEnabled && renderedEnabled),
             pending || state.scanning
         );
-        if (this._expandedKind === 'wifi' && this._expandedBody) this._fillWifiList(this._expandedBody);
+        if (this._expandedKind === 'wifi' && this._expandedBody) this._scheduleWifiListRefresh();
     }
 
     _onBluezStateChanged(state) {
@@ -4996,11 +5063,35 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         }, this._connectionsRow);
     }
 
+    // What the open Wi-Fi list draws: a change in anything else (a strength within the same bars) leaves it as it is.
+    _wifiListSignature() {
+        const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
+        if (!state || !state.available) return 'unavailable';
+        return JSON.stringify([
+            !!state.hardwareEnabled,
+            !!state.enabled,
+            state.networks.length ? false : !!state.scanning,
+            state.networks.slice(0, WIFI_LIST_LIMIT).map(network => [
+                network.ssid, wifiSignalIcon(network.strength, network.secure), !!network.active]),
+        ]);
+    }
+
+    _scheduleWifiListRefresh() {
+        if (this._wifiRefreshId) return;
+        this._wifiRefreshId = Mainloop.timeout_add(WIFI_LIST_REFRESH_MS, () => {
+            this._wifiRefreshId = 0;
+            if (this._removed || this._expandedKind !== 'wifi' || !this._expandedBody) return false;
+            if (this._wifiListSignature() !== this._wifiRenderSignature) this._fillWifiList(this._expandedBody);
+            return false;
+        });
+    }
+
     _fillWifiList(body) {
         body = body || this._expandedBody;
         if (!body) return;
         const restoreFocus = this._parkInlineFocus(body);
         body.destroy_all_children();
+        this._wifiRenderSignature = this._wifiListSignature();
 
         const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
@@ -5039,8 +5130,25 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         restoreFocus();
     }
 
-    _onWifiNetworkClicked(network) {
-        if (!this._wifiBackend || !network) return;
+    // The network a row was drawn for, as NetworkManager has it now: the open list is drawn again only when what it
+    // shows changes, so its access points and saved profiles may have changed since; null once it is gone.
+    _currentWifiNetwork(shown) {
+        const state = this._wifiBackend ? this._wifiBackend.snapshot() : null;
+        if (!state || !state.networks || !shown) return null;
+        return state.networks.find(network => network.key === shown.key) || null;
+    }
+
+    // Connect or disconnect as the row showed it; its access point and profiles as they are now.
+    _onWifiNetworkClicked(shown) {
+        if (!this._wifiBackend || !shown) return;
+        const network = this._currentWifiNetwork(shown);
+        // Gone, or connected or disconnected since the row was drawn (NetworkManager marks the network active as soon
+        // as it starts connecting, before the list is drawn again: a double click would connect, then disconnect).
+        // The list as it is now, and nothing done.
+        if (!network || !!network.active !== !!shown.active) {
+            this._fillWifiList(this._expandedBody);
+            return;
+        }
         if (!network.active && network.secure && !network.saved) {
             this._closeInlinePanel();
             this._openSettings('networkSettings');

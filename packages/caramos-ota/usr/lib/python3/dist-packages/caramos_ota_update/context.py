@@ -12,7 +12,7 @@ from typing import Sequence
 from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS, NONINTERACTIVE_ENV
 from caramos_ota.logging_utils import log_info
 
-from .version_metadata import validate_version, version_metadata_files, write_version_metadata
+from .version_metadata import ubuntu_codename, validate_version, write_version_metadata
 
 _PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 _SERVICE_NAME_RE = re.compile(r"^[A-Za-z0-9_.@:-]+$")
@@ -170,20 +170,23 @@ class MigrationContext:
         version = validate_version(version)
         self.log(f"set CaramOS system version to {version}")
         if self.dry_run:
-            for path in version_metadata_files(version):
+            # The files of the mode this machine is in: /etc/caramos/identity/* once caramos-branding diverts them.
+            from .identity import identity_paths
+
+            for path in identity_paths():
                 self.log(f"would write version metadata: {path}")
             return
         changed = write_version_metadata(version)
-        if not changed:
+        for path in changed:
+            self.log(f"updated version metadata: {path}")
+        # Nothing written is not always up to date: the writer leaves out a file that cannot be changed, with a warning.
+        if not changed and not write_version_metadata(version, dry_run=True):
             self.log(f"version metadata already up to date: {version}")
-        else:
-            for path in changed:
-                self.log(f"updated version metadata: {path}")
         self.release_values = {
             "NAME": "CaramOS",
             "VERSION": version,
             "CHANNEL": "stable",
-            "UBUNTU_CODENAME": "noble",
+            "UBUNTU_CODENAME": ubuntu_codename(),
         }
 
     def _validate_packages(self, packages: Sequence[str]) -> list[str]:

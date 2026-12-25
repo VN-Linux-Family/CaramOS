@@ -1,7 +1,7 @@
 """Flameshot starts without its English "Hello, I'm here!" next to the tray: etc/xdg/flameshot/flameshot.ini.
 
 CaramOS starts Flameshot at login and again when the icon theme changes (caramos-tray-refresh --icons: Dark mode,
-Tùy biến); Flameshot 12.1 greeted at each start. Qt reads /etc/xdg/flameshot/flameshot.ini under the user's own
+CaramOS Looks); Flameshot 12.1 greeted at each start. Qt reads /etc/xdg/flameshot/flameshot.ini under the user's own
 ~/.config/flameshot/flameshot.ini, so a user who turns the message on in Flameshot's settings still gets it."""
 
 from __future__ import annotations

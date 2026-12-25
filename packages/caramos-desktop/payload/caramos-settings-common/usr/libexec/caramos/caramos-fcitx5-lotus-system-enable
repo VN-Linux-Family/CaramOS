@@ -1,0 +1,111 @@
+#!/bin/sh
+set -eu
+
+TEMPLATE_UNIT="/lib/systemd/system/fcitx5-lotus-server@.service"
+# The accounts whose server this program enabled, one a line, so that it takes away only links of its own: the name,
+# and "local" (it was in /etc/passwd) or "network" (since then it was found somewhere else).
+RECORD="/var/lib/caramos/lotus-server-accounts"
+UNITS="/etc/systemd/system"
+PASSWD="/etc/passwd"
+NSSWITCH="/etc/nsswitch.conf"
+
+[ -f "$TEMPLATE_UNIT" ] || [ -f "/etc/systemd/system/fcitx5-lotus-server@.service" ] || exit 0
+command -v systemctl >/dev/null 2>&1 || exit 0
+
+enabled=
+listed=
+while IFS=: read -r user _ uid _ _ home shell; do
+    listed="$listed$user
+"
+    [ "$uid" -ge 1000 ] 2>/dev/null || continue
+    [ "$uid" -lt 60000 ] 2>/dev/null || continue
+    [ -d "$home" ] || continue
+    case "$home" in
+        /home/*) ;;
+        *) continue ;;
+    esac
+    case "$shell" in
+        */nologin|*/false) continue ;;
+    esac
+
+    unit="fcitx5-lotus-server@${user}.service"
+    # multi-user.target starts an enabled server.
+    if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+        enabled="$enabled$user local
+"
+        continue
+    fi
+    # A new user (the live USB's at every boot): write the link without reloading systemd, which stalls the rest
+    # of boot; the template is loaded, so the instance starts anyway. --no-block: fcitx5-lotus-server@ is ordered
+    # After=multi-user.target, which waits for this oneshot; waiting for the start job deadlocks boot.
+    if ! systemctl enable --no-reload "$unit" >/dev/null 2>&1; then
+        echo "caramos-fcitx5-lotus-system-enable: failed to enable service for ${user}" >&2
+    else
+        enabled="$enabled$user local
+"
+    fi
+    systemctl start --no-block "$unit" >/dev/null 2>&1 || true
+done < "$PASSWD"
+
+# A deleted account leaves its link, and its server fails at every start. Only what the record holds is looked at, and
+# only when the accounts could be read: an empty list is not "everybody is gone". getent says "not found" (2) also for
+# an account of a directory server that does not answer, as at a start without the network. So a link goes only when
+# the computer's own files are all there is (no other source on the passwd line of nsswitch.conf), and never for an
+# account that was once found outside /etc/passwd.
+[ -n "$enabled" ] || exit 0
+complete=
+sources=$(sed -n 's/#.*//; s/^passwd://p' "$NSSWITCH" 2>/dev/null) || sources=
+set -f
+for source in $sources; do
+    case $source in
+        files) complete=yes ;;
+        systemd) ;;
+        *)
+            complete=
+            break
+            ;;
+    esac
+done
+set +f
+kept=
+if [ -f "$RECORD" ]; then
+    while read -r user kind _; do
+        case $user in '' | */* | .*) continue ;; esac
+        case "
+$enabled" in *"
+$user local
+"*) continue ;; esac
+        case "
+$listed" in *"
+$user
+"*)
+            kept="$kept$user${kind:+ $kind}
+"
+            continue
+            ;;
+        esac
+        status=0
+        getent passwd "$user" >/dev/null 2>&1 || status=$?
+        [ "$status" -ne 0 ] || kind=network
+        if [ "$status" -ne 2 ] || [ "$kind" != local ] || [ -z "$complete" ]; then
+            kept="$kept$user${kind:+ $kind}
+"
+            continue
+        fi
+        unit="fcitx5-lotus-server@${user}.service"
+        removed=
+        for link in "$UNITS"/*.wants/"$unit"; do
+            [ -L "$link" ] || continue
+            case $(readlink "$link") in
+                */fcitx5-lotus-server@.service) rm -f -- "$link" && removed=yes ;;
+            esac
+        done
+        [ -n "$removed" ] || continue
+        # The start of this boot was queued before the link went: take the job back, so nothing fails now either.
+        systemctl stop --no-block "$unit" >/dev/null 2>&1 || true
+        echo "caramos-fcitx5-lotus-system-enable: ${user} no longer exists, its Lotus server is no longer started"
+    done < "$RECORD"
+fi
+mkdir -p "${RECORD%/*}"
+printf '%s%s' "$enabled" "$kept" | sort -u > "$RECORD.caramos-new"
+mv -f -- "$RECORD.caramos-new" "$RECORD"

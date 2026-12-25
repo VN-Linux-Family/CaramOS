@@ -14,6 +14,7 @@ window.caramos-cc {
   color: rgba(48, 48, 48, 0.94);
   border-radius: 28px;
   border: 1px solid rgba(0, 0, 0, 0.06);
+  background-clip: border-box; /* the ground under the rim too, as St draws it: not the desktop through it */
   padding: 10px 12px;
 }
 
@@ -74,6 +75,7 @@ window.caramos-cc {
   font-size: 0.86em;
   font-feature-settings: "tnum";
   color: rgba(60, 60, 60, 0.72);
+  margin-right: 4px;  /* 10 px before the arrow, as Cinnamon's (the row's spacing is 6) */
 }
 
 .caramos-cc-slider-icon-button {
@@ -86,10 +88,10 @@ window.caramos-cc {
   background-color: rgba(0, 0, 0, 0.07);
 }
 
-/* The track runs from 63 to 300 px of the 362 px card, as the Cinnamon applet's since the slider lost the menu
-   item's wide padding (owner 2026-11-18: the sliders were short with empty space around them). */
+/* The track where the Cinnamon applet's is (21/12, 1280x800): its slider item has 4 px of padding and draws the track
+   6 px inside its left end and 3 px inside its right one, from 67 to 253 px of the card (its last pixel). */
 .caramos-cc-card scale {
-  padding: 0 7px 0 15px;
+  padding: 0 15px 0 20px;
 }
 
 /* The colours of the Cinnamon theme's slider (Cinnamon-Delight): the applet only sets the active part. @cc_trough is
@@ -573,6 +575,7 @@ window.caramos-cc {
 
 /* As the calendar of CaramOS Cinnamon: today at the top, then the month, the lunar day under each day. */
 .caramos-cc-calendar {
+  min-width: 272px; /* CC_CALENDAR_CARD_WIDTH with the sides: CaramOS Looks makes it Cinnamon's */
   padding: 12px 12px 8px 12px;
 }
 
@@ -642,14 +645,9 @@ window.caramos-cc {
   font-weight: bold;
 }
 
-/* Mùng 1 and rằm, as Vietnamese wall calendars mark them. */
+/* Mùng 1 and rằm in CaramOS orange, as in the CaramOS look's date pill and on Cinnamon (owner 20/12), light or
+   dark. */
 .caramos-cc-cal-mark {
-  color: #d1493f;
-}
-
-/* Under the new CaramOS look's date pill (clock format date-lunar) they are orange, as in the pill, light or dark
-   (one class more than `.dark .caramos-cc-cal-mark`). */
-.caramos-cc.caramos-cc-look-lunar .caramos-cc-cal-mark {
   color: #e8930c;
 }
 
@@ -710,7 +708,7 @@ window.caramos-cc {
 }
 
 .dark .caramos-cc-cal-mark {
-  color: #ee6b5a;
+  color: #e8930c;
 }
 
 .dark .caramos-cc-cal-other-month .caramos-cc-cal-day-number {

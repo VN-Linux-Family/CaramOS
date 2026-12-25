@@ -17,13 +17,14 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 PACKAGE = Path(__file__).resolve().parents[1]
-REPO = PACKAGE.parents[1]
 MIGRATION_DIR = (PACKAGE / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
                  / "20261203110000_xfce_panel_first_start")
 SCRIPT = PACKAGE / "usr/share/caramos-ota/xfce/caramos-restore-look"
 DESKTOP_FILE = PACKAGE / "usr/share/applications/caramos-restore-look.desktop"
-OVERLAY = REPO / "config/includes.chroot.xfce/etc"
+OVERLAY = iso_1x.XFCE / "etc"
 
 migration = importlib.import_module("caramos_ota_update.migrations.20261203110000_xfce_panel_first_start.migration")
 
@@ -102,8 +103,6 @@ class MigrationTests(unittest.TestCase):
 
 class IsoTests(unittest.TestCase):
     def test_the_iso_has_the_link(self) -> None:
-        if not OVERLAY.is_dir():
-            self.skipTest("the source package has no config/")
         link = OVERLAY / "xdg/caramos-xfce/xfce4/panel/default.xml"
         self.assertTrue(link.is_symlink())
         self.assertEqual(migration.LINK_TARGET, os.readlink(link))
@@ -173,6 +172,18 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual("no channel", problem)
         self.assertEqual(1, len(self.spawned))
 
+    def test_an_account_with_mints_look_gets_caramos_back_for_good(self) -> None:
+        # caramos-restore-mint-look (caramos-settings-common) leaves this file, and with it the next login would show
+        # Xfce without CaramOS's defaults again.
+        mint_look = self.home / ".config/caramos/mint-look"
+        mint_look.parent.mkdir()
+        mint_look.write_text("", encoding="utf-8")
+        for _ in range(2):  # with the file and without it
+            self.running = True
+            self.assertEqual("", self.script.restore(self.home, run=self.fake_run, spawn=self.spawn,
+                                                     sleep=lambda _: None))
+            self.assertFalse(mint_look.exists())
+
     def test_texts_follow_the_session_language(self) -> None:
         with mock.patch.object(self.script, "prefers_vietnamese", return_value=True):
             self.assertEqual("Khôi phục giao diện CaramOS?", self.script.texts()["title"])
@@ -189,6 +200,35 @@ class RestoreTests(unittest.TestCase):
                 mock.patch.object(self.script, "ask", return_value=False):
             self.assertEqual(1, self.script.main([]))
         restore.assert_not_called()
+
+
+    def test_a_look_of_tui_bien_goes_back_through_its_engine(self) -> None:
+        engine = self.home / "engine.py"
+        engine.write_text("", encoding="utf-8")
+        active = self.home / ".config/caramos/look/active.json"
+        active.parent.mkdir(parents=True)
+        with mock.patch.object(self.script, "LOOK_ENGINE", str(engine)):
+            self.assertFalse(self.script.look_in_use(self.home))  # never used CaramOS Looks
+            active.write_text(json.dumps({"preset": "caramos", "restore": True}), encoding="utf-8")
+            self.assertFalse(self.script.look_in_use(self.home))  # CaramOS's own
+            active.write_text(json.dumps({"preset": "win-light", "variant": "light"}), encoding="utf-8")
+            self.assertTrue(self.script.look_in_use(self.home))
+            self.assertEqual("", self.script.back_to_caramos(run=self.fake_run, home=self.home))
+            # Since 1.6.0 "caramos" is the new look: the way back is CaramOS cổ điển, the look before.
+            self.assertEqual(["python3", "-I", str(engine), "preset", "caramos-classic"], self.calls[-1])
+            for preset in ("caramos", "caramos-dark"):  # the new CaramOS look: written again, in its own half
+                active.write_text(json.dumps({"preset": preset, "variant": "dark"}), encoding="utf-8")
+                self.assertTrue(self.script.look_in_use(self.home))
+                self.assertEqual("", self.script.back_to_caramos(run=self.fake_run, home=self.home))
+                self.assertEqual(["python3", "-I", str(engine), "preset", preset], self.calls[-1])
+            active.write_text(json.dumps({"preset": "caramos-classic", "restore": True}), encoding="utf-8")
+            self.assertFalse(self.script.look_in_use(self.home))
+            self.assertEqual("caramos-classic", self.script.caramos_preset(self.home))
+        with mock.patch.object(self.script, "look_in_use", return_value=True), \
+                mock.patch.object(self.script, "back_to_caramos", return_value="") as back, \
+                mock.patch.object(self.script, "restore", side_effect=AssertionError("the look's bars reset")):
+            self.assertEqual(0, self.script.main(["--yes"]))
+        back.assert_called_once()
 
 
 class SettingsTileTests(unittest.TestCase):

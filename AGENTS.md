@@ -2,7 +2,9 @@
 
 ## Tổng quan dự án
 
-CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS), thiết kế cho người dùng Việt Nam. Phương pháp build: ISO Remaster — giải nén ISO gốc → tùy biến (packages, overlay, hooks) → đóng gói lại (squashfs + xorriso).
+CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS), thiết kế cho người dùng Việt Nam. Phương pháp build: ISO Remaster — giải nén ISO gốc → cài các gói `.deb` của CaramOS → thêm vài tệp chỉ ISO cần (phiên chạy thử, trình cài đặt) → đóng gói lại (squashfs + xorriso).
+
+Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, panel, bộ gõ, tên hệ thống, icon, font) nằm trong các gói. Cùng một gói vừa vào ISO mới, vừa tới máy đang dùng qua OTA, nên sửa một chỗ là đủ. `config/` chỉ còn những gì chỉ ISO cần.
 
 ## Cấu trúc dự án
 
@@ -11,25 +13,30 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 ├── build.sh              # Script build chính (điểm khởi đầu)
 ├── Makefile              # Các target build
 ├── scripts/              # Các module build
-│   ├── config.sh         # Version, mirror, cấu hình output
-│   ├── utils.sh          # Log, kiểm tra root, cài deps, tải ISO
+│   ├── config.sh         # Version, ISO Mint và SHA-256 của nó, mirror
+│   ├── utils.sh          # Log, kiểm tra root, cài deps, tải và kiểm ISO
 │   ├── extract.sh        # Mount ISO + rsync + unsquashfs
-│   ├── customize.sh      # Chroot + packages + overlay + hooks
+│   ├── customize.sh      # Chroot: gói → overlay → hooks → kiểm ảnh
+│   ├── local_debs.sh     # Dựng các gói .deb của CaramOS thành một kho apt cục bộ
+│   ├── ota_bootstrap.sh  # Dựng .deb của caramos-ota và App Center (local_debs.sh gọi)
+│   ├── packages.sh       # Cài các gói đó vào ảnh, gỡ ứng dụng Mint không dùng
+│   ├── overlay.sh        # Copy config/includes.chroot vào rootfs
 │   ├── repack.sh         # mksquashfs + xorriso → ISO
 │   ├── boot_config.sh    # Boot menu + Plymouth branding
-│   ├── overlay.sh        # Copy includes.chroot vào rootfs
 │   ├── chroot_shell.sh   # Debug chroot
 │   └── debug_iso.sh      # Kiểm tra boot splash/Plymouth
 ├── packages/
-│   ├── caramos-ota/      # Gói OTA: migration, Update Center, Control Center
+│   ├── caramos-desktop/  # Sáu gói: hai metapackage, cấu hình chung, Cinnamon, Xfce, tên hệ thống (README.md)
+│   ├── caramos-artwork/  # Icon, font, con trỏ, theme (gói nguồn riêng, số phiên bản riêng)
+│   ├── caramos-ota/      # Gói OTA: Update Center, Control Center, migration cho máy 1.x
+│   ├── xfce4-caramos-plugin/  # Các plugin Xfce của CaramOS (bản Xfce)
 │   └── caramos-app-center/  # Git submodule VN-Linux-Family/CaramOS-app-center (App Center)
-├── config/
-│   ├── packages.txt      # Packages cần thêm (flameshot, vlc...)
-│   ├── hooks/live/       # Hooks chạy bên trong chroot
+├── config/               # Chỉ những gì ISO cần mà máy đã cài không cần
+│   ├── hooks/live/       # 4 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, initramfs
 │   │   └── NNNN-ten.hook.chroot  # Đặt tên theo thứ tự ưu tiên (0100, 0200...)
-│   └── includes.chroot/  # Overlay files copy vào rootfs
-│       ├── etc/          # dconf, lightdm, skel, locale, hostname
-│       └── usr/share/    # applications, backgrounds, icons, themes
+│   ├── includes.chroot/  # Tệp của phiên chạy thử và trình cài đặt, copy vào rootfs
+│   └── copyright         # Nguồn và giấy phép của hình trong trình cài đặt
+├── tools/build/          # Kiểm ảnh (iso_image.py), kho cục bộ, image-files.tsv (lý do từng tệp trong config/)
 ├── docker-compose.yml    # Cấu hình Docker builder
 ├── Dockerfile            # Ubuntu 24.04 base cho containerized build
 └── assets/              # Logo, banner images
@@ -40,11 +47,11 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 ### Build Local (Chỉ Ubuntu/Mint/Debian)
 
 - `make build` — Build dev đầy đủ (nén lz4, nhanh)
-- `make release` — Build release (nén xz, ISO nhỏ hơn)
+- `make release` — Build release (nén xz, ISO nhỏ hơn). Đóng số vào cây (`prepare-release`, `check-release`) rồi dựng ISO trên máy này, không đưa gì lên PPA hay GitHub; cách phát hành ở [docs/release-process.md](docs/release-process.md)
 - `make prepare` — Giải nén ISO ra build/ để sửa/test nhanh
-- `make quick` — Prepare nếu cần → overlay → repack (lặp nhanh)
-- `make overlay` — Chỉ copy includes.chroot vào rootfs
-- `make customize-only` — Chạy packages + overlay + hooks
+- `make quick` — Prepare nếu cần → dựng lại các gói → cài lại vào work tree → overlay + hooks → repack. Mất vài phút: sửa gói nào thì chạy lệnh này
+- `make overlay` — Chỉ copy `config/includes.chroot` vào rootfs; chạy tiếp `make repack` là cách nhanh hơn khi chỉ sửa một tệp của phiên chạy thử hay trình cài đặt. Lần đầu, khi chưa có work tree, thì `make quick`. Xóa hay đổi tên một tệp ở đó thì `make clean-work` rồi `make quick`, vì lệnh này không xóa tệp cũ khỏi work tree
+- `make customize-only` — Dựng và cài các gói + overlay + hooks, không repack
 - `make repack` — Repack squashfs + ISO từ work tree có sẵn
 - `make iso-only` — Tạo lại ISO chỉ từ build/custom
 - `make shell` — Vào chroot build/squashfs để debug thủ công
@@ -54,7 +61,7 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 ### Build Docker (Mọi hệ điều hành)
 
 - `make docker-build` — Build dev trong Docker container
-- `make docker-release` — Build release trong Docker container
+- `make docker-release` — Build release trong Docker container, cũng đóng số rồi chỉ dựng ISO
 - `make docker-clean` — Clean build qua Docker
 
 ### Debug
@@ -64,22 +71,28 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 
 ### Tham số
 
-- `make build ISO=linuxmint-22.3-cinnamon-64bit.iso` — Build từ ISO có sẵn
+- `make build ISO=linuxmint-22.3-cinnamon-64bit.iso` — Build từ ISO có sẵn (phải đúng SHA-256 trong `scripts/config.sh`)
+- `MINT_EDITION=xfce make build` — Bản Xfce. Trước đó dựng trên máy mình (cần Docker) các gói Xfce chưa lên PPA: `make -C packages/xfce4-caramos-plugin deb`, và `make -C packages/caramos-gtk-trim deb` khi gói này chưa phát hành. Thiếu gói nào thì bản dựng dừng và in đúng lệnh cần chạy
+- Không đặt `CARAMOS_TEST_N` khi dựng trên máy mình: bản dựng nào từ nhánh cũng tự đóng số thử `~test0`. Số khác 0 chỉ dành cho ISO đi cùng một lần tải lên PPA thử
 
 ## Quy trình build
 
 ```
-1. extract.sh     Mount source ISO → rsync filesystem → unsquashfs
-   → build/squashfs/ (base chỉ đọc)
-   → build/custom/ (work tree)
+1. extract.sh     ISO Mint (kiểm SHA-256) → giải nén một lần vào build/cache*/
+   → build/squashfs/ (rootfs, work tree được tùy biến)
+   → build/custom/ (các tệp của đĩa ISO: boot, casper)
 
-2. customize.sh   chroot vào build/custom/
-   → Cài packages từ config/packages.txt
-   → Copy overlay từ config/includes.chroot/
-   → Chạy các script hooks trong config/hooks/live/
+2. customize.sh   chroot vào build/squashfs/
+   → local_debs.sh: dựng caramos-ota, sáu gói caramos-desktop, caramos-artwork, App Center
+     (+ các gói Xfce) thành một kho apt cục bộ
+   → packages.sh: gỡ ứng dụng Mint không dùng, cài caramos-desktop-<bản> và mọi gói nó khuyên dùng
+   → overlay.sh: copy config/includes.chroot/ (sau gói, để không gói nào ghi đè)
+   → các hook trong config/hooks/live/
+   → tools/build/iso_image.py check-root: ảnh phải đúng là CaramOS, có lỗi thì dừng
+   → ghi build/customized
 
-3. repack.sh      mksquashfs build/custom/ → build/CaramOS.sfs
-   → xorriso → CaramOS-VERSION-cinnamon-amd64.iso
+3. repack.sh      mksquashfs build/squashfs/ → build/custom/casper/filesystem.squashfs
+   → xorriso → CaramOS-VERSION-cinnamon-amd64.iso (thiếu build/customized thì từ chối)
 ```
 
 ## Quy ước
@@ -90,6 +103,8 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 - Đặt tên: `NNNN-ten.hook.chroot` (prefix 4 số thứ tự)
 - Thứ tự thực thi: Tăng dần theo số (0100, 0200, 0900...)
 - Ví dụ: `0100-caramos-setup.hook.chroot`
+- Hook chỉ làm việc riêng của ảnh ISO. Thứ gì máy đã cài cũng cần thì vào gói, không vào hook hay overlay.
+- Mỗi tệp trong `config/` (hook, tệp overlay) có một dòng lý do trong `tools/build/image-files.tsv`; thiếu dòng thì `tools/build/tests/test_image_files.py` báo đỏ. Chạy test đó: `python3 -B -m unittest discover -s tools/build/tests -t tools/build -p test_image_files.py`
 
 ### Bash Scripts
 
@@ -98,13 +113,23 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 
 ### Cấu hình Version
 
-- Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION, CARAMOS_VERSION, MIRROR, OUTPUT_ISO
+- Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION (kèm MINT_ISO_SHA256 của cả hai phiên bản), CARAMOS_VERSION, MIRROR
 - Nén mặc định: lz4 (dev nhanh), xz cho release
-- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
+- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
+  - Mọi bản, sửa nóng hay có ISO, đi theo 12 bước trong [docs/release-process.md](docs/release-process.md): đóng số bằng `prepare-release`, rồi ba lệnh ở thư mục gốc `make upload-test N=<n>` (PPA thử), `make tag-release VERSION=x` (gắn tag) và `make upload-release VERSION=x` (PPA chính). Lần dựng lại gói mà trên máy không đổi gì: `make -C packages/caramos-ota prepare-rebuild`. Bản vừa ra có lỗi nặng: mục "Dừng khẩn" của cùng tài liệu.
+
+### Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng
+
+Chủ dự án 21/12: hai ngôn ngữ chạy song song, không dịch từ tiếng Anh sang tiếng Việt. Áp dụng cho mọi chữ người dùng thấy (app, thông báo, trang web, bài đăng).
+
+- Viết câu tiếng Việt trước, như người Việt vẫn nói với nhau. Không nghĩ bằng tiếng Anh rồi dịch ra.
+- Câu tiếng Anh (msgid, `en.json`) viết riêng cho người đọc tiếng Anh, theo ý, không dịch từng chữ của câu tiếng Việt.
+- Đọc to câu tiếng Việt trước khi gửi: nghe như dịch thì viết lại.
+- Câu đã bị gạch: "Bạn quen dùng máy nào?" (nay là "Chọn giao diện quen thuộc"), "Chọn một kiểu, máy đổi ngay." (nay là "Bấm vào một giao diện để dùng ngay."), "Lúc nào cũng đổi lại được trong CaramOS Looks." (nay là "Bạn có thể tùy chỉnh lại sau trong CaramOS Looks."). Thêm ví dụ trong `docs/design-system.md` mục 7 của caramos-looks.
 
 ### Output
 
-- ISO output: `CaramOS-${CARAMOS_VERSION}-cinnamon-amd64.iso`
+- ISO output: `CaramOS-${CARAMOS_VERSION}-cinnamon-amd64.iso`; ISO dựng thử từ nhánh có thêm số thử, `CaramOS-${CARAMOS_VERSION}-test<N>-cinnamon-amd64.iso`
 - Build artifacts: thư mục `./build/`
 - Source ISO được giữ nguyên trong cache/ sau khi extract
 
@@ -130,11 +155,13 @@ make docker-build
 
 GitHub Actions chạy trên Ubuntu 24.04 runners:
 
-- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), test App Center bằng root, gói `.deb` của caramos-business và caramos-ky-so, kiểm tra cú pháp các script dựng ISO. Mọi check của PR phải xanh mới được merge.
+- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), gói nguồn `caramos-desktop` dựng như Launchpad cộng lintian, các gói của `caramos-desktop` cài rồi gỡ trong fake root không cần root (chia hai nửa chạy song song), test App Center bằng root, gói `.deb` và test trong fake root của caramos-convert, gói `.deb` của caramos-business, caramos-ky-so, caramos-gtk-trim và xfce4-caramos-plugin (gói nào PR không sửa thì không có check; tên các gói đó ghi trong phần tóm tắt của lần chạy), test của `tools/qa`, `tools/build`, `tools/lunar` và `tools/release`, kiểm tra cú pháp các script dựng ISO. PR không sửa gói nhỏ nào có 8 check, cộng một check cho mỗi workflow theo đường dẫn. Mọi check của PR phải xanh mới được merge. Bộ đầy đủ chạy sau mỗi lần merge vào `main` hay `caramos-1.7-packages` và khi bấm Run workflow; `tools/release/upload.py` đòi bộ đó xanh trên đúng commit trước khi tải lên PPA. Trên `caramos-1.7-packages`, lần merge mới hủy lần chạy của lần merge trước.
+- Vài workflow chỉ chạy khi PR sửa đúng chỗ của nó: `desktop-piuparts.yml`, `adoption-tables.yml`, `artwork.yml`, `apt-repair.yml`, `diversion-sweeps.yml`. Chạy thì cũng phải xanh.
 - `.github/workflows/build.yml` dựng hai ISO (Cinnamon, Xfce), mỗi bản khoảng 10 phút. Không chạy cho PR nữa: chạy khi push lên `main`, khi push tag `v*` (bản phát hành: R2, SourceForge, GitHub Release) và khi bấm Run workflow. Cần ISO của một PR thì bấm Run workflow trên nhánh của PR.
 - **Trước khi gắn tag phát hành (`v*` hay `ota-*`), hai bản dựng ISO mới nhất của `main` phải xanh, và phải là của đúng commit sẽ gắn tag.** Bản dựng ISO lỗi trên `main` chỉ hiện ở tab Actions, không chặn gì, nên phải tự xem:
   `gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion`
   `headSha` phải bằng commit sẽ gắn tag, `conclusion` phải là `success`. Đỏ thì đọc log trước: lỗi hạ tầng (Launchpad 503, mirror) thì `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi đợi bản dựng mới của `main`.
+  Tag chỉ gắn bằng `make tag-release VERSION=x` (bước 7 của [docs/release-process.md](docs/release-process.md)). Lệnh kiểm việc trên cùng mọi check khác của commit đó, hỏi gõ lại số, rồi mới gắn và push tag. Lệnh `gh` ở trên để bạn tự xem lý do khi nó từ chối.
 
 ### App Center (submodule)
 
@@ -149,17 +176,29 @@ GitHub Actions chạy trên Ubuntu 24.04 runners:
 - AGENTS.md: Commit lên Git để team share context
 - Không cần .claudeignore — project không phải TypeScript/Node.js
 
+### Khi nào hỏi chủ dự án
+
+Chủ dự án chốt ngày 22/12/2026. Mục đích: công việc dài không bị dừng giữa chừng để chờ trả lời.
+
+- **Có phương án rõ ràng tốt hơn thì chọn luôn và làm tiếp.** Không dừng lại hỏi. Ghi vào sổ: câu hỏi, các phương án, phương án đã chọn, lý do, và phải sửa gì nếu chủ dự án chọn khác.
+- **Xong cả phần việc dài mới hỏi, gom một lần, bằng ô chọn** (`AskUserQuestion`). Phương án đã làm đứng đầu và ghi "(Recommended)".
+  - Chủ dự án chọn đúng phương án đó: không phải làm gì thêm.
+  - Chủ dự án chọn khác: lúc đó mới sửa.
+- **Việc quan trọng về bảo mật hoặc bên thứ ba** (tài khoản, khóa, dịch vụ bên ngoài): làm trước bằng bản giả lập (mock) để phần còn lại không bị chặn. Không phát hành, không nối vào dịch vụ thật. Xong xuôi thì hỏi một lần, được đồng ý mới nối thật.
+- Quy tắc này nói khi nào hỏi, không bỏ bước kiểm nào: PR, CI xanh và duyệt vẫn như cũ. Phát hành (tag, PPA chính, ISO, GitHub Release) chỉ làm khi chủ dự án bảo.
+
 ## Đóng góp
 
-Để xem hướng dẫn chi tiết về đóng góp (kiến trúc, thêm packages, tạo hooks, sửa overlay, quy trình test), xem [CONTRIBUTING.md](CONTRIBUTING.md).
+Để xem hướng dẫn chi tiết về đóng góp (kiến trúc, sửa gói, quy trình test), xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Bảng tra nhanh:
 
-| Task                      | Vị trí                                   | Hành động                              |
-| ------------------------- | ---------------------------------------- | -------------------------------------- |
-| Thêm package              | `config/packages.txt`                    | Sửa file, sau đó `make customize-only` |
-| Tạo hook mới              | `config/hooks/live/NNNN-ten.hook.chroot` | Xem các hook có sẵn để lấy template    |
-| Sửa config hệ thống       | `config/includes.chroot/etc/`            | Sửa, sau đó `make overlay`             |
-| Sửa theme/icons           | `config/includes.chroot/usr/share/`      | Sửa, sau đó `make overlay`             |
-| Test toàn bộ sau thay đổi | —                                        | `make quick && test in VM`             |
-| Debug trong chroot        | —                                        | `make shell`                           |
+| Muốn làm gì | Sửa ở đâu | Rồi chạy |
+| --- | --- | --- |
+| Đổi một mặc định, theme, panel, tệp hệ thống | `packages/caramos-desktop/` (README của nó, mục "How content gets into a package") | `make -C packages/caramos-desktop test`, rồi `make quick` |
+| Thêm một ứng dụng có sẵn: vào ISO mới, và được cài cả trên máy đang chạy bằng gói ở lần cập nhật sau | `packages/caramos-desktop/debian/caramos-desktop-<cinnamon\|xfce>.d/10-apps.recommends` | `make quick` |
+| Đổi icon, font, theme, con trỏ | `packages/caramos-artwork/` | `make quick` |
+| Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` | `make overlay && make repack` (lần đầu, hay sửa hook: `make quick`) |
+| Đưa thay đổi tới máy đang dùng 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm một migration đánh dấu "superseded by package" (`packages/caramos-ota/MIGRATIONS.md`, trường `superseded_by_package`; `docs/release-process.md`, bước 1) | test của caramos-ota |
+| Debug trong chroot | — | `make shell` |
+| Test toàn bộ sau thay đổi | — | `make quick`, rồi thử ISO trong VM |

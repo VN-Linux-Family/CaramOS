@@ -5,7 +5,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from caramos_ota_notifier import app
+from caramos_ota_notifier import app, ui
 
 
 class FakeWindow:
@@ -361,8 +361,54 @@ class UpdateWindowControllerTests(unittest.TestCase):
         self.assertEqual(app.CANCELLED, app.upgrade_outcome(127))   # pkexec: not authorized
         self.assertEqual(app.BUSY, app.upgrade_outcome(7))          # caramos-ota: another run holds the lock
         self.assertEqual(app.APT_BUSY, app.upgrade_outcome(10))     # another program holds APT's lock (H-1272)
+        self.assertEqual(app.PENDING, app.upgrade_outcome(11))      # part of the update has to wait: no failure
         for code in (1, 4, 5, 6, 8):
             self.assertEqual(app.FAILED, app.upgrade_outcome(code))
+        self.assertEqual(app.CHECKED, app.check_outcome(11, ""))    # a check that found a waiting step still checked
+        self.assertEqual(app.FAILED, app.check_outcome(1, ""))
+
+    def test_the_notifier_names_the_exit_codes_of_caramos_ota(self) -> None:
+        from caramos_ota import constants
+        self.assertEqual(constants.EXIT_PENDING, app.UPDATE_PENDING)
+        self.assertEqual(constants.EXIT_LOCK, app.OTA_BUSY)
+        self.assertEqual(constants.EXIT_APT_BUSY, app.APT_LOCKED)
+
+    def test_an_update_that_waits_is_no_failure(self) -> None:
+        controller = self.make_controller({"release": "1.1"})
+        controller.start_upgrade()
+        state = {"transactions": [{"status": "pending",
+                                   "pending": [{"id": "x", "reason": "held", "detail": "xfce4-whiskermenu-plugin"}]}]}
+        with mock.patch.object(app, "build_result_page", return_value=FakePage("result")) as build_result, \
+                mock.patch.object(app.auto_update_ui, "read_state", return_value=state), \
+                mock.patch.object(app.problem, "help_available", return_value=True):
+            controller.on_upgrade_done(app.PENDING, "Part of this update waits: held.")
+        # The reason of the newest transaction and its detail; no help, no retry.
+        build_result.assert_called_once_with(app.PENDING, "Part of this update waits: held.", controller.close,
+                                             None, None, update_info={"release": "1.1"}, reason="held",
+                                             wait_detail="xfce4-whiskermenu-plugin",
+                                             on_enable_source=controller.enable_source, on_source_help=mock.ANY)
+        self.assertEqual("Not everything could be installed yet.", self.stage.text)
+        self.assertEqual("emblem-synchronizing-symbolic", ui.STATUS_ICONS[app.PENDING])
+        self.assertEqual(("Part of this update has to wait",
+                          "The rest cannot install right now.\nOpen Details to see why."),
+                         ui.result_texts(app.PENDING, {"release": "1.1"}, can_ask_for_help=True))
+
+    def test_a_boot_partition_that_waits_offers_help(self) -> None:
+        controller = self.make_controller({"release": "1.1"})
+        controller.start_upgrade()
+        state = {"transactions": [{"status": "pending",
+                                   "pending": [{"id": "x", "reason": "disk", "detail": "/boot read-only"}]}]}
+        with mock.patch.object(app, "build_result_page", return_value=FakePage("result")) as build_result, \
+                mock.patch.object(app.auto_update_ui, "read_state", return_value=state), \
+                mock.patch.object(app.problem, "help_available", return_value=True), \
+                mock.patch.object(app.problem, "ask_for_help") as ask:
+            controller.on_upgrade_done(app.PENDING, "Part of this update waits: disk.")
+            on_help = build_result.call_args.args[3]
+            on_help()
+        self.assertEqual(("disk", "/boot read-only"), (build_result.call_args.kwargs["reason"],
+                                                      build_result.call_args.kwargs["wait_detail"]))
+        ask.assert_called_once_with("Part of this update waits: disk.", {"release": "1.1"})
+        self.assertIsNone(build_result.call_args.args[4])
 
     def test_run_upgrade_stream_reports_a_closed_password_window(self) -> None:
         lines = []

@@ -1,0 +1,550 @@
+# Every path the 1.7 packages take over, divert or delete, with where CaramOS writes it today (design 6, phase 0,
+# item 4). Input of tools/qa/file_owners.py; its results are in file-owners.md.
+#
+# One absolute path per line; "#" starts a comment. Sources:
+# - every file and link of config/includes.chroot and config/includes.chroot.xfce (the overlay copies them to the
+#   same path), and the overlay's directories at or below a name containing "caramos";
+# - the system paths written by the hooks and by the migrations of kinds A, B, C and G (inventory sections 2
+#   and 3), the Lotus source and key of hook 0150 included. Build-time-only steps (kind I: ubiquity, casper) stay
+#   in the ISO build and are left out;
+# - the five identity files of design 4.1.1 (os-release through its base-files symlink);
+# - the Cinnamon session directories and files of design 4.1 (Task 2, step 4: facts known from the 1.5.4
+#   Cinnamon ISO; Task 2 appends what it finds).
+# Left out: paths that stay in caramos-ota (inventory section 7: its Xsession.d scripts, autostart entries, gschema
+# overrides, applets, /usr/share/caramos-ota, /var/lib/caramos-ota ...); per-user paths in home folders (~/...),
+# which only the per-user step runner touches (design 4.3); the enable/disable links that systemctl makes for
+# package units (power-profiles-daemon, fwupd-refresh.timer, cups-browsed ...). Where a hook or migration writes
+# through a glob, the directory it searches is listed.
+
+# --- Identity files (design 4.1.1) --------------------------------------------------------------------------------
+/etc/os-release  # identity (design 4.1.1); base-files symlink to /usr/lib/os-release; overlay
+/usr/lib/os-release  # identity (design 4.1.1); hook 0100-e, 0200-a, version_metadata.py; migration 20261004120000 (through /etc/os-release)
+/etc/lsb-release  # identity (design 4.1.1); hook 0100-e, 0200-a, migration 20261004120000; overlay
+/etc/issue  # identity (design 4.1.1); hook 0100-e, 0200-a; overlay
+/etc/issue.net  # identity (design 4.1.1); hook 0100-e, 0200-a; overlay
+/etc/linuxmint/info  # identity (design 4.1.1); hook 0100-e, 0200-a, migration 20261004120000; overlay
+
+# --- Overlay: config/includes.chroot and config/includes.chroot.xfce ---------------------------------------------
+/etc/caramos-app-center  # overlay: directory
+/etc/caramos-app-center/first-run  # overlay
+/etc/dconf/db/local.d/00-caramos-theme  # overlay; hook 0100-h; migrations 20260803120000, 20260805111120, 20261018120000, 20261215130000, v1_0_10
+/etc/dconf/db/local.d/01-caramos-task17-panel  # overlay; hook 0170-c; migrations 20260715090258, 20260803120000, 20260805111120, 20261012180000, 20261018120000, 20261124100000, 20261205100100, v1_0_7
+/etc/dconf/db/local.d/02-caramos-screenshot-keys  # overlay; migrations 20261112100000, 20261124100200
+/etc/dconf/db/local.d/03-caramos-clipboard-key  # overlay; migration 20261120100000
+/etc/dconf/profile/user  # overlay; hook 0100-h
+/etc/default/locale  # overlay; hook 0100-d; migration 20261006090000
+/etc/hostname  # overlay; hook 0100-d, 0200-a
+/etc/lightdm/slick-greeter.conf  # overlay; migration 20261215130000
+/etc/localtime  # overlay; hook 0100-d, 0200-a
+/etc/profile.d/caramos-fcitx5.sh  # overlay; hook 0150-c; migration v1_0_9
+/etc/skel/.config/autostart/flameshot.desktop  # overlay
+/etc/skel/.config/cinnamon/.gitkeep  # overlay
+/etc/skel/.config/cinnamon/spices/sound@cinnamon.org/sound@cinnamon.org.json  # overlay
+/etc/skel/.config/environment.d/90-fcitx5-lotus.conf  # overlay; hook 0150-c; migration v1_0_9
+/etc/skel/.config/fcitx5/conf/lotus.conf  # overlay; hook 0150-c; migration v1_0_9
+/etc/skel/.config/fcitx5/profile  # overlay; hook 0150-c; migrations 20261105120000, v1_0_9
+/etc/skel/.config/mimeapps.list  # overlay
+/etc/skel/.icons/.gitkeep  # overlay
+/etc/skel/.linuxmint/mintwelcome/norun.flag  # overlay
+/etc/skel/.themes/.gitkeep  # overlay
+/etc/skel/.xinputrc  # overlay; hook 0150-c
+/etc/skel/Desktop/nemo.desktop  # overlay; migration 20261210180000
+/etc/systemd/system/multi-user.target.wants/caramos-live-english.service  # overlay: link
+/etc/timezone  # overlay; hook 0100-d, 0200-a
+/etc/xdg/autostart/caramos-theme.desktop  # overlay; migration 20261212160000
+/etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # overlay; hook 0150-d: overwrites the fcitx5 package's file
+/usr/bin/caramos-theme-apply  # overlay; migrations 20261124140000, 20261215130000, v1_0_10
+/usr/lib/caramos  # overlay: directory
+/usr/lib/caramos/live-english  # overlay
+/usr/lib/caramos/typing-off.sh  # overlay
+/usr/lib/systemd/system/caramos-live-english.service  # overlay
+/usr/lib/ubiquity/target-config/50caramos_root_label  # overlay
+/usr/lib/ubiquity/target-config/60caramos_language  # overlay; it deletes itself from the installed system
+/usr/share/applications/ubiquity.desktop  # overlay
+/usr/share/backgrounds/caramos  # overlay: directory
+/usr/share/backgrounds/caramos/.gitkeep  # overlay
+/usr/share/backgrounds/caramos/animation-0001.png  # overlay
+/usr/share/backgrounds/caramos/animation-0002.png  # overlay
+/usr/share/backgrounds/caramos/animation-0003.png  # overlay
+/usr/share/backgrounds/caramos/animation-0004.png  # overlay
+/usr/share/backgrounds/caramos/animation-0005.png  # overlay
+/usr/share/backgrounds/caramos/animation-0006.png  # overlay
+/usr/share/backgrounds/caramos/animation-0007.png  # overlay
+/usr/share/backgrounds/caramos/animation-0008.png  # overlay
+/usr/share/backgrounds/caramos/animation-0009.png  # overlay
+/usr/share/backgrounds/caramos/animation-0010.png  # overlay
+/usr/share/backgrounds/caramos/animation-0011.png  # overlay
+/usr/share/backgrounds/caramos/animation-0012.png  # overlay
+/usr/share/backgrounds/caramos/animation-0013.png  # overlay
+/usr/share/backgrounds/caramos/animation-0014.png  # overlay
+/usr/share/backgrounds/caramos/animation-0015.png  # overlay
+/usr/share/backgrounds/caramos/animation-0016.png  # overlay
+/usr/share/backgrounds/caramos/animation-0017.png  # overlay
+/usr/share/backgrounds/caramos/animation-0018.png  # overlay
+/usr/share/backgrounds/caramos/animation-0019.png  # overlay
+/usr/share/backgrounds/caramos/animation-0020.png  # overlay
+/usr/share/backgrounds/caramos/animation-0021.png  # overlay
+/usr/share/backgrounds/caramos/animation-0022.png  # overlay
+/usr/share/backgrounds/caramos/animation-0023.png  # overlay
+/usr/share/backgrounds/caramos/animation-0024.png  # overlay
+/usr/share/backgrounds/caramos/animation-0025.png  # overlay
+/usr/share/backgrounds/caramos/animation-0026.png  # overlay
+/usr/share/backgrounds/caramos/animation-0027.png  # overlay
+/usr/share/backgrounds/caramos/animation-0028.png  # overlay
+/usr/share/backgrounds/caramos/animation-0029.png  # overlay
+/usr/share/backgrounds/caramos/animation-0030.png  # overlay
+/usr/share/backgrounds/caramos/animation-0031.png  # overlay
+/usr/share/backgrounds/caramos/animation-0032.png  # overlay
+/usr/share/backgrounds/caramos/animation-0033.png  # overlay
+/usr/share/backgrounds/caramos/animation-0034.png  # overlay
+/usr/share/backgrounds/caramos/animation-0035.png  # overlay
+/usr/share/backgrounds/caramos/animation-0036.png  # overlay
+/usr/share/backgrounds/caramos/bullet.png  # overlay
+/usr/share/backgrounds/caramos/caramos-dark.png  # overlay
+/usr/share/backgrounds/caramos/caramos-light.png  # overlay
+/usr/share/backgrounds/caramos/caramos-wallpaper.png  # overlay
+/usr/share/backgrounds/caramos/default.jpg  # overlay
+/usr/share/backgrounds/caramos/default.png  # overlay; migrations 20260804223346, 20261118090100 (link to the default)
+/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg  # overlay
+/usr/share/backgrounds/caramos/entry.png  # overlay
+/usr/share/backgrounds/caramos/lock.png  # overlay
+/usr/share/backgrounds/caramos/plymouth-logo.png  # overlay
+/usr/share/backgrounds/caramos/splash.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0001.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0002.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0003.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0004.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0005.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0006.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0007.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0008.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0009.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0010.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0011.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0012.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0013.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0014.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0015.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0016.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0017.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0018.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0019.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0020.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0021.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0022.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0023.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0024.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0025.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0026.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0027.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0028.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0029.png  # overlay
+/usr/share/backgrounds/caramos/throbber-0030.png  # overlay
+/usr/share/backgrounds/caramos/wallpaper.jpg  # overlay
+/usr/share/backgrounds/caramos/wallpaper2.png  # overlay
+/usr/share/backgrounds/caramos/watermark.png  # overlay
+/usr/share/caramos  # overlay: directory
+/usr/share/caramos/.gitkeep  # overlay
+/usr/share/caramos/ascii-logo-color.ansi  # overlay
+/usr/share/caramos/ascii-logo.txt  # overlay
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json  # overlay
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # overlay; migrations 20261120100000, 20261120100700, 20261124140000, 20261125130000, 20261215130000
+/usr/share/icons/Tela-circle/scalable/apps/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/apps/caramos-logo.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/apps/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/apps/start-here.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/places/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/places/caramos-logo.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/places/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/scalable/places/start-here.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/apps/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/apps/caramos-logo.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/apps/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/apps/start-here.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/places/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/places/caramos-logo.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/places/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/Tela-circle/symbolic/places/start-here.svg  # overlay
+/usr/share/icons/hicolor/128x128/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/128x128/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/128x128/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/128x128/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/128x128/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/128x128/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/128x128/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/128x128/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/128x128/places/start-here.png  # overlay
+/usr/share/icons/hicolor/16x16/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/16x16/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/16x16/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/16x16/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/16x16/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/16x16/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/16x16/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/16x16/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/16x16/places/start-here.png  # overlay
+/usr/share/icons/hicolor/22x22/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/22x22/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/22x22/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/22x22/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/22x22/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/22x22/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/22x22/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/22x22/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/22x22/places/start-here.png  # overlay
+/usr/share/icons/hicolor/24x24/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/24x24/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/24x24/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/24x24/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/24x24/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/24x24/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/24x24/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/24x24/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/24x24/places/start-here.png  # overlay
+/usr/share/icons/hicolor/256x256/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/256x256/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/256x256/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/256x256/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/256x256/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/256x256/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/256x256/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/256x256/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/256x256/places/start-here.png  # overlay
+/usr/share/icons/hicolor/32x32/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/32x32/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/32x32/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/32x32/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/32x32/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/32x32/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/32x32/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/32x32/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/32x32/places/start-here.png  # overlay
+/usr/share/icons/hicolor/48x48/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/48x48/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/48x48/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/48x48/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/48x48/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/48x48/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/48x48/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/48x48/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/48x48/places/start-here.png  # overlay
+/usr/share/icons/hicolor/512x512/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/512x512/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/512x512/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/512x512/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/512x512/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/512x512/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/512x512/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/512x512/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/512x512/places/start-here.png  # overlay
+/usr/share/icons/hicolor/64x64/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/64x64/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/64x64/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/64x64/apps/mintubiquity.png  # overlay
+/usr/share/icons/hicolor/64x64/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/64x64/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/64x64/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/64x64/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/64x64/places/start-here.png  # overlay
+/usr/share/icons/hicolor/96x96/apps/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/96x96/apps/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/96x96/apps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/96x96/apps/start-here.png  # overlay
+/usr/share/icons/hicolor/96x96/places/caramos-logo-symbolic.png  # overlay
+/usr/share/icons/hicolor/96x96/places/caramos-logo.png  # overlay
+/usr/share/icons/hicolor/96x96/places/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/icons/hicolor/96x96/places/start-here.png  # overlay
+/usr/share/icons/hicolor/scalable/apps/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/hicolor/scalable/apps/caramos-logo.svg  # overlay
+/usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/hicolor/scalable/apps/start-here.svg  # overlay
+/usr/share/icons/hicolor/scalable/places/caramos-logo-symbolic.svg  # overlay
+/usr/share/icons/hicolor/scalable/places/caramos-logo.svg  # overlay
+/usr/share/icons/hicolor/scalable/places/linuxmint-logo-ring-symbolic.svg  # overlay
+/usr/share/icons/hicolor/scalable/places/start-here.svg  # overlay
+/usr/share/pixmaps/.gitkeep  # overlay
+/usr/share/pixmaps/caramos-lockup.png  # overlay
+/usr/share/pixmaps/caramos-logo-full.png  # overlay
+/usr/share/pixmaps/caramos-logo-symbolic.png  # overlay
+/usr/share/pixmaps/caramos-logo.png  # overlay
+/usr/share/pixmaps/caramos.png  # overlay
+/usr/share/pixmaps/linuxmint-logo-ring-symbolic.png  # overlay
+/usr/share/pixmaps/mintubiquity.png  # overlay
+/usr/share/pixmaps/start-here.png  # overlay
+/usr/share/themes/CaramOS-Light  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/cinnamon.css  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/menu  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/menu/menu-separator.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/add-workspace-active.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/add-workspace-hover.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/add-workspace.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/bg.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/calendar-arrow-left-hover.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/calendar-arrow-left.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/calendar-arrow-right-hover.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/calendar-arrow-right.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/close-active.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/close-hover.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/close.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/corner-ripple.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/desklet-header.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/desklet.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/osd.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/overview-hover.png  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/overview.png  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/misc/trash-icon.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/panel  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/panel/activities-active.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/panel/activities.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/panel/window-list-active-bottom.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/common-assets/panel/window-list-active-top.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/checkbox-checked-focused.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/checkbox-checked.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/checkbox-unchecked-focused.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/checkbox-unchecked.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/radio-checked.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/checkbox/radio-unchecked.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/menu  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/menu/menu-hover.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/menu/menu.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/menu/submenu.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/misc  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/misc/button-box.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/misc/message.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/misc/modal.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/switch  # overlay: directory
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/switch/switch-off.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/light-assets/switch/switch-on.svg  # overlay
+/usr/share/themes/CaramOS-Light/cinnamon/thumbnail.png  # overlay
+/usr/share/ubiquity-slideshow/slides/apps.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/community.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/en/apps.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/community.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/updates.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/welcome.html  # overlay
+/usr/share/ubiquity-slideshow/slides/en/windows_apps.html  # overlay
+/usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/animation-0036.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/caramos-logo.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/fcitx-lotus-README.svg  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/github.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/onlyoffice.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/splash.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/icons-app/wps.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/index.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/l10n/vi/README  # overlay
+/usr/share/ubiquity-slideshow/slides/link/slideshow.css  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/bg.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/screenshots/splash.png  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/updates.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/vietnamese.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/welcome.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slides/windows_apps.html  # overlay; migration v1_0_6
+/usr/share/ubiquity-slideshow/slideshow.conf  # overlay; migration v1_0_6
+/etc/X11/Xsession.d/61caramos-xfce  # overlay (Xfce)
+/etc/dconf/db/local.d/03-caramos-xfce-nm-applet  # overlay (Xfce)
+/etc/xdg/caramos-xfce  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/autostart  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/autostart/org.fcitx.Fcitx5.desktop  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce-mimeapps.list  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/xfce4/helpers.rc  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4/panel  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/xfce4/panel/default.xml  # overlay (Xfce); migration 20261203110000
+/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc  # overlay (Xfce)
+/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migrations 20261120100500, 20261216100200
+/etc/xdg/caramos-xfce/xfce4/xfconf  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml  # overlay (Xfce): directory
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # overlay (Xfce); migration 20261124140000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # overlay (Xfce); migrations 20261120100000, 20261120100700, 20261124100100, 20261124100200, 20261205100200
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # overlay (Xfce); migrations 20261120100400, 20261124100000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # overlay (Xfce); migration 20261125130000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # overlay (Xfce); migrations 20261119100200, 20261213200000
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml  # overlay (Xfce); migrations 20261124100300, 20261215130000
+/etc/xdg/xfce4/panel/whiskermenu-1.rc  # overlay (Xfce); migration 20261210200000
+/usr/local/share/applications/thunar.desktop  # overlay (Xfce)
+/usr/share/xfce4/helpers/nemo.desktop  # overlay (Xfce)
+
+# --- Hook 0100 (theme, branding, cleanup) -------------------------------------------------------------------------
+/usr/share/package-data-downloads  # hook 0100-b: files moved out
+/usr/share/package-data-downloads.disabled  # hook 0100-b: files moved in
+/usr/share/icons/Tela-circle  # hook 0100-c: fetched icon theme
+/usr/share/icons/Tela-circle-light  # hook 0100-c: fetched icon theme
+/usr/share/icons/Tela-circle-dark  # hook 0100-c: fetched icon theme
+/usr/share/icons/Bibata-Modern-Classic  # hook 0100-c: fetched cursor theme
+/usr/share/fonts/truetype/be-vietnam-pro  # hook 0100-c: fetched font
+/etc/locale.gen  # hook 0100-d: vi_VN enabled
+/etc/locale.conf  # migration 20261006090000: LC_ALL removed
+/etc/hosts  # hook 0100-d, 0200-a: sed mint -> caram
+/usr/share/distro-info/ubuntu.csv  # hook 0100-e: sed (glob /usr/share/distro-info/*.csv)
+/usr/share/distro-info/debian.csv  # hook 0100-e: sed (glob /usr/share/distro-info/*.csv)
+/usr/share/glib-2.0/schemas/mint-artwork.gschema.override  # hook 0100-g: sed in place
+/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf  # hook 0100-g: sed in place
+/usr/share/applications/nemo.desktop  # hook 0100-i: StartupWMClass appended
+/etc/skel/.bashrc  # hook 0100-i: sed mint -> caram
+/etc/skel/.profile  # hook 0100-i: sed mint -> caram
+/etc/skel/.config/dconf/user  # hook 0100-i: removed
+/etc/caramos-customized  # hook 0100-i: build stamp
+
+# --- Hook 0150 (Lotus) --------------------------------------------------------------------------------------------
+/etc/apt/keyrings/fcitx5-lotus.gpg  # hook 0150-a: Lotus key
+/etc/apt/sources.list.d/fcitx5-lotus.list  # hook 0150-a: Lotus source; migration 20261117100000
+/etc/skel/.config/fcitx5/config  # migration v1_0_9
+/etc/xdg/autostart/ibus.desktop  # hook 0150-d: moved to autostart-disabled
+/etc/xdg/autostart/ibus-daemon.desktop  # hook 0150-d: moved to autostart-disabled
+/etc/xdg/autostart-disabled  # hook 0150-d
+/etc/xdg/autostart-disabled/ibus.desktop  # hook 0150-d
+/etc/xdg/autostart-disabled/ibus-daemon.desktop  # hook 0150-d
+/usr/local/bin/caramos-fcitx5-lotus-enable  # hook 0150-d; migrations 20261010120100, 20261022120000, v1_0_9
+/etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop  # hook 0150-d
+
+# --- Hook 0170 (Cinnamon Delight, spices) -------------------------------------------------------------------------
+/usr/share/themes/Cinnamon-Delight  # hook 0170-a: fetched theme
+/usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css  # hook 0170-a (Xfce import); migration 20261120100600
+/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css  # migrations 20260803120000, 20261120100100, 20261120100600
+/usr/share/icons/Cinnamon-Delight-Icons  # hook 0170-a: fetched icon theme
+/usr/share/cinnamon/applets/Cinnamenu@json  # hook 0170-b; patched by Cinnamenu migrations (20261105120100 ...)
+/usr/share/cinnamon/applets/Cinnamenu@json/icon.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/icon-symbolic.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/icon-symbolic.png  # hook 0170-b: replaced by the CaramOS logo
+/usr/share/cinnamon/applets/Cinnamenu@json/4.0/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/settings-schema.json  # hook 0170-b: defaults and icon forced to CaramOS
+/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js  # migration 20260803120000 (an older Cinnamenu)
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # migrations 20261105120100, 20261105120200, 20261203100000, 20261216100100 (each version folder that matches)
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/appsview.js  # migration 20261111090000
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/categoriesview.js  # migration 20261216100100
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/display.js  # migration 20261105120100
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/utils.js  # migration 20261203100000
+/usr/share/cinnamon/applets/Cinnamenu@json/5.8/caramosSearch.js  # migration 20261203100000
+/usr/share/cinnamon/applets/weather@mockturtl  # hook 0170-b
+/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com  # hook 0170-b
+/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog  # hook 0170-b
+/usr/share/cinnamon/extensions/Watermark@germanfr  # hook 0170-b
+/usr/share/nemo/actions/copy-path-to-clipboard@claudiux  # hook 0170-b
+/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action  # hook 0170-b; migration 20261117100100
+/usr/share/nemo/actions/create-desktop-shortcut@anaximeno  # hook 0170-b
+/usr/share/nemo/actions/create-desktop-shortcut@anaximeno.nemo_action  # hook 0170-b; migrations 20261117100100, 20261123120100
+/usr/share/nemo/actions/send-with-kdeconnect@rcalixte  # hook 0170-b
+/usr/share/nemo/actions/send-with-kdeconnect@rcalixte.nemo_action  # hook 0170-b; migration 20261117100100
+/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # hook 0170-d; migrations 20260803120000, 20261124180000
+
+# --- Hook 0200 (identity, GRUB, Plymouth text, neofetch) ----------------------------------------------------------
+/etc/default/grub  # hook 0200-e: sed Linux Mint -> CaramOS
+/etc/default/grub.d/50_linuxmint.cfg  # hook 0200-e: GRUB_DISTRIBUTOR
+/usr/share/plymouth/themes  # hook 0200-e: sed of *.plymouth and *.script (glob)
+/etc/profile.d/caramos-fetch.sh  # hook 0200-d (neofetch, obsolete)
+/usr/local/bin/neofetch  # hook 0200-d (neofetch, obsolete)
+
+# --- Hook 0900 (Plymouth theme) -----------------------------------------------------------------------------------
+/usr/share/plymouth/themes/caramos  # hook 0900
+/usr/share/plymouth/themes/caramos/caramos.plymouth  # hook 0900
+/usr/share/plymouth/themes/default.plymouth  # hook 0900: replaced by a symlink; migration 20261210100000 (update-alternatives)
+/etc/alternatives/default.plymouth  # hook 0900 and migration 20261210100000: update-alternatives --set
+
+# --- Migrations, kinds A, B, C, G (inventory section 3) -----------------------------------------------------------
+/etc/dconf/db/local.d/90-caramos-three-dock-taskbar  # migration 20260803120000
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js  # migration 20260803120000 (cinnamon_patches)
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup  # migration 20260803120000: the file as it was before the patch (1.5.4 Cinnamon ISO)
+/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup  # migration 20260803120000: the file as it was before the patch (1.5.4 Cinnamon ISO)
+/usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg  # migration 20260804223346
+/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg  # migration 20260804223346
+/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg  # migration 20260804223346
+/usr/share/backgrounds/caramos/04-terracotta-cutout-2k.jpg  # migration 20260804223346
+/usr/share/backgrounds/caramos/05-glass-aurora-2k.jpg  # migration 20260804223346
+/usr/share/cinnamon-background-properties/caramos.xml  # migration 20260804223346
+/usr/share/cinnamon-background-properties/linuxmint.xml  # migration 20260804223346: moved aside
+/usr/share/cinnamon-background-properties/linuxmint-wallpapers.xml  # migration 20260804223346
+/usr/share/gnome-background-properties/linuxmint-wallpapers.xml  # migration 20260804223346
+/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py  # migration 20260804223346 (cinnamon_patches)
+/etc/skel/Desktop  # migrations 20260805111120 (stock launchers removed), 20261009120000, 20261210180000, 20261218100000, v1_0_8
+/usr/local/bin/Zalo.AppImage  # migration 20261005110000 (obsolete: App Center installs Zalo)
+/usr/share/applications/zalo.desktop  # migration 20261005110000 (obsolete)
+/boot/grub/themes/caramos  # migration 20261005190000
+/etc/default/grub.d/60_caramos-theme.cfg  # migration 20261005190000
+/etc/systemd/system/caramos-fcitx5-lotus-system-enable.service  # migrations 20261006090100, v1_0_12
+/etc/systemd/system/multi-user.target.wants/caramos-fcitx5-lotus-system-enable.service  # migrations 20261006090100, v1_0_12
+/etc/systemd/system/fcitx5-lotus-server@.service  # migrations 20261006090100, 20261010120100, 20261130120100, v1_0_12
+/usr/local/sbin/caramos-fcitx5-lotus-system-enable  # migrations 20261006090100, 20261010120100, 20261130120100, v1_0_12
+/etc/skel/Desktop/caramos-app-center.desktop  # migrations 20261009120000, 20261218100000
+/etc/skel/Desktop/mintinstall.desktop  # migration v1_0_8; taken away again by 20260805111120 (replay of a 1.0.1 machine)
+/etc/X11/Xsession.d/60caramos-prime-gtk-visuals  # migration 20261010120100
+/etc/xdg/fcitx5/conf/classicui.conf  # migration 20261010120100
+/etc/systemd/system/earlyoom.service.d/caramos.conf  # migration 20261010120100
+/usr/local/libexec/caramos-evolution-alarm-notify  # migration 20261010120100
+/etc/skel/.config/autostart/copyq.desktop  # migration 20261014120000
+/etc/skel/.local/share/locale  # migrations 20261016220000 (fetched spices), 20261117100100 (Nemo actions): <language>/LC_MESSAGES/<uuid>.mo
+/usr/share/backgrounds/CaramOS  # migration 20261118090100 (Xfce wallpapers)
+/etc/xdg/caramos-xfce/autostart/blueman.desktop  # migration 20261119100200
+/etc/xdg/caramos-xfce/autostart/mintreport.desktop  # migration 20261119100200
+/etc/xdg/caramos-xfce/autostart/print-applet.desktop  # migration 20261119100200
+/etc/xdg/caramos-xfce/autostart/xiccd.desktop  # migration 20261119100200
+/etc/xdg/caramos-xfce/autostart/org.gnome.Evolution-alarm-notify.desktop  # migration 20261119100200 (1.5.4 Xfce ISO)
+/etc/xdg/caramos-xfce/autostart/mintupdate.desktop  # migration 20261213170000
+/usr/local/libexec/caramos-blueman-applet  # migrations 20261119100200, 20261215210000, 20261215220000
+/usr/share/gvfs/remote-volume-monitors/goa.monitor  # migration 20261119100200: dpkg-divert
+/usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib  # migration 20261119100200: where dpkg-divert moved goa.monitor (1.5.4 Xfce ISO)
+/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # migration 20261126200100
+/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # migration 20261120100200 (cinnamon_patches)
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # migrations 20261120100200 (cinnamon_patches), 20261220120000
+/usr/share/cinnamon/js/misc/inputMethod.js  # migration 20261123120000 (cinnamon_patches)
+/usr/share/icons/Tela-circle-light/symbolic/status/fcitx-lotus-default.svg  # migration 20261124170000: link
+/usr/share/icons/Tela-circle-light/symbolic/status/fcitx-lotus-off-default.svg  # migration 20261124170000: link
+/usr/share/icons/Tela-circle-light/symbolic/status/fcitx-lotus-emoji-default.svg  # migration 20261124170000: link
+/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-default-black.svg  # migration 20261124170000: link
+/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-off-default-black.svg  # migration 20261124170000: link
+/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-emoji-default-black.svg  # migration 20261124170000: link
+/etc/veyon/keys  # migration 20261125120000
+/etc/firefox/policies/policies.json  # migrations 20261125130200, 20261125130300 (firefox_policies.py)
+/var/lib/lightdm/.config/gtk-3.0/gtk.css  # migrations 20261210190000, 20261213200100, 20261215100100: the login screen (replay, 1.5.4.6)
+/usr/share/nemo/actions/change-background.nemo_action  # migration 20261210120000 (cinnamon_patches)
+/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop  # migration 20261213170000
+/usr/local/share/applications/mintupdate.desktop  # migration 20261213170000
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
+/usr/share/xfce4/panel/plugins/docklike.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/docklike.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
+/usr/share/xfce4/panel/plugins/systray.desktop  # migration 20261214100000: dpkg-divert
+/usr/share/xfce4/panel/plugins/systray.desktop.distrib  # migration 20261214100000: where dpkg-divert moved it (replay, 1.5.4.10)
+/usr/share/cinnamon/js/ui/panel.js  # migration 20261215100000 (cinnamon_patches)
+/usr/bin/mint-remove-application  # migration 20261215120000: dpkg-divert
+/usr/bin/mint-remove-application.distrib  # migration 20261215120000: where dpkg-divert moved it (replay, 1.5.4.12)
+/usr/local/share/applications/org.fcitx.Fcitx5.desktop  # migration 20261215120000
+/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop  # migration 20261215120000
+/usr/local/share/applications/kbd-layout-viewer5.desktop  # migration 20261215120000
+/usr/local/share/applications/mintinstall.desktop  # migration 20261215140000
+/etc/xdg/xdg-cinnamon/autostart/blueman.desktop  # migration 20261215210000 (unreleased)
+/etc/xdg/xdg-cinnamon/autostart/cinnamon-killer-daemon.desktop  # migration 20261215210000 (unreleased)
+/etc/xdg/xdg-cinnamon2d/autostart/blueman.desktop  # migration 20261215210000 (unreleased)
+/etc/xdg/xdg-cinnamon2d/autostart/cinnamon-killer-daemon.desktop  # migration 20261215210000 (unreleased)
+/etc/skel/.config/autostart/mintreport.desktop  # migration 20261215210000 (unreleased)
+/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service  # migration 20261215220000
+/usr/share/linuxmint  # migration v1_0_2: sed Linux Mint -> CaramOS (glob)
+/usr/lib/linuxmint  # migration v1_0_2: sed Linux Mint -> CaramOS (glob)
+/etc/xdg/autostart/mintWelcome.desktop  # migration v1_0_2
+/etc/systemd/zram-generator.conf  # migration v1_0_3
+/usr/lib/linuxmint/mintreport/app.py  # migration v1_0_4
+/usr/share/linuxmint/mintreport/mintreport.ui  # migration v1_0_4
+/etc/xdg/autostart/caramos-fcitx5-state-sync.desktop  # migration v1_0_9
+/usr/local/bin/caramos-fcitx5-debug  # migration v1_0_9
+/usr/local/bin/caramos-fcitx5-state-sync  # migration v1_0_9
+/usr/local/bin/caramos-fcitx5-switch  # migration v1_0_9
+
+# --- Cinnamon session directories (design 4.1; Task 2, step 4) ----------------------------------------------------
+/etc/xdg/xdg-cinnamon  # session directory of `cinnamon`
+/etc/xdg/xdg-cinnamon/autostart  # migrations 20261010120100, 20261213170000, 20261215210000
+/etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop  # migration 20261010120100 (1.5.4 Cinnamon ISO)
+/etc/xdg/xdg-cinnamon/autostart/print-applet.desktop  # migration 20261010120100 (1.5.4 Cinnamon ISO)
+/etc/xdg/xdg-cinnamon2d  # session directory of `cinnamon2d`
+/etc/xdg/xdg-cinnamon2d/autostart  # migration 20261215210000 (unreleased); absent on 1.5.4
+/usr/share/cinnamon/applications  # design 4.1: .desktop shadows of `cinnamon`
+/usr/share/cinnamon2d  # session directory of `cinnamon2d`
+/usr/share/cinnamon2d/applications  # design 4.1: .desktop shadows of `cinnamon2d`

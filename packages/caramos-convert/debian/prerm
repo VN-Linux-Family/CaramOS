@@ -1,0 +1,14 @@
+#!/bin/sh
+# Keeps the package while a conversion is not finished: without it nothing could finish it. It is finished when the
+# journal is gone. The unit is never stopped here, because at the end it is the unit that removes this package.
+set -e
+
+if [ "$1" = remove ] && [ -e "$DPKG_ROOT/var/lib/caramos/converting" ]; then
+    echo 'Máy đang chuyển dở sang CaramOS. Bạn mở “Chuyển sang CaramOS” trong menu để làm nốt.' >&2
+    echo 'The conversion of this computer to CaramOS is not finished. Open “Convert to CaramOS” in the menu to finish it.' >&2
+    exit 1
+fi
+
+#DEBHELPER#
+
+exit 0

@@ -7,6 +7,7 @@ updates (caramos_ota.auto_update) check a fixed estimate, as the migrations deci
 
 from __future__ import annotations
 
+import math
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -83,3 +84,13 @@ def shortages(need: Needs, archives: str, initramfs: int, *, stat: Callable = os
         if size > free:
             found.append(Shortage(mount_point(path, stat), size, free))
     return found
+
+
+def detail(shortages: list[Shortage]) -> str:
+    """The first shortage as "<mount point> <MiB still needed>", rounded up: "/ 740". The Update Center (plan 4b
+    Task 8) and the start-up path (Task 3) read it; "" when there is none."""
+
+    if not shortages:
+        return ""
+    first = shortages[0]
+    return f"{first.path} {math.ceil(max(first.need - first.free, 0) / MIB)}"

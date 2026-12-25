@@ -2,143 +2,83 @@
 # Bước 4-6: Chroot + tuỳ biến + dọn dẹp
 
 cleanup_chroot_package_state() {
+    local root="$WORK_DIR/squashfs"
     info "  → Dọn trạng thái apt/dpkg cũ trong chroot..."
-    chroot "$WORK_DIR/squashfs" /bin/bash -c '
-        export DEBIAN_FRONTEND=noninteractive
-        mkdir -p /usr/share/package-data-downloads.disabled
-        if [ -d /usr/share/package-data-downloads ]; then
-            find /usr/share/package-data-downloads -maxdepth 1 -type f -exec mv -f {} /usr/share/package-data-downloads.disabled/ \; 2>/dev/null || true
-        fi
-        rm -f /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/cache/apt/archives/lock 2>/dev/null || true
-        timeout 60 dpkg --configure -a --force-confdef --force-confold >/dev/null 2>&1 || true
-        # Build only: a mirror that drops a connection (as archive.ubuntu.com did on GitHub runners on 2026-11-23)
-        # gets retried instead of failing the whole ISO. Removed again in the clean-up step.
-        printf "Acquire::Retries \"5\";\n" > /etc/apt/apt.conf.d/99caramos-build-retries
-    '
+    # Build only: a mirror that drops a connection (as archive.ubuntu.com did on GitHub runners on 2026-11-23) gets retried
+    # instead of failing the whole ISO. remove_build_sources (packages.sh) takes it out again.
+    rm -f "$root/var/lib/dpkg/lock-frontend" "$root/var/lib/dpkg/lock" "$root/var/cache/apt/archives/lock" &&
+        printf 'Acquire::Retries "5";\n' > "$root$BUILD_RETRIES" || error "Không ghi được vào $root"
+    # Lần trước bị ngắt giữa chừng thì còn gói cài dở. Bản dựng này sẽ cài lại các gói của CaramOS.
+    chroot_apt dpkg --configure -a ||
+        error "Lần dựng trước để lại một gói cài dở mà dpkg không làm tiếp được, xem lỗi ở trên. Chạy make clean-work rồi dựng lại."
 }
 
+run_hooks() {
+    local hook hook_name
+    for hook in "$SCRIPT_DIR/config/hooks/live/"*.hook.chroot; do
+        hook_name=$(basename "$hook")
+        info "  → Chạy hook: $hook_name"
+        cp "$hook" "$WORK_DIR/squashfs/tmp/$hook_name" || error "Không chép được $hook_name vào ảnh"
+        HOME=/root CARAMOS_VERSION="$CARAMOS_VERSION" MINT_EDITION="$MINT_EDITION" \
+            chroot "$WORK_DIR/squashfs" /bin/bash "/tmp/$hook_name" </dev/null || error "Hook $hook_name lỗi, xem ở trên."
+        rm -f "$WORK_DIR/squashfs/tmp/$hook_name"
+        ok "Hook $hook_name xong."
+    done
+}
+
+clean_image() {
+    local root="$WORK_DIR/squashfs"
+    chroot_apt apt-get clean &&
+        # Backups debconf and dpkg keep of their databases from before the last package change.
+        rm -f "$root"/var/cache/debconf/*-old "$root"/var/lib/dpkg/*-old "$root/etc/resolv.conf" &&
+        chroot "$root" /bin/bash -c 'rm -rf /tmp/* /var/tmp/*' || error "Không dọn được ảnh"
+}
+
+# Một đường cho mọi lệnh dựng: make build, make customize-only và make quick đều chạy đủ các bước này, trên work tree mới
+# cũng như work tree đã tùy biến. build/customized chỉ có khi bước cuối đã xong; thiếu nó thì repack.sh không đóng gói.
 step_customize() {
-    # --- Mount chroot ---
+    # Xem work tree có đúng phiên bản và đúng ISO không, trước khi đổi gì trong đó.
+    ensure_work_tree
+    # filesystem.squashfs của lần đóng gói trước cũng đi, để make iso-only không đóng nó vào ISO mới.
+    rm -f "$WORK_DIR/customized" "$WORK_DIR/custom/casper/filesystem.squashfs" ||
+        error "Không xóa được dấu của lần dựng trước trong $WORK_DIR"
+
     info "[4/7] Mount chroot..."
     mount_chroot
     cleanup_chroot_package_state
 
-    # --- Tuỳ biến ---
     info "[5/7] Tuỳ biến CaramOS..."
-
-    # Cài thêm packages: config/packages.txt cho mọi phiên bản, config/packages-<phiên bản>.txt riêng (vd. xfce)
-    if [ -f "$SCRIPT_DIR/config/packages.txt" ]; then
-        info "  → Cài thêm packages..."
-        cat "$SCRIPT_DIR/config/packages.txt" > "$WORK_DIR/squashfs/tmp/packages.txt"
-        if [ -f "$SCRIPT_DIR/config/packages-${MINT_EDITION}.txt" ]; then
-            cat "$SCRIPT_DIR/config/packages-${MINT_EDITION}.txt" >> "$WORK_DIR/squashfs/tmp/packages.txt"
-        fi
-        chroot "$WORK_DIR/squashfs" /bin/bash -c '
-            export DEBIAN_FRONTEND=noninteractive
-            APT_LOCK_TIMEOUT="${APT_LOCK_TIMEOUT:-600}"
-            echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | debconf-set-selections || true
-            echo "ttf-mscorefonts-installer msttcorefonts/present-mscorefonts-eula note" | debconf-set-selections || true
-            # Đổi sang mirror VN (BizFly Cloud) trước khi apt-get update
-            # archive.ubuntu.com đặt ở US/EU, tốc độ ~150kB/s từ VN — mirror VN đạt ~5-15MB/s
-            sed -i "s|http://archive.ubuntu.com/ubuntu|http://mirror.bizflycloud.vn/ubuntu|g" /etc/apt/sources.list
-            sed -i "s|http://security.ubuntu.com/ubuntu|http://mirror.bizflycloud.vn/ubuntu|g"  /etc/apt/sources.list
-            apt-get -o DPkg::Lock::Timeout="$APT_LOCK_TIMEOUT" update
-            grep -v "^#" /tmp/packages.txt | grep -v "^$" | xargs apt-get -o DPkg::Lock::Timeout="$APT_LOCK_TIMEOUT" install -y
-            rm /tmp/packages.txt
-        '
-        ok "Cài packages xong."
-    fi
-
-    # Copy overlay
+    # Gói trước, tệp chỉ dùng cho ISO sau: không gói nào ghi đè được lên chúng. Hook chạy khi mọi thứ đã nằm đúng chỗ.
+    step_install_packages
     step_overlay
+    run_hooks
+    step_image_finish
+    remove_build_sources
+    check_image
 
-    # Chạy hooks
-    for hook in "$SCRIPT_DIR/config/hooks/live/"*.hook.chroot; do
-        if [ -f "$hook" ]; then
-            hook_name=$(basename "$hook")
-            info "  → Chạy hook: $hook_name"
-            cp "$hook" "$WORK_DIR/squashfs/tmp/$hook_name"
-            CARAMOS_VERSION="${CARAMOS_MIGRATION_BASE_VERSION:-$CARAMOS_VERSION}" \
-            MINT_VERSION="$MINT_VERSION" \
-            MINT_EDITION="$MINT_EDITION" \
-            chroot "$WORK_DIR/squashfs" /bin/bash "/tmp/$hook_name"
-            rm -f "$WORK_DIR/squashfs/tmp/$hook_name"
-            ok "Hook $hook_name xong."
-        fi
-    done
-
-    # Cài OTA package và chạy tất cả migrations vào rootfs trước khi đóng ISO.
-    step_ota_bootstrap
-
-    # Chỉ đánh dấu customized sau khi TOÀN BỘ hook + OTA bootstrap đã chạy xong.
-    # Nếu bị Ctrl+C giữa chừng, marker không được tạo và make quick sẽ buộc
-    # chạy lại customize thay vì repack rootfs thiếu Plymouth/Cinnamenu/dock.
-    chroot "$WORK_DIR/squashfs" /usr/bin/env MINT_EDITION="$MINT_EDITION" /bin/bash -c '
-        set -e
-        test -f /etc/dconf/db/local
-        test -f /etc/xdg/autostart/caramos-theme.desktop
-        test -f /etc/systemd/zram-generator.conf
-        grep -q "^zram-size = ram / 2$" /etc/systemd/zram-generator.conf
-        test -f /usr/share/plymouth/themes/caramos/caramos.plymouth
-        # Driver Check runs at the first login; its hardware reports need hw-probe (OTA migration).
-        test -f /etc/xdg/autostart/caramos-driver-check.desktop
-        command -v hw-probe
-        # fastfetch comes from the CaramOS PPA (migration 20261124130000_install_fastfetch). A migration that cannot
-        # install it only logs that and is recorded as done, so without this check an ISO built before fastfetch is
-        # on the PPA would ship without it, and its installs would never get it.
-        command -v fastfetch
-        # "Uninstall" in the Start menu keeps the input method, fcitx5 stays when Lotus goes, and three fcitx5 entries
-        # are out of the menu (ticket H-1273, migration 20261215120000_start_menu_keeps_typing).
-        dpkg-divert --list /usr/bin/mint-remove-application | grep -q "/usr/bin/mint-remove-application.distrib"
-        grep -q caramos-remove-application /usr/bin/mint-remove-application
-        test -z "$(apt-mark showauto fcitx5)"
-        grep -q "^NoDisplay=true" /usr/local/share/applications/org.fcitx.Fcitx5.desktop
-        # Software Manager is out of the menu: the App Center is the one place to get apps (migration
-        # 20261215140000_hide_software_manager).
-        grep -q "^NoDisplay=true" /usr/local/share/applications/mintinstall.desktop
-        if [ "$MINT_EDITION" = xfce ]; then
-            # Bản Xfce: panel CaramOS (Whisker menu, Góp ý & hỗ trợ) và Nemo làm trình quản lý tệp.
-            test -f /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-            grep -q /usr/share/caramos-ota/xfce/caramos-help-panel.desktop /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml
-            test -f /usr/share/caramos-ota/xfce/caramos-help-panel.desktop
-            test -f /etc/X11/Xsession.d/61caramos-xfce
-            command -v nemo
-            test -f /usr/share/applications/caramos-help.desktop
-            # Màn hình nền có "New ▸ Folder" như sách Tin học: xfdesktop4 của PPA CaramOS (packages/xfdesktop4), cài ở
-            # install_xfce_panel_plugins. Khi PPA chưa có gói này, apt-get giữ bản của Ubuntu mà không báo lỗi.
-            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4)" ge 4.18.1-1build3+caramos1
-            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" xfdesktop4-data)" ge 4.18.1-1build3+caramos1
-        else
-            test -d /usr/share/cinnamon/applets/Cinnamenu@json
-            find /usr/share/cinnamon/applets/Cinnamenu@json -name settings-schema.json -print -quit | grep -q .
-            # Feedback & Help: the question mark on the panel (hook 0170 and an OTA migration put it there).
-            test -f /usr/share/cinnamon/applets/caramos-help@caramos/applet.js
-            grep -q "caramos-help@caramos" /etc/dconf/db/local.d/01-caramos-task17-panel
-            # Print Queue: a printer on the panel while something prints (hook 0170, migration 20261205100100).
-            test -f /usr/share/cinnamon/applets/caramos-printers@caramos/applet.js
-            grep -q "caramos-printers@caramos" /etc/dconf/db/local.d/01-caramos-task17-panel
-            # fcitx5 from the CaramOS PPA, whose tray shows the V of Lotus from the login on and which does not freeze
-            # the desktop at a theme change (migrations 20261125090000_fcitx5_tray_shows_input_method and
-            # 20261209200000_fcitx5_no_freeze_at_theme_change); like fastfetch, a migration that cannot get it only logs.
-            dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" fcitx5-modules)" ge 5.1.7-1build3+caramos2
-            # No firmware list download in the background, as on the Xfce edition (migration
-            # 20261215150000_cinnamon_no_firmware_refresh).
-            if systemctl is-enabled --quiet fwupd-refresh.timer; then echo "fwupd-refresh.timer is enabled" >&2; exit 1; fi
-        fi
-        date -u +"%Y-%m-%dT%H:%M:%SZ" > /etc/caramos-customized
-    '
-    ok "Rootfs đã được customize đầy đủ."
-
-    # --- Dọn dẹp chroot ---
     info "[6/7] Dọn dẹp chroot..."
-    chroot "$WORK_DIR/squashfs" /bin/bash -c '
-        APT_LOCK_TIMEOUT="${APT_LOCK_TIMEOUT:-600}"
-        apt-get -o DPkg::Lock::Timeout="$APT_LOCK_TIMEOUT" clean
-        # Backups debconf and dpkg keep of their databases from before the last package change.
-        rm -f /var/cache/debconf/*-old /var/lib/dpkg/*-old
-        rm -rf /tmp/* /var/tmp/*
-        rm -f /etc/apt/apt.conf.d/99caramos-build-retries
-        rm -f /etc/resolv.conf
-    '
+    clean_image
     umount_chroot
+    : > "$WORK_DIR/customized" || error "Không ghi được $WORK_DIR/customized"
+    ok "Ảnh đã được tùy biến đầy đủ."
+}
+
+# make overlay: chỉ chép config/includes.chroot vào ảnh đã tùy biến, để make repack đóng gói được ngay mà không phải dựng và
+# cài lại các gói. Ảnh vẫn qua bước hoàn tất và bước kiểm tra, mất vài giây. Chép dở hay kiểm tra lỗi thì mất dấu
+# build/customized, và repack.sh từ chối.
+step_overlay_only() {
+    local customized=false
+    ensure_work_tree
+    [ ! -f "$WORK_DIR/customized" ] || customized=true
+    # filesystem.squashfs chưa có tệp vừa sửa: xóa để make iso-only không đóng nó vào ISO mới.
+    rm -f "$WORK_DIR/customized" "$WORK_DIR/custom/casper/filesystem.squashfs" ||
+        error "Không xóa được dấu của lần dựng trước trong $WORK_DIR"
+    step_overlay
+    if [ "$customized" = false ]; then
+        warn "Đã chép tệp, nhưng ảnh trong $WORK_DIR/squashfs chưa tùy biến xong nên chưa đóng gói được. Chạy make quick để làm đủ các bước."
+        return 0
+    fi
+    step_image_finish
+    check_image
+    : > "$WORK_DIR/customized" || error "Không ghi được $WORK_DIR/customized"
 }

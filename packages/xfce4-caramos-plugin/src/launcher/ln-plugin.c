@@ -35,6 +35,7 @@
 #include "ln-follow.h"
 #include "ln-i18n.h"
 #include "ln-model.h"
+#include "ln-spin.h"
 #include "ln-window.h"
 
 #define DEFAULT_ICON "/usr/share/pixmaps/caramos-logo.png"
@@ -56,6 +57,8 @@ typedef struct
   char *title;
   char *hidden_property;
   gboolean hidden;
+  char *spin_property; /* button-spin (start-spin-1): CaramOS Looks' "Khế động" */
+  LnSpin *spin;
   LnButtonStyle style;
   int width; /* the panel's size for this plugin: the button's height, and its width with the icon alone */
   GCancellable *cancellable;
@@ -180,6 +183,8 @@ on_property_changed (XfconfChannel *channel, const char *property, const GValue 
       l->style = ln_button_style_parse (word);
       update_button (l);
     }
+  else if (g_strcmp0 (property, l->spin_property) == 0)
+    ln_spin_set_enabled (l->spin, value != NULL && G_VALUE_HOLDS_BOOLEAN (value) && g_value_get_boolean (value));
 }
 
 /* The panel's rectangle on the screen: the launcher goes 8 px above it. */
@@ -223,6 +228,7 @@ open_launcher (Launcher *l)
   if (ln_window_is_open (l->window))
     return;
   xfce_panel_plugin_block_autohide (l->plugin, TRUE);
+  ln_window_set_side_bar (l->window, xfce_panel_plugin_get_mode (l->plugin) != XFCE_PANEL_PLUGIN_MODE_HORIZONTAL);
   ln_window_show_at (l->window, shelf_rect (l, &shelf) ? &shelf : NULL, button_x (l), gtk_get_current_event_time ());
 }
 
@@ -233,6 +239,13 @@ toggle (Launcher *l)
     ln_window_hide (l->window);
   else if (!ln_window_closed_just_now (l->window))
     open_launcher (l);
+}
+
+static gboolean
+spin_on_event (Launcher *l)
+{
+  ln_spin_start (l->spin);
+  return GDK_EVENT_PROPAGATE;
 }
 
 static void
@@ -263,6 +276,8 @@ on_open_changed (gboolean open, gpointer data)
 
   if (!open)
     xfce_panel_plugin_block_autohide (l->plugin, FALSE);
+  else
+    ln_spin_start (l->spin); /* the Super key too, as Cinnamon turns it when its menu opens */
   g_signal_handlers_block_by_func (l->button, on_toggled, l);
   gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (l->button), open);
   g_signal_handlers_unblock_by_func (l->button, on_toggled, l);
@@ -384,12 +399,14 @@ free_data (XfcePanelPlugin *plugin, Launcher *l)
   if (l->channel != NULL)
     g_signal_handlers_disconnect_by_data (l->channel, l);
   g_clear_pointer (&l->follow, ln_follow_free);
+  g_clear_pointer (&l->spin, ln_spin_free);
   ln_window_free (l->window);
   g_free (l->icon_property);
   g_free (l->icon);
   g_free (l->title_property);
   g_free (l->style_property);
   g_free (l->hidden_property);
+  g_free (l->spin_property);
   g_free (l->title);
   if (l->xfconf)
     xfconf_shutdown ();
@@ -487,6 +504,19 @@ construct (XfcePanelPlugin *plugin)
   atk_object_set_name (gtk_widget_get_accessible (l->button), _("Apps"));
   gtk_widget_set_tooltip_text (l->button, NULL);
   gtk_container_add (GTK_CONTAINER (l->button), ln_button_box_new (&l->image, &l->label));
+  {
+    g_autofree char *motion = g_build_filename (g_get_user_config_dir (), "caramos", "look", "motion.json", NULL);
+
+    l->spin = ln_spin_new (l->image, motion);
+  }
+  if (l->channel != NULL)
+    {
+      l->spin_property = g_strconcat (xfce_panel_plugin_get_property_base (plugin), "/button-spin", NULL);
+      ln_spin_set_enabled (l->spin, xfconf_channel_get_bool (l->channel, l->spin_property, FALSE));
+    }
+  /* "Khế động": the pointer coming onto the button and a press turn it too. */
+  g_signal_connect_swapped (l->button, "enter-notify-event", G_CALLBACK (spin_on_event), l);
+  g_signal_connect_swapped (l->button, "button-press-event", G_CALLBACK (spin_on_event), l);
   gtk_container_add (GTK_CONTAINER (plugin), l->button);
   xfce_panel_plugin_add_action_widget (plugin, l->button);
   xfce_panel_plugin_set_small (plugin, TRUE);

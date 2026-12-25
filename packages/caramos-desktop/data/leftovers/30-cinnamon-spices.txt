@@ -1,0 +1,191 @@
+# The catalogs of the Start menu, Weather and Blur Overview for new accounts (2d Task 5): the packages have them in
+# /usr/share/locale. Three are not listed, those of vi: caramos-settings-cinnamon ships a link at each of these paths. So
+# the folders of vi, and /etc/skel/.local/share/locale itself, are not listed either.
+# The catalogs of cinnamon-dynamic-wallpaper@TobiZog stay, for a new account on a machine that uses it: they keep the
+# folders of their 14 languages.
+
+# when: cinnamon
+/etc/skel/.local/share/locale/ar/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/bg/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/bn/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ca/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/cs/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/da/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/de/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/el/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/es/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/et/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/eu/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fa/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fi/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fr/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/he/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hi/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hr/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hu/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/id/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/is/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/it/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ja/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/lt/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/lv/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nb/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nl/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/oc/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pl/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt_BR/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ro/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ru/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sk/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sr/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sv/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sw/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/tr/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/uk/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ur/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_CN/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_TW/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
+
+/etc/skel/.local/share/locale/ar/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/be/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/bg/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ca/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/cs/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/da/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/de/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/el/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/es/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/eu/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fi/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fr/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/he/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hr/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hu/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/id/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/is/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/it/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ja/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ko/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/lt/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/lv/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nb/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nl/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pl/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt_BR/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ro/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ru/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sk/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sl/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sr/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/sv/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/tr/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/uk/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_CN/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_TW/LC_MESSAGES/weather@mockturtl.mo  # in /usr/share/locale
+
+/etc/skel/.local/share/locale/ca/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/da/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/de/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/es/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/eu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fi/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/fr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/hu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/it/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/nl/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/pt_BR/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ro/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/ru/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/tr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+/etc/skel/.local/share/locale/zh_CN/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo  # in /usr/share/locale
+
+/etc/skel/.local/share/locale/ar/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/be/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/bg/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/bn/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ca/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/cs/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/da/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/de/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/el/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/es/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/et/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/eu/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/fa/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/fi/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/fr/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/he/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/hi/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/hr/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/hu/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/id/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/is/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/it/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ja/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ko/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/lt/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/lv/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/nb/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/nl/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/oc/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/pl/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/pt/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/pt_BR/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ro/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ru/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/sk/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/sl/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/sr/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/sv/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/sw/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/tr/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/uk/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ur/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/zh_CN/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/zh_TW/LC_MESSAGES/  # made for these catalogs
+/etc/skel/.local/share/locale/ar/  # made for these catalogs
+/etc/skel/.local/share/locale/be/  # made for these catalogs
+/etc/skel/.local/share/locale/bg/  # made for these catalogs
+/etc/skel/.local/share/locale/bn/  # made for these catalogs
+/etc/skel/.local/share/locale/ca/  # made for these catalogs
+/etc/skel/.local/share/locale/cs/  # made for these catalogs
+/etc/skel/.local/share/locale/da/  # made for these catalogs
+/etc/skel/.local/share/locale/de/  # made for these catalogs
+/etc/skel/.local/share/locale/el/  # made for these catalogs
+/etc/skel/.local/share/locale/es/  # made for these catalogs
+/etc/skel/.local/share/locale/et/  # made for these catalogs
+/etc/skel/.local/share/locale/eu/  # made for these catalogs
+/etc/skel/.local/share/locale/fa/  # made for these catalogs
+/etc/skel/.local/share/locale/fi/  # made for these catalogs
+/etc/skel/.local/share/locale/fr/  # made for these catalogs
+/etc/skel/.local/share/locale/he/  # made for these catalogs
+/etc/skel/.local/share/locale/hi/  # made for these catalogs
+/etc/skel/.local/share/locale/hr/  # made for these catalogs
+/etc/skel/.local/share/locale/hu/  # made for these catalogs
+/etc/skel/.local/share/locale/id/  # made for these catalogs
+/etc/skel/.local/share/locale/is/  # made for these catalogs
+/etc/skel/.local/share/locale/it/  # made for these catalogs
+/etc/skel/.local/share/locale/ja/  # made for these catalogs
+/etc/skel/.local/share/locale/ko/  # made for these catalogs
+/etc/skel/.local/share/locale/lt/  # made for these catalogs
+/etc/skel/.local/share/locale/lv/  # made for these catalogs
+/etc/skel/.local/share/locale/nb/  # made for these catalogs
+/etc/skel/.local/share/locale/nl/  # made for these catalogs
+/etc/skel/.local/share/locale/oc/  # made for these catalogs
+/etc/skel/.local/share/locale/pl/  # made for these catalogs
+/etc/skel/.local/share/locale/pt/  # made for these catalogs
+/etc/skel/.local/share/locale/pt_BR/  # made for these catalogs
+/etc/skel/.local/share/locale/ro/  # made for these catalogs
+/etc/skel/.local/share/locale/ru/  # made for these catalogs
+/etc/skel/.local/share/locale/sk/  # made for these catalogs
+/etc/skel/.local/share/locale/sl/  # made for these catalogs
+/etc/skel/.local/share/locale/sr/  # made for these catalogs
+/etc/skel/.local/share/locale/sv/  # made for these catalogs
+/etc/skel/.local/share/locale/sw/  # made for these catalogs
+/etc/skel/.local/share/locale/tr/  # made for these catalogs
+/etc/skel/.local/share/locale/uk/  # made for these catalogs
+/etc/skel/.local/share/locale/ur/  # made for these catalogs
+/etc/skel/.local/share/locale/zh_CN/  # made for these catalogs
+/etc/skel/.local/share/locale/zh_TW/  # made for these catalogs

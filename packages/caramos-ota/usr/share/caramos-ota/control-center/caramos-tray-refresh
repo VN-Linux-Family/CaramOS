@@ -194,7 +194,7 @@ def sni_host_settled(bus: object,
     status applet) is on the bus. CaramOS's bars have none, so it leaves 30 s after it started. A monitor's name owned
     in those 30 s woke it for good: it took org.kde.StatusNotifierWatcher, fcitx5 then showed its icon as a
     StatusNotifierItem and took its own tray icon away, and nothing drew that item in Cinnamon's tray. Lotus's V was
-    gone until the next login, after a theme change in the first half minute (Dark mode, a look from Tùy biến, the
+    gone until the next login, after a theme change in the first half minute (Dark mode, a look from CaramOS Looks, the
     look for every account at an account's first login). So this waits until it left, or serves (a real monitor
     came); False when it still waits after the timeout."""
 

@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`; khi ISO đang phát có lỗi mà bản cập nhật không chữa được thì có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`); bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`. Nó có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`) trong hai trường hợp: ISO đã ra có lỗi mà bản cập nhật không chữa được, hay nó thay một bản có ISO vừa ra đã lỗi nặng (mục "Khi bản mới có lỗi"). Bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 
 ## Các bước (1.7.x)
 
@@ -54,7 +54,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - `apt-cache policy caramos-desktop caramos-ota` ra đúng `~test<n>` của lần này, lấy từ `caram-os-test`, và `dpkg --audit`, `systemctl --failed` không báo gì;
    - chính thay đổi ở bước 1 đã có trên máy.
 
-7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như 1.7.0.1 sau một bản lỗi) thì thêm `ISO=1`. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
+7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như 1.7.0.1 sau một bản lỗi) thì thêm `ISO=1`. Quyết trước khi gắn tag: đã có `ota-x.y.z.n` thì lệnh không nhận `vx.y.z.n` nữa, muốn có ISO phải ra số mới. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
 
    ```bash
    git fetch origin && git switch --detach origin/main
@@ -69,7 +69,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 8. **Đưa cả bộ lên PPA chính,** từ commit của tag, không cần đợi PR bảng adoption:
 
    ```bash
-   git fetch origin --tags && git switch --detach vx.y.z    # hay ota-x.y.z.n
+   git fetch origin --tags && git switch --detach vx.y.z    # hay ota-x.y.z.n; bản sửa nóng có ISO: vx.y.z.n
    make -C packages/caramos-ota gpg-unlock
    make upload-release VERSION=x.y.z.n
    ```
@@ -84,7 +84,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 
 11. **Landing** (repo `VN-Linux-Family/caramos-landing`): một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt lẫn tiếng Anh. Bản có ISO: ảnh xem trước link với tên file mới, rồi `VERSION` trong `server/release.js` làm sau cùng, khi `python3 -I tools/release/ppa.py offers main caramos-ota` đã ra số mới. Bản sửa nóng không đổi `VERSION`, trừ bản sửa nóng có ISO (`ISO=1`): bản đó đổi như bản có ISO. Mở PR, merge, rồi `yarn deploy`: landing không tự deploy.
 
-12. **Ghi chú ở nơi khác.** Bản sửa nóng: thêm một dòng vào "What's new" trên trang GitHub Release của bản `vx.y.z` đang có (`gh release edit <tag> --notes-file <file>`). Rồi đăng bài thông báo.
+12. **Ghi chú ở nơi khác.** Bản sửa nóng không có ISO: thêm một dòng vào "What's new" trên trang GitHub Release của bản có ISO mới nhất. Bản có ISO, kể cả bản sửa nóng `ISO=1`: trang của tag `v…` mới chỉ có link tải và danh sách PR, nên thêm ghi chú phát hành vào đó. Cả hai đều dùng `gh release edit <tag> --notes-file <file>`; lệnh thay cả trang, nên file phải có cả phần đang có. Rồi đăng bài thông báo.
 
 ## Chỉ dựng lại gói
 

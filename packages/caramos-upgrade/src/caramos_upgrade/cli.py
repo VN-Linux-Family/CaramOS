@@ -43,7 +43,7 @@ from caramos_convert.checks import busy
 from caramos_convert.texts import answer, language
 from caramos_convert.view import ViewError
 
-from . import arm, endings, journal, only_one, rehearse, reminder, stages, wayback
+from . import arm, computer, endings, journal, only_one, rehearse, reminder, stages, wayback
 from . import messages
 from . import report as written
 from . import support, texts
@@ -141,7 +141,8 @@ def upgrade(root: Path, lang: str, out: TextIO, inp: TextIO, arch: str, yes: boo
     say = _sayer(out)
     view, edition = _open(root, lang, say, arch)
     if not stages.is_open(root):
-        say(endings.ENDS[lang]["closed"])
+        # Not "not this computer's turn yet": a pupil's computer has none.
+        say(texts.word(lang, "pupil") if is_pupil(root) else endings.ENDS[lang]["closed"])
         return CANNOT
     try:
         while True:
@@ -238,11 +239,14 @@ def _stoppable() -> Iterator[None]:
 
 
 def is_pupil(root: Path) -> bool:
-    """A pupil's computer in a Computer Lab: the teacher's side takes the whole room at once (decision D6)."""
+    """A pupil's computer in a Computer Lab, set up by the lab program or by hand with Veyon's keys. caramos-ota invites only
+    the teacher's computer and answers no for a pupil's (upgrade_offer.is_open), so nobody can take it up for now."""
     try:
-        return json.loads((root / LAB).read_text(encoding="utf-8")).get("role") == "student"
+        if json.loads((root / LAB).read_text(encoding="utf-8")).get("role") == "student":
+            return True
     except (OSError, ValueError, AttributeError):
-        return False
+        pass
+    return computer.lab(root) == "student"
 
 
 def ask_for_root(root: Path, args: argparse.Namespace, argv: list[str], lang: str, env: Mapping[str, str], say: Callable[..., None]) -> int:

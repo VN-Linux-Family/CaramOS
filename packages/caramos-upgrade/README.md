@@ -70,14 +70,15 @@ Thêm `--yes` để không hỏi gì (vẫn tự khởi động lại bằng tay
 - Xem hình mọi trang: `python3 tests/render_window.py --out THU_MUC` (cần Xvfb, `PYTHONPATH` như trong `Makefile`).
 
 `only_one.py` giữ cho cả máy chỉ có một việc nâng cấp một lúc. `reminder.py` nhớ tài khoản nào đã xem kết quả nào.
-Chương trình phía sau chết giữa chừng thì cửa sổ nói ra, chứ không đứng im. Máy học sinh của phòng máy không được mời, và mở
-bằng lệnh thì được trả lời là giáo viên nâng cho cả phòng, trước khi hỏi mật khẩu.
+Chương trình phía sau chết giữa chừng thì cửa sổ nói ra, chứ không đứng im. Máy học sinh của phòng máy không được mời:
+`caramos-ota --upgrade-offer ask` luôn trả lời không cho máy học sinh. Mở bằng lệnh thì cửa sổ nói điều đó trước khi hỏi
+mật khẩu, và trong Terminal `--upgrade` cũng nói vậy thay cho `closed`.
 
 Điều người dùng đã đồng ý được so nguyên vẹn (`Report.agreed_to`): gói sẽ bị gỡ, kho sẽ tắt, kho sẽ đổi địa chỉ và cách quay
 về. Khác một điều thì cửa sổ hỏi lại (`other-offer`).
 
 Trang của CaramOS mở việc nâng cho từng máy và đóng lại được bất cứ lúc nào. `stages.is_open` hỏi bằng
-`caramos-ota --upgrade-offer ask` (có từ CaramOS 1.7.0.3) ba lần: trước khi xem máy, trước khi cất đường quay về và ngay trước
+`caramos-ota --upgrade-offer ask` (có từ bản 1.x có lời mời lên CaramOS 2) ba lần: trước khi xem máy, trước khi cất đường quay về và ngay trước
 khi đặt lệnh nâng. Trang đóng, hay không có câu trả lời, thì máy dừng ở mã `closed` và vẫn như cũ. `--check`, `--download` và
 `--rehearse` không hỏi, vì chúng không đổi gì trên máy.
 
@@ -111,8 +112,9 @@ trong `texts.py`.
 | `live` | đang chạy từ USB hay đĩa cài | dừng |
 | `file-system` | thư mục hệ thống nằm trên phân vùng không chạy thử được | dừng |
 | `cgroup1` | máy khởi động với cgroup v1, systemd của Ubuntu 26.04 không chạy | dừng |
-| `veyon-lab` | máy giáo viên hay học sinh của phòng máy Veyon | dừng |
-| `epoptes-lab` | máy giáo viên hay học sinh của phòng máy Epoptes, Ubuntu 26.04 không còn: cả phòng chuyển sang Veyon trước | dừng |
+| `veyon-lab` | máy giáo viên của phòng máy Veyon: phòng lên từng máy một được, vì máy 2.0 và máy 1.7 dùng chung một phòng; mọi máy cần Veyon 4.11 trước | báo |
+| `veyon-pupil` | máy học sinh của phòng máy Veyon: `caramos-ota` không bao giờ cho máy học sinh lên | dừng |
+| `epoptes-lab` | máy giáo viên hay học sinh của phòng máy Epoptes, Ubuntu 26.04 không còn: cả phòng chuyển sang Veyon trước, rồi máy giáo viên lên | dừng |
 | `veyon-old` | máy giữ “Veyon 4.7 (bản cũ)” của App Center, bản này không cài được trên Ubuntu 26.04 | dừng |
 | `dpkg-broken` | có gói cài dở, hoặc danh sách gói bị hỏng | dừng |
 | `nvidia470` | driver NVIDIA 470 hoặc cũ hơn, Ubuntu 26.04 không còn | dừng |
@@ -178,7 +180,8 @@ Gói bị gỡ luôn được giữ lại cài đặt (không `purge`), kể c�
 
 `fetch.py` tải vào `/var/cache/caramos-upgrade/archives`, không đụng tới danh sách kho, thư mục tải và dấu của apt trên máy.
 Gói từ kho nằm ngay trên ổ đĩa của máy cũng được chép vào đó.
-Phần đã tải được giữ lại giữa các lần. Mỗi lần chạy, từng file có sẵn được so với danh sách có chữ ký: file sai thì tải lại,
+Phần đã tải được giữ lại giữa các lần, nhưng 30 ngày không dùng tới (không xem, tải hay chạy thử lại) thì `way-back --tidy`
+bỏ đi; việc nâng đã đặt hay đang chạy thì không bao giờ. Mỗi lần chạy, từng file có sẵn được so với danh sách có chữ ký: file sai thì tải lại,
 file không còn cần thì xóa.
 
 | Mã | Khi nào |
@@ -369,7 +372,7 @@ Không chạy trong hệ thống đang bị thay: mất điện lúc `/usr` mớ
 | `--go-back` | lần khởi động sau quay về; nơi gọi tự khởi động lại máy |
 | `--restart` | như `--go-back`, rồi khởi động lại máy; cửa sổ gọi lệnh này sau khi hỏi mật khẩu |
 | `--forget` | bỏ bản đã cất |
-| `--tidy` | việc hằng ngày của `caramos-upgrade-tidy.timer`: quá 30 ngày thì bỏ (hai lần xem liền nhau đều thấy quá hạn, phòng khi đồng hồ sai; đã bấm quay về thì không bỏ), bản cất dở thì bỏ sau 3 ngày |
+| `--tidy` | việc hằng ngày của `caramos-upgrade-tidy.timer`: quá 30 ngày thì bỏ (hai lần xem liền nhau đều thấy quá hạn, phòng khi đồng hồ sai; đã bấm quay về thì không bỏ), bản cất dở thì bỏ sau 3 ngày; phần đã tải thì bỏ khi máy đã quay về, hay khi 30 ngày không dùng tới, trừ lúc việc nâng đã đặt hay đang chạy |
 
 Mã thoát: 0 xong, 3 không có đường quay về, 5 việc nâng cấp đang chạy. Gỡ hẳn gói (`purge`) thì mất cả bản đã cất, nên bước `finish` không
 được làm việc đó khi còn trong 30 ngày.

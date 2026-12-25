@@ -113,13 +113,32 @@ class CliTests(unittest.TestCase):
             self.assertEqual(run.call_args.args[0], command)
 
     def test_a_pupils_computer(self) -> None:
-        """Before any password: the whole room goes at once, and no pupil decides that."""
+        """Before any password: caramos-ota answers no for a pupil's computer (upgrade_offer.is_open), so the window says that,
+        and not that the whole room goes at once, which nothing does."""
+        pupil = texts.word("vi", "pupil")
+        self.assertNotIn("cả phòng", pupil)
+        state = self.machine.write(f"/{cli.LAB}", "{}")
         for role, asked in (("student", False), ("teacher", True)):
-            self.machine.write(f"/{cli.LAB}", json.dumps({"role": role}))
+            state.write_text(json.dumps({"role": role}), encoding="utf-8")
             out = io.StringIO()
             with mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
                 cli.main(["--window"], root=self.machine.root, env={"LANG": "vi_VN.UTF-8"}, stdout=out, euid=1000)
-            self.assertEqual((run.called, "thầy cô" in out.getvalue()), (asked, not asked))
+            self.assertEqual((run.called, pupil in out.getvalue()), (asked, not asked))
+        # Set up by hand: caramos-ota knows such a pupil by Veyon's keys too.
+        state.unlink()
+        self.machine.write("/etc/veyon/keys/public/room/key", "k")
+        self.assertTrue(cli.is_pupil(self.machine.root))
+
+    def test_the_offer_on_a_pupils_computer(self) -> None:
+        """In a terminal the offer is closed for a pupil's computer, and that is no question of its turn."""
+        self.machine.write(f"/{cli.LAB}", json.dumps({"backend": "veyon", "role": "student"}))
+        for lang, sentence in (("vi_VN.UTF-8", texts.word("vi", "pupil")), ("C.UTF-8", texts.word("en", "pupil"))):
+            out = io.StringIO()
+            with mock.patch.object(stages, "is_open", return_value=False):
+                code = cli.main(["--upgrade"], root=self.machine.root, env={"LANG": lang}, stdout=out, stdin=io.StringIO(), euid=0, arch="amd64")
+            self.assertEqual(code, cli.CANNOT)
+            self.assertIn(sentence, out.getvalue())
+            self.assertNotIn(cli.endings.ENDS[lang[:2] if lang.startswith("vi") else "en"]["closed"], out.getvalue())
 
     def test_no_way_back_with_the_password_of_the_upgrade(self) -> None:
         """The upgrade keeps its password for some minutes. A program of the person's must not go back with that one."""

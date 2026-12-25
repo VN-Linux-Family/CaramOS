@@ -55,6 +55,8 @@ PAGES: list[tuple[str, list[dict], str]] = [
                                    ["https://download.docker.com/linux/ubuntu", "https://ppa.launchpadcontent.net/lan/tools/ubuntu"])], ""),
     ("offer-notes", [messages.offer(report(problems=PROBLEMS[3:]), NAMES, COPY)], ""),
     ("offer-problems", [OFFER_PROBLEMS], ""),
+    # The teacher's computer of a lab with Veyon 4.11, which goes one computer at a time.
+    ("offer-lab", [messages.offer(report(problems=[["veyon-lab", "", False]]), NAMES, COPY)], ""),
     ("offer-no-way", [messages.offer(report(), NAMES, NO_WAY)], ""),
     ("offer-no-timeshift", [messages.offer(report(), NAMES, None)], ""),
     ("fetch", [OFFER, messages.progress("fetch", 812, 2330)], START),

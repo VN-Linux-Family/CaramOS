@@ -48,6 +48,7 @@ from caramos_convert.view import Simulation
 from . import back, endings, journal, only_one, room, system
 from .back import BOOT, FLAG, FOLDER, KEPT, MARK, RSYNC, RSYNC_VFAT
 from .steps import _in
+from .view import WORK, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -670,14 +671,21 @@ def _remove(path: Path) -> None:
 
 
 def tidy(root: Path, now: float | None = None) -> None:
-    """Once a day: a way back is forgotten after 30 days, or when the computer has gone back; a half copy after three."""
+    """Once a day: a way back is forgotten after 30 days, or when the computer has gone back; a half copy after three. The
+    downloads go when the computer has gone back, and 30 days after they were used last (_downloads)."""
     now = time.time() if now is None else now
     folder, mark = root / FOLDER, _mark(root)
+    work = root / WORK.relative_to("/")
+    if work.is_dir():
+        # Where the last look is written down: a computer that has only downloaded has no copy, and so no such folder.
+        (root / LOOKED).parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     # Over is what was over at the last look as well: a clock can be years ahead until the network has set it.
     over = min(now, _last_look(root, now)) - DAYS * DAY
+    went_back = bool(mark) and mark["state"] == back.RESTORED
     # One that was asked for, or has begun, comes first.
-    if mark and (mark["state"] == back.RESTORED or (mark["made"] <= over and not (root / BOOT / FLAG).exists())):
+    if mark and (went_back or (mark["made"] <= over and not (root / BOOT / FLAG).exists())):
         forget(root)
+    _downloads(root, work, over, went_back)
     new, kept = _new(root), folder.with_name(KEPT)
     if new.exists() and now - new.stat().st_mtime >= HALF_DAYS * DAY:
         if not folder.exists():
@@ -687,8 +695,23 @@ def tidy(root: Path, now: float | None = None) -> None:
         forget(root)
     if kept.exists() and kept.stat().st_mtime <= over:
         _remove(kept)
-    if not folder.exists() and not kept.exists():
+    if not folder.exists() and not kept.exists() and not work.exists():
         (root / LOOKED).unlink(missing_ok=True)
+
+
+def _downloads(root: Path, work: Path, over: float, went_back: bool) -> None:
+    """Some gigabytes of the new release that nobody needs: after the way back to 1.7 (the copy leaves them out, system.py),
+    or when nothing has used them for 30 days, such as after "Để sau". Never while an upgrade is armed or under way: its
+    journal or the link of the offline update is there then. A look, a download or a rehearsal at work holds the lock that
+    main() takes, so it is not here either."""
+    if not work.is_dir() or any(os.path.lexists(root / name) for name in back.UPGRADE):
+        return
+    try:
+        used = max(path.lstat().st_mtime for path in [work, *work.iterdir()])
+    except OSError:
+        return
+    if went_back or used <= over:
+        UpgradeView(root, work).forget()
 
 
 def _last_look(root: Path, now: float) -> float:

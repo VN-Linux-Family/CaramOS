@@ -4,6 +4,13 @@
 # fails, so it starts the cover in the background and always succeeds. Only on a start with a boot animation, and only
 # with CaramOS's.
 frames=/usr/share/caramos-ota/boot-cover.z
+# Somebody is logged in on this seat already: this is the login screen of a locked Xfce (light-locker) or of "switch
+# user", on an X server of its own, and that one starts lit. At night a locked computer lit its screen up after half an
+# hour and stayed so. Dark after a minute that nobody touches it; a key or the mouse brings it back. The desktop that is
+# locked, and a login screen with nobody logged in, keep their own times.
+if [ -n "$(timeout 2 loginctl show-seat "${XDG_SEAT:-seat0}" -p Sessions --value 2>/dev/null)" ]; then
+    timeout 2 xset +dpms dpms 60 60 60 >/dev/null 2>&1
+fi
 grep -qw splash /proc/cmdline 2>/dev/null || exit 0
 case "$(readlink -f /usr/share/plymouth/themes/default.plymouth 2>/dev/null)" in
     */caramos-khe/*) ;;

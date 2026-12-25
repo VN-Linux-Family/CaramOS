@@ -50,6 +50,7 @@ caramos_ota_update/migrations/
 caramos-ota --check             # caramos-ota-check.timer: mỗi ngày, và 10 tới 20 phút sau khi mở máy
   ├── verify CaramOS identity
   ├── đếm máy đang dùng, mỗi ngày một lần (caramos_ota/stats.py; tắt: /etc/caramos-ota/stats.conf STATS=no)
+  ├── cùng lần đếm: đã mở việc lên CaramOS 2 chưa? Mở rồi thì xem máy này vướng gì (caramos_ota/upgrade_look.py)
   ├── sửa bộ gói CaramOS mà lần mất điện trước để dở dang (caramos_ota/unfinished.py)
   ├── verify PPA/keyring, apt-get update
   ├── tới lượt máy này chưa (caramos_ota/rollout.py)? Tới thì nâng caramos-ota rồi chạy tiếp bằng bản mới
@@ -183,7 +184,8 @@ Hai biến môi trường cho máy thử vào vai bất kỳ máy nào:
 | `CARAMOS_OTA_ROLLOUT_BUCKET` | coi máy này thuộc nhóm đó, từ 0 tới 99 |
 
 Lần kiểm còn đếm máy đang dùng, nên máy thử phải đặt cả `CARAMOS_OTA_STATS_URL`, không thì nó vào số liệu thật.
-`tests/fake_landing.py` đóng vai trang CaramOS cho cả hai địa chỉ. Ví dụ, trên một VM, bản 1.7.0~test5 đang ở 5% và máy
+Sau lần đếm, máy hỏi thêm trang có mời lên CaramOS 2 chưa: đặt `CARAMOS_OTA_OFFER_URL` để câu hỏi đó cũng không tới trang thật.
+`tests/fake_landing.py` đóng vai trang CaramOS cho cả ba địa chỉ. Ví dụ, trên một VM, bản 1.7.0~test5 đang ở 5% và máy
 thuộc nhóm 4:
 
 ```bash
@@ -191,6 +193,7 @@ echo '{"mode": "ok", "rows": {"1.7.0~test5": 5}}' > rows.json
 python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl &
 sudo env CARAMOS_OTA_ROLLOUT_URL=http://127.0.0.1:8017/api/rollout \
          CARAMOS_OTA_STATS_URL=http://127.0.0.1:8017/api/active \
+         CARAMOS_OTA_OFFER_URL=http://127.0.0.1:8017/api/upgrade-offer \
          CARAMOS_OTA_ROLLOUT_BUCKET=4 caramos-ota --check
 ```
 
@@ -219,6 +222,7 @@ sudo caramos-ota --upgrade --yes
 sudo caramos-ota --repair
 sudo caramos-ota --auto-update off   # hoặc on (mặc định)
 sudo caramos-ota --stats off         # không đếm máy bạn trong số máy CaramOS đang dùng mỗi ngày (on: mặc định)
+sudo caramos-ota --upgrade-offer on  # muốn được mời lên CaramOS 2 trong đợt đầu (off: mặc định; ask: máy này đã được mời chưa)
 sudo caramos-ota --auto-upgrade
 sudo caramos-ota-update --dry-run
 sudo caramos-ota-update
@@ -272,6 +276,18 @@ Quy tắc:
 - Không thêm `v1_0_13` hoặc version legacy mới.
 - Không sửa legacy migration nếu không có migration-fix bắt buộc.
 - Migration mới phải dùng timestamp ID và schema 2 manifest.
+
+### 4.4 Bước chuyển máy sang gói
+
+`20270105100000_hand_over_to_packages` cài các gói của `caramos-desktop` lên máy CaramOS 1.x; từ đó các gói lo phần cấu
+hình thay cho migration. Các file:
+
+- `caramos_ota/handover.py`: máy đã chuyển được chưa, và vì sao phải chờ;
+- `caramos_ota/handover_download.py`: tải gói từ trước, lúc máy đang có mạng;
+- `caramos_ota_update/handover_step.py`: cài, dọn file cũ, ghi dấu đã xong.
+
+Máy nào được chuyển trước là theo tỷ lệ phát của bản có số nằm trong `HANDOVER_RELEASE`. Khi nào thì đổi số này: xem
+`MIGRATIONS.md`.
 
 ---
 
@@ -424,7 +440,9 @@ Khi phát hành còn phải nhớ:
 sudo caramos-ota --repair
 ```
 
-Chạy best-effort:
+Chạy hai lệnh dưới đây. Còn phần mềm chưa cài xong thì tải lại danh sách phần mềm rồi sửa tiếp như `--check`, kể cả
+chính caramos-ota. Vẫn không xong thì in tên những gói còn lại và kết thúc với mã 5. Có chương trình khác đang cài phần
+mềm thì dừng với mã 10, đợi nó xong rồi chạy lại:
 
 ```bash
 dpkg --configure -a
@@ -433,7 +451,7 @@ apt-get --fix-broken install --yes
 
 ### Rollback
 
-Rollback không nên hứa quá nhiều trong v1. Migration có thể sửa config, xóa/cài package hoặc thay đổi state. Ưu tiên:
+Bản chỉ gồm các gói thì `--rollback` nói là không có gì để hoàn tác (PPA không giữ bản cũ). Rollback không nên hứa quá nhiều trong v1. Migration có thể sửa config, xóa/cài package hoặc thay đổi state. Ưu tiên:
 
 - transaction log rõ;
 - repair APT/dpkg;
@@ -451,7 +469,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - Không tải `.deb` thủ công từ Internet.
 - Không tự thêm PPA.
 - Lần kiểm hằng ngày chỉ động tới những gì đã có trên máy: caramos-ota, App Center, các gói từ PPA CaramOS, bộ giao diện của CaramOS Looks, bản cập nhật Zalo đang chờ và WPS Office cài dở. Migration chỉ tự chạy qua `caramos-ota-auto-update.service`, khi Tự động cập nhật đang bật.
-- Cập nhật hệ thống nền (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, mỗi ngày một lần): khi công tắc "Tự cài bản vá hệ thống" bật (`SYSTEM_UPDATES` trong `/etc/caramos-ota/auto-update.conf`, mặc định bật), máy cắm sạc và mạng không tính dung lượng. Lượt bản vá bảo mật và lượt còn lại chạy xen kẽ, mỗi lượt tối đa 150 gói. Không bao giờ: gỡ gói (`--no-remove`), đè cấu hình (`--force-confold`), đụng caramos-ota, caramos-app-center, mọi gói từ PPA CaramOS (đã có lần kiểm hằng ngày lo), driver NVIDIA, gói đang hold. Gói Ubuntu nào chỉ nâng được khi một gói đang hold, hay một gói PPA CaramOS đang có trên máy, cũng phải đổi theo thì chờ, và log ghi tên gói nó chờ. Kernel đi cùng module NVIDIA dựng sẵn; máy dùng `nvidia-dkms` không có module cho kernel mới thì giữ kernel cũ. Driver tự dựng khác (DKMS: VirtualBox, DisplayLink, Wi-Fi Realtek...) được dựng thử cho kernel mới trước (`caramos_ota/dkms_trial.py`): không dựng được thì kernel chờ, các gói khác vẫn cài, và Trung tâm cập nhật nói đang chờ driver nào. Kernel cũng chờ khi `/boot` không đủ chỗ; ổ hệ thống không đủ chỗ thì lần đó không cài gì. Cài kernel xong chỉ báo cần khởi động lại, không tự khởi động lại.
+- Cập nhật hệ thống nền (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, mỗi ngày một lần): khi công tắc "Tự cài bản vá hệ thống" bật (`SYSTEM_UPDATES` trong `/etc/caramos-ota/auto-update.conf`, mặc định bật), máy cắm sạc và mạng không tính dung lượng. Lượt bản vá bảo mật và lượt còn lại chạy xen kẽ, mỗi lượt tối đa 150 gói. Không bao giờ: gỡ gói (`--no-remove`), đè cấu hình (`--force-confold`), đụng caramos-ota, caramos-app-center, mọi gói từ PPA CaramOS (đã có lần kiểm hằng ngày lo), driver NVIDIA, gói đang hold. Gói Ubuntu nào chỉ nâng được khi một gói đang hold, hay một gói PPA CaramOS đang có trên máy, cũng phải đổi theo thì chờ, và log ghi tên gói nó chờ. Kernel đi cùng module NVIDIA dựng sẵn; máy dùng `nvidia-dkms` không có module cho kernel mới thì giữ kernel cũ. Driver tự dựng khác (DKMS: VirtualBox, DisplayLink, Wi-Fi Realtek...) được dựng thử cho kernel mới trước (`caramos_ota/dkms_trial.py`): không dựng được thì kernel chờ, các gói khác vẫn cài, và Trung tâm cập nhật nói đang chờ driver nào. Máy đã kẹt từ trước vì một kernel như vậy (`dpkg` dở dang, `apt` luôn báo lỗi) được gỡ kẹt trong lượt này (`caramos_ota/old_kernel.py`): kernel mới cài nốt mà không có driver đó, máy vẫn khởi động kernel đang dùng, driver không bị gỡ; khi driver chạy được với kernel mới thì máy tự chuyển sang. Ai đã tự chọn mục khởi động trong GRUB thì lựa chọn đó giữ nguyên. Bản mới của chính gói driver cũng được dựng thử với kernel đang có trên máy, không dựng được thì chờ. Chờ quá ba tháng thì mỗi người dùng được báo một lần là kernel này không còn bản vá bảo mật. Khi Kiểm tra driver cài module NVIDIA dựng sẵn mà có kernel mới đi kèm, kernel đó cũng được thử như vậy; driver khác không chạy được với nó thì driver NVIDIA được dựng cho kernel đang dùng. Driver nào Kiểm tra driver cài mà không dựng được thì được gỡ lại. Kernel cũng chờ khi `/boot` không đủ chỗ; ổ hệ thống không đủ chỗ thì lần đó không cài gì. Cài kernel xong chỉ báo cần khởi động lại, không tự khởi động lại.
 - Migration phải log rõ từng action.
 - Migration phải tránh duplicate config khi chạy lại.
 - Package install phải đi qua APT/PPA.

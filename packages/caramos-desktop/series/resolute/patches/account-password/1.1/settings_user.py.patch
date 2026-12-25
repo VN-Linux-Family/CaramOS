@@ -1,0 +1,14 @@
+--- a/usr/lib/linuxmint/mintsysadm/settings_user.py
++++ b/usr/lib/linuxmint/mintsysadm/settings_user.py
+@@ -566,6 +566,11 @@
+         self.confirm_password.connect("changed", self.on_passwords_changed)
+         table.attach(self.confirm_password, 1, 3, 3, 4)
+ 
++        # CaramOS: both boxes stay password boxes when the eye shows their text, so that Fcitx5 keeps Lotus out of them:
++        # "dduongw 2026" would become "đương 2026", which the login screen cannot type.
++        for entry in (self.new_password, self.confirm_password):
++            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
++
+         self.set_border_width(6)
+ 
+         box = self.get_content_area()

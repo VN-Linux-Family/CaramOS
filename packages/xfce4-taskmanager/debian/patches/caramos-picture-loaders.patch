@@ -1,0 +1,39 @@
+Description: leave the loaders of pictures out of the list
+ On Ubuntu 26.04 every program opens a picture through glycin: a "bwrap" and the
+ loader inside it for each picture, which stay for about a minute. The list was
+ full of them, 5 to 20 rows that say nothing to a person. The previews of Files
+ are made in a "bwrap" of their own, up to 30 rows. All of them are shown with
+ "Show all processes", and they still count in the total at the bottom.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+
+--- a/src/process-tree-view.c
++++ b/src/process-tree-view.c
+@@ -763,7 +763,7 @@
+ visible_func (GtkTreeModel *model, GtkTreeIter *iter, XtmProcessTreeView *treeview)
+ {
+ 	gchar *cmdline, *cmdline_lower, *key_lower, *p = NULL;
+-	gboolean mach_filter = TRUE, match_uid = TRUE;
++	gboolean mach_filter = TRUE, match_uid = TRUE, picture_loader = FALSE;
+ 	guint uid;
+ 
+ 	if (treeview->cmd_filter)
+@@ -789,9 +789,16 @@
+ 		gtk_tree_model_get (GTK_TREE_MODEL (treeview->model), iter, XTM_PTV_COLUMN_UID, &uid, -1);
+ 		if (treeview->owner_uid != uid)
+ 			match_uid = FALSE;
++
++		/* What opens a picture for a program or draws a preview for Files, some rows for each picture: "bwrap" with
++		   /usr/libexec/glycin-loaders/..., /usr/bin/glycin-thumbnailer or a preview in /tmp/cinnamon-desktop-thumbnailer-... */
++		gtk_tree_model_get (GTK_TREE_MODEL (treeview->model), iter, XTM_PTV_COLUMN_COMMAND_RAW, &cmdline, -1);
++		if (cmdline != NULL && (strstr (cmdline, "/glycin-") != NULL || strstr (cmdline, "/cinnamon-desktop-thumbnailer") != NULL))
++			picture_loader = TRUE;
++		g_free (cmdline);
+ 	}
+ 
+-	return (mach_filter && match_uid);
++	return (mach_filter && match_uid && !picture_loader);
+ }
+ 
+ static gboolean

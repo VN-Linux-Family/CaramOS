@@ -25,6 +25,7 @@ Depends: ${misc:Depends},
  ffmpeg,
  kmod,
  pkexec
+Provides: ${caramos:Provides}
 Recommends: earlyoom,
  ubuntu-drivers-common,
  system-config-printer

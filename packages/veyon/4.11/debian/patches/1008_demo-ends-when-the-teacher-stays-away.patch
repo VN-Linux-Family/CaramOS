@@ -1,0 +1,102 @@
+Description: A demo ends by itself when the teacher's computer stays away
+ When the teacher's computer is switched off or loses its network during a
+ demonstration, the students' screens stay covered by the demo, with a busy
+ sign, for as long as it is away. They were freed only when the teacher's
+ computer was back and Veyon Master stopped the demo (seen in a CaramOS test
+ lab, 2026-12-25). The students could do nothing in the meantime but restart.
+ .
+ The demo client now ends, as a stop from Veyon Master ends it, when it has
+ not been connected to the teacher's demo server for 90 seconds. A shorter
+ break of the network does not end it: the picture comes back by itself.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+---
+--- a/plugins/demo/DemoClient.cpp
++++ b/plugins/demo/DemoClient.cpp
+@@ -32,6 +32,14 @@ DemoClient::DemoClient(const QString& host, int port, bool fullscreen, QRect vie
+ 
+ 	m_vncView = new VncViewWidget(m_computerControlInterface, viewport, m_toplevel);
+ 
++	// The students' screens stayed covered for as long as the teacher's computer was away (switched off, lost its
++	// network), until Veyon Master stopped the demo after its return.
++	m_lostTimer.setSingleShot(true);
++	m_lostTimer.setInterval(LostTimeout);
++	connect(&m_lostTimer, &QTimer::timeout, this, &DemoClient::lost);
++	connect(m_computerControlInterface.data(), &ComputerControlInterface::stateChanged, this, &DemoClient::watchConnection);
++	m_lostTimer.start();
++
+ 	connect(m_toplevel, &QObject::destroyed, this, &DemoClient::viewDestroyed);
+ 	connect(m_vncView, &VncViewWidget::sizeHintChanged, this, &DemoClient::resizeToplevelWidget);
+ 
+@@ -84,6 +92,20 @@ void DemoClient::viewDestroyed(QObject* obj)
+ 
+ 
+ 
++void DemoClient::watchConnection()
++{
++	if (m_computerControlInterface->state() == ComputerControlInterface::State::Connected)
++	{
++		m_lostTimer.stop();
++	}
++	else if (m_lostTimer.isActive() == false)
++	{
++		m_lostTimer.start();
++	}
++}
++
++
++
+ void DemoClient::resizeToplevelWidget()
+ {
+ 	if (m_toplevel->windowState() & Qt::WindowFullScreen)
+--- a/plugins/demo/DemoClient.h
++++ b/plugins/demo/DemoClient.h
+@@ -4,6 +4,7 @@
+ #pragma once
+ 
+ #include <QObject>
++#include <QTimer>
+ 
+ #include "ComputerControlInterface.h"
+ 
+@@ -16,15 +17,23 @@ public:
+ 	DemoClient(const QString& host, int port, bool fullscreen, QRect viewport, QObject* parent = nullptr);
+ 	~DemoClient() override;
+ 
++	// how long the teacher's computer may stay away before the demo ends by itself
++	static constexpr int LostTimeout = 90 * 1000;
++
++Q_SIGNALS:
++	void lost();
++
+ protected:
+ 	bool eventFilter(QObject* watched, QEvent* event) override;
+ 
+ private:
+ 	void viewDestroyed(QObject* obj);
+ 	void resizeToplevelWidget();
++	void watchConnection();
+ 
+ 	QWidget* m_toplevel{nullptr};
+ 
+ 	ComputerControlInterface::Pointer m_computerControlInterface;
+ 	VncViewWidget* m_vncView{nullptr};
++	QTimer m_lostTimer{};
+ };
+--- a/plugins/demo/DemoFeaturePlugin.cpp
++++ b/plugins/demo/DemoFeaturePlugin.cpp
+@@ -436,6 +436,13 @@ bool DemoFeaturePlugin::handleFeatureMessage(VeyonWorkerInterface& worker, const
+ 
+ 				vDebug() << "connecting with master" << demoServerHost;
+ 				m_demoClient = new DemoClient(demoServerHost, demoServerPort, isFullscreenDemo, viewport);
++				// the teacher's computer is away for too long: end as StopDemoClient does
++				connect(m_demoClient, &DemoClient::lost, this, [this]() {
++					vWarning() << "demo server unreachable for too long, stopping the demo";
++					delete m_demoClient;
++					m_demoClient = nullptr;
++					QCoreApplication::quit();
++				}, Qt::QueuedConnection);
+ 			}
+ 			return true;
+ 

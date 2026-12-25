@@ -318,14 +318,19 @@ class View:
         reader, writer = os.pipe()
         command = self._look(*what, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}")
         with tempfile.TemporaryFile("w+", errors="replace") as output:
-            # When `progress` fails, the pipe is closed first: that ends apt, and only then is it waited for.
+            # When `progress` fails, because somebody wants to stop, apt goes too: a closed pipe alone does not end it, and the whole
+            # download would be waited for.
             with (subprocess.Popen(command, env=self.environment(), stdin=subprocess.DEVNULL, stdout=output, stderr=output,
                                    pass_fds=(writer,)) as process, open(reader, encoding="utf-8") as status):
                 os.close(writer)
-                for line in status:
-                    kind, _, percent, *_ = [*line.split(":"), "", "", ""]
-                    if kind == "dlstatus":
-                        progress(min(total, int(total * float(percent) / 100)), total)
+                try:
+                    for line in status:
+                        kind, _, percent, *_ = [*line.split(":"), "", "", ""]
+                        if kind == "dlstatus":
+                            progress(min(total, int(total * float(percent) / 100)), total)
+                except BaseException:
+                    process.terminate()
+                    raise
             output.seek(0)
             result = subprocess.CompletedProcess(command, process.returncode, "", output.read())
         _note(result)

@@ -153,6 +153,8 @@ usr/share/caramos-ota/nemo-menu usr/share/caramos-ota/
 usr/share/caramos-ota/templates usr/share/caramos-ota/
 usr/lib/systemd/user/caramos-templates.service usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-templates.timer usr/lib/systemd/user/
+usr/lib/systemd/user/caramos-session-log-limit.service usr/lib/systemd/user/
+usr/lib/systemd/user/caramos-session-log-limit.timer usr/lib/systemd/user/
 etc/X11/Xsession.d/85caramos-nemo-menu etc/X11/Xsession.d/
 etc/X11/Xsession.d/85caramos-firefox-touch etc/X11/Xsession.d/
 etc/X11/Xsession.d/85caramos-nemo-desktop-labels etc/X11/Xsession.d/
@@ -203,6 +205,7 @@ usr/share/caramos-ota/look-system usr/share/caramos-ota/
 usr/share/plymouth/themes/caramos-khe usr/share/plymouth/themes/
 usr/lib/caramos-ota/boot-cover usr/lib/caramos-ota/
 usr/lib/caramos-ota/boot-cover-start usr/lib/caramos-ota/
+usr/lib/caramos-ota/session-log-limit usr/lib/caramos-ota/
 usr/share/caramos-ota/boot-cover.z usr/share/caramos-ota/
 usr/share/lightdm/lightdm.conf.d/60-caramos-boot-cover.conf usr/share/lightdm/lightdm.conf.d/
 etc/skel/.config/caramos/look/first-run etc/skel/.config/caramos/look/

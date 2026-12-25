@@ -19,6 +19,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -39,13 +40,14 @@ SNIPPET = "/etc/X11/Xsession.d/62caramos-xfce-defaults"
 FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 # Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
-# caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). One is no longer the
-# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut), and
+# caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). Two are no longer
+# the overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut)
+# and whose Super+Shift+S runs caramos-screenshot-area (test_screenshot_area.py), and
 # xfce4-power-manager.xml, whose monitor sleeps after 15 minutes since 1.7.0
 # (test_screen_dark_after_15_and_locked_after_30_minutes).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
-    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "82ee7375910951cfdd7ab93469dea8a16d75be7f291bccf5d002e4b872335e7c",
+    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "24030e26a8680992dc8d6d1a6dc865de235ff9c9dd45e239875f462a96c2c86d",
     f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
     f"{CHANNELS}/xfce4-power-manager.xml": "c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3",
     f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
@@ -166,6 +168,19 @@ class FilesTests(XfceCase):
             if not path.is_symlink():
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644, path)
 
+    def test_settings_manager_has_a_vietnamese_name(self) -> None:
+        """The classic menu (Whisker) and the taskbar show the entry itself, and Ubuntu gives it no Vietnamese name."""
+        entry = configparser.ConfigParser(interpolation=None, strict=True)
+        entry.optionxform = str
+        entry.read(self.tree / "usr/share/xfce4/applications/xfce-settings-manager.desktop", encoding="utf-8")
+        entry = entry["Desktop Entry"]
+        names = (Path(__file__).parents[2] / "xfce4-caramos-plugin/src/launcher/ln-names.c").read_text(encoding="utf-8")
+        ours = re.search(r'"xfce-settings-manager\.desktop", "([^"]+)"', names)[1]
+        self.assertEqual(ours, entry["Name[vi]"])
+        self.assertEqual("Settings Manager", entry["Name"])
+        self.assertEqual("xfce4-settings-manager", entry["Exec"])
+        self.assertNotIn("NoDisplay", entry)
+
     def test_wrapped_login_entries(self) -> None:
         for name, (wrapper, expected) in WRAPPED.items():
             with self.subTest(name):
@@ -219,10 +234,11 @@ class FilesTests(XfceCase):
             "plugin-5": "caramos-control-center", "plugin-6": "launcher", "plugin-15": "caramos-show-desktop",
         })
 
-    def test_network_icon_hidden_on_xfce_only(self) -> None:
+    def test_network_quiet_on_xfce_only(self) -> None:
         # test_defaults.py compiles the fragment, and wants Mint's value for each desktop without a row.
         table = rows(DATA / "effective-defaults/60-xfce.tsv")
-        self.assertEqual(table, [("XFCE", "org.gnome.nm-applet", "show-applet", "false")])
+        self.assertEqual(table, [("XFCE", "org.gnome.nm-applet", "show-applet", "false"),
+                                 ("XFCE", "org.gnome.nm-applet", "disable-connected-notifications", "true")])
 
 
 class SessionCase(XfceCase):
@@ -230,7 +246,7 @@ class SessionCase(XfceCase):
 
     def moved(self, text: str, root: Path) -> str:
         """A file of Xsession.d that looks in `root` instead of /."""
-        for folder in ("/usr/share/caramos/", "/etc/xdg"):
+        for folder in ("/usr/share/caramos/", "/etc/xdg", "/usr/libexec/caramos/"):
             text = text.replace(folder, f"{root}{folder}")
         return text
 
@@ -283,6 +299,27 @@ class SnippetTests(SessionCase):
         for folder in folders:
             (root / folder[1:]).mkdir(parents=True)
         return root
+
+    def test_show_in_folder_answers_from_the_start(self) -> None:
+        """caramos-show-in-files runs before Xfce starts Thunar, with the defaults that name the file manager, and
+        nothing waits for it. Not where Linux Mint's look is back."""
+        for shell in self.SHELLS:
+            for look, runs in (("", True), (".config/caramos/mint-look", False)):
+                with self.subTest(shell=shell, look=look):
+                    root = self.system(OURS, "/usr/libexec/caramos", "/home/.config/caramos")
+                    if look:
+                        (root / "home" / look).touch()
+                    program, ran = root / "usr/libexec/caramos/caramos-show-in-files", root / "ran"
+                    program.write_text(f"#!/bin/sh\necho \"$XDG_CONFIG_DIRS\" >'{ran}.new' && mv '{ran}.new' '{ran}'\nexec sleep 1\n")
+                    program.chmod(0o755)
+                    files = self.session_files(root, old_snippet=False)
+                    dirs = self.config_dirs(files, root, *shell, DESKTOP_SESSION="xfce", HOME=str(root / "home"))
+                    until = time.monotonic() + (10 if runs else 0.3)
+                    while not ran.exists() and time.monotonic() < until:
+                        time.sleep(0.02)
+                    self.assertEqual(ran.exists(), runs)
+                    if runs:
+                        self.assertEqual(ran.read_text().strip().replace(str(root), ""), dirs)
 
     def test_order_of_folders(self) -> None:
         both = f"{OLD}:{OURS}:{MINT}:/etc/xdg"
@@ -610,6 +647,26 @@ class AdoptionTests(XfceCase):
                 root.write(NEMO_ACTION, before)
                 self.unattended(root, self.debs[PACKAGE])
                 self.assertEqual((root.base / NEMO_ACTION[1:]).read_bytes(), after)
+
+
+class SettingsManagerOf27Tests(unittest.TestCase):
+    """On Linux Mint 27 the entry of xfce4-settings is replaced by a copy in series/resolute. The copy must keep the
+    Vietnamese of the patched xfce4-settings, also the search words: the Start menu finds the settings by them."""
+
+    def test_the_copy_keeps_the_vietnamese_of_xfce4_settings(self) -> None:
+        entry = configparser.ConfigParser(interpolation=None, strict=True)
+        entry.optionxform = str
+        entry.read(PACKAGE_DIR / "series/resolute/payload/caramos-settings-xfce/usr/share/xfce4/applications"
+                   / "xfce-settings-manager.desktop", encoding="utf-8")
+        entry = entry["Desktop Entry"]
+        patch = (PACKAGE_DIR.parent / "xfce4-settings/debian/patches/caramos-vietnamese-entries.patch").read_text(
+            encoding="utf-8")
+        ours = dict(re.findall(r'^\+#: xfce4-settings-manager/xfce-settings-manager\.desktop\.in\n'
+                               r'\+msgid "([^"]*)"\n\+msgstr "([^"]*)"$', patch, re.MULTILINE))
+        for key in ("Name", "Comment", "Keywords"):
+            with self.subTest(key):
+                self.assertIn(entry[key], ours)
+                self.assertEqual(ours[entry[key]], entry[f"{key}[vi]"])
 
 
 if __name__ == "__main__":

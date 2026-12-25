@@ -7,6 +7,7 @@ importing this module costs nothing and tests need no apt.
 from __future__ import annotations
 
 import re
+import sys
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
@@ -73,9 +74,55 @@ def needs(cache: Any, names: Iterable[str]) -> Needs:
                 cache[name].mark_install(auto_fix=False, from_user=False)
         kernels = tuple(sorted(found.group(1) for pkg in cache.get_changes()
                                if pkg.marked_install and (found := KERNEL_IMAGE.match(pkg.name))))
-        return Needs(int(cache.required_download), int(cache.required_space), kernels)
+        # dpkg writes all the new files of a package before the old ones go: that much is there twice for a moment, and
+        # required_space, the difference of the two, does not know it.
+        twice = max((min(pkg.candidate.installed_size, pkg.installed.installed_size) for pkg in cache.get_changes()
+                     if pkg.installed is not None and not pkg.marked_delete), default=0)
+        return Needs(int(cache.required_download), int(cache.required_space), kernels, twice,
+                     any(_builds_driver(pkg) for pkg in cache.get_changes() if not pkg.marked_delete))
     finally:
         cache.clear()
+
+
+def _builds_driver(pkg: Any) -> bool:
+    """The package depends on dkms: DKMS builds its module while it is installed (as builds_drivers)."""
+
+    try:
+        return any(version.package.name == "dkms" for dependency in pkg.candidate.get_dependencies(*NEEDS)
+                   for version in dependency.target_versions)
+    except AttributeError:
+        return False
+
+
+def _brings_others(cache: Any, group: list[str]) -> bool:
+    """Whether these upgrades need a package that is not here, or not new enough, and is none of them."""
+
+    return any(not wanted.installed_target_versions
+               and not any(version.package.name in group for version in wanted.target_versions)
+               for name in group
+               for wanted in cache[name].candidate.get_dependencies("PreDepends", "Depends", "Recommends"))
+
+
+def sources_by_size(cache: Any, names: Iterable[str]) -> list[list[str]]:
+    """These upgrades, those of one source package together (a library and what is built with it go in as one), the
+    source that takes least room first: what is downloaded, and the new files, which lie beside the old ones for a
+    moment (needs). What they bring along counts: the new linux-firmware is a few KB and needs 740 MB of packages that
+    it was split into. As the smallest of all it kept every other fix away."""
+
+    size: dict[str, int] = defaultdict(int)
+    members: dict[str, list[str]] = defaultdict(list)
+    for name in names:
+        new = cache[name].candidate
+        members[new.source_name].append(name)
+        size[new.source_name] += new.size + new.installed_size
+    for source, group in members.items():
+        try:
+            if _brings_others(cache, group):   # only then: needs() takes a third of a second and there can be 200 sources
+                need = needs(cache, group)
+                size[source] = max(size[source], need.download + need.installed)
+        except Exception:  # noqa: BLE001 - apt cannot resolve it alone: it comes last, and the others still go in
+            size[source] = sys.maxsize
+    return [members[source] for source in sorted(members, key=lambda source: (size[source], source))]
 
 
 def auto_installed(cache: Any) -> set[str]:
@@ -328,6 +375,38 @@ def _sort_out(cache: Any, pkgs: list[Any], holds: bool) -> tuple[set[str], set[s
         left_out |= out
         alone |= pullers
         rest = [pkg for pkg in rest if pkg.name not in left_out and pkg.name not in alone]
+
+
+def builds_drivers(cache: Any, names: Iterable[str]) -> list[str]:
+    """The packages that these upgrades bring, themselves too, whose kernel module DKMS builds on this computer."""
+
+    try:
+        _mark_all(cache, [cache[name] for name in names])
+        return sorted(item.name for item in cache.get_changes() if not item.marked_delete
+                      and any(version.package.name == "dkms" for dependency in item.candidate.get_dependencies(*NEEDS)
+                              for version in dependency.target_versions))
+    finally:
+        cache.clear()
+
+
+def without(cache: Any, names: Iterable[str], out: Iterable[str]) -> list[str]:
+    """These upgrades less the ones in `out` and those that would bring one of them back."""
+
+    out = set(out)
+    rest = [name for name in names if name not in out]
+    while rest:
+        try:
+            back = out & _mark_all(cache, [cache[name] for name in rest])
+            if not back:
+                return rest
+            bringing = _bringing(cache, back)
+        finally:
+            cache.clear()
+        fewer = [name for name in rest if name not in bringing]
+        if len(fewer) == len(rest):
+            return []   # APT does not say which one it is
+        rest = fewer
+    return rest
 
 
 def _held_in_the_way(cache: Any, pkgs: list[Any]) -> dict[str, tuple[str, ...]]:

@@ -16,3 +16,14 @@ override_dh_auto_clean override_dh_auto_configure: with-the-modules
 # Every test needs the packages beside this one, which this source tree does not have: `make test` runs them in a
 # checkout, against the built package.
 override_dh_auto_test:
+
+# No snippets: they would stop the unit of the upgrade, when the package itself changes in the middle of it. There is nothing
+# to enable, for the links are part of the package.
+override_dh_installsystemd:
+
+UNITS := usr/lib/systemd/system
+override_dh_link:
+	dh_link $(UNITS)/caramos-upgrade-offline.service $(UNITS)/system-update.target.wants/caramos-upgrade-offline.service \
+	  $(UNITS)/caramos-upgrade-resume.service $(UNITS)/multi-user.target.wants/caramos-upgrade-resume.service \
+	  $(UNITS)/caramos-upgrade-finish.timer $(UNITS)/timers.target.wants/caramos-upgrade-finish.timer \
+	  $(UNITS)/caramos-upgrade-tidy.timer $(UNITS)/timers.target.wants/caramos-upgrade-tidy.timer

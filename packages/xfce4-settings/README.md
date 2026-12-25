@@ -1,8 +1,8 @@
 # xfce4-settings (chỉ cho CaramOS 2.x)
 
 Bộ cài đặt của Xfce (xfce4-settings 4.20.1 của Ubuntu 26.04, Linux Mint 27 dùng bản này), đóng gói lại để **ô "Scale"
-trong Hiển thị** gõ được số thập phân bằng tiếng Việt. Máy 1.x dùng xfce4-settings 4.18, chọn tỉ lệ từ danh sách, nên
-không cần gói này.
+trong Hiển thị** gõ được số thập phân bằng tiếng Việt, và để **ảnh chụp màn hình không mất khỏi bảng nhớ tạm** (Ctrl+V, Super+V).
+Máy 1.x dùng xfce4-settings 4.18, không có cả hai lỗi, nên không cần gói này.
 
 ## Vì sao cần gói này
 
@@ -12,7 +12,21 @@ gấp mười. Hết mười giây đếm ngược, máy phải trả lại các
 chưa bao giờ lưu hồ sơ này, nên màn hình giữ nguyên như thế. Người dùng chỉ thoát được bằng cách đăng xuất (người thử
 bản 2.0 ngày 24/12/2026 gặp hai lần).
 
+Trong xfsettingsd của bản 4.20, phần giữ bảng nhớ tạm (của libxfce4ui 4.20.2) đọc mỗi tấm ảnh hai lần, theo hai cách, và hai
+cách đó vướng nhau. Lần bấm Print đầu tiên, chương trình chụp chờ mười giây mà không có câu trả lời; từ lần thứ hai,
+xfsettingsd từ chối ngay, chương trình chụp kết thúc và tấm ảnh mất theo: Super+V không có, Ctrl+V cũng không. Xfce đã bỏ
+cách đọc thứ hai ngày 6/11/2026 (libxfce4ui 73db5028) nhưng chưa đưa vào nhánh 4.20.
+
 ## Bản vá
+
+`debian/patches/caramos-clipboard-manager.patch` (`xfsettingsd/`): xfsettingsd mang theo phần giữ bảng nhớ tạm của libxfce4ui
+với đúng bản sửa đó của Xfce. Thêm một chỗ của CaramOS: chương trình hỏi bảng nhớ tạm rồi tắt ngay thì xfsettingsd không
+tắt theo (tắt là mất chủ đề, phông chữ và phím tắt cho tới khi phiên mở lại nó). Khi Ubuntu có libxfce4ui chứa 73db5028 thì bỏ bản vá này.
+
+`debian/patches/caramos-vietnamese-entries.patch` (`po/vi.po`): tên, mô tả và từ tìm kiếm tiếng Việt cho các mục trong menu
+(Màn hình, Giao diện, Ứng dụng mặc định...). Mục menu lấy chữ lúc dựng gói nên phải nằm ở đây; chữ trong các cửa sổ
+vẫn ở `packages/caramos-desktop/series/resolute/po/xfce4-settings`, và `debian/rules` không cài `vi.po` này để hai bản
+không che nhau.
 
 `debian/patches/caramos-display-scale.patch` (`dialogs/display-settings/`):
 
@@ -26,16 +40,17 @@ bản 2.0 ngày 24/12/2026 gặp hai lần).
 
 - **Gói gốc:** gói nguồn `xfce4-settings` 4.20.1-1ubuntu2 của Ubuntu 26.04 (resolute) trên Launchpad. `Makefile` ghim
   SHA-256 của `.orig.tar.bz2` và `.debian.tar.xz`.
-- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm một bản vá và một mục changelog.
+- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm ba bản vá, một dòng trong `debian/rules` và một mục changelog.
   `make ubuntu-diff` cho xem khác biệt.
 - Giấy phép: GPL-2+ (như xfce4-settings, xem `debian/copyright`).
 
 ## Dùng
 
 ```bash
-make deb     # dựng .deb trong container Ubuntu 26.04 (build/*.deb)
-make test    # ô "Scale" bằng tiếng Việt và đếm ngược: sai với bản của Ubuntu, đúng với build/*.deb (cần Docker)
+make deb     # dựng .deb trong container Ubuntu 26.04 (build/resolute/*.deb)
+make test    # ô "Tỷ lệ", đếm ngược, ảnh chụp và chữ trong menu: sai với bản của Ubuntu, đúng với bản này (cần Docker)
 make source  # gói nguồn
 ```
 
-Chưa nối vào PPA, CI hay bản dựng ISO: đó là việc của lần phát hành 2.0.
+Bản dựng ISO Xfce của Mint 27 lấy `.deb` trong `build/resolute/`, không có thì lấy từ PPA (`scripts/local_debs.sh`). Dựng cho
+noble thì `make` từ chối. Phát hành như các gói khác: `make upload-test`, rồi `make upload`.

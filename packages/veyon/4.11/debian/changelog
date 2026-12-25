@@ -1,3 +1,28 @@
+veyon (4.11.7+repack1-0caramos3) noble; urgency=medium
+
+  * debian/patches: add 1007_all-computers-only-when-more-than-one.patch.
+    In a room with one student's computer, Veyon Master asked whether to
+    reboot, power down or log off "ALL" computers when that one was chosen.
+  * debian/patches: add 1008_demo-ends-when-the-teacher-stays-away.patch.
+    When the teacher's computer went off during a demo, the students'
+    screens stayed covered until it was back and the demo was stopped. The
+    demo now ends by itself after 90 seconds without the teacher's computer.
+  * debian/patches: add 1009_vietnamese-for-veyon-master.patch: 294
+    Vietnamese messages for Veyon Master, the features a teacher uses and
+    the dialogs they open on a student's computer, which were in English.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 15:00:00 +0000
+
+veyon (4.11.7+repack1-0caramos2) noble; urgency=medium
+
+  * debian/patches: add 1006_websites-open-with-the-session-s-config-dirs.patch.
+    "Open website" on an Xfce computer opened a terminal with the error
+    "Failed to execute child process www-browser" instead of the page: the
+    worker had taken XDG_CONFIG_DIRS away, and with it the browser that
+    CaramOS sets for Xfce.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 12:10:00 +0000
+
 veyon (4.11.7+repack1-0caramos1) noble; urgency=medium
 
   * New upstream release 4.11.7:

@@ -13,7 +13,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import cli, own_apps, rollout
+from host_files import keep_host_files_out
 from test_ppa_packages import Machine
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 # The packages of the old fixed list (OWN_APPS up to 1.6.x), as the PPA's lists name them.
 FORMER_OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data")
@@ -145,6 +148,11 @@ class OwnAppsTests(unittest.TestCase):
     def test_the_engine_a_self_update_restarted_runs_it(self) -> None:
         # What 1.5.3.1 runs after installing 1.5.4: the first check that brings 1.5.4 updates the apps too.
         self.assertEqual(["self-update", "own"], self.run_main(["--check", "--skip-self-update"]))
+
+    def test_the_check_marks_the_desktops_packages(self) -> None:
+        with mock.patch.object(cli.auto_update, "keep_desktop_packages") as keep:
+            self.run_main(["--check"])
+        keep.assert_called_once_with()
 
     def test_who_started_the_run(self) -> None:
         """Only a run that nobody started waits for a better moment (auto_update.conditions): the timer's check and the

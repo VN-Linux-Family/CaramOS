@@ -14,6 +14,8 @@ WS_PACKAGES := libxfce4panel-2.0 gtk+-3.0 gmodule-no-export-2.0 libxfconf-0 libw
 FB_PACKAGES := libxfce4panel-2.0 gtk+-3.0 gmodule-no-export-2.0 libxfconf-0 json-glib-1.0
 # The hot corner (hot-corner-1) is a program of its own, no plugin: the pointer, xfdashboard and the desktop.
 HC_PACKAGES := glib-2.0 x11 xi
+# "Show in folder" opens Files (caramos-show-in-files): a program of its own too, on the session bus.
+SF_PACKAGES := gio-unix-2.0
 PLUGINS := caramos-control-center caramos-show-desktop caramos-launcher caramos-appname caramos-workspaces \
   caramos-feedback
 MULTIARCH ?= $(shell dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || $(CC) -print-multiarch)
@@ -42,7 +44,7 @@ override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -fPIC
 # -MMD -MP: each object keeps a .d file of the headers it read, so editing a header rebuilds it.
 DEPFLAGS := -MMD -MP
 
-all: $(PLUGINS:%=lib%.so) caramos-hot-corner
+all: $(PLUGINS:%=lib%.so) caramos-hot-corner caramos-show-in-files
 
 # The Control Center is every file of control-center/ in one library.
 libcaramos-control-center.so: override CFLAGS += $(shell $(PKG_CONFIG) --cflags $(CC_PACKAGES))
@@ -100,6 +102,10 @@ caramos-hot-corner.o: caramos-hot-corner.c
 hotcorner/%.o: hotcorner/%.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
 
+caramos-show-in-files: caramos-show-in-files.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(SF_PACKAGES)) -o $@ $< $(LDFLAGS) \
+	  $(shell $(PKG_CONFIG) --libs $(SF_PACKAGES))
+
 libcaramos-show-desktop.so: caramos-show-desktop.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(shell $(PKG_CONFIG) --cflags $(PACKAGES)) -shared -o $@ $< $(LDFLAGS) \
 	  $(shell $(PKG_CONFIG) --libs $(PACKAGES))
@@ -136,6 +142,7 @@ install: all
 	  $(DESTDIR)/usr/share/icons/hicolor/scalable/status/caramos-cc-bolt-symbolic.svg
 	install -D -m755 caramos-launcher $(DESTDIR)/usr/bin/caramos-launcher
 	install -D -m755 caramos-hot-corner $(DESTDIR)/usr/bin/caramos-hot-corner
+	install -D -m755 caramos-show-in-files $(DESTDIR)/usr/libexec/caramos/caramos-show-in-files
 	for lang in $(LOCALES); do \
 	  install -d $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES && \
 	  msgfmt --check -o $(DESTDIR)/usr/share/locale/$$lang/LC_MESSAGES/caramos-launcher.mo ../po/$$lang.po || exit 1; \
@@ -144,7 +151,7 @@ install: all
 clean:
 	rm -f $(PLUGINS:%=lib%.so) $(CC_OBJECTS) $(CC_OBJECTS:.o=.d) $(LN_OBJECTS) $(LN_OBJECTS:.o=.d) \
 	  $(AN_OBJECTS) $(AN_OBJECTS:.o=.d) $(WS_OBJECTS) $(WS_OBJECTS:.o=.d) $(FB_OBJECTS) $(FB_OBJECTS:.o=.d) \
-	  caramos-hot-corner $(HC_OBJECTS) $(HC_OBJECTS:.o=.d)
+	  caramos-hot-corner $(HC_OBJECTS) $(HC_OBJECTS:.o=.d) caramos-show-in-files
 	$(MAKE) -C ../tests clean
 
 .PHONY: all check check-asan install clean

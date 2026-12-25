@@ -461,6 +461,13 @@ class _Analysis:
                        "CaramOS can install it for you.")
             actions = (Action(INSTALL, _("Install the Wi-Fi driver"), proposal.target), _action(DRIVER_MANAGER))
             notes.append((_("Driver recommended by Ubuntu for this card: %s") % proposal.package, True))
+        elif device.address in self.blocked_proposals:
+            # Ubuntu 26.04: Driver Manager has nothing for the card, and neither has the USB stick.
+            self._add("wifi", level, f"wifi:broadcom-none:{device.key}", _("This Wi-Fi card has no driver yet"), _(
+                "Broadcom's driver for this card does not work with Linux %s yet. Until it does, go online with a network "
+                "cable, a USB Wi-Fi adapter, or a phone plugged in with USB tethering turned on."
+            ) % kernel_version(snapshot.kernel), device, (_action(REPORT),), connect_help=offline)
+            return
         else:
             detail = _("Broadcom Wi-Fi cards need Broadcom's own driver, which Linux cannot include. "
                        "Open Driver Manager and install the Broadcom driver it suggests.")
@@ -570,7 +577,17 @@ class _Analysis:
             # the GeForce GT 730 on Linux 6.14): installing it from Driver Manager breaks dpkg (H-1094, H-1177).
             version = blocked.version or blocked.package
             kernel = kernel_version(self.snapshot.kernel)
-            if device.driver == "nouveau":
+            if not blocked.package and device.driver == "nouveau":
+                self._add("graphics", INFO, f"graphics:nvidia-none:{device.key}",
+                          _("The NVIDIA card runs on the open-source driver"), _(
+                              "NVIDIA no longer makes drivers for this older card, so the open-source nouveau driver is the "
+                              "right one for it. There is nothing to install."), device)
+            elif not blocked.package:
+                self._add("graphics", WARNING, f"graphics:nvidia-none:{device.key}",
+                          _("The NVIDIA card has no driver"), _(
+                              "NVIDIA no longer makes drivers for this older card, and the open-source nouveau driver did "
+                              "not start either. Ask the community for help with the button below."), device, (_action(REPORT),))
+            elif device.driver == "nouveau":
                 self._add("graphics", INFO, f"graphics:nvidia-none:{device.key}",
                           _("The NVIDIA card runs on the open-source driver"), _(
                               "NVIDIA %s, the only NVIDIA driver for this card, does not work with Linux %s, so the "

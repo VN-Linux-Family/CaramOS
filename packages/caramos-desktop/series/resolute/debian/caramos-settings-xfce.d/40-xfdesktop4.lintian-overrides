@@ -1,0 +1,3 @@
+# On purpose: without it apt takes Linux Mint's xfdesktop4 at any version of ours. The file names those two packages and
+# our PPA only.
+package-installs-apt-preferences [etc/apt/preferences.d/caramos-xfdesktop4.pref]

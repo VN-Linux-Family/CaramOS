@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import errno
 import functools
+import importlib
 import json
 import math
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -21,10 +23,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import apt, diskspace, handover, own_apps, release_packages, rollout
+from caramos_ota import apt, auto_update, diskspace, handover, own_apps, release_packages, rollout
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota.rollout import Decision
-from caramos_ota_update.registry import discover_migrations, version_le
+from caramos_ota_update import accounts_file, desktop, handover_step, seed
+from caramos_ota_update.registry import NOBODY_LOGGED_IN, discover_migrations, version_le, version_lt
+from test_superseded import SEEDED_UP_TO
 
 MIB = diskspace.MIB
 RELEASE = "1.7.0.2"
@@ -136,8 +140,10 @@ class Computer:
         self.packages = release_list()
         self.run = run
         self.records = ""
+        self.unpacked: dict[str, str] = {}             # name → dpkg's Installed-Size
         self.decide = mock.Mock(return_value=Decision(True))
         self.shortages: list[diskspace.Shortage] = []
+        self.full = ""                                 # what nearly_full() says; apt answers nothing then
         self.boot_read_only = False
         self.boot_without_links = False
         self.dpkg_cannot_tell: set[str] = set()
@@ -168,6 +174,8 @@ class Computer:
             return (0 if newer(args[2], args[4]) else 1), "", ""
         if args[0] == "dpkg-query":
             return self.query(args)
+        if self.full and args[0].startswith("apt"):
+            return 100, "", APT_ON_A_FULL_DRIVE
         if args[:2] == ["apt-mark", "showhold"]:
             return 0, "".join(f"{name}\n" for name in sorted(self.held)), ""
         if args[:2] == ["apt-cache", "policy"]:
@@ -202,7 +210,8 @@ class Computer:
             status, version = self.dpkg[name]
             out += (form.replace("${binary:Package}", name).replace("${db:Status-Abbrev}", status)
                     .replace("${db:Status-Status}", "installed" if status.startswith("ii") else "unpacked")
-                    .replace("${Version}", version).replace("\\n", "\n"))
+                    .replace("${Version}", version).replace("${Installed-Size}", self.unpacked.get(name, ""))
+                    .replace("\\n", "\n"))
         return (1 if missing else 0), out, ("dpkg-query: no packages found\n" if missing else "")
 
     # The run ------------------------------------------------------------------------------------------------------
@@ -223,6 +232,7 @@ class Computer:
             mock.patch.object(handover, "boot_read_only", lambda root=root: self.boot_read_only),
             mock.patch.object(handover, "boot_without_links", lambda root=root: self.boot_without_links),
             mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
+            mock.patch.object(handover, "nearly_full", lambda: self.full),
             mock.patch.object(handover, "log_info", self.logged.append),
             mock.patch.object(handover, "log_warn", self.logged.append),
             mock.patch.object(own_apps, "log_info", self.logged.append),
@@ -263,6 +273,11 @@ def with_meta(edition: str, version: str = VERSION) -> tuple[str, ...]:
     return (f"caramos-desktop-{edition}={version}", *plain(edition, version))
 
 
+# apt 2.8.3 on a full drive, measured: apt-cache too has to write its cache first, and ends with 100.
+APT_ON_A_FULL_DRIVE = ("E: Write error - write (28: No space left on device)\n"
+                       "E: The package lists or status file could not be parsed or opened.\n")
+
+
 class HandoverTestCase(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-handover-")
@@ -277,14 +292,93 @@ class HandoverTestCase(unittest.TestCase):
         return Computer(folder, edition, **kwargs)
 
 
-class ReleaseTests(HandoverTestCase):
-    def test_no_handover_before_its_release(self) -> None:
-        # The migration reaches every computer at once with the release that carries it: Task 14 adds it after 1.7.0.
-        if not version_le(PRODUCT_VERSION, "1.7.0"):
-            self.skipTest(f"PRODUCT_VERSION is {PRODUCT_VERSION}: Task 14 replaces this test")
-        steps = [item.migration_id for item in discover_migrations() if item.migration_id.endswith(handover.STEP)]
-        self.assertEqual([], steps)
+def number_problem(release: str, product: str) -> str:
+    """What is wrong with HANDOVER_RELEASE in a caramos-ota of the version `product`; "" when nothing is.
 
+    Below 1.7.0 the step is a draft that no release carries yet. From 1.7.0 on it goes out with the next release, to
+    every computer that the row of HANDOVER_RELEASE lets go: a number that is not out yet has no row, and a release
+    without a row is for everybody."""
+
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+){3}", release):
+        return f"HANDOVER_RELEASE {release} has not four parts: the handover goes out with a release of its own"
+    if version_le(release, "1.7.0"):
+        return f"HANDOVER_RELEASE {release} is not after 1.7.0, which hands nobody over"
+    if version_le("1.7.0", product) and version_lt(product, release):
+        return (f"HANDOVER_RELEASE {release} is above this caramos-ota ({product}): the step comes with the release "
+                "whose number it names (docs/release-process.md, step 3)")
+    return ""
+
+
+class StepOfThisReleaseTests(unittest.TestCase):
+    """The handover's migration in the real registry (plan 4b Task 14)."""
+
+    def setUp(self) -> None:
+        self.catalog = discover_migrations()
+        self.step, = [item for item in self.catalog if item.migration_id.endswith(handover.STEP)]
+
+    def test_the_number(self) -> None:
+        self.assertEqual("", number_problem(handover.release_of_step(self.step), PRODUCT_VERSION))
+        for release, product, right in (
+                ("1.7.0.1", "1.6.0", True), ("1.7.0.1", "1.6.0.1", True), ("1.7.0.1", "1.7.0", False),
+                ("1.7.0.1", "1.7.0.1", True), ("1.7.0.1", "1.7.0.2", True), ("1.7.0.3", "1.7.0.2", False),
+                ("1.7.0", "1.7.0", False), ("1.7.1", "1.7.1", False), ("1.6.0.2", "1.7.0.1", False),
+                ("1.7.0.1~test3", "1.7.0.1", False)):
+            with self.subTest(release=release, product=product):
+                self.assertEqual(right, not number_problem(release, product))
+
+    def test_a_release_with_the_step_is_connected(self) -> None:
+        """Without an address every decision is "go": the step would hand over every computer at once."""
+
+        self.assertTrue(rollout.URL, f"{self.step.migration_id} is in the registry and rollout.URL is empty")
+
+    def test_it_is_never_offered_on_packages(self) -> None:
+        """Neither on a system built from the packages (its ledger is seeded) nor once the handover is done."""
+
+        def seeded(root: Path) -> None:
+            seed.seed_ledger(root=root, product_version="1.7.0", by="caramos-settings-common",
+                             descriptors=[item for item in self.catalog if item is not self.step], now="2027-01-04")
+
+        def handed_over(root: Path) -> None:
+            accounts_file.write_done(root, release="1.7.0.1", now="2027-01-05T10:00:00+07:00")
+
+        for computer, offered in ((None, True), (seeded, False), (handed_over, False)):
+            with self.subTest(computer=getattr(computer, "__name__", "1.x")), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                if computer:
+                    computer(root)
+                with mock.patch.object(seed, "runs_on_packages",
+                                       functools.partial(seed.runs_on_packages, root=root)):
+                    for edition in ("cinnamon", "xfce"):
+                        self.assertEqual(offered, desktop.applies_here(self.step, edition))
+
+    def test_what_it_is(self) -> None:
+        """It comes after every migration of 1.7.0, for both editions, when nobody is logged in; it hands over with its
+        own number."""
+
+        self.assertEqual("caramos-settings-common", self.step.superseded_by)
+        self.assertEqual(((), ()), (tuple(self.step.desktops), tuple(self.step.if_installed)))
+        self.assertEqual(NOBODY_LOGGED_IN, self.step.unattended)
+        self.assertLess(SEEDED_UP_TO, self.step.migration_id)
+        module = importlib.import_module(f"caramos_ota_update.migrations.{self.step.migration_id}.migration")
+        context = object()
+        with mock.patch.object(handover_step, "run") as run:
+            module.run(context)
+        run.assert_called_once_with(context, handover.release_of_step(self.step))
+        self.assertEqual(module.HANDOVER_RELEASE, handover.release_of_step(self.step))
+
+    def test_what_people_read(self) -> None:
+        """Both languages: without release_notes_en an English computer would show the Vietnamese summary."""
+
+        for vietnamese, english in ((self.step.title, self.step.title_en), (self.step.summary, self.step.summary_en),
+                                    (self.step.size, self.step.size_en),
+                                    (self.step.release_notes_vi, self.step.release_notes_en)):
+            self.assertTrue(vietnamese and english)
+            self.assertNotEqual(vietnamese, english)
+        self.assertEqual(len(self.step.release_notes_vi), len(self.step.release_notes_en))
+        self.assertRegex(self.step.size, r"^[^()]+ \(khoảng [0-9]+ MB\)$")
+
+
+class ReleaseTests(HandoverTestCase):
     def test_the_step_in_a_plan_and_its_release(self) -> None:
         computer = self.computer()
         other = SimpleNamespace(migration_id="20270101100000_something_else", module_path=Path("/nonexistent"))
@@ -389,6 +483,24 @@ class SourceTests(HandoverTestCase):
         self.assertEqual("on", self.state({listing: PPA_LINE.replace("/ubuntu noble", " noble")}),
                          "the address followed by a space")
 
+    def test_a_trial_version_takes_the_test_ppa_for_its_source(self) -> None:
+        """A trial version of 2.0 reads the test PPA (series/README.md): its Update Center said "the update source is
+        turned off" each time nothing new was there, and the button to turn it on could not."""
+
+        sources = "Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu\n" \
+                  "Suites: resolute\nComponents: main\n"
+        stanza = "etc/apt/sources.list.d/caramos-ppa.sources"
+        trial = "usr/share/caramos-ota/trial"
+        self.assertEqual("missing", self.state({stanza: sources}), "no trial version: the test PPA is not the source")
+        self.assertEqual("on", self.state({stanza: sources, trial: "2.0.0~test2\n"}))
+        self.assertEqual("off", self.state({stanza: sources + "Enabled: no\n", trial: "2.0.0~test2\n"}))
+        self.assertEqual("on", self.state({"etc/apt/sources.list.d/caramos-test.list": TEST_PPA_LINE, trial: "2.0.0~test2"}))
+        self.assertEqual("on", self.state({stanza: sources.replace("/caram-os-test/", "/caram-os/"), trial: "2.0.0~test2"}),
+                         "the last test build brings the PPA back")
+        self.assertEqual("missing", self.state({stanza: sources.replace("/caram-os-test/", "/caram-os-testing/"),
+                                                trial: "2.0.0~test2"}), "another archive whose name begins the same")
+        self.assertEqual("missing", self.state({stanza: sources, trial: "not a number"}))
+
     def test_stanzas_as_apt_splits_them(self) -> None:
         """apt 2.8.4: only an empty line ends a stanza, a line with a space does not; and apt skips a file whose name
         has other characters than letters, digits, _ . : and -, or begins with a dot."""
@@ -426,6 +538,24 @@ class VersionTests(HandoverTestCase):
                 self.assertEqual(handover.Wait("not-published", name), computer.choose())
                 self.assertEqual([], computer.simulations(), "nothing is simulated before the versions are right")
 
+    def test_a_held_engine_says_so_when_only_a_newer_one_lists_the_set(self) -> None:
+        """"Not ready to download, tries again tomorrow" would be read every day for ever (M4 of the review of #475)."""
+
+        newer_set = {"caramos-settings-common": "1.7.0.3-0caramos1", "caramos-artwork": "1.1-0caramos1"}
+        for name, offered in newer_set.items():
+            for held, state, candidate, wait in (
+                    ({"caramos-ota"}, "hi", "1.7.0.3-0caramos1", handover.Wait("held", "caramos-ota")),
+                    (set(), "hi", "1.7.0.3-0caramos1", handover.Wait("held", "caramos-ota")),   # apt-mark failed
+                    ({"caramos-ota"}, "hi", VERSION, handover.Wait("not-published", name)),    # unlocking brings nothing
+                    (set(), "ii", "1.7.0.3-0caramos1", handover.Wait("not-published", name))):
+                with self.subTest(name=name, held=held, state=state, candidate=candidate):
+                    computer = self.computer()
+                    computer.ppa[name] = offered
+                    computer.held, computer.candidates["caramos-ota"] = held, candidate
+                    computer.dpkg["caramos-ota"] = (state, VERSION)
+                    self.assertEqual(wait, computer.choose())
+
+    def test_an_engine_that_lists_no_artwork(self) -> None:
         computer = self.computer()
         computer.packages = release_list(artwork=None)
         self.assertEqual(handover.Wait("not-published", "caramos-artwork"), computer.choose(),
@@ -467,6 +597,54 @@ class SetTests(HandoverTestCase):
                                  [args[args.index("--") + 1:] for args in computer.simulations()])
                 self.assertEqual(tuple(spec.partition("=")[0] for spec in chosen.asked),
                                  handover.set_names(edition, without_meta=False))
+
+    def with_trim(self, specs: list[str], args: list[str]) -> tuple[int, str, str]:
+        """apt with caramos-gtk-trim beside the set; self.trim_fails: apt cannot install that one."""
+
+        found = RUNS["xfce-without-mugshot"]["no-meta"]
+        if f"{handover.TRIM}=1.0.0" not in specs:
+            return found
+        return (100, UNMET, HELD_BROKEN) if self.trim_fails else (0, f"{found[1]}\n{inst(handover.TRIM, '1.0.0')}", "")
+
+    def test_what_is_new_on_the_iso_of_xfce_comes_too(self) -> None:
+        """The ISO of 1.7.0 installs caramos-gtk-trim by name, for the 2 GB computers of Xfce; 1.6.0's did not have it.
+        No package needs it, so whatever keeps it out, the handover goes on without it."""
+
+        spec = f"{handover.TRIM}=1.0.0"
+
+        def computer(edition: str = "xfce") -> Computer:
+            made = self.computer(edition)
+            self.trim_fails = False
+            if edition == "xfce":
+                made.run = self.with_trim
+            made.ppa[handover.TRIM] = "1.0.0"
+            made.packages = release_packages.ReleasePackages(
+                made.packages.with_this_release, {**made.packages.versions, handover.TRIM: "1.0.0"}, {}, "1.7.0")
+            return made
+
+        chosen = computer().choose()
+        self.assertEqual((*with_meta("xfce"), spec), chosen.asked)
+        self.assertEqual("1.0.0", chosen.installs[handover.TRIM])
+        self.assertNotIn(handover.TRIM, " ".join(computer("cinnamon").choose().asked))
+        for case in ("not on the PPA", "not listed", "a newer one than listed", "held", "there already",
+                     "apt cannot install it"):
+            with self.subTest(case):
+                made = computer()
+                if case == "not on the PPA":
+                    del made.ppa[handover.TRIM]
+                elif case == "not listed":
+                    made.packages = release_list()
+                elif case == "a newer one than listed":
+                    made.ppa[handover.TRIM] = "1.0.1"
+                elif case == "held":
+                    made.held = {handover.TRIM}
+                elif case == "there already":
+                    made.dpkg[handover.TRIM] = ("ii", "1.0.0")
+                else:
+                    self.trim_fails = True
+                chosen = made.choose()
+                self.assertEqual(with_meta("xfce"), chosen.asked)
+                self.assertNotIn(handover.TRIM, chosen.installs)
 
     def test_what_a_person_removed_stays_removed(self) -> None:
         for edition, run, removed in (("cinnamon", "cinnamon-without-bulky", "bulky"),
@@ -697,6 +875,57 @@ class RoomTests(HandoverTestCase):
             self.room(boot_free=40 * MIB, root_free=10**12,
                       records=self.RECORDS.replace(f"Version: {VERSION}", "Version: 1.7.0.1-0caramos1"))
 
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """What dpkg left half-installed there has its size in dpkg's own list."""
+
+        computer = self.computer()
+        computer.full = "/ 1568"
+        archives = self.tmp / "archives"
+        archives.mkdir()
+        computer.dpkg["cinnamon-common"] = ("iFR", "6.6.9+zena")
+        computer.unpacked = {"cinnamon-common": "20480"}
+
+        def room(version: str = "6.6.9+zena") -> list[diskspace.Shortage]:
+            return computer.call(handover.room, {"cinnamon-common": version}, archives=archives,
+                                 stat=lambda path: SimpleNamespace(st_dev=1),
+                                 statvfs=lambda path: SimpleNamespace(f_bavail=0, f_frsize=1))
+
+        with self.assertRaisesRegex(handover.HandoverError, "cinnamon-common"):
+            room()      # no file of it: how much would be downloaded, nobody knows
+        (archives / "cinnamon-common_6.6.9+zena_all.deb").write_bytes(b"x")
+        # / and /boot are one drive here: its reserve is in the number.
+        self.assertEqual(f"/ {1024 + 32 + 20}", diskspace.detail(room()))
+        with self.assertRaisesRegex(handover.HandoverError, "cinnamon-common"):
+            room("6.6.4+zena")
+
+    def test_a_full_drive_is_not_a_release_that_is_not_published(self) -> None:
+        computer = self.computer()
+        with mock.patch.object(Computer, "patches", lambda self, original=Computer.patches: [
+                *original(self), mock.patch.object(own_apps, "ppa_candidates", side_effect=OSError("no candidate"))]):
+            self.assertEqual("not-published", computer.check().reason)
+            computer.full = "/ 1568"
+            self.assertEqual(handover.Wait("disk", "/ 1568"), computer.check())
+
+    def test_nearly_full(self) -> None:
+        """Only below what every install keeps free. An error above that is an error of its own."""
+
+        real = diskspace.shortages
+
+        def said(free: int, boot_free: int = 100 * MIB) -> str:
+            def shortages(*args: object) -> list[diskspace.Shortage]:
+                return real(*args, stat=lambda path: SimpleNamespace(st_dev=2 if str(path) == "/boot" else 1),
+                            statvfs=lambda path: SimpleNamespace(
+                                f_bavail=boot_free if str(path) == "/boot" else free, f_frsize=1))
+
+            with mock.patch.object(diskspace, "shortages", shortages), \
+                    mock.patch.object(auto_update, "shortages", shortages):
+                return handover.nearly_full()
+
+        self.assertEqual("", said(1024 * MIB))
+        self.assertEqual("/ 1536", said(0))
+        self.assertEqual("/ 513", said(1023 * MIB))
+        self.assertEqual("", said(1024 * MIB, boot_free=0), "that is no reason for apt to say nothing")
+
     def test_the_wait_names_the_drive_and_the_mib(self) -> None:
         computer = self.computer()
         computer.shortages = [diskspace.Shortage("/", 2000 * MIB, 1260 * MIB)]
@@ -837,6 +1066,26 @@ class BegunTests(HandoverTestCase):
             self.assertIsNone(handover.begun_record())
             path.write_text('{"schema": 2}', encoding="utf-8")
             self.assertIsNone(handover.begun_record())
+
+    def test_the_record_keeps_the_version_before(self) -> None:
+        """caramos-branding writes the new number into /etc/caramos-release long before the handover ends: the daily
+        count takes the one before from here (stats.version_to_count)."""
+
+        begun, release = self.tmp / "state" / "handover-begun", self.tmp / "caramos-release"
+
+        def begin(number: str = RELEASE) -> object:
+            handover.begin(number, asked=(), reinstall=(), without_meta=False)
+            return handover.begun_record()["from"]
+
+        with mock.patch.object(handover, "BEGUN", begun), mock.patch.object(handover, "RELEASE_FILE", release):
+            self.assertEqual("", begin(), "no release file")
+            begun.unlink()
+            release.write_text('NAME="CaramOS"\nVERSION="1.6.0.1"\n', encoding="utf-8")
+            self.assertEqual("1.6.0.1", begin())
+            release.write_text(f'NAME="CaramOS"\nVERSION="{RELEASE}"\n', encoding="utf-8")
+            self.assertEqual("1.6.0.1", begin("1.7.0.9"), "begun again after a cut: the first one stays")
+            begun.write_text("{", encoding="utf-8")
+            self.assertEqual("", begin(), "the file has the new number by now, and nobody knows the old one")
 
     def test_a_record_that_cannot_be_read_is_begun(self) -> None:
         computer = self.computer()

@@ -15,10 +15,13 @@ override_dh_auto_test:
 # caramos_ota/series.py knows its suite. In git the file says noble.
 SUITE = $(shell python3 -IB usr/lib/python3/dist-packages/caramos_ota/series.py ppa_suite \
 	$(patsubst UNRELEASED,noble,$(shell dpkg-parsechangelog -S Distribution)))
+# series/<suite>/TRIAL makes a test build for that series a trial version (series/README.md): its number without the revision, such as
+# 2.0.0~test2; empty for every other build. It reads the test PPA, and a release always reads the PPA that git names.
+TRIAL = $(if $(wildcard series/$(SUITE)/TRIAL),$(shell dpkg-parsechangelog -S Version | sed -nE 's/^([0-9.]+~test[0-9]+)-.*/\1/p'))
 PPA_SOURCES := debian/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources \
 	debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
-# series/<suite>/usr holds what only the package of that series carries, series/<suite>/po the words that only it
-# changes in other programs (series/README.md).
+# series/<suite>/usr holds what only the package of that series carries, series/<suite>/append the lines that only it has
+# at the end of a file, series/<suite>/po the words that only it changes in other programs (series/README.md).
 # No bytecode in the package: a __pycache__ that something left in the source folders during the build (a tool or
 # test run with python3 -I, which ignores PYTHONDONTWRITEBYTECODE) stops the build instead of being shipped.
 override_dh_install:
@@ -26,9 +29,17 @@ override_dh_install:
 	dh_install
 	install -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
 	suite='$(SUITE)'; test -n "$$suite" && sed -i "s/^Suites: .*/Suites: $$suite/" $(PPA_SOURCES)
+	trial='$(TRIAL)'; if [ -n "$$trial" ]; then sed -i 's|/caram-os/ubuntu$$|/caram-os-test/ubuntu|' $(PPA_SOURCES); \
+		grep -q '/caram-os-test/ubuntu$$' $(PPA_SOURCES) && echo "$$trial" > debian/caramos-ota/usr/share/caramos-ota/trial; fi
 	if [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi
+	if [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec sh -c 'cat "$$1" >> "$(CURDIR)/debian/caramos-ota/$$1"' - {} \;; fi
 	./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota
 	! find debian/caramos-ota \( -name __pycache__ -o -name '*.pyc' \) -print | grep .
+
+# caramos-branding and caramos-settings-common of 26.04 depend on this name. Their postinst has the names and the defaults written by
+# caramos-ota, and one built for 24.04, whatever its number, writes "Linux Mint 22.3" on a computer with Mint 27.
+override_dh_gencontrol:
+	dh_gencontrol -- -V'caramos:Provides=$(if $(filter resolute,$(SUITE)),caramos-ota-for-resolute)'
 
 # Canon's printer daemon and its plug-in setup (Driver Check's canon_capt.py) run only on computers where the user
 # installed Canon's driver, which adds the daemon to multi-user.target itself. Never start them from this package,

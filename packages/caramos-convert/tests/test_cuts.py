@@ -122,11 +122,13 @@ def ota_removed(base: Path) -> Whole:
 
 @dataclasses.dataclass(frozen=True)
 class Scenario:
-    """`before`: a cut that is there already, and the engine whose cuts are looked at is the one of the next start."""
+    """`before`: a cut that is there already, and the engine whose cuts are looked at is the one of the next start.
+    `lost`: a file that the cut has taken."""
 
     make: Callable[[Path], Whole]
     code: str = "converted"
     before: str = ""
+    lost: str = ""
     kills: bool = False
 
 
@@ -135,6 +137,8 @@ SCENARIOS = {
     "22.1": Scenario(older, kills=True),
     "at the start": Scenario(smooth, before="before-apt"),
     "at the start, all but the end": Scenario(smooth, before="journal-removed"),
+    # Without dpkg's log no script runs once more, and nobody but the converter itself sets the flag for dconf.
+    "at the start, all but the end, no log": Scenario(smooth, before="journal-removed", lost="var/log/dpkg.log"),
     "fails once": Scenario(fails_once),
     "a broken app": Scenario(broken_app),
     "caramos-ota removed": Scenario(ota_removed),
@@ -164,6 +168,8 @@ def prepare(folder: Path, name: str) -> dict:
             raise AssertionError(f"{name}: no cut at {scenario.before}")
         computer.offline()
         next_start(computer)
+        if scenario.lost:
+            (computer.root / scenario.lost).unlink()
         argv = ("--boot",)
     uncut = computer.twin(base / UNCUT)
     if scenario.code != "converted":

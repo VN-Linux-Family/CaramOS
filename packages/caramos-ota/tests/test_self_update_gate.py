@@ -25,6 +25,9 @@ from unittest import mock
 from caramos_ota import apt, auto_update, cli, own_apps, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 PACKAGE = Path(__file__).resolve().parents[1]
 LIBRARY = PACKAGE / "usr/lib/python3/dist-packages"
@@ -75,7 +78,7 @@ class Computer(unittest.TestCase):
                 (cli, "finish_interrupted_dpkg", lambda: self.done.append("finish dpkg") or True),
                 (apt, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
-                (cli.auto_update, "apt_busy", lambda: self.apt_busy),
+                (cli.auto_update, "apt_busy", lambda *_locks: self.apt_busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             self.patch(mock.patch.object(target, name, new))
         self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50",
@@ -266,7 +269,7 @@ class HeldTests(Computer):
                 said = self.out.getvalue() + self.err.getvalue()
                 self.assertEqual(1, said.count("on hold"), said)
                 self.assertIn("sudo apt-mark unhold caramos-ota", said)
-                self.assertNotIn("in stages", said)
+                self.assertNotIn("in turn", said)
                 self.assertNotIn("up to date", said)
 
     def test_also_when_the_next_version_would_repair_the_others(self) -> None:
@@ -307,7 +310,8 @@ class WaitTests(Computer):
             self.assertIsNone(self.update())
             self.assertEqual(["finish dpkg", "App Center"], self.done)
             self.assertEqual((RELEASE, "rollout"), rollout.waiting())
-            self.assertIn("CaramOS 1.7.0.2 goes out in stages; this computer waits (rollout).\n", self.out.getvalue())
+            self.assertIn("CaramOS 1.7.0.2 waits. This version goes out to groups of "
+                          "computers in turn.", self.out.getvalue())
             self.assertNotIn("up to date", self.out.getvalue())
 
             landing.rows[RELEASE] = 0          # stopped
@@ -374,7 +378,8 @@ class WaitTests(Computer):
 
         self.assertNotIn("Next version", status())
         rollout.remember_wait(RELEASE, "rollout-unreachable")
-        self.assertIn("\nNext version:         1.7.0.2 waits (rollout-unreachable)\n", status())
+        self.assertIn("\nNext version:         1.7.0.2 waits (rollout-unreachable)\n"
+                      "                      Your computer could not ask the CaramOS site", status())
 
 
 class ReplacedVersionTests(Computer):
@@ -498,7 +503,7 @@ class BrokenGateTests(Computer):
                 mock.patch.object(rollout, "remember_wait", side_effect=RuntimeError("bug")):
             self.assertIsNone(self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
-        self.assertIn(f"CaramOS {NEW} goes out in stages", self.out.getvalue())
+        self.assertIn(f"CaramOS {NEW} waits.", self.out.getvalue())
         self.assertIn("remember_wait failed (RuntimeError)", self.err.getvalue())
         self.assertNotIn(self.GOES_AHEAD, self.err.getvalue())
 
@@ -808,11 +813,14 @@ for target, name, new in (
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
         (cli, "update_look_sets", lambda **_options: None),
+        (auto_update, "keep_desktop_packages", lambda: None),   # after the restart, by the new caramos-ota
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),
         (stats, "UPDATE_STATE", Path(folder, "state.json")), (stats, "machine_id", lambda _path=None: "0" * 32),
         (stats, "place", lambda _root=None: ("home", None, None)),
+        # The caramos-ota of this computer's series, as its package is (host_files.engine_of_this_series).
+        (cli, "moved_by_mint", lambda: False), (stats, "moved_by_mint", lambda _root: False),
         (stats, "post", lambda _url, data, _timeout: reports.append(json.loads(data)) or 204)):
     assert hasattr(target, name), name
     setattr(target, name, new)
@@ -836,9 +844,15 @@ class StartTests(unittest.TestCase):
                   "system_update_plan")),
               "caramos_ota_update", *(f"caramos_ota_update.{name}" for name in (
                   "context", "desktop", "ledger", "registry", "runner", "state", "version_metadata", "zalo_update"))}
-    # The newer ones that the engine uses, broken one by one below. The first four are here from the start, also while
-    # one does not exist yet.
-    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished")
+    # The newer ones that the engine uses, broken one by one below. They are here from the start, also
+    # while one does not exist yet.
+    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished",
+                   # The daily count asks whether a handover has begun (stats.version_to_count).
+                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed",
+                   # The number of a trial version, for the count.
+                   "caramos_ota.trial",
+                   # After the count, and only when the site asks: what stands in the way of the next CaramOS.
+                   "caramos_ota.upgrade_look", "caramos_ota.upgrade_offer")
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
@@ -852,7 +866,7 @@ class StartTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
-                           rollout.URL_ENV: "", rollout.BUCKET_ENV: ""}
+                           rollout.URL_ENV: "", rollout.BUCKET_ENV: "", "CARAMOS_OTA_OFFER_URL": NOWHERE}
             result = subprocess.run([sys.executable, "-c", CHECK, json.dumps([names, BROKEN[how], folder])],
                                     env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(0, result.returncode, result.stderr)

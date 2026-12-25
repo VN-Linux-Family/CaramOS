@@ -88,7 +88,9 @@ EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**"
              "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps",
              "/usr/share/locale-langpack/vi/LC_MESSAGES/*.mo",
              # resolute only, no path of 1.x: caramos-ota's GTK 4 rule before Mint 27's 01mint (test_mint_27_cures.py)
-             "/etc/X11/Xsession.d/00caramos-gtk4-renderer")
+             "/etc/X11/Xsession.d/00caramos-gtk4-renderer",
+             # no path of 1.x: the words of the question for the passphrase of an encrypted disk (test_passphrase.py)
+             "/usr/share/initramfs-tools/hooks/caramos-passphrase")
 
 # Records of the golden comparison (`kind:key`, tools/qa/README.md, section 5) that are the same on the old and the new
 # ISO, or that a person sees: a rule that matches one of them can hide a loss. The second kind are the bold lines of
@@ -306,6 +308,16 @@ class TableTests(unittest.TestCase):
                     self.assertEqual(golden_rule_fault(pattern, kinds, kept), "")
         seen += golden_patterns(*(DOCS / f"golden-{name}.txt" for name in ("allow-2d", "allow-2d-xfce", "in-use-2d")))
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in two lists")
+
+    def test_every_replaced_file_of_both_editions_has_its_diversion_rule(self) -> None:
+        # The old ISO diverts none of them, so a comparison reports each diversion (the lock on mintupgrade).
+        rules = set(golden_patterns(GOLDEN_ALLOW, GOLDEN_ALLOW_IN_USE))
+        replaced = [line.split()[0] for area in ("caramos-branding", "caramos-settings-common")
+                    for path in sorted((PACKAGE_DIR / "debian" / f"{area}.d").glob("*.replace"))
+                    for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+                    and not line.startswith("#")]
+        self.assertIn("/usr/bin/mintupgrade", replaced)
+        self.assertEqual([path for path in replaced if f"diversions:{path}" not in rules], [])
 
     def test_a_golden_rule_that_cannot_match_is_seen(self) -> None:
         for pattern in ("packages:caramos-ota", "files:/usr/lib/tmpfiles.d/caramos-branding.conf", "files:*:~/.bashrc",

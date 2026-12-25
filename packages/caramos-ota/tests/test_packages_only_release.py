@@ -1,4 +1,4 @@
-"""A version of CaramOS without a migration, on a computer that runs on packages (from 1.7.0.1): the daily check itself
+"""A version of CaramOS without a migration, on a computer that runs on packages: the daily check itself
 installs it. With automatic updates on, the users are told as after every automatic update; with them off, the packages
 of caramos-desktop wait until somebody clicks Update. The real caramos_ota.cli, own_apps, state and result here; apt,
 the gate and the files under /etc are made up."""
@@ -14,7 +14,6 @@ import tempfile
 import threading
 import time
 import unittest
-from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -25,6 +24,8 @@ from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK, EXIT_PENDING
 from caramos_ota.models import ReleaseInfo
 from caramos_ota.rollout import Decision
 from caramos_ota_notifier import auto_update as notifier
+from caramos_ota_notifier import ui as notifier_ui
+from caramos_ota_notifier.constants import CANCELLED, FAILED, PENDING
 from caramos_ota_update import ledger, registry, seed
 from computer_1x import on_noble as setUpModule  # noqa: F401
 from test_ppa_packages import ENGINE, Machine, release
@@ -54,11 +55,23 @@ class WaitingSetTests(unittest.TestCase):
         self.assertEqual([("install", *specs(SMALL))], machine.ran("install"))
         self.assertIn("wait until somebody clicks Update", machine.lines("info")[0])
 
-    def test_the_set_alone_asks_nobody(self) -> None:
-        machine = Machine(DESKTOP, packages=LIST)
-        self.assertEqual([], self.update(machine))
-        self.assertEqual([], machine.calls)
-        machine.decide.assert_not_called()
+    def test_the_set_alone_installs_nothing_and_asks_only_the_gate(self) -> None:
+        """The gate says what a click on Update would meet: the login does not offer an update that only waits."""
+
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        for decision, decide, turn in ((Decision(True), None, ""), (stopped, None, auto_update.ROLLOUT),
+                                       (Decision(True), lambda _release: None, auto_update.ROLLOUT_UNREACHABLE)):
+            with self.subTest(turn=turn):
+                machine, held = Machine(DESKTOP, packages=LIST, decision=decision), {}
+                options = {"decide": decide} if decide else {}
+                self.assertEqual([], self.update(machine, held=held, **options))
+                self.assertEqual([], machine.calls)
+                self.assertEqual(turn, held["turn"])
+                if decide is None:
+                    machine.decide.assert_called_once()
+        machine = Machine({**DESKTOP, **SMALL}, packages=LIST)
+        self.update(machine)
+        machine.decide.assert_called_once()   # once for the set and the small packages
 
     def test_a_small_package_does_not_bring_the_set_along(self) -> None:
         machine = Machine({**DESKTOP, **SMALL}, packages=LIST,
@@ -79,6 +92,34 @@ class WaitingSetTests(unittest.TestCase):
         left_out = []
         Machine(DESKTOP, packages=LIST, decision=Decision(False, auto_update.ROLLOUT)).update(left_out=left_out)
         self.assertEqual([], left_out, "the gate's wait is no failure")
+
+    def test_why_the_set_was_not_tried_is_said(self) -> None:
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+
+        def find_fails(allowed: object) -> list[object]:
+            raise OSError("apt cache")
+
+        for machine, options, expected in (
+                (Machine(DESKTOP, packages=LIST, decision=stopped), {}, {"reason": auto_update.ROLLOUT}),
+                (Machine(DESKTOP, packages=LIST), {"decide": lambda _release: None},
+                 {"reason": auto_update.ROLLOUT_UNREACHABLE}),
+                (Machine(DESKTOP, packages=LIST), {"conditions": lambda: (auto_update.METERED, "")},
+                 {"reason": auto_update.METERED}),
+                (Machine(DESKTOP, packages=LIST), {"desktop_waits": True, "status": lambda _name: ("ii ", OLD)},
+                 {"reason": "", "turn": ""})):
+            with self.subTest(expected=expected):
+                held: dict[str, object] = {}
+                machine.update(held=held, **options)
+                self.assertEqual({"names": sorted(SET), "detail": "", **expected}, held)
+        held = {}
+        Machine(DESKTOP, packages=LIST).update(held=held, find=find_fails)
+        self.assertEqual({"names": [], "error": "apt cache"}, held, "before it is known, the set may be there")
+        for upgrades in (SMALL, DESKTOP):
+            with self.subTest(upgrades=upgrades):
+                held = {}
+                Machine(upgrades, packages=LIST, decision=stopped if upgrades is SMALL else Decision(True)).update(
+                    held=held)
+                self.assertEqual({}, held, "the set was not to come, or went in")
 
 
 class OnPackagesTests(unittest.TestCase):
@@ -102,7 +143,7 @@ class OnPackagesTests(unittest.TestCase):
 
 
 class PackagesOnlyTests(unittest.TestCase):
-    """`caramos-ota --check` and `--upgrade` on a computer from the 1.7.0 ISO whose caramos-ota is 1.7.0.1 already."""
+    """`caramos-ota --check` and `--upgrade` on a computer from the 1.7.0 ISO whose caramos-ota is the new one already."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -140,7 +181,7 @@ class PackagesOnlyTests(unittest.TestCase):
                 (cli, "update_installed_own_apps", {"side_effect": self.own_apps}),
                 (cli, "in_terminal", {"return_value": False}), (cli, "from_the_agent", {"return_value": False}),
                 (cli, "repair_unfinished", {"return_value": (False, {})}),
-                (cli, "run_migration_update", {}),
+                (cli, "run_migration_update", {}), (cli, "moved_by_mint", {"return_value": False}),
                 *((cli, name, {}) for name in ("require_root", "init_log", "acquire_lock", "banner", "verify_repo",
                                                "apt_update", "note_missing_source", "self_update_ota_if_needed",
                                                "finish_outside_packages", "update_look_sets")),
@@ -272,7 +313,7 @@ class PackagesOnlyTests(unittest.TestCase):
     def test_off_a_newer_version_takes_the_place_of_the_one_that_waited(self) -> None:
         self.switch(False)
         self.run_ota("--check")
-        newer = "1.7.0.2"
+        newer = f"{NEW[:-1]}2"
         with mock.patch.object(manifest, "PRODUCT_VERSION", newer), mock.patch.object(cli, "PRODUCT_VERSION", newer):
             self.run_ota("--check")
         update = ota_state.load_state()["available_update"]
@@ -308,6 +349,89 @@ class PackagesOnlyTests(unittest.TestCase):
             self.run_ota("--check")
         self.assertEqual(NEW, self.version)
 
+    def login(self) -> str:
+        state = ota_state.load_state()
+        return notifier.login_choice(state["available_update"], state)
+
+    def a_day_later(self) -> None:
+        """The next daily check comes a day after the last record of a wait (notifier._turn_record_stands)."""
+
+        state = ota_state.load_state()
+        state[auto_update.STATUS_KEY]["at"] = "2026-01-01T09:00:00+07:00"
+        ota_state.save_state(state)
+
+    def test_off_an_update_at_a_stop_says_what_is_true_and_the_login_waits(self) -> None:
+        """Automatic updates off, the release stopped (0 %) or its gate without an answer: a click on Update installs
+        nothing; the page says so and that the Update Center tells when it comes. The login opens nothing for it
+        while it waits, the window and each check record that anew, and once the gate says go it is offered."""
+
+        self.switch(False)
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        for decision, reason in ((stopped, auto_update.ROLLOUT), (None, auto_update.ROLLOUT_UNREACHABLE)):
+            with self.subTest(reason=reason):
+                self.decision = decision
+                self.assertEqual(EXIT_OK, self.run_ota("--check"))
+                self.assertEqual(notifier.LOGIN_SILENT, self.login(), "the timer's check found the stop")
+                self.a_day_later()   # the Update records the wait itself
+                with mock.patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
+                    self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+                self.assertEqual((OLD, [], NEW), (self.version, self.installed, self.offer()))
+                state = ota_state.load_state()
+                self.assertEqual((reason, ""), auto_update.pending_wait(state))
+                self.assertTrue(auto_update.whole_update_waits(state), "nothing of the update went in")
+                self.assertEqual(notifier.LOGIN_SILENT, self.login(), "not again at every login")
+                self.assertNotIn("Part of this update waits", self.output)
+                self.assertIn(notifier_ui.until_a_click_text(reason).split("\n")[0], self.output)
+                # The page after Update: the title is not "part of it", the text no promise of "by itself".
+                title, text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=reason,
+                                                       until_a_click=True)
+                self.assertEqual(notifier_ui.result_texts(CANCELLED, None, can_ask_for_help=False)[0], title)
+                self.assertEqual(notifier_ui.until_a_click_text(reason), text)
+                for words in ("Part of this update", "by itself"):
+                    self.assertNotIn(words, title + text)
+                self.assertIn("nothing was installed", text)
+                self.assertIn("click Update", text)
+                # The next daily check, the release still stopped: still nothing at the login.
+                self.a_day_later()
+                self.run_ota("--check")
+                self.assertEqual(notifier.LOGIN_SILENT, self.login())
+        # The stop is lifted: the next daily check finds the gate open, and the login offers the update.
+        self.decision = Decision(True)
+        self.a_day_later()
+        self.run_ota("--check")
+        self.assertEqual((OLD, NEW), (self.version, self.offer()))
+        self.assertEqual(notifier.LOGIN_WINDOW, self.login())
+        with mock.patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
+            self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        self.assertEqual(NEW, self.version)
+
+    def test_on_an_update_at_a_stop_keeps_its_words(self) -> None:
+        """With automatic updates on the update does install by itself once the stop is lifted."""
+
+        self.switch(True)
+        self.decision = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        self.assertIn("Part of this update waits", self.output)
+        self.assertIn(cli.why_it_waits(auto_update.ROLLOUT), self.output)
+        title, _text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=auto_update.ROLLOUT)
+        self.assertEqual(notifier_ui.result_texts(PENDING, None, can_ask_for_help=False)[0], title)
+
+    def test_an_update_that_waits_does_the_rest_of_an_update(self) -> None:
+        """Zalo's resume and last_check, which the update after the packages does, as the runner's wait did (m5)."""
+
+        self.decision = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        cli.zalo_update.resume_in_background.assert_called_once_with()
+        self.assertIn("last_check", ota_state.load_state())
+
+    def test_off_a_wait_of_a_migration_is_not_nothing(self) -> None:
+        """A transaction of the runner that waits has run steps: the words of a whole update do not fit it."""
+
+        state = {"transactions": [{"status": "pending", "planned_migrations": [MIGRATION], "completed_migrations": [],
+                                   "pending": [{"id": MIGRATION, "reason": auto_update.ROLLOUT}]}]}
+        self.assertFalse(auto_update.whole_update_waits(state))
+        self.assertFalse(auto_update.whole_update_waits({}))
+
     def test_off_a_computer_that_does_not_run_on_packages_is_as_before(self) -> None:
         """One of 1.x has none of them; one whose handover has begun ends it by itself."""
 
@@ -315,49 +439,6 @@ class PackagesOnlyTests(unittest.TestCase):
         self.packages = False
         self.run_ota("--check")
         self.assertLessEqual(set(SET), set(self.installed))
-
-    # The set waits in an Update (1.7.0.1 review) --------------------------------------------------
-
-    def runner_writes_the_version(self) -> None:
-        # The real runner writes the new version when no migration is left (runner.py, update_release_file).
-        cli.run_migration_update.side_effect = lambda target, **_k: setattr(self, "version", target)
-
-    def test_an_update_while_the_gate_waits_keeps_the_version(self) -> None:
-        self.runner_writes_the_version()
-        self.switch(False)
-        self.run_ota("--check")
-        for decision in (Decision(False, auto_update.ROLLOUT), Decision(False, auto_update.ROLLOUT_UNREACHABLE), None):
-            with self.subTest(decision=decision), mock.patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
-                self.decision, self.version = decision, OLD
-                self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
-                self.assertEqual(OLD, self.version, "the version rose without caramos-desktop's packages")
-                self.assertNotIn("Update complete", self.output)
-                self.assertEqual(NEW, self.offer())
-
-    def test_an_automatic_update_while_the_moment_waits_keeps_the_version(self) -> None:
-        self.runner_writes_the_version()
-        self.waits = (auto_update.BATTERY, "x")
-        self.run_ota("--check")
-        self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--unattended"))
-        self.assertEqual(OLD, self.version)
-
-    def test_off_a_stopped_release_is_not_offered_at_every_login(self) -> None:
-        """With the switch off the check does not try the set, so it never met the gate: a stopped release opened the
-        Update Center at every login, for an Update that would install nothing."""
-
-        self.switch(False)
-        lag = mock.patch.object(notifier, "TURN_RECORD_LAG", timedelta(seconds=0.5))
-        lag.start()
-        self.addCleanup(lag.stop)
-        for decision, expected in ((Decision(False, auto_update.ROLLOUT), notifier.LOGIN_SILENT),
-                                   (None, notifier.LOGIN_SILENT), (Decision(True), notifier.LOGIN_WINDOW)):
-            with self.subTest(decision=decision):
-                self.decision = decision
-                time.sleep(1.1)   # the records are to the second
-                self.run_ota("--check")
-                state = ota_state.load_state()
-                self.assertEqual(NEW, self.offer())
-                self.assertEqual(expected, notifier.login_choice(state["available_update"], state))
 
     # An update that fails -------------------------------------------------------------------------
 
@@ -376,6 +457,56 @@ class PackagesOnlyTests(unittest.TestCase):
         self.assertEqual(EXIT_OK, self.run_ota("--check"))
         self.assertEqual(NEW, self.offer())
         self.assertIsNone(auto_update.read_result())
+
+    def test_an_update_whose_set_waits_keeps_the_version(self) -> None:
+        """The gate stops the release (0 %), or does not answer, or the moment is not right: nothing changed."""
+
+        self.switch(True)
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        automatic, by_hand = ("--upgrade", "--yes", "--unattended"), ("--upgrade", "--yes", "--knows-pending")
+        for decision, waits, reason, runs in ((stopped, None, auto_update.ROLLOUT, (automatic, by_hand)),
+                                              (None, None, auto_update.ROLLOUT_UNREACHABLE, (automatic, by_hand)),
+                                              # Somebody who clicks Update does not wait for the moment.
+                                              (Decision(True), (auto_update.METERED, ""), auto_update.METERED,
+                                               (automatic,))):
+            for argv in runs:
+                with self.subTest(reason=reason, argv=argv):
+                    self.decision, self.waits = decision, waits
+                    self.assertEqual(EXIT_PENDING, self.run_ota(*argv))
+                    self.assertEqual((OLD, []), (self.version, self.installed))
+                    cli.run_migration_update.assert_not_called()
+                    self.assertNotIn("Update complete", self.output)
+                    state = ota_state.load_state()
+                    self.assertEqual((reason, ""), auto_update.pending_wait(state))
+                    self.assertEqual(NEW, self.offer(), "offered again")
+                    self.assertIsNone(auto_update.read_result(), "nobody is told")
+        # The window's page says it waits, in words that exist, and not that it failed.
+        title, text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=auto_update.ROLLOUT)
+        self.assertNotEqual(notifier_ui.result_texts(FAILED, None, can_ask_for_help=False)[0], title)
+        self.assertIn(cli.why_it_waits(auto_update.ROLLOUT).split(".")[0], text)
+        self.decision, self.waits = Decision(True), None
+        self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        self.assertEqual(NEW, self.version)
+
+    def test_an_update_of_an_old_window_that_waits_ends_without_a_failure(self) -> None:
+        self.decision = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes"))
+        self.assertEqual(OLD, self.version)
+        cli.run_migration_update.assert_not_called()
+
+    def test_an_update_whose_step_breaks_before_the_install_fails(self) -> None:
+        original = self.own_apps
+
+        def breaks(**options: object) -> list[str]:
+            def find(allowed: object) -> list[object]:
+                raise OSError("apt cache")
+            return original(find=find, **options)
+
+        with mock.patch.object(cli, "update_installed_own_apps", side_effect=breaks):
+            self.assertEqual(EXIT_APT, self.run_ota("--upgrade", "--yes"))
+            self.assertEqual(OLD, self.version)
+            cli.run_migration_update.assert_not_called()
+            self.assertEqual(EXIT_OK, self.run_ota("--check"), "a check goes on")
 
     def test_a_release_file_that_reads_otherwise_is_no_update(self) -> None:
         """Two VERSION lines, or quotes: notices and detect_caramos read it differently. Nothing went in."""

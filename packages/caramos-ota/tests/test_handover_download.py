@@ -59,6 +59,7 @@ DOC = "usr/share/doc/caramos-artwork/copyright"
 PICTURES = {FIREFOX: b"<svg>firefox</svg>\n", CHROME: b"<svg>chrome</svg>\n", FONT: b"font\n", THEME: b"css\n",
             DOC: b"licence\n"}
 LINKS = {CHROME_LINK: "google-chrome.svg"}
+OLD_THEME = b"css of CaramOS 1.4.0, before the migrations that this computer still lacks\n"
 # As long as the package's own icon: only the content tells them apart.
 MINE = b"<svg>FIREFOX</svg>\n"
 
@@ -120,6 +121,7 @@ class World:
         self.installs = dict(INSTALLS)
         self.candidates = {**INSTALLS, "cinnamon-common": CINNAMON}
         self.begun = False
+        self.full = ""                                 # what handover.nearly_full() says
         # name → (${db:Status-Abbrev}, ${Version})
         self.dpkg = {"cinnamon-common": ("ii ", CINNAMON), "nemo-data": ("ii ", "6.6.3+zena"),
                      "mintreport": ("ii ", "1.6.1")}
@@ -250,6 +252,7 @@ class World:
             mock.patch.object(here, "run_command", self.command),
             mock.patch.object(here.handover, "check", self.check),
             mock.patch.object(here.handover, "begun", lambda: self.begun),
+            mock.patch.object(here.handover, "nearly_full", lambda: self.full),
             mock.patch.object(here.os, "uname", lambda: SimpleNamespace(release=self.kernel)),
             mock.patch.object(here, "ROOT", self.root),
             mock.patch.object(here, "ARCHIVES", self.archives),
@@ -313,7 +316,8 @@ class DownloadTestCase(unittest.TestCase):
         cls.ppa = Path(tmp.name)
         adoption, patches = "usr/share/caramos/adoption", "usr/share/caramos/patches"
         make_deb(cls.ppa, "caramos-settings-common", VERSION, {
-            f"{adoption}/known-checksums.tsv": table(**{APPLET: KNOWN, REPORT: b"known\n", SEARCH: b"other\n"}),
+            f"{adoption}/known-checksums.tsv": table(**{APPLET: KNOWN, REPORT: b"known\n", SEARCH: b"other\n",
+                                                             "/" + THEME: OLD_THEME}),
             f"{patches}/caramos-settings-common/manifest": manifest(("mintreport-look", REPORT, "mintreport"))})
         make_deb(cls.ppa, "caramos-settings-cinnamon", VERSION, {
             f"{patches}/caramos-settings-cinnamon/manifest": manifest(
@@ -851,9 +855,37 @@ class RoomTests(DownloadTestCase):
         self.assertEqual(parts, command[command.index("--") + 1:], "never the running kernel, never a metapackage")
 
         world = self.world()
+        world.autoremove = [self.KERNEL, "linux-image-6.11.0-29-generic"]
+        with mock.patch("caramos_ota.old_kernel.kept", return_value="6.14.0-29-generic"):
+            world.call(handover_download.make_room)
+        command = world.real("remove")[0]
+        self.assertEqual(["linux-image-6.11.0-29-generic"], command[command.index("--") + 1:],
+                         "never the kernel that is kept for a driver")
+
+        world = self.world()
         world.autoremove = ["linux-image-6.14.0-37-generic", "gimp"]
         world.call(handover_download.make_room)
         self.assertEqual([], [args for args in world.commands if "remove" in args])
+
+    def test_the_kernel_kept_for_a_driver_stays(self) -> None:
+        """A freed computer (old_kernel) whose person starts the newest kernel once: autoremove names the kernel that the
+        boot menu starts. Without it GRUB starts the newest one, in which the driver does not work."""
+
+        from caramos_ota import old_kernel
+
+        kept = ["linux-headers-6.14.0-29-generic", "linux-hwe-6.14-headers-6.14.0-29", self.KERNEL]
+        world = self.world()
+        world.autoremove = [*kept, "linux-image-6.11.0-26-generic"]
+        with mock.patch.object(old_kernel, "kept", return_value="6.14.0-29-generic"):
+            world.call(handover_download.make_room)
+        command = world.real("remove")[0]
+        self.assertEqual(["linux-image-6.11.0-26-generic"], command[command.index("--") + 1:])
+
+        world = self.world()
+        world.autoremove = [self.KERNEL]
+        with mock.patch.object(old_kernel, "kept", side_effect=ValueError("broken")):
+            world.call(handover_download.make_room)
+        self.assertEqual(1, len(world.real("remove")), "a broken module changes nothing")
 
     def test_kernels_only_when_clean_was_not_enough(self) -> None:
         world = self.world()
@@ -879,6 +911,23 @@ class RoomTests(DownloadTestCase):
         world.answers = [handover.Wait("disk", "/boot read-only")]
         world.prepare()
         self.assertEqual([["check", "False"]], world.commands, "nothing can be deleted there")
+
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """Up to 24/12 it was told as an error, or as other packages being half installed: nobody heard of the drive."""
+
+        error = handover.HandoverError("apt cannot install caramos-branding=1: E: Write error")
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 1536"), world.prepare(), world.log())
+        self.assertEqual(1, len(world.real("clean")), "room is made there too")
+
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error, CHOSEN]
+        self.assertEqual(READY, world.prepare(), "apt's packages were what filled it")
+
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error, self.SHORT]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 740"), world.prepare(), "the exact number")
 
     def test_a_handover_that_has_begun_keeps_its_files(self) -> None:
         # The next start is to finish from them, whatever the room says; freeing them frees nothing for long.
@@ -1071,6 +1120,21 @@ class ArtworkTests(DownloadTestCase):
         self.assertEqual({FIREFOX: MINE, FONT: b"my font\n"}, self.kept(world))
         self.assertEqual(MINE, (world.root / FIREFOX).read_bytes(), "it stays in use")
         self.assertFalse((world.aside / "artwork.txt").exists())
+
+    def test_what_1x_wrote_is_nobodys_work(self) -> None:
+        # A computer of 1.4.0 straight to 1.7.0.2: the download looks before the migrations that it still lacks run.
+        world = self.world()
+        world.pictures()
+        world.write(THEME, OLD_THEME)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertFalse(world.aside.exists())
+
+        world = self.world()
+        world.pictures()
+        world.write(THEME, OLD_THEME + b"my line\n")
+        world.write(FONT, OLD_THEME)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({THEME: OLD_THEME + b"my line\n", FONT: OLD_THEME}, self.kept(world))
 
     def test_links_count_too(self) -> None:
         # More than half of Tela's names are links: an icon put in the place of one would be lost as well.

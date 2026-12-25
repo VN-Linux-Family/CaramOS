@@ -32,7 +32,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import (checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
+from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
                texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
@@ -143,6 +143,9 @@ def _difference(old: Mapping, new: Mapping) -> str:
     if old.get("type") == "offer":
         lines += [f"{problem['code']}: {names}" for problem in new["problems"] if problem["code"] in texts.UNTRIED
                   if (names := " ".join(name for name in problem["detail"].split() if name not in texts.untried(old)))]
+        # With home-none nobody can be tried, and the accounts are named there.
+        if not any(problem["code"] == "home-none" for problem in new["problems"]):
+            lines += [f"can-try: {name}" for name in texts.untried(old) if name not in texts.untried(new)]
         lines += [f"+ {name}" for name in new["adds"] if name not in old["adds"]]
         lines += [f"- {name}" for name in old["adds"] if name not in new["adds"]]
         if not any(problem["code"] == "removes" for problem in new["problems"]):
@@ -384,6 +387,8 @@ class Engine:
         made = journal.read(self.root)
         if made is None:
             return cli.CONVERTED
+        # Each start after a cut comes by here, also when only the window goes on with the work later.
+        again.note(self.view)
         if made.starts >= STARTS:
             log.warning("%s starts were not enough: the reminder after the login offers another try", made.starts)
             return cli.NOT_FINISHED
@@ -427,6 +432,8 @@ class Engine:
                 if code == "converted":
                     code, made.stage = "", FINISH_STAGE
                     journal.write(self.root, made)
+            if code in ("", "undone", "upgraded-only"):
+                again.run(self.view)
             if not code:
                 self._progress("finish", 98)
                 code = finish.run(made, self.root, boot=self.boot, host=Around(self, held))
@@ -552,6 +559,10 @@ class Around(finish.Host):
     def show(self, message: dict) -> None:
         self.engine.talk.say("finish", message)
 
+    def tell_login(self, root: Path) -> None:
+        if not self.engine.rehearsal:
+            super().tell_login(root)
+
     def lists(self, root: Path) -> None:
         if not self.engine.rehearsal:
             super().lists(root)
@@ -567,10 +578,10 @@ class Around(finish.Host):
 
 
 @contextlib.contextmanager
-def inhibitor(why: str) -> Iterator[None]:
+def inhibitor(why: str, what: str = "shutdown:sleep:handle-lid-switch") -> Iterator[None]:
     """Hold back a shutdown, sleep and what a closed lid does: without the last one a laptop still goes to sleep. Without
     logind the work goes on all the same: a cut is what the journal is for."""
-    command = ["systemd-inhibit", "--what=shutdown:sleep:handle-lid-switch", "--who=CaramOS", f"--why={why}", "--mode=block",
+    command = ["systemd-inhibit", f"--what={what}", "--who=CaramOS", f"--why={why}", "--mode=block",
                "sh", "-c", "echo; exec cat"]
     try:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

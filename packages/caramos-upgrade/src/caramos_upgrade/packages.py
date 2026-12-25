@@ -11,7 +11,7 @@ from pathlib import Path
 from caramos_convert import checks as convert_checks
 from caramos_convert.view import Simulation, _read, _source_files, whose
 
-from . import dkms, mint, sources
+from . import dkms, drivers, kernel, mint, sources
 from .finding import Found
 from .view import Known, UpgradeView
 
@@ -31,6 +31,10 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     for address in _new_already(view.root):
         found.add("mixed", address)
     result = view.update()
+    while not result.offline and (refused := {old for old, new in view.moved.items() if new in result.failed}):
+        # The vendor's new address does not answer: the old one stays, and is reported below as every other.
+        view.point_at_target(moved={old: new for old, new in view.moved.items() if old not in refused})
+        result = view.update()
     if result.offline:
         found.add("offline", "clock" if result.clock else "")
         return
@@ -51,7 +55,10 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         # Everything that comes from there would seem to be missing, and nothing below would be true.
         return
     if found.off:
-        view.point_at_target(found.off)
+        view.point_at_target(found.off, view.moved)
+    found.moved = dict(view.moved)
+    for address in found.moved:
+        found.add("new-address", address)
     here = [name for name, (_, state) in states.items() if state == "installed"]
     then = view.known(here)
     held = [name for name in here if states[name][0] == "hold" and name in then
@@ -76,7 +83,8 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     important = {*mint.table()["important"], f"mint-meta-{edition}"}
     used = _chosen(view.root, found.simulation.removals) | _in_the_menu(view.root, found.simulation.removals)
     used -= _replaced(view, found.simulation)
-    unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}
+    unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"], *kernel.goes(here),
+                *view.replaced_drivers(here, names)}
     lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
             or BOOT.fullmatch(name) or name in left or name in used)]
     if lost:
@@ -173,18 +181,27 @@ def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Know
     for address, names in sorted(foreign.items()):
         found.add("foreign-pkg", f"{address} {' '.join(names)}")
     # A computer whose own lists were never read, or were cleared, has no source for anything: that says nothing.
-    if files and any(one.addresses for one in now.values()):
-        found.add("local-pkg", " ".join(files))
+    told = [name for name in files if name not in drivers.CANON_FILES]
+    if told != files and not any(one.offered() for one in view.known([drivers.CANON_LIBRARIES]).values()):
+        told = files
+    if told and any(one.addresses for one in now.values()):
+        found.add("local-pkg", " ".join(told))
     return set(files), _chosen(view.root, official)
 
 
 def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
     """The kernel modules that would not be there on the new kernel. Not those of a package that is named already."""
     named = " ".join(problem.detail for problem in found.problems if problem.code == "foreign-pkg").split()
-    coming = {name for name, one in then.items() if one.addresses} | set(named)
-    kernel = view.candidates(list(mint.table()["kernel"]))
-    version = min((fields.get("Version", "") for fields in kernel.values()), default="")
+    others = {new: old for old, new in drivers.SUCCESSORS.items() if old in then}
+    # The successor builds the module that the old package has built.
+    brought = {name for name, one in view.known(list(others)).items() if one.offered()} if others else set()
+    coming = {name for name, one in then.items() if one.addresses} | set(named) | {others[name] for name in brought}
+    version = view.candidates([kernel.META]).get(kernel.META, {}).get("Version", "")
     alone = dkms.look(view.root, coming, version)
+    # Also when it is built for no kernel here: the package itself would not install.
+    offered = {name: one.get("Version", "") for name, one in view.candidates([one for one in dkms.TOO_OLD if one in then or one in brought]).items()}
+    if waits := dkms.too_old(offered, version):
+        found.add("dkms-kernel", " ".join(sorted(waits)))
     if alone:
         found.add("dkms", " ".join(f"{module.name}/{module.version}".rstrip("/") for module in alone))
 

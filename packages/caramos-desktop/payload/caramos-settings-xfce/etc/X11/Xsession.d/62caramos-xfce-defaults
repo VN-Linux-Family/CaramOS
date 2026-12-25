@@ -17,6 +17,11 @@ case "${DESKTOP_SESSION-}" in
         XDG_CONFIG_DIRS="/etc/xdg/caramos-xfce:$XDG_CONFIG_DIRS"
       fi
       export XDG_CONFIG_DIRS
+      # "Show in folder" of the browsers opens Files: it answers before Xfce starts Thunar, which would (the program's
+      # own words: packages/xfce4-caramos-plugin/src/caramos-show-in-files.c). It ends with the session.
+      if [ -x /usr/libexec/caramos/caramos-show-in-files ]; then
+        /usr/libexec/caramos/caramos-show-in-files </dev/null >/dev/null 2>&1 &
+      fi
     fi
     ;;
 esac

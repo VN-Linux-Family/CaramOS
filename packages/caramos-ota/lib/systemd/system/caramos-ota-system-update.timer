@@ -4,8 +4,9 @@ Description=CaramOS system updates, daily
 ConditionKernelCommandLine=!boot=casper
 # systemd orders this before the service, always, so at a shutdown it stops only after the service has ended. Nothing else
 # of the shutdown may wait for it then (the service says why): with the default dependencies sysinit.target would.
+# emergency.target: caramos-ota-check.timer says why.
 DefaultDependencies=no
-Conflicts=shutdown.target
+Conflicts=shutdown.target emergency.service emergency.target
 Before=shutdown.target
 
 # About 20 minutes after each start and then once a day: a computer that is never on at night, as in an office or a

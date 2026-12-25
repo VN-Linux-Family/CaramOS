@@ -27,6 +27,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,6 +39,8 @@ from caramos_ota import (apt, auto_update, diskspace, handover, handover_downloa
 from caramos_ota import state as ota_state
 from caramos_ota.constants import EXIT_ERROR, EXIT_OK, EXIT_PENDING
 from caramos_ota.rollout import Decision
+from caramos_ota_notifier import ui
+from caramos_ota_notifier.constants import PENDING
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import accounts_file, deferred, handover_step, leftovers, ledger, registry, runner
 from caramos_ota_update.context import MigrationContext
@@ -163,11 +166,22 @@ class Computer:
         self.auto: set[str] = {LOTUS}       # what has apt's mark of an automatic install
         self.unmerged: set[str] = set()     # changed by a dpkg that has not ended: apt does not see these changes
         self.held: set[str] = set()
+        # A package that is not CaramOS's stands half installed (a power cut in the middle of the system's update).
+        self.foreign_broken = False
+        self.foreign_states = {"accountsservice": "iH ", "libaccountsservice0:amd64": "iU ",
+                               "libaccountsservice0:i386": "iU ", "wps-office": "ii "}
+        # wps-office is whole and came without checksums: dpkg --audit names it all the same.
+        self.audit = "The following packages are only half installed, due to problems during\nthe installation.\n" \
+                     " accountsservice      query and manipulate user account information\n" \
+                     " libaccountsservice0:amd64 query and manipulate user account information\n\n" \
+                     "The following packages are missing the md5sums control file in the\ndatabase.\n" \
+                     " wps-office           an office suite\n"
         self.sessions: list[str] | None = []
         self.busy = lambda: False
         self.online = True
         self.ppa_answers = True
         self.shortages: list[diskspace.Shortage] = []
+        self.full = ""                                 # what handover.nearly_full() says; apt answers nothing then
         self.boot_read_only = False
         self.boot_without_links = False
         self.dpkg_cannot_tell = False
@@ -190,7 +204,8 @@ class Computer:
     def first_day(self) -> "Computer":
         """The files of the computer as CaramOS 1.x left it."""
 
-        for path, data in {APPLET: EDITED, "etc/passwd": PASSWD.encode(), "etc/os-release": OS_RELEASE.encode(),
+        for path, data in {APPLET: EDITED, "etc/passwd": PASSWD.encode(),
+                           "etc/caramos-release": f'NAME="CaramOS"\nVERSION="{INSTALLED}"\n'.encode(), "etc/os-release": OS_RELEASE.encode(),
                            "etc/linuxmint/info": MINT_INFO.format(edition="Cinnamon").encode(),
                            "etc/apt/sources.list.d/caramos.list": PPA_LINE.encode(),
                            "proc/cmdline": b"BOOT_IMAGE=/boot/vmlinuz quiet splash\n",
@@ -316,6 +331,8 @@ class Computer:
             if self.dpkg_cannot_tell:
                 return 2, "", "dpkg-query: error: parsing file '/var/lib/dpkg/status'\n"
             return self.owners(named) if args[1] == "-S" else self.states(args)
+        if args == ["dpkg", "--audit"]:
+            return 0, self.audit if self.foreign_broken else "", ""
         if args[:2] == ["dpkg", "--verify"]:
             changed = CINNAMON in args and (self.root / APPLET).read_bytes() != CLEAN
             return 0, f"??5?????? . /{APPLET}\n" if changed else "", ""
@@ -335,6 +352,8 @@ class Computer:
             return self.finish(configure)
         if args[:2] == ["dpkg-divert", "--list"]:
             return 0, self.diversions, ""
+        if self.full and args[0] == "apt-cache":
+            return 100, "", "E: Write error - write (28: No space left on device)\n"
         if args[:2] == ["apt-cache", "policy"]:
             # What no source offers any more has its own installed version as the candidate.
             known = {**{name: version for name, (_status, version) in self.dpkg.items()}, **self.offered}
@@ -350,6 +369,8 @@ class Computer:
         if args[0] in ("glib-compile-schemas", "systemctl", "update-initramfs"):
             return 0, "", ""
         if args[0] == "apt-get":
+            if self.full:
+                return 100, "", "E: Write error - write (28: No space left on device)\n"
             return self.apt_get(args, named)
         raise NotAllowed(f"unexpected command {args}")
 
@@ -397,6 +418,8 @@ class Computer:
         form = next(arg for arg in args if arg.startswith("-f="))[3:]
         names = [arg for arg in args[1:] if not arg.startswith("-")]
         out, missing = "", ""
+        if self.foreign_broken and form == "${binary:Package} ${db:Status-Abbrev}\n":
+            out = "".join(f"{name} {status}\n" for name, status in self.foreign_states.items())
         for name in names or sorted(self.dpkg):
             if name not in self.dpkg:
                 missing += f"dpkg-query: no packages found matching {name}\n"
@@ -454,6 +477,9 @@ class Computer:
     def apt_get(self, args: list[str], named: list[str]) -> tuple[int, str, str]:
         if self.dpkg[CINNAMON][0] == "iHR" and CINNAMON not in self.offered and "clean" not in args:
             return 100, "", f"E: The package {CINNAMON} needs to be reinstalled, but I can't find an archive for it.\n"
+        if self.foreign_broken and "clean" not in args:
+            return 100, "", " accountsservice : Depends: libaccountsservice0 (= 23.13.9-2ubuntu6.1)\n" \
+                            "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages\n"
         if "check" in args:
             broken = self.broken()
             return (100 if broken else 0), "".join(f" {name} : Depends: something\n" for name in broken), ""
@@ -630,26 +656,27 @@ class Computer:
             mock.patch.object(auto_update, "PROC_CMDLINE", root / "proc/cmdline"),
             mock.patch.object(auto_update, "PROC_MOUNTS", root / "proc/mounts"),
             mock.patch.object(auto_update, "desktop_sessions", lambda: self.sessions),
-            mock.patch.object(auto_update, "apt_busy", lambda: self.busy()),
+            mock.patch.object(auto_update, "apt_busy", lambda *_locks: self.busy()),
             mock.patch.object(auto_update, "wait_for_apt", lambda seconds=60: not self.busy()),
             mock.patch.object(auto_update, "wait_for_network", lambda seconds=30: self.online),
             mock.patch.object(auto_update, "battery_low", lambda minimum=50: False),
             mock.patch.object(auto_update, "boot_message"),
-            mock.patch.object(own_apps, "ppa_candidates", lambda names: {
-                name: self.offered[name] for name in sorted(set(names)) if name in OFFERED and name in self.offered}),
+            mock.patch.object(own_apps, "ppa_candidates", self.ppa_candidates),
             mock.patch.object(own_apps, "ppa_package_names", lambda: set(OFFERED)),
             mock.patch.object(release_packages, "load", lambda path=None: LIST),
             mock.patch.object(rollout, "decide", decide),
             mock.patch.object(unfinished, "ROOT", root),
             mock.patch.object(unfinished, "is_root", lambda: True),
             mock.patch.object(handover, "BEGUN", state / "handover-begun"),
+            mock.patch.object(handover, "RELEASE_FILE", self.root / "etc/caramos-release"),
             mock.patch.object(handover, "_under", lambda _root, path: Path(path)),
             mock.patch.object(handover, "edition", lambda _root=None: edition(root)),
             mock.patch.object(handover, "source_state", lambda _root=None: source(root)),
             mock.patch.object(handover, "begun", lambda _root=None: begun(root)),
             mock.patch.object(handover, "boot_read_only", lambda _root=None: self.boot_read_only),
             mock.patch.object(handover, "boot_without_links", lambda _root=None: self.boot_without_links),
-            mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
+            mock.patch.object(handover, "room", self.room),
+            mock.patch.object(handover, "nearly_full", lambda: self.full),
             mock.patch.object(handover_download, "ROOT", root),
             mock.patch.object(handover_download, "ARCHIVES", self.archives),
             mock.patch.object(handover_download, "STATE", state / "handover.json"),
@@ -668,6 +695,16 @@ class Computer:
             self.watched(accounts_file, "write_done", "handover-done"),
             self.watched(ledger, "save_ledger", "the ledger"),
         ]
+
+    def ppa_candidates(self, names: Iterable[str]) -> dict[str, str]:
+        if self.full:
+            raise OSError("apt-cache policy gave no candidate (exit code 100)")
+        return {name: self.offered[name] for name in sorted(set(names)) if name in OFFERED and name in self.offered}
+
+    def room(self, _installs: object, **_: object) -> list[diskspace.Shortage]:
+        if self.full:
+            raise handover.HandoverError("apt-cache show has no size of anything (exit code 100)")
+        return list(self.shortages)
 
     @contextlib.contextmanager
     def here(self, at_start: bool = False):
@@ -1247,6 +1284,60 @@ class WaitTests(StepTestCase):
         self.assertEqual({"id": STEP, "reason": "held", "detail": ARTWORK}, computer.transaction()["pending"][0])
         self.assertFalse(computer.begun)
 
+    def test_another_package_is_half_installed_at_a_start(self) -> None:
+        """The power went in the middle of the background system update, and dpkg could not finish it at the start: that
+        is no failure of the handover. A failure would end it for this release (auto_update.failed_before), also after
+        the next system update has repaired the packages."""
+
+        computer = self.prepared()
+        computer.foreign_broken = True
+        self.assert_waits(computer, "half-installed", at_start=True)
+        since = computer.state / "half-installed-since"
+        today = since.read_text(encoding="ascii").strip()
+        self.assertEqual(f"{today} accountsservice libaccountsservice0", computer.transaction()["pending"][0]["detail"])
+        computer.foreign_broken = False
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        self.assert_done(computer)
+
+    def test_the_day_since_when_a_package_is_half_installed(self) -> None:
+        """The day of the first check stays; without a name when dpkg has every package installed."""
+
+        for note, named, expected in (("2026-12-20\n", True, "2026-12-20 accountsservice libaccountsservice0"),
+                                      ("2026-12-20\n", False, "2026-12-20"),
+                                      ("a cut", False, datetime.now().date().isoformat())):
+            with self.subTest(note=note, named=named):
+                computer = self.prepared()
+                computer.foreign_broken = True
+                (computer.state / "half-installed-since").write_text(note, encoding="ascii")
+                if not named:
+                    computer.foreign_states = {}
+                self.assert_waits(computer, "half-installed", at_start=True)
+                self.assertEqual(expected, computer.transaction()["pending"][0]["detail"])
+
+    def test_another_package_is_half_installed_in_the_daytime(self) -> None:
+        """The same with other migrations in the plan (every computer older than 1.7.0): the whole plan runs then, and
+        the step fails inside it instead of waiting."""
+
+        computer = self.computer()
+        computer.migration(HOTFIX)
+        computer.foreign_broken = True
+        computer.automatic()
+        last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
+        self.assertEqual(("skipped", "half-installed"), (last["outcome"], last["reason"]), computer.log())
+        self.assertFalse(last.get("step_failed"))
+        self.assertEqual([HOTFIX], computer.ledger())
+        self.assertFalse(computer.begun)
+        # From now on the step is alone in the plan, and says the same.
+        self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
+        last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
+        self.assertEqual(("skipped", "half-installed"), (last["outcome"], last["reason"]), computer.log())
+        self.assertIn("accountsservice", last["detail"])
+        self.assertTrue((computer.state / "half-installed-since").exists())
+        computer.foreign_broken = False
+        self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
+        self.assertFalse((computer.state / "half-installed-since").exists(), "a later one has its own three days")
+        self.assert_done(computer)
+
     def test_more_is_needed_than_was_downloaded(self) -> None:
         """An old computer: a migration of the same start removed what the packages need."""
 
@@ -1430,6 +1521,42 @@ class WaitTests(StepTestCase):
         self.assertEqual(EXIT_PENDING, computer.update(at_start=True))
         self.assertEqual([STEP], computer.ran())
         self.assertEqual([], computer.ledger())
+
+    def test_the_drive_filled_up_before_the_start(self) -> None:
+        """apt fails at the first question. A failure of the step would end the handover for this release."""
+
+        computer = self.prepared()
+        computer.full = "/ 1536"
+        self.assertEqual(EXIT_PENDING, computer.update(at_start=True), computer.output)
+        pending = computer.transaction()["pending"][0]
+        self.assertEqual(("disk", "/ 1536"), (pending["reason"], pending["detail"]))
+        self.assertFalse(computer.begun)
+        computer.full = ""
+        self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assert_done(computer)
+
+    def test_the_drive_is_still_full_at_the_next_start(self) -> None:
+        """The install stopped in the middle for want of room, and nobody has made any since."""
+
+        computer = self.prepared()
+        real = computer.unpack
+
+        def unpack(name: str) -> None:
+            if name == SETTINGS and not hasattr(computer, "room_again"):
+                computer.full = "/ 1536"
+                computer.dpkg[name] = ("iHR", computer.offered[name])
+                raise DpkgFailed("failed to write (No space left on device)")
+            real(name)
+
+        computer.unpack = unpack
+        for _start in range(2):
+            self.assertEqual(EXIT_PENDING, computer.next_start(), computer.output)
+            pending = computer.transaction()["pending"][0]
+            self.assertEqual(("disk", "/ 1536"), (pending["reason"], pending["detail"]))
+            self.assertTrue(computer.begun)
+        computer.full, computer.room_again = "", True
+        self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+        self.assert_done(computer)
 
     def test_begun_asks_no_row_and_no_room(self) -> None:
         computer = self.prepared()
@@ -1830,15 +1957,34 @@ class ReinstallTests(StepTestCase):
                     self.assert_done(computer)
                     self.assertEqual([STEP, HOTFIX], computer.ran())
 
+    def test_the_drive_is_full_to_the_end(self) -> None:
+        """TC-HO-07b, seen on a machine: apt can no longer say what the packages take, and the handover ended as a
+        failure without a word of the drive."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                computer.breaks = [f"no room for {CINNAMON}", f"in the trigger of {SETTINGS}"]
+                computer.at_start = at_start
+                self.fill_up(computer, [], full="/ 1536")
+                self.assert_not_done(computer, EXIT_PENDING, "disk")
+                pending = computer.transaction()["pending"][0]
+                self.assertEqual("/ 1536", pending["detail"])
+                self.assertIn("about 1650 MB more free space", ui.result_texts(
+                    PENDING, None, can_ask_for_help=True, reason=pending["reason"], detail=pending["detail"])[1])
+                computer.full = ""
+                self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+                self.assert_done(computer)
+
     @staticmethod
-    def fill_up(computer: Computer, shortages: list[diskspace.Shortage]) -> None:
-        """The drive is full from the reinstall on."""
+    def fill_up(computer: Computer, shortages: list[diskspace.Shortage], full: str = "") -> None:
+        """The drive is full from the reinstall on; full: so full that apt answers nothing."""
 
         real = computer.unpack
 
         def unpack(name: str) -> None:
             if name == CINNAMON:
-                computer.shortages = list(shortages)
+                computer.shortages, computer.full = list(shortages), full
                 computer.unpack = real
             real(name)
 
@@ -2012,7 +2158,7 @@ class RecordTests(StepTestCase):
         computer.breaks = [f"in the configuration of {COMMON}"] * 5
         computer.update(at_start=True)
         record = json.loads((computer.state / "handover-begun").read_text(encoding="utf-8"))
-        self.assertEqual({"schema": 1, "release": RELEASE, "asked": ASKED,
+        self.assertEqual({"schema": 1, "release": RELEASE, "from": INSTALLED, "asked": ASKED,
                           "reinstall": [f"{CINNAMON}={CINNAMON_VERSION}"], "without_meta": False}, record)
         # A record of the same release stays; one of another release, or without what is reinstalled now, does not.
         for other, kept in (({}, True), ({"release": "1.7.0.1"}, False), ({"reinstall": []}, False)):
@@ -2035,7 +2181,11 @@ class RecordTests(StepTestCase):
                 self.assertEqual((tuple(ASKED), False), handover_step._recorded_set("cinnamon"))
 
     def test_the_plugin_that_was_there_comes_back(self) -> None:
-        spec = f"{PLUGIN}=2.21.0"
+        for name, version in ((PLUGIN, "2.21.0"), (handover.TRIM, "1.0.0")):
+            self.comes_back(name, version)
+
+    def comes_back(self, package: str, number: str) -> None:
+        spec = f"{package}={number}"
         for name, there, asked, at_start, works, installs, ends in (
                 ("it is there", True, [spec], True, True, 0, None),
                 ("it was never there", False, [], True, True, 0, None),
@@ -2046,14 +2196,14 @@ class RecordTests(StepTestCase):
                 ("a day on which it fails", False, [spec], False, False, 1, None)):
             computer = self.installed_not_marked()
             if there:
-                computer.dpkg[PLUGIN] = ("ii ", "2.21.0")
-            with self.subTest(name), computer.here(), \
+                computer.dpkg[package] = ("ii ", number)
+            with self.subTest(name, package=package), computer.here(), \
                     mock.patch.object(handover_step, "_offered_version", lambda _name, version: version), \
                     mock.patch.object(handover_step, "install_packages", return_value=works) as install:
                 handover.begin(RELEASE, asked=[*ASKED, *asked], reinstall=[], without_meta=False)
                 reason = None
                 try:
-                    handover_step._bring_the_plugin_back(mock.Mock(), at_start)
+                    handover_step._bring_back(mock.Mock(), at_start)
                 except MigrationPending as wait:
                     reason = wait.reason
                 self.assertEqual(ends, reason)

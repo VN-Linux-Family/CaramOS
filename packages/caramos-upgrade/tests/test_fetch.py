@@ -154,7 +154,7 @@ class FetchTests(FetchCase):
         self.assertNotIn(name, self.there())
 
     def test_a_file_that_is_gone(self) -> None:
-        name = next(name for name in self.files if name.startswith("linux-generic_"))
+        name = next(name for name in self.files if name.startswith("linux-generic-hwe-26.04-edge_"))
         (self.machine.new[UBUNTU].folder / "pool" / name).unlink()
         self.assertEqual(self.fetch().code, "fetch-renewed")
         self.assertEqual(self.there(), set(self.files) - {name})

@@ -365,6 +365,24 @@ class DecisionTests(RunnerCase):
         self.assertEqual(["0005-all-fix.py"], self.ran())
         self.assertIn("user-steps: old home on a handover system", self.log_lines())
 
+    def test_old_home_not_listed_after_96_wrote_dconf(self) -> None:
+        # A network account of a computer without a graphics driver: caramos-ota's 96 hook turned the animations off just
+        # before. The folder that Cinnamon made on the old system still tells its age; that of a new account does not.
+        for number in (3, 4, 5):
+            self.add_step(number)
+        self.handover_done()
+        self.write_accounts(baseline={"cinnamon": 4})
+        self.home_file(".config/dconf/user", when=time.time())
+        spices = self.home / ".config/cinnamon/spices"
+        spices.mkdir(parents=True)
+        self.login()
+        self.assertEqual([], self.ran())
+        self.stamp_path.unlink()
+        os.utime(spices, (MARKER_TIME - 86400, MARKER_TIME - 86400))
+        self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertIn("user-steps: old home on a handover system", self.log_lines())
+
     def test_old_home_not_listed_when_the_handover_was_cut(self) -> None:
         # accounts.json is written and the done marker is not: a network account with state from before the file is not
         # taken for a new one, whose stamp nothing looks at again. An account made in between is new.

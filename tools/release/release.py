@@ -3,8 +3,9 @@
 
     release.py upload --ppa test --n N [--series S] [--together] [--key KEY] [--check-only]
                                                                                            make upload-test N=<n>
-    release.py upload --ppa main --version X [--any-hour] [--key KEY] [--check-only]       make upload-release VERSION=x
-    release.py tag X [--iso 1]                                                             make tag-release VERSION=x
+    release.py upload --ppa main --version X [--any-hour] [--main-takes S] [--key KEY] [--check-only]
+                                                                                           make upload-release VERSION=x
+    release.py tag X [--iso 1] [--main-takes S]                                            make tag-release VERSION=x
 
 upload sends the whole chain, one group after the other, and waits until a computer could install a group before it
 sends the next: the single packages whose number is not on the main PPA yet, caramos-artwork when its number is not on
@@ -17,6 +18,7 @@ and sends nothing twice. Both commands work on the commit HEAD.
 
 The number of the release says for which Ubuntu series the whole chain is: 1.x noble, 2.x resolute (two_series.py). On
 the test PPA --series resolute (SERIES=resolute) tries a tree on the other one before its number is that of a release.
+The main PPA takes a release for resolute only with --main-takes resolute (MAIN_TAKES=resolute): upload.py, check 1.
 
 tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
 tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
@@ -32,6 +34,7 @@ import argparse
 import contextlib
 import dataclasses
 import functools
+import gzip
 import http.client
 import json
 import os
@@ -147,7 +150,7 @@ def clean_environment() -> None:
     it would win over the VERSION of fcitx5's own Makefile."""
 
     for name in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL", "VERSION", "N", "ISO", "PPA", "ANY_HOUR",
-                 "TOGETHER", "KNOWN_PATCH_ISSUE", "GPG_KEY"):
+                 "TOGETHER", "KNOWN_PATCH_ISSUE", "GPG_KEY", "MAIN_TAKES", "SERIES"):
         os.environ.pop(name, None)
 
 
@@ -202,6 +205,8 @@ def chain(tree: Path, on_ppa: OnPpa) -> list[list[str]]:
     for path, built_for in ppa._list_tool.not_built_for(tree, on_ppa.series):
         print(f"left out: {path.removeprefix('packages/')} is built for {built_for} only, not for "
               f"{on_ppa.series.ubuntu}")
+    for path, why in ppa._list_tool.waiting(tree, on_ppa.series):
+        print(f"left out: {path.removeprefix('packages/')}: {why}")
     singles = [folder for folder, *package in _single_packages(tree, on_ppa.sources(), on_ppa.series)
                if on_ppa.look(ppa.MAIN, *package)[0] is not State.PUBLISHED]
     artwork = _artwork(tree, on_ppa.series)
@@ -767,11 +772,16 @@ def _release_tool(run: Chain, version: str) -> list[Finding]:
 
     with tempfile.TemporaryDirectory(prefix="caramos-release-index-") as folder:
         index = Path(folder) / "Packages.gz"
-        index.write_bytes(upload._launchpad(run.world)(ppa.index_url(ppa.MAIN, run.series)))
+        try:
+            index.write_bytes(upload._launchpad(run.world)(ppa.index_url(ppa.MAIN, run.series)))
+        except ppa.NotFound:
+            if not ppa.may_have_nothing_yet(run.series):
+                raise
+            index.write_bytes(gzip.compress(b""))   # before the first release of a series
         found = []
         for name, command in (
                 ("check-release", ["make", "--no-print-directory", "-C", "packages/caramos-ota", "check-release",
-                                   f"VERSION={version}", f"PACKAGES_FILE={index}"]),
+                                   f"VERSION={version}", f"PACKAGES_FILE={index}", f"REPOSITORY={run.top}"]),
                 ("list", ["python3", "-I", "packages/caramos-ota/tools/ppa-packages.py", "--check", "--release", version,
                           "--packages-file", str(index)])):
             code, output = run.world.run(command, run.tree)
@@ -894,7 +904,8 @@ def make_tag(top: Path, version: str, iso: bool, outside: Outside) -> int:
         print(f"The tag was not pushed, and {name} is taken off this clone again. When GitHub got it all the same, the "
               "same command says so.")
         raise
-    print(f"{name} is on GitHub. Next: make upload-release VERSION={version}, on this commit.")
+    word = f" MAIN_TAKES={outside.world.main_takes}" if outside.world.main_takes else ""
+    print(f"{name} is on GitHub. Next: make upload-release VERSION={version}{word}, on this commit.")
     return 0
 
 
@@ -916,11 +927,15 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
     sub = commands.add_parser("tag", help="check HEAD, tag it and push the tag")
     sub.add_argument("version")
     sub.add_argument("--iso", help="1: a hotfix x.y.z.n with ISOs of its own")
+    for command in commands.choices.values():
+        command.add_argument("--main-takes", default="", help="as in upload.py: a release for this newer series goes out",
+                             choices=[name for name, row in ppa.BY_UBUNTU.items() if not ppa.is_first(row)])
     args = parser.parse_args(argv)
     if outside is None:
         clean_environment()
         outside = real_outside(top, getattr(args, "key", None))
     try:
+        outside.world.main_takes = args.main_takes
         if args.command == "tag":
             if args.iso not in (None, "1"):
                 raise upload.Refused(f"ISO={args.iso}: only ISO=1")

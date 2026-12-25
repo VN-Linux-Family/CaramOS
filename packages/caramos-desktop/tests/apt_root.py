@@ -147,6 +147,8 @@ class Packages:
         old = re.search(r"^Version: (.*)$", text, re.MULTILINE)[1]
         text = re.sub(r"^Version: .*$", f"Version: {new}", text, flags=re.MULTILINE)
         text = text.replace(f"(= {old})", f"(= {new})")
+        # The floor on caramos-ota, which debian/control writes with the version (${source:Upstream-Version}).
+        text = text.replace(f"{OTA} (>= {old.rpartition('-')[0]}~)", f"{OTA} (>= {new.rpartition('-')[0]}~)")
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")
@@ -481,8 +483,8 @@ class Engine:
     @contextlib.contextmanager
     def running(self, *, repair_raises: bool = False, rollout_url: str = "", disk_full: str = "",
                 metered: bool = False) -> Iterator[SimpleNamespace]:
-        from caramos_ota import (apt, auto_update, cli, logging_utils, own_apps, release_packages, rollout, stats,
-                                 unfinished)
+        from caramos_ota import (apt, auto_update, cli, logging_utils, own_apps, release, release_packages, rollout,
+                                 stats, unfinished)
 
         base = self.root.base
         out = SimpleNamespace(output=io.StringIO())
@@ -494,6 +496,8 @@ class Engine:
                 (apt, "APT_SOURCES_LIST", base / "etc/apt/sources.list"),
                 (apt, "APT_SOURCES_DIR", base / "etc/apt/sources.list.d"),
                 (own_apps, "APT_LISTS_DIR", base / "var/lib/apt/lists"),
+                # Which series caramos-ota was built for (release.moved_by_mint): what the installed package says.
+                (release, "OWN_SOURCE", base / "usr/share/caramos-ota/source/caramos-ppa.sources"),
                 (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
                 (rollout, "URL", ""), (rollout, "STATE_FILE", base / "tmp/rollout.json"),
                 (auto_update, "apt_busy", lambda *_args: False),

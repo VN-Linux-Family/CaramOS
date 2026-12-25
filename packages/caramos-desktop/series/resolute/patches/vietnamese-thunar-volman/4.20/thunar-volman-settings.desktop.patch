@@ -1,0 +1,10 @@
+--- a/usr/share/applications/thunar-volman-settings.desktop
++++ b/usr/share/applications/thunar-volman-settings.desktop
+@@ -60,2 +60,3 @@
+ Name=Removable Drives and Media
++Name[vi]=USB và ổ đĩa rời
+ Comment[ar]=إعداد إدارة الأجهزة و الوسائط المتنقلة
+@@ -118,2 +119,3 @@
+ Comment=Configure management of removable drives and media
++Comment[vi]=Chọn việc máy làm khi bạn cắm USB, thẻ nhớ hay ổ đĩa rời
+ Exec=thunar-volman-settings

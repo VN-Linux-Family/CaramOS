@@ -26,7 +26,9 @@ sys.path.insert(0, str(TOOL.parent))
 import maintscripts  # noqa: E402 (tools/ is on no path by itself)
 import series  # noqa: E402
 
-SERIES = series.of_changelog(PACKAGE_DIR)  # of the packages under test: noble or resolute
+# Of the packages under test: noble or resolute. `make test-debs` builds them for this machine's series (series.here),
+# and `make test` says so in $CARAMOS_SERIES; a workflow that runs a test file itself gets the same.
+SERIES = os.environ.get(series.VARIABLE) or series.here(PACKAGE_DIR)
 Content = str | bytes | tuple[str] | tuple[str | bytes, int]
 # The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove, and deb-systemd-helper (not its
 # questions, which all start with --quiet).
@@ -302,7 +304,7 @@ def recomposed(deb: Path, package: str, folder: Path, later: str, *without: str,
             raise ValueError(f"{package} has {dropped} lines for {path}")
 
     def compose_again(tree: Path) -> None:
-        shutil.rmtree(tree / maintscripts.PATCHES_DIR)
+        shutil.rmtree(tree / maintscripts.PATCHES_DIR, ignore_errors=True)  # not every package has patches
         for name in (*SCRIPTS, "triggers"):
             (tree / "DEBIAN" / name).unlink(missing_ok=True)
         maintscripts.install(source, package, tree)

@@ -6,11 +6,22 @@ xfce4-settings (4.20.1-1ubuntu2+caramos1) resolute; urgency=medium
     3. The countdown after "Apply" puts back what ran before it, also on a
     computer that never saved a profile "Default" or whose "Default" is old.
     (debian/patches/caramos-display-scale.patch)
+  * xfsettingsd keeps every picture that a program copied and asked it to keep:
+    a screenshot no longer goes missing from the clipboard and from Super+V,
+    and the program does not wait ten seconds. The clipboard manager is
+    libxfce4ui's with Xfce's own correction of 6 November 2026.
+    A program that ends while it asks for the clipboard does not end
+    xfsettingsd.
+    (debian/patches/caramos-clipboard-manager.patch)
+  * The menu entries (Display, Appearance, Default Applications...) have a
+    Vietnamese name, description and search words. The words of the windows
+    come from caramos-desktop.
+    (debian/patches/caramos-vietnamese-entries.patch)
   * debian/copyright names the LGPL of scrollarea.c "LGPL-2.0+", the name
     CaramOS's copyright check knows; the licence is the same.
   * Everything else is as in Ubuntu's 4.20.1-1ubuntu2.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 01:00:00 +0700
 
 xfce4-settings (4.20.1-1ubuntu2) resolute; urgency=medium
 

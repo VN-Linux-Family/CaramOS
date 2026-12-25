@@ -15,6 +15,7 @@
 #include <glib/gstdio.h>
 #include <string.h>
 
+#include "ln-desktop.h"
 #include "ln-model.h"
 #include "ln-names.h"
 
@@ -405,6 +406,13 @@ test_names_table (void)
   g_assert_null (ln_names_lookup ("firefox.desktop"));
   g_assert_cmpstr (ln_names_lookup ("xfce-display-settings.desktop")->name, ==, "Màn hình");
   g_assert_cmpstr (ln_names_lookup ("xfce-settings")->name, ==, "Cài đặt");
+  /* What Linux Mint 27 calls differently, or has another program for: found by the same words. */
+  g_assert_cmpstr (ln_names_lookup ("org.pulseaudio.pavucontrol.desktop")->keywords, ==,
+                   ln_names_lookup ("pavucontrol.desktop")->keywords);
+  g_assert_cmpstr (ln_names_lookup ("org.x.clockenstein.Calendar.desktop")->keywords, ==,
+                   ln_names_lookup ("org.gnome.Calendar.desktop")->keywords);
+  g_assert_cmpstr (ln_names_lookup ("org.x.unfold.desktop")->keywords, ==,
+                   ln_names_lookup ("org.gnome.FileRoller.desktop")->keywords);
 }
 
 static void
@@ -453,6 +461,8 @@ test_names_vietnamese (void)
   /* Its own Name[vi] wins. garcon 4.18 shows it in a Vietnamese locale only, and the tests have none, so the English;
    * garcon 4.20 goes by LANGUAGE. */
   g_assert_true (one_of (ln_model_lookup (model, "xfce-keyboard-settings.desktop")->name, "Keyboard", "Phím và phím tắt"));
+  /* The words for the search stay, for people do not know what it calls itself. */
+  g_assert_true (finds (model, "phim tat ban phim", "xfce-keyboard-settings.desktop"));
   g_assert_true (one_of (folder_of (model, "xfce-office")->name, "Office", "Văn phòng của CaramOS"));
   /* A Name[vi] that only repeats the English one is none. */
   g_assert_cmpstr (ln_model_lookup (model, "xfce-backdrop-settings.desktop")->name, ==, "Màn hình nền");
@@ -460,6 +470,10 @@ test_names_vietnamese (void)
   g_assert_cmpstr (ln_model_lookup (model, "timeshift-gtk.desktop")->name, ==, "Timeshift");
   g_assert_true (finds (model, "sao luu", "timeshift-gtk.desktop"));
   g_assert_true (finds (model, "timeshift", "timeshift-gtk.desktop"));
+  /* An app with a Vietnamese name of its own gains them too. */
+  g_assert_true (finds (model, "thong tin", "mintreport.desktop"));
+  g_assert_true (finds (model, "giới thiệu", "mintreport.desktop"));
+  g_assert_true (finds (model, "gioi thieu", "mintreport.desktop"));
   /* Both names, with or without tone marks, and the app's own keywords. */
   g_assert_true (finds (model, "màn hình", "xfce-display-settings.desktop"));
   g_assert_true (finds (model, "man hinh", "xfce-display-settings.desktop"));
@@ -476,6 +490,122 @@ test_names_vietnamese (void)
   g_assert_true (finds (model, "do phan giai", "xfce-display-settings.desktop"));
   g_assert_cmpstr (ln_model_lookup (model, "notes.desktop")->name, ==, "Notes");
   ln_model_unref (model);
+  g_setenv ("LANGUAGE", "C", TRUE);
+}
+
+/* A foreign word typed with Vietnamese typing on: Telex took some of its letters for marks. */
+static void
+test_search_telex (void)
+{
+  g_autoptr (LnModel) model = load_vi ();
+
+  g_assert_true (finds (model, "display", "xfce-display-settings.desktop"));
+  g_assert_true (finds (model, "díplay", "xfce-display-settings.desktop"));
+  g_assert_true (finds (model, "keyboảd", "xfce-keyboard-settings.desktop"));
+  g_assert_true (finds (model, "KEYBOẢD", "xfce-keyboard-settings.desktop"));
+  g_assert_true (finds (model, "nóte", "notes.desktop")); /* the s was typed last */
+  g_assert_true (finds (model, "timéhift", "timeshift-gtk.desktop"));
+  g_assert_true (finds (model, "timéhìt", "timeshift-gtk.desktop")); /* two marks */
+  g_assert_true (finds (model, "ưindow", "notes.desktop")); /* "window": a w by itself is ư */
+  g_assert_false (finds (model, "đíplay", "xfce-display-settings.desktop"));
+  g_assert_false (finds (model, "dìplay", "xfce-display-settings.desktop"));
+  /* It ranks as the word that was meant: the name before a keyword. */
+  {
+    g_autoptr (GPtrArray) found = ln_model_search (model, "dípl");
+
+    g_assert_cmpuint (found->len, >=, 2);
+    g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce-display-settings.desktop");
+  }
+}
+
+/* What the file said when it was marked: Xfce's mark is a checksum, a change after it brings its question back. */
+static char *at_the_mark;
+
+static gboolean
+trusted (GFile *icon, GError **error)
+{
+  g_clear_pointer (&at_the_mark, g_free);
+  return g_file_load_contents (icon, NULL, &at_the_mark, NULL, NULL, error);
+}
+
+/* The Name[vi] of the icon that ID's app gets on the desktop, NULL without one. */
+static char *
+name_on_the_desktop (LnModel *model, const char *id)
+{
+  g_autofree char *icon = ln_desktop_icon (ln_model_lookup (model, id)->path);
+  g_autofree char *text = NULL;
+  g_autoptr (GKeyFile) file = g_key_file_new ();
+  g_autoptr (GError) error = NULL;
+
+  g_assert_nonnull (icon);
+  g_assert_true (ln_desktop_add (ln_model_lookup (model, id)->path, &error));
+  g_assert_no_error (error);
+  g_assert_true (g_file_test (icon, G_FILE_TEST_IS_EXECUTABLE));
+  g_assert_true (g_file_get_contents (icon, &text, NULL, NULL));
+  g_assert_cmpstr (at_the_mark, ==, text);
+  g_assert_true (g_key_file_load_from_file (file, icon, G_KEY_FILE_KEEP_TRANSLATIONS, NULL));
+  g_assert_cmpint (g_remove (icon), ==, 0);
+  return g_key_file_get_string (file, "Desktop Entry", "Name[vi]", NULL);
+}
+
+/* "Add to the desktop" in a Vietnamese session: the icon has the menu's name, not the English one of an app without a
+ * Vietnamese name of its own. */
+static void
+test_desktop_icon_name (void)
+{
+  g_autofree char *desktop = g_build_filename (g_get_user_config_dir (), "Desktop", NULL);
+  g_autofree char *dirs = g_build_filename (g_get_user_config_dir (), "user-dirs.dirs", NULL);
+  g_autofree char *line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", desktop);
+  g_autoptr (LnModel) model = NULL;
+  g_autofree char *display = NULL, *report = NULL, *english = NULL;
+
+  g_assert_cmpint (g_mkdir_with_parents (desktop, 0700), ==, 0);
+  g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
+  g_reload_user_special_dirs_cache ();
+  ln_desktop_set_trust_hook (trusted);
+  g_setenv ("LANGUAGE", "vi_VN:en", TRUE);
+  model = load_vi ();
+  display = name_on_the_desktop (model, "xfce-display-settings.desktop");
+  g_assert_cmpstr (display, ==, "Màn hình");
+  report = name_on_the_desktop (model, "mintreport.desktop");
+  g_assert_cmpstr (report, ==, "Thông tin hệ thống");
+  g_setenv ("LANGUAGE", "C", TRUE);
+  english = name_on_the_desktop (model, "xfce-display-settings.desktop");
+  g_assert_null (english);
+  ln_desktop_set_trust_hook (NULL);
+  g_clear_pointer (&at_the_mark, g_free);
+}
+
+/* A name the person gave an app, in the menu editor ("Sửa menu" writes Name and Name[vi_VN] alike) or by hand (Name alone):
+ * CaramOS's does not replace it, in the menu or on the desktop. A copy with the package's name is no renamed app. */
+static void
+test_names_of_the_person (void)
+{
+  const char *id = "xfce-settings-manager.desktop";
+  const char *names[] = { "Name=Tủ đồ nghề\nName[vi_VN]=Tủ đồ nghề\n", "Name=Tủ đồ nghề\n", "Name=%s\nIcon=other\n" };
+  g_autofree char *folder = g_build_filename (g_get_user_data_dir (), "applications", NULL);
+  g_autofree char *path = g_build_filename (folder, id, NULL);
+  g_autofree char *packaged = g_build_filename (FIXTURES_DIR, "launcher/share/applications", id, NULL);
+  g_autoptr (GKeyFile) file = g_key_file_new ();
+  g_autofree char *name = NULL;
+
+  g_assert_true (g_key_file_load_from_file (file, packaged, G_KEY_FILE_NONE, NULL));
+  name = g_key_file_get_string (file, "Desktop Entry", "Name", NULL);
+  g_assert_cmpint (g_mkdir_with_parents (folder, 0700), ==, 0);
+  g_setenv ("LANGUAGE", "vi_VN:en", TRUE);
+  for (guint i = 0; i < G_N_ELEMENTS (names); i++)
+    {
+      g_auto (GStrv) parts = g_strsplit (names[i], "%s", 2);
+      g_autofree char *lines = g_strjoinv (name, parts);
+      g_autofree char *text = g_strconcat ("[Desktop Entry]\nType=Application\nExec=true\n", lines, NULL);
+
+      g_assert_true (g_file_set_contents (path, text, -1, NULL));
+      if (i < 2)
+        g_assert_null (ln_names_for (id, path));
+      else
+        g_assert_nonnull (ln_names_for (id, path));
+    }
+  g_assert_cmpint (g_remove (path), ==, 0);
   g_setenv ("LANGUAGE", "C", TRUE);
 }
 
@@ -498,6 +628,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher/folders", test_folders);
   g_test_add_func ("/launcher/apps", test_apps);
   g_test_add_func ("/launcher/search", test_search);
+  g_test_add_func ("/launcher/search-telex", test_search_telex);
   g_test_add_func ("/launcher/search-settings-last", test_search_settings_last);
   g_test_add_func ("/launcher/recent", test_recent);
   g_test_add_func ("/launcher/defaults", test_defaults);
@@ -505,5 +636,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher/names-table", test_names_table);
   g_test_add_func ("/launcher/names-wanted", test_names_wanted);
   g_test_add_func ("/launcher/names-vietnamese", test_names_vietnamese);
+  g_test_add_func ("/launcher/names-of-the-person", test_names_of_the_person);
+  g_test_add_func ("/launcher/desktop-icon-name", test_desktop_icon_name);
   return g_test_run ();
 }

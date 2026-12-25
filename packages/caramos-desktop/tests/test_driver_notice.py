@@ -19,11 +19,13 @@ MINT = next(item for item in PRISTINE_27 if item.path == MAIN_JS)
 # A login after the other on one computer: `files` is its disk. Each row of `logins` is what differs there.
 HARNESS = """
 const _ = text => text;
-const files = new Set(['/usr/bin/cinnamon-driver-manager', '/usr/bin/caramos-driver-check']);
+const CHECKED = '/home/a/.config/caramos-driver-check/state.json';  // Driver Check has looked at this computer once
+const files = new Set(['/usr/bin/cinnamon-driver-manager', '/usr/bin/caramos-driver-check', CHECKED]);
 let computer, shown, buttons, started;
 const GLib = {
     FileTest: { EXISTS: 0 }, file_test: path => files.has(path), unlink: path => files.delete(path) ? 0 : -1,
     getenv: name => name == 'XDG_SEAT' ? 'seat0' : null, get_user_state_dir: () => '/home/a/.local/state',
+    get_user_config_dir: () => '/home/a/.config',
     build_filenamev: parts => parts.join('/'), path_get_dirname: path => path.replace(/[/][^/]*$/, ''),
     mkdir_with_parents: () => 0, get_language_names: () => [computer.language || 'vi_VN.UTF-8', 'C'],
     file_set_contents: path => { if (computer.full) throw new Error('no space'); files.add(path); },
@@ -31,7 +33,7 @@ const GLib = {
 const Gio = { SubprocessFlags: { NONE: 0 }, Subprocess: { new: argv => {
     if (computer.no_tool) throw new Error('no such file');
     if (argv.join(' ') != 'systemd-detect-virt --vm --quiet') throw new Error(argv.join(' '));
-    // GIO's order: wait_finish() with the result, then get_successful() (plan-m27/gaps-review.md, M7).
+    // GIO's order: wait_finish() with the result, then get_successful().
     let finished = false;
     const process = {
         get_successful: () => { if (!finished) throw new Error('get_successful before wait_finish'); return !!computer.virtual; },
@@ -60,6 +62,7 @@ const logins = JSON.parse(require('fs').readFileSync(0, 'utf-8'));
 console.log(JSON.stringify(logins.map(row => {
     computer = row; shown = []; buttons = []; started = [];
     if (row.without) files.delete(row.without);
+    if (row.first) files.delete(CHECKED); else files.add(CHECKED);
     login.call(globalThis, !row.accelerated, !!row.chosen, !!row.live);
     return { shown, buttons, started };
 })));
@@ -110,6 +113,10 @@ class DriverNoticeTests(unittest.TestCase):
     def test_once_and_again_only_after_the_card_has_worked(self) -> None:
         told = [len(login["shown"]) for login in self.logins(REAL, REAL, REAL, ACCELERATED, ACCELERATED, REAL, REAL)]
         self.assertEqual(told, [1, 0, 0, 0, 0, 1, 0])
+
+    def test_nothing_at_the_first_login_where_driver_check_comes_by_itself(self) -> None:
+        told = [len(login["shown"]) for login in self.logins({"first": True}, REAL, ACCELERATED, REAL)]
+        self.assertEqual(told, [0, 0, 0, 1])
 
     def test_who_asks_for_software_rendering_or_tries_the_live_system_is_told_nothing(self) -> None:
         for row in ({"chosen": True}, {"live": True, "accelerated": True}):

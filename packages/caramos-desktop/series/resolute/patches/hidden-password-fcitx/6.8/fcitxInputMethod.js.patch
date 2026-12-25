@@ -1,6 +1,35 @@
 --- a/usr/share/cinnamon/js/misc/fcitxInputMethod.js
 +++ b/usr/share/cinnamon/js/misc/fcitxInputMethod.js
-@@ -287,6 +287,16 @@
+@@ -73,16 +73,27 @@
+     }
+ 
+     _onNameVanished() {
++        // CARAMOS_ONE_CONTEXT_START
++        if (this._caramosCreating)
++            this._caramosCreating.cancel();
++        // CARAMOS_ONE_CONTEXT_END
+         this._clear();
+     }
+ 
+     _createContext() {
+         // CreateInputContext(a(ss)) -> (o path, ay uuid)
+         let args = new GLib.Variant('(a(ss))', [[['program', 'cinnamon']]]);
++        // CARAMOS_ONE_CONTEXT_START: the answer of an Fcitx that has left can come after its successor was asked.
++        // Both were then listened to, and as each Fcitx names its first context the same, every word came in twice.
++        // Only this call is cancelled: a key that waits for its answer still goes on to the box.
++        if (this._caramosCreating)
++            this._caramosCreating.cancel();
++        this._caramosCreating = new Gio.Cancellable();
++        // CARAMOS_ONE_CONTEXT_END
+         this._connection.call(FCITX_SERVICE, FCITX_IM_PATH, FCITX_IM_IFACE,
+                               'CreateInputContext', args,
+                               new GLib.VariantType('(oay)'),
+-                              Gio.DBusCallFlags.NONE, -1, this._cancellable,
++                              Gio.DBusCallFlags.NONE, -1, this._caramosCreating,
+                               this._onContextCreated.bind(this));
+     }
+ 
+@@ -287,6 +298,16 @@
      }
  
      vfunc_update_content_purpose(purpose) {

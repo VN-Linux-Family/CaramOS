@@ -31,6 +31,16 @@ Ubuntu 24.04 không có gói này; nó chỉ có từ Ubuntu 25.04 và Debian 13
   trình trung gian kết thúc ngay, mà `pkexec` không chạy cho chương trình đã mất tiến trình cha. Bản vá để ứng dụng là
   con của thanh tác vụ, như menu của chính Xfce.
 
+Hai giới hạn đã biết:
+
+- Mục riêng của ứng dụng trong menu chuột phải (như "Cửa sổ mới") vẫn mở theo cách cũ, nên mục nào có `Exec=pkexec` thì
+  bấm vào không có gì. Đến tháng 12/2026 chưa thấy ứng dụng nào có mục như vậy.
+- Ứng dụng ghim mà chương trình đã bị gỡ hay tệp `.desktop` sai thì bấm vào không mở và không báo gì trên màn hình, chỉ có
+  một dòng trong nhật ký.
+
+Sửa phần mở ứng dụng thì thử thêm bằng tay, vì upstream không có test nào: mở một ứng dụng từ thanh tác vụ, gỡ Docklike khỏi
+thanh trong lúc ứng dụng còn mở, rồi đóng ứng dụng. Thanh tác vụ phải vẫn chạy, và thêm Docklike lại thì dùng được ngay.
+
 ## CaramOS 2.x (resolute)
 
 Ubuntu 26.04 có sẵn docklike 0.5.1, nhưng cả hai lỗi trên vẫn còn. Gói cho resolute vì vậy là gói của Ubuntu

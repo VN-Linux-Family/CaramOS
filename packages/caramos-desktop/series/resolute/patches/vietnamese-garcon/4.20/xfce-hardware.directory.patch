@@ -1,0 +1,9 @@
+--- a/usr/share/desktop-directories/xfce-hardware.directory
++++ b/usr/share/desktop-directories/xfce-hardware.directory
+@@ -68,2 +68,3 @@
+ Name=Hardware
++Name[vi]=Phần cứng
+ Comment[am]=ለ በርካታ ጠንካራ አካል ማሰናጃዎች
+@@ -132 +133,2 @@
+ Comment=Settings for several hardware devices
++Comment[vi]=Cài đặt cho các thiết bị của máy

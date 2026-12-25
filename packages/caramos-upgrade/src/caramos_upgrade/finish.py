@@ -14,10 +14,13 @@ What is wrong is one line each. The first word says what it is about, the rest i
     typing WORDS       the Vietnamese input method is not the one that was made for the new release
     login WORDS        nobody could log in
     identity FILE      it still has the name of the old release
+    setting FILE       the language, the time zone, the keyboard or the name of the computer is another one
     source ADDRESS     a source is still for the old release, one of ours is not there, or one is there twice in two forms
     source WORDS       the computer's own apt cannot read its sources (its words begin with E:)
     initrd WORDS       the new kernel has nothing to start with
     module NAME        a kernel module of this computer was not built for the new kernel
+    picture MODULE     the graphics card that this module drove has no driver in the new kernel (devices.py)
+    network MODULE     a Wi-Fi or network card has none
 """
 
 from __future__ import annotations
@@ -39,18 +42,21 @@ from caramos_convert import rehearse as convert_rehearse
 from caramos_convert import view as convert_view
 from caramos_convert.view import Simulation, ViewError
 
-from . import dkms, mint, sources, steps, support
+from . import devices, dkms, mint, sources, steps, support
 from .finding import Finding
 from .view import OUR_FILES, SHARE, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
-CODES = ("package", "dpkg", "depends", "removed", "missing", "unwanted", "caramos", "typing", "login", "identity", "source",
-         "initrd", "module")
+CODES = ("package", "dpkg", "depends", "removed", "missing", "unwanted", "caramos", "typing", "login", "identity", "setting", "source",
+         "initrd", "module", devices.PICTURE, devices.NETWORK)
 LOTUS = "fcitx5-lotus"
 # The file, and the word before the codename in it.
 IDENTITY = (("etc/os-release", "VERSION_CODENAME", "mint"), ("etc/os-release", "UBUNTU_CODENAME", "ubuntu"),
             ("etc/lsb-release", "DISTRIB_CODENAME", "mint"), ("etc/linuxmint/info", "CODENAME", "mint"))
+# What a person has chosen for the whole computer: the file, and the keys in it. The first file that is there counts.
+SETTINGS = ((("etc/default/locale", "etc/locale.conf"), ("LANG", "LANGUAGE", "LC_TIME", "LC_NUMERIC", "LC_MONETARY", "LC_MESSAGES")),
+            (("etc/default/keyboard",), ("XKBLAYOUT", "XKBVARIANT", "XKBOPTIONS")))
 SESSIONS = {"cinnamon": "cinnamon.desktop", "xfce": "xfce.desktop"}
 # More lines of one kind help nobody.
 LINES = 20
@@ -64,20 +70,27 @@ class Before:
     packages: list[str] = field(default_factory=list)
     # What the look said would go.
     removals: list[str] = field(default_factory=list)
+    # What it said would come: a package that only is recommended is easily lost in a repair (steps.lost).
+    added: list[str] = field(default_factory=list)
     # A kernel module -> the names of its files.
     modules: dict[str, list[str]] = field(default_factory=dict)
+    # What devices.py has seen: the graphics and network cards, and what drives them.
+    cards: list[list[str]] = field(default_factory=list)
     # What dpkg had to say already.
     audit: list[str] = field(default_factory=list)
     # Version and Depends of the input method that the new release has for this computer.
     typing: list[str] = field(default_factory=list)
+    # A file -> what it says about the whole computer (settings).
+    settings: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def of(cls, view: UpgradeView, edition: str, simulation: Simulation) -> Before:
         lotus = view.candidates([LOTUS]).get(LOTUS, {})
         return cls(edition=edition, packages=sorted(name for name, (_, state) in view.states().items() if state == "installed"),
-                   removals=sorted(simulation.removals),
+                   removals=sorted(simulation.removals), added=sorted(simulation.installs),
                    modules={module.name: sorted(module.files) for module in [*dkms.modules(view.root), *dkms.by_hand(view.root)]},
-                   audit=convert_rehearse._audit(view.root), typing=[lotus.get("Version", ""), lotus.get("Depends", "")])
+                   cards=devices.look(view.root), audit=convert_rehearse._audit(view.root), typing=[lotus.get("Version", ""), lotus.get("Depends", "")],
+                   settings=settings(view.root))
 
     def words(self) -> dict:
         return dataclasses.asdict(self)
@@ -98,7 +111,7 @@ def look(view: UpgradeView, before: Before) -> list[str]:
     if words := view.check():
         found.append(Finding("depends", _last(words)))
     # Of a library for another architecture, or one that changed its name, nobody has said that it stays.
-    gone = set(before.packages) - here - set(before.removals) - set(broken)
+    gone = {*before.packages, *before.added} - here - set(before.removals) - set(broken)
     found += _some("removed", gone)
     needed = {part for name in (f"caramos-desktop-{before.edition}", f"mint-meta-{before.edition}")
               for part in convert_finish._not_installed(root, name)}
@@ -110,6 +123,11 @@ def look(view: UpgradeView, before: Before) -> list[str]:
     found += _typing(root, before)
     found += _login(root, before.edition)
     found += identity(root)
+    now = settings(root)
+    # What was not set before may be set now, and vi_VN may be vi_VN.UTF-8: the same locale by its full name, which
+    # caramos-settings-common writes (55-locale.postinst).
+    found += [Finding("setting", f"/{name}") for name, old in before.settings.items()
+              if any(was and there not in (was, f"{was}.UTF-8") for was, there in zip(old, now[name], strict=True))]
     found += _sources(root)
     # The program's view has sources of its own. With packages that miss something apt would speak of those.
     if not words:
@@ -117,6 +135,8 @@ def look(view: UpgradeView, before: Before) -> list[str]:
     kernel = steps.new_kernel(root)
     found += _initrd(root, kernel)
     found += _some("module", dkms.without_build(root, before.modules, kernel))
+    if kernel:
+        found += [Finding(*one) for one in devices.without_driver(root, before.cards, kernel, view.versions())[:LINES]]
     lines = [str(one) for one in found]
     for line in lines:
         log.error("after the upgrade: %s", line)
@@ -174,6 +194,23 @@ def identity(root: Path) -> list[Finding]:
     if "CaramOS" not in _values(root / "etc/os-release").get("NAME", ""):
         found.append("etc/os-release")
     return [Finding("identity", f"/{name}") for name in dict.fromkeys(found)]
+
+
+def settings(root: Path) -> dict[str, list[str]]:
+    found = {}
+    for files, keys in SETTINGS:
+        values = _values(next((path for name in files if (path := root / name).exists()), root / files[0]))
+        found[files[0]] = [values.get(key, "") for key in keys]
+    # The hours of the zone, not its name: the new tzdata calls Asia/Saigon Asia/Ho_Chi_Minh.
+    zone = root / "etc/localtime"
+    if zone.is_symlink():
+        zone = root / os.path.normpath(os.path.join("/etc", os.readlink(zone))).lstrip("/")
+    for name, path in (("etc/localtime", zone), ("etc/hostname", root / "etc/hostname")):
+        try:
+            found[name] = [path.read_bytes().rstrip(b"\n").rpartition(b"\n")[2].decode("ascii", "replace")]
+        except OSError:
+            found[name] = [""]
+    return found
 
 
 def _values(path: Path) -> dict[str, str]:

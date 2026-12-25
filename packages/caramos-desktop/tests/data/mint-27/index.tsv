@@ -3,6 +3,8 @@
 # /usr/share/doc/<package>/copyright gives them for these files: those of mint-22.3/ and noble-xfce/.
 # xfce4-docklike-plugin, which no Mint ISO has, is Ubuntu resolute's; our build of it does not change the file.
 # xfce4-terminal is Ubuntu resolute's 1.1.5-1, the one of Mint 27 Xfce; md5 from the package's md5sums.
+# cinnamon-screensaver, unlockDialog.js and settings_user.py: from Mint's archive (packages.linuxmint.com, adrien). No
+# Mint 27 has that screensaver installed, as Cinnamon 6.8 locks the screen itself; a person can still install it.
 # The path of a file here is <package>/<path>. md5: from the package's md5sums in dpkg's database on that ISO.
 # path	package	version	md5	patch	sha256 after the patch
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	cinnamon-common	6.8.7+mint27	d6e8ec1e1d32e4b283524da26a421c00	running-dot	e079341811967f03ccc3e593c3d291cfb5aeb387551717eadd5b681c3ca869ae
@@ -16,15 +18,15 @@
 /usr/share/captain/deb_package.ui	captain	1.1.9	b21142cd72af378ad3ac863242ecc5cb	captain-buttons	b86570ce23896a0c9825cde9819f6d532665a3f883dc33c978efcc3766df3c28
 /usr/share/applications/mintsysadm.desktop	mintsysadm	1.1.4	33cac8d26185beb061a0c88ea8c6b177	mintsysadm-menu	4bc5d4318734d50bdd55ab9a64d3ba8230f6dee2181a889cce701e1cb81ff042
 /usr/share/nemo/actions/change-background.nemo_action	nemo-data	6.8.7+mint27	760acd95008644afde1fa5f9c4c85b1d	nemo-menu-spaces	143ca80fc404a1e3671d464d608024716ea8ae40a75db5012267c0a66eb83ebe
-/usr/share/cinnamon/js/misc/fcitxInputMethod.js	cinnamon-common	6.8.7+mint27	16c420d8a11ed0be0fa799192bd3624f	hidden-password-fcitx	d717aabf061310198f576a5e4513545b71d9a48257e639c5ca616db6fbd7d0ad
-/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.10	a2b4d647b4ffb7e392c9ec877c46b9bd	mintreport-name	631412b8e0c89ea93972d4c0affbf59d94ef942a7cbab3023280e98b258fa7e2
+/usr/share/cinnamon/js/misc/fcitxInputMethod.js	cinnamon-common	6.8.7+mint27	16c420d8a11ed0be0fa799192bd3624f	hidden-password-fcitx	9065e0c7ba6925c78fe246416084b1c28aecc330d65c5ee5a4a7de036a6fc20c
+/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.10	a2b4d647b4ffb7e392c9ec877c46b9bd	mintreport-name	7ab139098fa2e7ddddebd0cadd6c5ab8c2fb4f0702e5edeca81a19b89608a127
 /usr/share/linuxmint/mintreport/mintreport.ui	mintreport	1.6.10	70427398e3a2b05fb36fc7fb951ff8b0	mintreport-name	0fd2dfac51926480012caf9cd05e38d3d2aab01ff580be33945b5cf63ce564a3
 /usr/share/xfce4/panel/plugins/whiskermenu.desktop	xfce4-whiskermenu-plugin	2.10.1-1	c6086fe8b7fe031f16ef62221bead357	whiskermenu-in-panel	af0e10ce7787d520ba9990e1ecd1249eb26467ea93d7a8d8ab5c73a30fc0ccde
 /usr/share/xfce4/panel/plugins/docklike.desktop	xfce4-docklike-plugin	0.5.1-2	c137ebca63b4fa11271cf25f434ecb5a	docklike-in-panel	6f43c4e6f5db72a35d6846e4df451fe746a59562eebc378fedc2c3b3f1b01e11
 /usr/share/xfce4/panel/plugins/systray.desktop	xfce4-panel	4.20.7-1	1343c5e2e15d71aa7643021320f14835	systray-in-panel	e9e9a3d16540cea6aa82179eb638cc61159d9ec0980f093f86c1a8b4c29f036f
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	cinnamon-common	6.8.7+mint27	360b53788c3618ab15566303ede98eab	-	-
 /usr/share/cinnamon/applets/sound@cinnamon.org/settings-schema.json	cinnamon-common	6.8.7+mint27	ceea7709f6c96376c9f83b9b8ddce0b5	-	-
-/usr/share/cinnamon/js/ui/main.js	cinnamon-common	6.8.7+mint27	da17401af69af4204df789916edd2231	driver-notice	17dd7eed2b9be2ebb6b675d91dadce831724940f5e5555ddfad3a7d1ae6577b3
+/usr/share/cinnamon/js/ui/main.js	cinnamon-common	6.8.7+mint27	da17401af69af4204df789916edd2231	driver-notice	184e42d0662d20c5bbebf6e3fb0b7f354fc7752ffb6ea9e0c21b4f0091d56111
 /usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork	2.0.1	bff26f2e0981af54adaa4050f38cb153	-	-
 /usr/share/gvfs/remote-volume-monitors/goa.monitor	gvfs-backends	1.60.0-1ubuntu0.2	f878e74becb7f55a923cf09b58108019	-	-
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/workspace.js	cinnamon-common	6.8.7+mint27	b9e11be29f450870576d7a4bbcf1e33c	-	-
@@ -38,8 +40,27 @@
 /usr/share/applications/org.x.Xepub.desktop	xepub	1.0.9	14e824b1cd70c37761ee8083f803b038	vietnamese-xepub	ea5188d68cf3fced927b28bdd8b2e8643d372d6fe8d59a89fe965f40ab0ed933
 /usr/share/applications/org.x.velocitty.desktop	velocitty	1.1.3	b03c13546c622908c7ab2ab78bc71438	vietnamese-velocitty	790514617200e67bc31984c51cdeb4d131d18407dbe850cc1419b5fa1e2070e8
 /usr/share/applications/org.x.superlight.desktop	superlight	1.0.11	fd7401a832c6412b918e7c2c7d914695	vietnamese-superlight	183b1efb0cedc8f536af3d5bc75eb8f42fa3104d3ce3d58513ecc7b77e5fd1b4
-/usr/share/applications/cinnamon-screenshot.desktop	cinnamon-common	6.8.7+mint27	d9ebad4ec73fe806360d70f9c52ec60d	vietnamese-screenshot	538911989fc7572659377ff12e58ee3080c9e4f5e7625d75b4181df6fc04fbe7
+/usr/share/applications/cinnamon-screenshot.desktop	cinnamon	6.8.7+mint27	d9ebad4ec73fe806360d70f9c52ec60d	vietnamese-screenshot	538911989fc7572659377ff12e58ee3080c9e4f5e7625d75b4181df6fc04fbe7
 /usr/share/applications/xfce4-terminal.desktop	xfce4-terminal	1.1.5-1	b6764d5d0d6c44facf600d4acc420e05	vietnamese-xfce4-terminal	2873d75a86c89ea0ae12ee17d3779b07a6634a2b6bcf6bfab3df4a7a0f5dd147
 /usr/share/applications/mintsysadm-settings-user.desktop	mintsysadm	1.1.4	ada75e11976e6793b9af989c11eff8d7	vietnamese-mintsysadm	941528434b6132333233b4d2f9da3051d2906d95ec80b79b23af42b908408bce
 /usr/share/applications/mintsysadm-users.desktop	mintsysadm	1.1.4	272ec577310ea59f482ae82f9d526799	vietnamese-mintsysadm	d5b23aaf248f8abd7263aabd4397a614c4c70e7e79038d8b36fb1b2ee434fa6f
 /usr/lib/linuxmint/mintsysadm/page_users.py	mintsysadm	1.1.4	c28b0e50f7b2af1eccbd1de6b3593119	mintsysadm-password	6e006d4786d817cbe4b0e02ce5cd1f212930b4a18a53d00bc8f0ecace0f12783
+/usr/share/desktop-directories/xfce-personal.directory	libgarcon-common	4.20.0-1build1	a98aca8578fac1c6477b530376973b01	vietnamese-garcon	07588696ce38d775ae0052bb5ecfa347fc8de028d013a867b6a123832a00fdf5
+/usr/share/desktop-directories/xfce-hardware.directory	libgarcon-common	4.20.0-1build1	6f30d76028d71b6c2d5992d528e1b9b1	vietnamese-garcon	6d77bba8b0fbd2c9602e6fd5c000f24c8737b44e0c553252cc4187321fc19561
+/usr/share/desktop-directories/xfce-system.directory	libgarcon-common	4.20.0-1build1	6800331cff3625bb778c8909092115ee	vietnamese-garcon	170bd6825669a57cfddfe7a93c03d8ea4493da6de539b44479ff457229921185
+/usr/share/desktop-directories/xfce-other.directory	libgarcon-common	4.20.0-1build1	2662f8282eaa4b032859bee48008969f	vietnamese-garcon	f9aa60ffc62ee3810aea4c55c28a157721bd4a5468f7793fe5a7e3564a9095e3
+/usr/share/applications/thunar-volman-settings.desktop	thunar-volman	4.20.0-1build1	97289c86539c8218fea871a3323de415	vietnamese-thunar-volman	c4782e8db4d037c09658f68eadc1d3501a6b5e46b5d99dd6e939e50ba685d5a9
+/usr/share/applications/org.pulseaudio.pavucontrol.desktop	pavucontrol	6.1-1build1	4db191c73860ec1f968eec3933513e87	vietnamese-pavucontrol	595791bbb9bd9308a604a9e6d6e45d9f6fc2969616bb3aaddf02cf899d05b489
+/usr/share/applications/org.xfce.xfdashboard-settings.desktop	xfdashboard	1.0.0-0ubuntu6	fd45b5e772e78104739e72acb684cf92	vietnamese-xfdashboard	5ea38b929f306c494aeddeee3069896f25d6a7c6596237fb51599f09e3c9b39e
+/usr/share/applications/org.xfce.xfdashboard.desktop	xfdashboard	1.0.0-0ubuntu6	ecad707ad8c9e805637f78d3b5485165	vietnamese-xfdashboard	0c49f254fd076ad2d281eeb048d7ac762ab4e726d754edceb4acb1ab27c1ad36
+/usr/share/applications/org.bluesabre.Mugshot.desktop	mugshot	0.4.3-1build1	f8704499072aef9ed8fa811248895df3	vietnamese-mugshot	acd2275becf282adc1ebcca5a8597999caf9613a565fc2b8354d681f844c58fd
+/usr/lib/linuxmint/mintsysadm/settings_user.py	mintsysadm	1.1.4	4ffa4a10992663e228ce48c75fcbf11e	account-password	1a0fe71e3f996cca2a0a016f34eebe07cae1cfde483070ae2b0803f81fa6bf85
+/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js	cinnamon-common	6.8.7+mint27	06d648fe518c70029994e770d024d7b9	-	-
+/usr/share/cinnamon-screensaver/passwordEntry.py	cinnamon-screensaver	6.8.2+mint27	578007ea67e90711687ed79f841c683d	lock-screen-password	efdca79d93e93815a9fe7b30cbe6bd83c159899f9fa0ebb877a17fe70c5f79f1
+/usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy	udisks2	2.10.91-1ubuntu2.1	bbfb9921dcb5ba9f9c6df9d1c9a79d63	vietnamese-udisks	3c071ab5fdeac330e1abd909389646f24126d56022456fb31cca6a8bbe0b4fff
+/usr/share/cinnamon/js/ui/polkitAuthenticationAgent.js	cinnamon-common	6.8.7+mint27	51b6ac79c6b35afcd9dbe9c8ce5336bb	modal-dialogs	a165a53c83adecf8b5dcdd124d0acce631eae0b7e56ba60ed6aa2b474d020487
+/usr/share/cinnamon/js/ui/networkAgent.js	cinnamon-common	6.8.7+mint27	6ebebe1c3514efa0690edfec3dafba22	modal-dialogs	9bc4618b6da19b88a01327ac5746e0fc873571c5a69a1371efb3f9f62712ed8f
+/usr/share/cinnamon/js/ui/keyringPrompt.js	cinnamon-common	6.8.7+mint27	07a16bce1bb86d708d1f94b26210c6ae	modal-dialogs	ef69740a5ad8f7f8050e9e6e1c638b24bb1c954d24d7191e726c8c55673c401a
+/usr/share/cinnamon/js/ui/endSessionDialog.js	cinnamon-common	6.8.7+mint27	c561e0a8446b2b33a3cb86e4a0ae180a	modal-dialogs	d49beb342e75ae494e4d16323bcdd0f7d0a80d24d9b02e6a3effc188fbbe97d4
+/usr/lib/python3/dist-packages/velocitty/tab.py	velocitty	1.1.3	8096160578c0b3ea7caf58b274112184	home-title	da200b9239d5d02f5d79da465f25b9334e44696e944136297482e3e7517668ac
+/usr/share/cinnamon/js/ui/modalDialog.js	cinnamon-common	6.8.7+mint27	6ea64aa2529ce9112e85cc3a74b06e9a	-	-

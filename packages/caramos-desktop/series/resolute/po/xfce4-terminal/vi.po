@@ -1,0 +1,887 @@
+# xfce4-terminal 1.1.5 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2004-2008 os-cillation e.K., 2008-2024 the Xfce development team (https://gitlab.xfce.org/apps/xfce4-terminal), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-terminal 1.1.5\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "ASCII Del"
+msgstr "ASCII Del"
+
+msgid "Adjustment:"
+msgstr "Điều chỉnh:"
+
+msgid "Advanced"
+msgstr "Nâng cao"
+
+msgid "Always"
+msgstr "Luôn luôn"
+
+msgid "Ambiguous-width characters:"
+msgstr "Ký tự rộng hẹp không rõ:"
+
+msgid "Appearance"
+msgstr "Giao diện"
+
+msgid "Appearance and Animation"
+msgstr "Giao diện và chuyển động"
+
+msgid "Arabic"
+msgstr "Ả Rập"
+
+msgid "Armenian"
+msgstr "Armenia"
+
+msgid "Automatically copy selection to clipboard"
+msgstr "Tự sao chép phần đang chọn"
+
+msgid "Background"
+msgstr "Nền"
+
+msgid "Background Color:"
+msgstr "Màu nền:"
+
+msgid "Backspace key generates:"
+msgstr "Phím Backspace gửi:"
+
+msgid "Baltic"
+msgstr "Vùng Baltic"
+
+msgid "Behavior"
+msgstr "Hoạt động"
+
+msgid "Black on White"
+msgstr "Chữ đen trên nền trắng"
+
+msgid "Block"
+msgstr "Khối"
+
+msgid "C_ase sensitive"
+msgstr "Phân biệt _hoa thường"
+
+msgid "Cell spacing:"
+msgstr "Khoảng cách ô:"
+
+msgid "Celtic"
+msgstr "Celt"
+
+msgid "Central European"
+msgstr "Trung Âu"
+
+msgid "Chinese Simplified"
+msgstr "Trung Quốc giản thể"
+
+msgid "Chinese Traditional"
+msgstr "Trung Quốc phồn thể"
+
+msgid "Choose title color"
+msgstr "Chọn màu tiêu đề"
+
+msgid "Clipboard"
+msgstr "Bảng nhớ tạm"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Close Other Ta_bs"
+msgstr "Đóng các thẻ _khác"
+
+msgid "Close T_ab"
+msgstr "Đóng _thẻ"
+
+msgid "Close _Window"
+msgstr "Đóng _cửa sổ"
+
+msgid "Close tab?"
+msgstr "Đóng thẻ này?"
+
+msgid "Close window?"
+msgstr "Đóng cửa sổ này?"
+
+msgid "Colors"
+msgstr "Màu sắc"
+
+msgid "Command"
+msgstr "Lệnh"
+
+msgid "Compatibility"
+msgstr "Tương thích"
+
+msgid "Configure Xfce Terminal"
+msgstr "Cài đặt cửa sổ dòng lệnh của Xfce"
+
+msgid "Consider the following characters part of a word when double clicking:"
+msgstr "Khi nhấp đúp, coi các ký tự sau là một phần của từ:"
+
+msgid "Context Menu"
+msgstr "Menu chuột phải"
+
+msgid "Controls whether text in the terminal is allowed to blink when '\\e[5m' escape codes are used."
+msgstr "Cho phép chữ nhấp nháy khi chương trình dùng mã '\\e[5m'."
+
+msgid "Copy"
+msgstr "Sao chép"
+
+msgid "Copy _Input To All Tabs..."
+msgstr "Gõ _vào mọi thẻ cùng lúc..."
+
+msgid "Copy _Input:"
+msgstr "_Chữ cần gõ:"
+
+msgid "Copy as _HTML"
+msgstr "Sao chép dạng _HTML"
+
+msgid "Copy input"
+msgstr "Gõ vào mọi thẻ"
+
+msgid "Copy to clipboard as HTML"
+msgstr "Sao chép dạng HTML"
+
+msgid "Cursor"
+msgstr "Con trỏ"
+
+msgid "Cursor blinks"
+msgstr "Con trỏ nhấp nháy"
+
+msgid "Cursor shape:"
+msgstr "Hình con trỏ:"
+
+msgid "Custom Colors"
+msgstr "Màu tự chọn"
+
+msgid "Custom command:"
+msgstr "Lệnh tự chọn:"
+
+msgid "Cyrillic"
+msgstr "Chữ Kirin"
+
+msgid "Dark Pastels"
+msgstr "Phấn màu tối"
+
+msgid "Default (%s)"
+msgstr "Mặc định (%s)"
+
+msgid "Default character encoding"
+msgstr "Bảng mã mặc định"
+
+msgid "Default geometry"
+msgstr "Kích thước mặc định"
+
+msgid "Delete key generates:"
+msgstr "Phím Delete gửi:"
+
+msgid "Disable dialog (can be re-enabled in the Preferences)"
+msgstr "Không hỏi nữa (bật lại được trong Tùy chỉnh)"
+
+msgid "Disable for 15 minutes"
+msgstr "Không hỏi trong 15 phút"
+
+msgid "Disable for 5 minutes"
+msgstr "Không hỏi trong 5 phút"
+
+msgid "Disable until program restart"
+msgstr "Không hỏi cho tới khi mở lại chương trình"
+
+msgid "Display mismatch"
+msgstr "Lệch hiển thị"
+
+msgid "Do not disable dialog"
+msgstr "Vẫn hỏi"
+
+msgid "Double Click"
+msgstr "Nhấp đúp"
+
+msgid "Down"
+msgstr "Xuống"
+
+msgid "Drop-down"
+msgstr "Thả xuống"
+
+msgid "Drop-down Terminal"
+msgstr "Dòng lệnh thả xuống"
+
+msgid "Duration:"
+msgstr "Thời gian:"
+
+msgid "Dynamically-set title:"
+msgstr "Tiêu đề do chương trình đặt:"
+
+msgid "Empty custom command in the terminal preferences"
+msgstr "Chưa có lệnh tự chọn trong phần tùy chỉnh"
+
+msgid "Enable Hyperlinks"
+msgstr "Bật liên kết"
+
+msgid "Enable support for hyperlinks."
+msgstr "Cho phép bấm vào liên kết."
+
+msgid "Enable this option to allow escape sequences such as '\\e[1;35m' to switch text bright colors in addition to bold. If disabled, text color will remain intact."
+msgstr "Bật thì các mã như '\\e[1;35m' làm chữ vừa đậm vừa sáng màu hơn. Tắt thì màu chữ giữ nguyên."
+
+msgid "Enable this option to maximize newly created terminal windows."
+msgstr "Mở cửa sổ mới ở kích thước tối đa."
+
+msgid "Enable this option to set a custom bold color. If disabled the text color will be used."
+msgstr "Bật để chọn màu riêng cho chữ đậm. Tắt thì chữ đậm cùng màu với chữ thường."
+
+msgid "Enable this option to set custom text and background colors for cursor. If disabled the background and text colors will be reversed."
+msgstr "Bật để chọn màu chữ và màu nền riêng cho con trỏ. Tắt thì con trỏ đảo ngược màu nền và màu chữ."
+
+msgid "Enable this option to show menubars in newly created terminal windows."
+msgstr "Hiện thanh menu trong cửa sổ mới."
+
+msgid "Enable this option to show toolbar in newly created terminal windows."
+msgstr "Hiện thanh công cụ trong cửa sổ mới."
+
+msgid "Enable this to allow applications running inside the terminal windows to use bold font."
+msgstr "Cho phép chương trình chạy trong cửa sổ này dùng chữ đậm."
+
+msgid "Enable this to use system-wide monospace font."
+msgstr "Dùng phông chữ đơn cách chung của hệ thống."
+
+msgid "Enables you to press any key on the keyboard to scroll down the terminal to the command prompt."
+msgstr "Bấm phím bất kỳ thì cuộn xuống dòng đang gõ."
+
+msgid "Encoding"
+msgstr "Bảng mã"
+
+msgid "Enter the text to be copied to all tabs"
+msgstr "Nhập chữ cần gõ vào mọi thẻ"
+
+msgid "Erase TTY"
+msgstr "Lệnh xóa của TTY"
+
+msgid "Failed to create the regular expression"
+msgstr "Không tạo được biểu thức chính quy"
+
+msgid "Failed to open directory"
+msgstr "Không mở được thư mục"
+
+msgid "Failed to open the URL '%s'"
+msgstr "Không mở được địa chỉ '%s'"
+
+msgid "Failed to save terminal contents"
+msgstr "Không lưu được nội dung cửa sổ"
+
+msgid "File:"
+msgstr "Tệp:"
+
+msgid "Filled"
+msgstr "Tô kín"
+
+msgid "Find"
+msgstr "Tìm"
+
+msgid "Find Ne_xt"
+msgstr "Tìm tiế_p"
+
+msgid "Find Pre_vious"
+msgstr "Tìm t_rước đó"
+
+msgid "Font"
+msgstr "Phông chữ"
+
+msgid "General Options"
+msgstr "Tùy chọn chung"
+
+msgid "Georgian"
+msgstr "Gruzia"
+
+msgid "Go to Tab 1"
+msgstr "Tới thẻ 1"
+
+msgid "Go to Tab 2"
+msgstr "Tới thẻ 2"
+
+msgid "Go to Tab 3"
+msgstr "Tới thẻ 3"
+
+msgid "Go to Tab 4"
+msgstr "Tới thẻ 4"
+
+msgid "Go to Tab 5"
+msgstr "Tới thẻ 5"
+
+msgid "Go to Tab 6"
+msgstr "Tới thẻ 6"
+
+msgid "Go to Tab 7"
+msgstr "Tới thẻ 7"
+
+msgid "Go to Tab 8"
+msgstr "Tới thẻ 8"
+
+msgid "Go to Tab 9"
+msgstr "Tới thẻ 9"
+
+msgid "Greek"
+msgstr "Hy Lạp"
+
+msgid "Green on Black"
+msgstr "Chữ xanh lá trên nền đen"
+
+msgid "Hebrew"
+msgstr "Do Thái"
+
+msgid "Height:"
+msgstr "Cao:"
+
+msgid "Help"
+msgstr "Trợ giúp"
+
+msgid "I-Beam"
+msgstr "Vạch dọc"
+
+msgid "If enabled, the app shortcut for 'xfce4-terminal --drop-down', which normally opens and closes the window, will give it focus if the option to keep the window open is checked."
+msgstr "Phím tắt cho 'xfce4-terminal --drop-down' thường mở rồi đóng cửa sổ. Bật mục này thì phím tắt đưa con trỏ vào cửa sổ, nếu bạn đã chọn giữ cửa sổ luôn mở."
+
+msgid "Japanese"
+msgstr "Nhật Bản"
+
+msgid "Keep window open when it loses focus"
+msgstr "Giữ cửa sổ mở khi chuyển sang cửa sổ khác"
+
+msgid "Korean"
+msgstr "Hàn Quốc"
+
+msgid "Last _Active Tab"
+msgstr "Thẻ vừ_a dùng"
+
+msgid "Left"
+msgstr "Trái"
+
+msgid "Match _entire word only"
+msgstr "Chỉ tìm đú_ng cả từ"
+
+msgid "Match as _regular expression"
+msgstr "Tìm bằng _biểu thức chính quy"
+
+msgid "Misc"
+msgstr "Khác"
+
+msgid "Move Tab _Left"
+msgstr "Chuyển thẻ sang t_rái"
+
+msgid "Move Tab _Right"
+msgstr "Chuyển thẻ sang _phải"
+
+msgid "Narrow"
+msgstr "Hẹp"
+
+msgid "Never"
+msgstr "Không bao giờ"
+
+msgid "Nordic"
+msgstr "Bắc Âu"
+
+msgid "OPTION"
+msgstr "TÙY CHỌN"
+
+msgid "Opacity:"
+msgstr "Độ đậm:"
+
+msgid "Open the current directory"
+msgstr "Mở thư mục hiện tại"
+
+msgid "Open the preferences dialog"
+msgstr "Mở phần tùy chỉnh"
+
+msgid "Opening New Windows"
+msgstr "Khi mở cửa sổ mới"
+
+msgid "Other"
+msgstr "Khác"
+
+msgid "Palette"
+msgstr "Bảng màu"
+
+msgid "Paste"
+msgstr "Dán"
+
+msgid "Paste _Selection"
+msgstr "Dán _phần đang chọn"
+
+msgid "Paste _Selection Alt"
+msgstr "Dán _phần đang chọn (phím khác)"
+
+msgid "Paste clipboard"
+msgstr "Dán"
+
+msgid "Paste selection"
+msgstr "Dán phần đang chọn"
+
+msgid "Pasting this text to the terminal may be dangerous as it looks like some commands may be executed, potentially involving root access ('sudo')."
+msgstr "Đoạn chữ này có vẻ chứa lệnh và sẽ chạy ngay khi dán, có thể cả với quyền quản trị ('sudo'). Chỉ dán khi bạn tin nơi đã sao chép."
+
+msgid "Pasting this text to the terminal may be dangerous as it looks like some commands may be executed."
+msgstr "Đoạn chữ này có vẻ chứa lệnh và sẽ chạy ngay khi dán. Chỉ dán khi bạn tin nơi đã sao chép."
+
+msgid "Please report bugs to <%s>."
+msgstr "Báo lỗi tại <%s>."
+
+msgid "Position"
+msgstr "Vị trí"
+
+msgid "Presets"
+msgstr "Bộ màu có sẵn"
+
+msgid "Reset"
+msgstr "Đặt lại"
+
+msgid "Reset compatibility options to defaults"
+msgstr "Đưa các tùy chọn tương thích về mặc định"
+
+msgid "Reset tab activity indicator after"
+msgstr "Tắt dấu báo hoạt động của thẻ sau"
+
+msgid "Right"
+msgstr "Phải"
+
+msgid "Right click action:"
+msgstr "Bấm chuột phải để:"
+
+msgid "Romanian"
+msgstr "Romania"
+
+msgid "Sa_ve Contents..."
+msgstr "_Lưu nội dung..."
+
+msgid "Save contents..."
+msgstr "Lưu nội dung..."
+
+msgid "Scroll on _Output"
+msgstr "Cuộ_n khi có chữ mới"
+
+msgid "Scroll one Page Down"
+msgstr "Cuộn xuống một trang"
+
+msgid "Scroll one Page Up"
+msgstr "Cuộn lên một trang"
+
+msgid "Scroll one line Down"
+msgstr "Cuộn xuống một dòng"
+
+msgid "Scroll one line Up"
+msgstr "Cuộn lên một dòng"
+
+msgid "Scrollback:"
+msgstr "Số dòng giữ lại:"
+
+msgid "Scrollbar is:"
+msgstr "Thanh cuộn ở:"
+
+msgid "Scrolling"
+msgstr "Cuộn"
+
+msgid "Search terminal contents"
+msgstr "Tìm trong cửa sổ"
+
+msgid "Select Preset"
+msgstr "Chọn bộ màu"
+
+msgid "Select _All"
+msgstr "Chọ_n tất cả"
+
+msgid "Select this option to force Terminal to run a custom command instead of your shell when you open new terminals"
+msgstr "Bật thì cửa sổ mới chạy lệnh bạn chọn thay cho shell"
+
+msgid "Select this option to make new terminals (tabs or windows) use custom working directory. Otherwise, current working directory will be used."
+msgstr "Bật thì thẻ và cửa sổ mới mở ở thư mục bạn chọn. Tắt thì mở ở thư mục hiện tại."
+
+msgid "Send Signal"
+msgstr "Gửi tín hiệu"
+
+msgid "Set Title Co_lor..."
+msgstr "Đổi màu t_iêu đề..."
+
+msgid "Set _Encoding"
+msgstr "Đổi bảng _mã"
+
+msgid "Shading:"
+msgstr "Độ tối:"
+
+msgid "Shortcuts"
+msgstr "Phím tắt"
+
+msgid "Show Menubar Temporarily"
+msgstr "Hiện thanh menu một lúc"
+
+msgid "Show _Toolbar"
+msgstr "Hiện thanh _công cụ"
+
+msgid "Show a dialog that allows one to edit text that is considered unsafe for pasting"
+msgstr "Hỏi lại và cho sửa trước khi dán đoạn chữ có thể gây hại"
+
+msgid "Show unsafe paste dialog"
+msgstr "Hỏi lại trước khi dán đoạn chữ có thể gây hại"
+
+msgid "Show/hide the toolbar"
+msgstr "Hiện hoặc ẩn thanh công cụ"
+
+msgid "Solarized (dark)"
+msgstr "Solarized (tối)"
+
+msgid "Solarized (light)"
+msgstr "Solarized (sáng)"
+
+msgid "South-Eastern Europe"
+msgstr "Đông Nam Âu"
+
+msgid "Switch to last active tab"
+msgstr "Về thẻ vừa dùng"
+
+msgid "T_abs"
+msgstr "T_hẻ"
+
+msgid "Tab Options"
+msgstr "Tùy chọn thẻ"
+
+msgid "Tab activity color:"
+msgstr "Màu báo thẻ có hoạt động:"
+
+msgid "Tabs"
+msgstr "Thẻ"
+
+msgid "Tango"
+msgstr "Tango"
+
+msgid "Text Color:"
+msgstr "Màu chữ:"
+
+msgid "Text blinks:"
+msgstr "Chữ nhấp nháy:"
+
+msgid "Thai"
+msgstr "Thái"
+
+msgid "The child process exited normally with status %d."
+msgstr "Chương trình đã kết thúc bình thường với mã %d."
+
+msgid "The child process was aborted by signal %d."
+msgstr "Chương trình đã bị dừng bởi tín hiệu %d."
+
+msgid "The child process was aborted."
+msgstr "Chương trình đã bị dừng."
+
+msgid "The random color is based on the selected background color, keeping the same brightness."
+msgstr "Màu ngẫu nhiên dựa trên màu nền đang chọn và sáng như màu đó."
+
+msgid "There are still processes running in some tabs.\nClosing this window will kill all of them."
+msgstr "Vẫn còn chương trình đang chạy trong vài thẻ.\nĐóng cửa sổ này thì tất cả sẽ dừng."
+
+msgid "There is still a process running.\nClosing this tab will kill it."
+msgstr "Vẫn còn chương trình đang chạy.\nĐóng thẻ này thì chương trình sẽ dừng."
+
+msgid "There is still a process running.\nClosing this window will kill it."
+msgstr "Vẫn còn chương trình đang chạy.\nĐóng cửa sổ này thì chương trình sẽ dừng."
+
+msgid "These options may cause some applications to behave incorrectly.\nThey are only here to allow you to work around certain applications\nand operating systems that expect different terminal behavior."
+msgstr "Các tùy chọn này có thể làm vài ứng dụng chạy sai.\nChúng chỉ dành cho những ứng dụng và hệ điều hành\ncần cửa sổ dòng lệnh hoạt động theo kiểu khác."
+
+msgid "This controls whether scrollbar is drawn as an overlay (auto-hide) or not."
+msgstr "Thanh cuộn nằm đè lên nội dung và tự ẩn khi không dùng."
+
+msgid "This controls whether scrolling \"coasts\" to a stop when releasing a touchpad or touchscreen."
+msgstr "Thả tay khỏi bàn di hay màn hình cảm ứng thì nội dung trôi thêm một đoạn rồi mới dừng."
+
+msgid "This controls whether the terminal will have no limits on scrollback."
+msgstr "Giữ lại mọi dòng, không giới hạn."
+
+msgid "This option controls whether the cursor will be blinking or not."
+msgstr "Con trỏ có nhấp nháy hay không."
+
+msgid "This window has %d tabs open. Closing this window\nwill also close all its tabs."
+msgstr "Cửa sổ này đang mở %d thẻ. Đóng cửa sổ\nthì mọi thẻ cũng đóng."
+
+msgid "Tiled"
+msgstr "Xếp gạch"
+
+msgid "Toggle Drop-down Terminal"
+msgstr "Mở hoặc đóng dòng lệnh thả xuống"
+
+msgid "Toggle read-only mode"
+msgstr "Bật hoặc tắt chế độ chỉ đọc"
+
+msgid "Toggle scroll on output"
+msgstr "Bật hoặc tắt cuộn khi có chữ mới"
+
+msgid "Transparent Background"
+msgstr "Nền trong suốt"
+
+msgid "Turkish"
+msgstr "Thổ Nhĩ Kỳ"
+
+msgid "Underline"
+msgstr "Gạch dưới"
+
+msgid "Unicode"
+msgstr "Unicode"
+
+msgid "Up"
+msgstr "Lên"
+
+msgid "Vietnamese"
+msgstr "Việt Nam"
+
+msgid "View Options"
+msgstr "Tùy chọn hiển thị"
+
+msgid "Visit Xfce Terminal website"
+msgstr "Mở trang web của Xfce Terminal"
+
+msgid "Warning: Potentially Unsafe Paste"
+msgstr "Đoạn chữ này có thể gây hại"
+
+msgid "Western European"
+msgstr "Tây Âu"
+
+msgid "When focused"
+msgstr "Khi đang dùng"
+
+msgid "When unfocused"
+msgstr "Khi không dùng"
+
+msgid "White on Black"
+msgstr "Chữ trắng trên nền đen"
+
+msgid "Wide"
+msgstr "Rộng"
+
+msgid "Width:"
+msgstr "Rộng:"
+
+msgid "Window"
+msgstr "Cửa sổ"
+
+msgid "Window Options"
+msgstr "Tùy chọn cửa sổ"
+
+msgid "Window or Tab Separators"
+msgstr "Dấu ngăn cửa sổ hoặc thẻ"
+
+msgid "XTerm"
+msgstr "XTerm"
+
+msgid "Xfce Terminal"
+msgstr "Dòng lệnh Xfce"
+
+msgid "Xfce Terminal Settings"
+msgstr "Cài đặt dòng lệnh Xfce"
+
+msgid "Zoom"
+msgstr "Phóng to"
+
+msgid "Zoom In Alt"
+msgstr "Phóng to (phím khác)"
+
+msgid "Zoom Out Alt"
+msgstr "Thu nhỏ (phím khác)"
+
+msgid "Zoom _In"
+msgstr "Phóng _to"
+
+msgid "Zoom _Out"
+msgstr "Th_u nhỏ"
+
+msgid "Zoom in with larger font"
+msgstr "Phóng to chữ"
+
+msgid "Zoom out with smaller font"
+msgstr "Thu nhỏ chữ"
+
+msgid "Zoom to default size"
+msgstr "Về cỡ chữ mặc định"
+
+msgid "_Allow bold text"
+msgstr "C_ho phép chữ đậm"
+
+msgid "_Always keep window above"
+msgstr "Giữ cửa sổ luôn _trên cùng"
+
+msgid "_Always show tabs"
+msgstr "_Luôn hiện các thẻ"
+
+msgid "_Audible bell"
+msgstr "Chuông kêu thành _tiếng"
+
+msgid "_Auto-hide mouse pointer"
+msgstr "Tự ẩ_n con trỏ chuột khi gõ"
+
+msgid "_Bold selection color:"
+msgstr "Màu chữ đậ_m khi chọn:"
+
+msgid "_Cancel"
+msgstr "_Hủy"
+
+msgid "_Clear Scrollback and Reset"
+msgstr "Xóa _hết và đặt lại"
+
+msgid "_Close"
+msgstr "Đón_g"
+
+msgid "_Cursor color:"
+msgstr "Màu con t_rỏ:"
+
+msgid "_Disable all menu access keys (such as Alt + f)"
+msgstr "Tắt mọi phím _mở menu (như Alt+F)"
+
+msgid "_Disable menu shortcut key (F10 by default)"
+msgstr "Tắt phím tắt mở men_u (mặc định là F10)"
+
+msgid "_Display borders around new windows"
+msgstr "Hiện _viền quanh cửa sổ mới"
+
+msgid "_Display menubar in new windows"
+msgstr "Hiện thanh _menu trong cửa sổ mới"
+
+msgid "_Display toolbar in new windows"
+msgstr "Hiện thanh _công cụ trong cửa sổ mới"
+
+msgid "_Enable kinetic scrolling"
+msgstr "Bật cuộn có quán tín_h"
+
+msgid "_Enable overlay scrolling (Requires restart)"
+msgstr "Thanh cuộn tự ẩ_n (cần mở lại chương trình)"
+
+msgid "_Enable sixel graphics"
+msgstr "Bật hình ảnh _sixel"
+
+msgid "_Find..."
+msgstr "Tì_m..."
+
+msgid "_Keep window open when it loses focus"
+msgstr "Giữ cửa sổ mở khi chuyển _sang cửa sổ khác"
+
+msgid "_Maximize new windows"
+msgstr "Mở cửa sổ mới ở kích thước _tối đa"
+
+msgid "_Move to monitor with pointer"
+msgstr "Chuyển tới _màn hình có con trỏ chuột"
+
+msgid "_Next"
+msgstr "_Sau"
+
+msgid "_Normal Size"
+msgstr "Cỡ _bình thường"
+
+msgid "_Normal Size Alt"
+msgstr "Cỡ _bình thường (phím khác)"
+
+msgid "_Opacity:"
+msgstr "Độ đậ_m:"
+
+msgid "_Open File Manager Here"
+msgstr "Mở thư mục nà_y trong Quản lý tệp"
+
+msgid "_Open new tab to the right of the active tab"
+msgstr "Mở thẻ mới ở bên _phải thẻ đang dùng"
+
+msgid "_Paste Alt"
+msgstr "_Dán (phím khác)"
+
+msgid "_Previous"
+msgstr "_Trước"
+
+msgid "_Read-Only"
+msgstr "Chỉ đọ_c"
+
+msgid "_Relaunch"
+msgstr "Chạ_y lại"
+
+msgid "_Run a custom command instead of my shell"
+msgstr "Chạ_y lệnh tôi chọn thay cho shell"
+
+msgid "_Save"
+msgstr "_Lưu"
+
+msgid "_Scroll on keystroke"
+msgstr "Cuộn khi gõ _phím"
+
+msgid "_Scroll on output"
+msgstr "Cuộn khi có chữ mớ_i"
+
+msgid "_Search for:"
+msgstr "Tìm _chữ:"
+
+msgid "_Show bold text in bright colors:"
+msgstr "Chữ đậm có mà_u sáng hơn:"
+
+msgid "_Show status icon in notification area"
+msgstr "Hiện biểu tượng ở _khay hệ thống"
+
+msgid "_Show window borders"
+msgstr "Hiện _viền cửa sổ"
+
+msgid "_Text selection color:"
+msgstr "Màu chữ được _chọn:"
+
+msgid "_Title:"
+msgstr "_Tiêu đề:"
+
+msgid "_Undo Close Tab"
+msgstr "Mở lại thẻ vừ_a đóng"
+
+msgid "_Unlimited Scrollback"
+msgstr "Giữ lại _mọi dòng"
+
+msgid "_Use app shortcut to focus the window"
+msgstr "Dùng phím tắt để chuyển tới _cửa sổ"
+
+msgid "_Use custom styling to make tabs slim (restart required)"
+msgstr "Thẻ mỏng hơ_n (cần mở lại chương trình)"
+
+msgid "_Use middle mouse click to close tabs"
+msgstr "Bấm chuột giữa để đóng t_hẻ"
+
+msgid "_Use middle mouse click to open urls"
+msgstr "Bấm chuột giữa để mở _liên kết"
+
+msgid "_Use system font"
+msgstr "Dùng _phông chữ của hệ thống"
+
+msgid "_Use system theme colors for text and background"
+msgstr "Dùng màu chữ và màu nền của chủ đề _hệ thống"
+
+msgid "_Vary the background color for each tab"
+msgstr "Mỗi thẻ một màu _nền"
+
+msgid "_Visual bell"
+msgstr "Chuông _bằng hình"
+
+msgid "_Working directory:"
+msgstr "Thư mục _làm việc:"
+
+msgid "_Wrap around"
+msgstr "Tìm _vòng lại từ đầu"
+
+msgid "_Zoom"
+msgstr "_Phóng to"
+
+msgid "columns"
+msgstr "cột"
+
+msgid "rows"
+msgstr "dòng"
+
+msgid "seconds"
+msgstr "giây"
+
+msgid "terminal;command line;prompt;cli;cmd;xterm;bash;shell;dos;"
+msgstr "terminal;dòng lệnh;gõ lệnh;prompt;cli;cmd;xterm;bash;shell;dos;"
+
+msgid "terminal;settings;preferences;configuration;configure;"
+msgstr "terminal;dòng lệnh;cài đặt;tùy chỉnh;cấu hình;"
+
+msgid "x height"
+msgstr "× chiều cao"
+
+msgid "x width"
+msgstr "× chiều rộng"

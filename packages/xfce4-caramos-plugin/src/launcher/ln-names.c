@@ -8,7 +8,8 @@
  * Name[vi] (xfce4-settings, blueman, the GNOME tools whose translations Ubuntu moved to language packs, which garcon
  * does not read...), and the other Xfce settings, which may lose theirs the same way. The names say what a
  * Vietnamese user calls the thing, as the CaramOS look on Cinnamon does where the same setting exists ("Giao diện",
- * "Bàn phím", "Ổ đĩa"). */
+ * "Bàn phím", "Ổ đĩa"). The words are for the search, also of an app that has a Vietnamese name of its own: Linux
+ * Mint 27 gives one to most of them. */
 static const LnName NAMES[] = {
   { "blueman-adapters.desktop", "Bộ thu phát Bluetooth", "bluetooth adapter" },
   { "blueman-manager.desktop", "Bluetooth", "thiết bị kết nối tai nghe loa chuột" },
@@ -19,6 +20,8 @@ static const LnName NAMES[] = {
   { "kbd-layout-viewer5.desktop", "Xem bố cục bàn phím", "kiểu bàn phím layout" },
   { "light-locker-settings.desktop", "Khóa màn hình", "khóa máy mật khẩu" },
   { "menulibre.desktop", "Sửa menu", "chỉnh menu ứng dụng" },
+  { "mintreport.desktop", NULL, "giới thiệu thông tin máy phiên bản cấu hình" },
+  { "mintsysadm-settings-user.desktop", NULL, "đổi mật khẩu tài khoản người dùng" },
   { "nm-connection-editor.desktop", "Kết nối mạng", "mạng wifi vpn địa chỉ ip dns" },
   { "onboard.desktop", "Bàn phím ảo", "bàn phím trên màn hình" },
   { "org.bluesabre.Mugshot.desktop", "Thông tin cá nhân", "tài khoản ảnh đại diện họ tên" },
@@ -31,6 +34,9 @@ static const LnName NAMES[] = {
   { "org.gnome.baobab.desktop", "Dung lượng ổ đĩa", "dung lượng trống thư mục nặng" },
   { "org.gnome.font-viewer.desktop", "Phông chữ", "font chữ cài phông" },
   { "org.gnome.seahorse.Application.desktop", "Mật khẩu và khóa", "mật khẩu khóa chứng chỉ" },
+  { "org.pulseaudio.pavucontrol.desktop", "Âm thanh", "âm lượng loa mic tai nghe" },
+  { "org.x.clockenstein.Calendar.desktop", "Lịch", "ngày tháng sự kiện" },
+  { "org.x.unfold.desktop", "Nén và giải nén", "zip rar nén tệp" },
   { "org.xfce.Catfish.desktop", "Tìm tệp", "tìm kiếm tệp thư mục" },
   { "panel-preferences.desktop", "Thanh tác vụ", "panel thanh công cụ" },
   { "pavucontrol.desktop", "Âm thanh", "âm lượng loa mic tai nghe" },
@@ -105,6 +111,30 @@ ln_names_lookup (const char *id)
   return bsearch (id, NAMES, G_N_ELEMENTS (NAMES), sizeof NAMES[0], compare);
 }
 
+/* Whether PATH is the person's own copy of a packaged file and NAME, its Name, is not the package's: the person renamed
+ * the app. The menu editor ("Sửa menu") writes such a name into Name and Name[vi_VN], an editor often into Name alone. */
+static gboolean
+renamed_by_the_person (const char *path, const char *name)
+{
+  const char *own = g_get_user_data_dir ();
+  gsize length = strlen (own);
+
+  if (strncmp (path, own, length) != 0 || path[length] != '/')
+    return FALSE;
+  for (const char *const *dir = g_get_system_data_dirs (); *dir != NULL; dir++)
+    {
+      g_autofree char *packaged = g_strconcat (*dir, path + length, NULL);
+      g_autofree char *theirs = NULL;
+      g_autoptr (GKeyFile) file = g_key_file_new ();
+
+      if (!g_key_file_load_from_file (file, packaged, G_KEY_FILE_NONE, NULL))
+        continue;
+      theirs = g_key_file_get_string (file, "Desktop Entry", "Name", NULL);
+      return g_strcmp0 (theirs != NULL ? g_strstrip (theirs) : NULL, name) != 0;
+    }
+  return FALSE;
+}
+
 const LnName *
 ln_names_for (const char *id, const char *path)
 {
@@ -122,6 +152,8 @@ ln_names_for (const char *id, const char *path)
   if (!g_key_file_load_from_file (file, path, G_KEY_FILE_NONE, NULL))
     return entry;
   name = g_key_file_get_string (file, "Desktop Entry", "Name", NULL);
+  if (name != NULL && renamed_by_the_person (path, g_strstrip (name)))
+    return NULL;
   /* A Name[vi] of its own wins, unless it only repeats the English (xfdesktop's Name[vi]=Desktop). */
   for (guint i = 0; i < G_N_ELEMENTS (keys); i++)
     {

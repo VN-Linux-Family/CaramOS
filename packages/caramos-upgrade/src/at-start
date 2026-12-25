@@ -1,0 +1,74 @@
+#!/bin/sh
+# at-start offline|resume: the two units of the upgrade at a start of the computer (caramos_upgrade/offline.py).
+#
+# This is no Python, because Python itself is one of the packages that change: after a power cut in the middle of them
+# /usr/bin/python3 can name a version that is only half there. Then this finds another one, or lets dpkg and apt put it right
+# from the files that are here.
+#
+# offline   It always ends with a restart. The link goes first, so that a computer comes here once and not over and over.
+# resume    It ends with a restart when offline.py says so (10), else the start of the computer goes on to the login.
+#
+# $CARAMOS_UPGRADE_ROOT is the folder of the tests.
+root=${CARAMOS_UPGRADE_ROOT:-}
+library=${CARAMOS_UPGRADE_LIBRARY:-/usr/lib/caramos-upgrade}
+work=/var/cache/caramos-upgrade
+export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true UCF_FORCE_CONFFOLD=1 NEEDRESTART_SUSPEND=1 APT_LISTCHANGES_FRONTEND=none
+
+say() {
+    echo "$1"
+    plymouth display-message --text="$1" 2>/dev/null || :
+}
+
+# The first Python that loads everything the upgrade needs.
+find_python() {
+    for python in "$root"/usr/bin/python3 "$root"/usr/bin/python3.[0-9]*; do
+        case $python in *-config) continue ;; esac
+        if [ -x "$python" ] && "$python" -IB -c "import sys; sys.path.insert(0, '$library'); from caramos_upgrade import after, engine, offline" 2>/dev/null
+        then
+            return 0
+        fi
+    done
+    return 1
+}
+
+restart() {
+    systemctl --no-block reboot || systemctl --force reboot
+}
+
+if [ "$1" = offline ]; then
+    # Another program's update: its own unit does it.
+    [ "$(readlink "$root/system-update")" = "$work" ] || exit 0
+    rm -f "$root/system-update"
+    sync
+    if [ -L "$root/system-update" ]; then
+        # A disk that cannot be written. No start would ever get past this, and nothing can be upgraded on it.
+        echo 'caramos-upgrade: /system-update cannot be removed; the login comes instead of the upgrade' >&2
+        systemctl --no-block isolate graphical.target
+        exit 0
+    fi
+fi
+
+if ! find_python; then
+    echo 'caramos-upgrade: no Python works; dpkg and apt go first' >&2
+    dpkg --force-confdef --force-confold --configure -a
+    apt-get -c "$root$work/apt.conf" -f install --no-download --no-remove -y
+    dpkg --force-confdef --force-confold --configure -a
+    if ! find_python; then
+        # A login without a desktop is better than none: the person, or who helps them, can go on from there.
+        [ "$1" = offline ] && restart && exit 0
+        say 'CaramOS 2: https://caramos.vietnamlinuxfamily.net'
+        mkdir -p "$root/run/issue.d"
+        cat > "$root/run/issue.d/caramos-upgrade.issue" <<'TEXT'
+
+Máy chưa nâng cấp xong lên CaramOS 2. Bạn đăng nhập rồi chạy: sudo dpkg --configure -a && sudo apt -f install
+The upgrade to CaramOS 2 is not finished. Log in and run: sudo dpkg --configure -a && sudo apt -f install
+https://caramos.vietnamlinuxfamily.net
+
+TEXT
+        exit 0
+    fi
+fi
+
+"$python" -IB "$library/run" "$1"
+[ $? = 10 ] || [ "$1" = offline ] || exit 0
+restart

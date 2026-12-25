@@ -49,7 +49,7 @@ import urllib.error
 import tempfile
 import urllib.request
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -88,6 +88,13 @@ BINARIES = {
 
 # Never in a list, never on the PPA: phase 3 gives this package to people as a file (no chain, no `make upload`).
 NOT_ON_THE_PPA = {"caramos-convert"}
+# Source -> why it goes to no PPA yet: what waits for a word of the project's owner. It is in no list and in no chain, and
+# upload.py refuses it. When the word is there, delete the line: the package is then like every other.
+WAITING = {
+    "broadcom-sta": "Broadcom's licence has a clause about indemnity, and the owner has not said yes to it",
+}
+# Packages of ours in an image that no PPA has: name -> where computers get them.
+ELSEWHERE = {"caramos-app-center": "GitHub Release of its own repository (packages/caramos-app-center, a submodule)"}
 # Package folders that are released in their own way: caramos-ota is the list's own package, caramos-desktop follows
 # caramos-ota (with_this_release). Submodules (.gitmodules; App Center) have their own releases.
 OWN_RELEASE = {"caramos-ota", "caramos-desktop"}
@@ -117,6 +124,10 @@ OLDEST: Series = series_table.ALL[0]
 
 class ToolError(Exception):
     """The index, an argument, a changelog or the list cannot be used."""
+
+
+class NoSuite(ToolError):
+    """The PPA has no index for that series, or an empty one: Launchpad makes it with the first package sent for it."""
 
 
 class Stop(Exception):
@@ -211,6 +222,9 @@ def fetch(url: str) -> bytes:
     try:
         with urllib.request.build_opener(NoRedirect).open(request, timeout=TIMEOUT) as response:
             raw = response.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as error:
+        with error:
+            raise (NoSuite if error.code == 404 else ToolError)(f"cannot read {url}: {error}") from error
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
         raise ToolError(f"cannot read {url}: {error}") from error
     if len(raw) > MAX_BYTES:
@@ -263,10 +277,24 @@ def parse_index(raw: bytes) -> Index:
         if name not in newest or compare_versions(version, newest[name]) > 0:
             newest[name] = version
     if not seen:
-        raise ToolError("the index holds no amd64 or all package")
+        raise NoSuite("the index holds no amd64 or all package")
     for name in sorted(only_tests - set(WITH_THIS_RELEASE) - rp.NEVER_LISTED):  # those are never listed anyway
         say(f"skipped the test build(s) of {name}" + ("" if name in newest else " (no other version: left out)"))
     return Index(newest, sources)
+
+
+def read_index(release: str, read: Callable[[], bytes]) -> Index:
+    """The index that `read` gives, for a release. A newer series than the first one has none on a PPA before its first
+    package: then the list of its first release is made of the repository alone."""
+
+    try:
+        return parse_index(read())
+    except NoSuite:
+        series = release_series(release)
+        if not series_table.may_have_nothing_yet(series):
+            raise
+        say(f"the PPA has nothing for {series.ubuntu} yet: the list is made of the repository alone")
+        return Index({}, {})
 
 
 def parse_set(values: list[str]) -> dict[str, str]:
@@ -376,15 +404,25 @@ def _own_names(entry: Folder) -> list[str]:
     return [name for name in entry.distributions if name in series_table.BY_UBUNTU]
 
 
+def _as_it_is(entry: Folder, series: Series) -> bool:
+    return series.ubuntu in entry.distributions or (series_table.is_first(series) and not entry.released)
+
+
+def _built_for(top: Path, entry: Folder, series: Series) -> bool:
+    if _as_it_is(entry, series):
+        return True
+    if series_table.is_first(series) and _own_names(entry):
+        return False   # made for a newer series only
+    return knows_series(top / entry.path, top)
+
+
 def in_series(top: Path, entry: Folder, series: Series) -> Folder | None:
     """That folder with its version for `series`; None when it is not built for it."""
 
-    if series.ubuntu in entry.distributions or (series_table.is_first(series) and not entry.released):
-        return entry
-    if series_table.is_first(series) and _own_names(entry):
-        return None   # made for a newer series only
-    if not knows_series(top / entry.path, top):
+    if not _built_for(top, entry, series):
         return None
+    if _as_it_is(entry, series):
+        return entry
     return entry._replace(version=_made_folder(top, top / entry.path, series).version)
 
 
@@ -416,10 +454,57 @@ def _own_folders(top: Path, makefiles: bool) -> list[Folder]:
 
 def package_folders(top: Path, *, makefiles: bool = True, series: Series = OLDEST) -> list[Folder]:
     """Every package folder of the repository (_own_folders) that belongs in the list of `series`, with its version
-    there."""
+    there. Without those of WAITING (waiting)."""
 
     top = Path(top)
-    return [there for folder in _own_folders(top, makefiles) if (there := in_series(top, folder, series))]
+    return [there for folder in _own_folders(top, makefiles)
+            if folder.source not in WAITING and (there := in_series(top, folder, series))]
+
+
+def waiting(top: Path, series: Series) -> list[tuple[str, str]]:
+    """(folder, why) of every package for `series` that goes nowhere yet (WAITING)."""
+
+    top = Path(top)
+    return [(folder.path, WAITING[folder.source]) for folder in _own_folders(top, True)
+            if folder.source in WAITING and in_series(top, folder, series)]
+
+
+def binaries_for(top: Path, series: Series) -> dict[str, str]:
+    """Binary package -> its folder, for everything that is sent to a PPA for `series`, caramos-ota and caramos-desktop too.
+    Without versions, so that no Makefile runs: the check of an ISO asks this."""
+
+    top = Path(top)
+    found: dict[str, str] = {}
+    for name in sorted(OWN_RELEASE):
+        found.update(dict.fromkeys(_debian_folder(top, top / "packages" / name).binaries, f"packages/{name}"))
+    for entry in _own_folders(top, False):
+        if entry.source not in WAITING and _built_for(top, entry, series):
+            found.update(dict.fromkeys(entry.binaries, entry.path))
+    for source, names in BINARIES.items():
+        makefile = top / "packages" / source / "Makefile"
+        if source in WAITING or not makefile.exists():
+            continue
+        text = _read(makefile, top)
+        if own_series(text) == series or (series_table.is_first(own_series(text)) and _reads_series_mk(text)):
+            found.update(dict.fromkeys(names, f"packages/{source}"))
+    return found
+
+
+def looks_like_ours(name: str, version: str) -> bool:
+    """By its name, or by the ending of its version: ...caramos2, ...+26.04.1. Ubuntu writes ~26.04.1."""
+
+    return "caramos" in name or "caramos" in version or any(
+        series.version_suffix and re.search(rf"{re.escape(series.version_suffix[:-1])}\d+$", version)
+        for series in series_table.ALL)
+
+
+def not_sent(top: Path, series: Series, packages: Mapping[str, str]) -> list[str]:
+    """The packages of an image (name -> version) that are ours and that nobody sends to a PPA for `series`: a computer
+    installed from it would never get an update of them."""
+
+    there = binaries_for(top, series)
+    return sorted(name for name, version in packages.items()
+                  if looks_like_ours(name, version) and name not in there and name not in ELSEWHERE)
 
 
 def not_built_for(top: Path, series: Series) -> list[tuple[str, str]]:
@@ -430,7 +515,8 @@ def not_built_for(top: Path, series: Series) -> list[tuple[str, str]]:
     there = package_folders(top, series=series)
     paths, sources = {folder.path for folder in there}, {folder.source for folder in there}
     return [(folder.path, " and ".join(folder.distributions) if folder.released else OLDEST.ubuntu)
-            for folder in _own_folders(top, True) if folder.path not in paths and folder.source not in sources]
+            for folder in _own_folders(top, True)
+            if folder.path not in paths and folder.source not in sources | WAITING.keys()]
 
 
 def binaries_of(folder: Folder, sources: Mapping[str, str]) -> tuple[str, ...]:
@@ -481,10 +567,13 @@ def _unreleased(folders: list[Folder], sources: Mapping[str, str]) -> list[str]:
 
 def list_of_a_test_build(release: str, packages: Mapping[str, str], top: Path, series: Series) -> dict:
     """The list that a test build of the tree `top` for `series` carries. release, packages: the list in git. One of
-    another series says nothing here: its versions are not on this suite."""
+    another series says nothing here: its versions are not on this suite. Then the folders without debian/ name their
+    binaries themselves (BINARIES), for the first series too: no list in git has them for it. A noble build of a tree
+    of 2.x would go without fcitx5 and opensc otherwise."""
 
-    kept = packages if release_series(release) == series else {}
-    return raised(dict(kept), repository_versions(top, {}, series))
+    if release_series(release) == series:
+        return raised(dict(packages), repository_versions(top, {}, series))
+    return raised({}, _versions(package_folders(top, makefiles=True, series=series), {}))
 
 
 def raised(packages: dict, versions: Mapping[str, str]) -> dict:
@@ -524,8 +613,13 @@ def build(release: str, index: Index, overrides: dict[str, str], list_file: Path
     folders = package_folders(top, series=series)
     for path, built_for in not_built_for(top, series):
         say(f"left out {path}: it is built for {built_for} only, not for {series.ubuntu}")
-    stopping = _unreleased(folders, index.sources)
-    problems = [f"{path}: its changelog entry is UNRELEASED, but the PPA has the package: change UNRELEASED to "
+    for path, why in waiting(top, series):
+        say(f"left out {path}: {why}")
+    # Before the first package of a series no index knows a source: every change that waits for its number would stay out.
+    stopping = _unreleased(folders, index.sources) if index.sources else [
+        folder.path for folder in folders if not folder.released]
+    why = "but the PPA has the package" if index.sources else f"and the first release for {series.ubuntu} needs it"
+    problems = [f"{path}: its changelog entry is UNRELEASED, {why}: change UNRELEASED to "
                 f"{OLDEST.ubuntu}, and raise the number if the PPA has it already" for path in stopping]
     for folder in folders:
         if not folder.released and folder.path not in stopping:
@@ -601,8 +695,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         overrides = parse_set(args.set)
-        raw = args.packages_file.read_bytes() if args.packages_file else fetch(index_url(args.release))
-        new = build(args.release, parse_index(raw), overrides, args.list_file, args.top)
+        index = read_index(args.release, args.packages_file.read_bytes if args.packages_file
+                           else lambda: fetch(index_url(args.release)))
+        new = build(args.release, index, overrides, args.list_file, args.top)
         if args.write:
             write_atomically(args.list_file, render(new))
             say(f"wrote {args.list_file}: {len(new['packages'])} packages")

@@ -21,7 +21,6 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 EDITION_OF = {"caramos-desktop-cinnamon": "Cinnamon", "caramos-desktop-xfce": "Xfce"}
 # Hook 0150's list: fcitx5-frontend-all would bring the Chinese dictionaries.
 FRONTENDS = (
-    "fcitx5-frontend-gtk2",
     "fcitx5-frontend-gtk3",
     "fcitx5-frontend-gtk4",
     "fcitx5-frontend-qt5",
@@ -29,6 +28,9 @@ FRONTENDS = (
     "fcitx5-config-qt",
     "im-config",
 )
+# Not in the ISOs before 10/10/2026 (51d7c7ce2). In Depends, a computer from one of those would never get the metapackage at
+# the handover: caramos-ota takes a missing package for one that somebody removed (seen at 1.0.12).
+GTK2 = "fcitx5-frontend-gtk2"
 # The apps that the 1.x ISO installed by name: config/packages.txt (both editions) and config/packages-xfce.txt of
 # CaramOS 1.6.0, which 1.7.0 no longer has. The metas recommend them now.
 APPS = ("flameshot", "copyq", "ddcutil", "fonts-crosextra-carlito", "pst-utils")
@@ -43,6 +45,10 @@ if SERIES == "resolute":
     XFCE_APPS = ("nemo", "unfold", "cinnamon-l10n", "xcape")
     EXTRA_APPS += ("baobab", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
     XFCE_EXTRA_APPS += ("mugshot",)
+# Ubuntu's Vietnamese for its own programs: without them a computer installed without a network had Printers in English.
+LANGUAGE_PACKS = ("language-pack-vi", "language-pack-gnome-vi")
+# Typing with IBus on Xfce; Mint's Cinnamon edition has them.
+IBUS_GTK = ("ibus-gtk3", "ibus-gtk4")
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
 
@@ -101,7 +107,8 @@ class OrderTests(unittest.TestCase):
         caramos-artwork, without which the default icons, font, pointer and theme would be names of nothing."""
         depends = field(by_name()["caramos-branding"], "Depends").split(", ")
         version = field(by_name()["caramos-branding"], "Version")
-        expected = {f"caramos-settings-common (= {version})", "caramos-ota (>= 1.7.0~)", "caramos-artwork (>= 0.1)"}
+        expected = {f"caramos-settings-common (= {version})", "caramos-artwork (>= 0.1)",
+                    f"caramos-ota (>= {version.rpartition('-')[0]}~)"}
         self.assertEqual(expected - set(depends), set())
 
 
@@ -136,6 +143,17 @@ class AppTests(unittest.TestCase):
             depends = names_in(field(found[package], "Depends"))
             with self.subTest(package=package):
                 self.assertEqual(set(FRONTENDS) - depends, set())
+                self.assertNotIn(GTK2, depends)
+                self.assertIn(GTK2, names_in(field(found[package], "Recommends")))
+
+    def test_ubuntus_vietnamese_comes_along(self) -> None:
+        recommends = names_in(field(by_name()["caramos-settings-common"], "Recommends"))
+        self.assertEqual(set(LANGUAGE_PACKS) - recommends, set())
+
+    def test_ibus_types_in_gtk_programs_on_xfce(self) -> None:
+        found = by_name()
+        self.assertEqual(set(IBUS_GTK) - names_in(field(found["caramos-desktop-xfce"], "Recommends")), set())
+        self.assertFalse(set(IBUS_GTK) & names_in(field(found["caramos-desktop-cinnamon"], "Recommends")))
 
     def test_a_unit_with_install_is_enabled_by_the_package_that_ships_it(self) -> None:
         self.assertEqual({deb.name: units for deb in debs() if (units := units_not_enabled(deb))}, {})

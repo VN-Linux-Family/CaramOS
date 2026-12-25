@@ -212,7 +212,7 @@ class SelfUpdateTests(Faked):
                 (cli, "held_packages", lambda: self.held),
                 (cli, "finish_interrupted_dpkg", lambda: True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
-                (auto_update, "apt_busy", lambda: self.busy),
+                (auto_update, "apt_busy", lambda *_locks: self.busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             patcher = mock.patch.object(target, name, value)
             patcher.start()

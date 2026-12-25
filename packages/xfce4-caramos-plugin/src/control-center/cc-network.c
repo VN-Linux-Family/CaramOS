@@ -31,6 +31,7 @@ struct _CcNetworkBackend
   NMClient *client;
   GCancellable *cancellable;
   GPtrArray *watched; /* the devices whose signals are connected (references) */
+  GHashTable *new_networks; /* the UUIDs of the profiles made in this session that never had a connection */
   guint change_id;
   guint scan_id;
 };
@@ -40,6 +41,84 @@ G_DEFINE_FINAL_TYPE (CcNetworkBackend, cc_network_backend, G_TYPE_OBJECT)
 static guint network_signals[N_SIGNALS];
 
 static void refresh (CcNetworkBackend *self);
+
+/* ---- a new network is up ---- */
+
+/* CaramOS Xfce tells nm-applet to be silent when a connection comes up (60-xfce.override), because it said so at every
+ * login. The first connection to a new network is told here. Not when nm-applet tells it itself, nor for a person who
+ * chose "Don't show this message again" there: then the key has a value of their own. */
+static gboolean
+ours_to_tell (void)
+{
+  GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
+  GSettingsSchema *schema = source != NULL ? g_settings_schema_source_lookup (source, "org.gnome.nm-applet", TRUE) : NULL;
+  GSettings *settings;
+  GVariant *own;
+  gboolean ours;
+
+  if (schema == NULL)
+    return FALSE;
+  ours = g_settings_schema_has_key (schema, "disable-connected-notifications");
+  if (ours)
+    {
+      settings = g_settings_new_full (schema, NULL, NULL);
+      own = g_settings_get_user_value (settings, "disable-connected-notifications");
+      ours = own == NULL && g_settings_get_boolean (settings, "disable-connected-notifications");
+      g_clear_pointer (&own, g_variant_unref);
+      g_object_unref (settings);
+    }
+  g_settings_schema_unref (schema);
+  return ours;
+}
+
+static void
+tell_connected (NMActiveConnection *active)
+{
+  const char *id = nm_active_connection_get_id (active), *type = nm_active_connection_get_connection_type (active);
+  gboolean wifi = g_strcmp0 (type, NM_SETTING_WIRELESS_SETTING_NAME) == 0;
+  char *summary;
+
+  if (!ours_to_tell ())
+    return;
+  if (wifi)
+    summary = g_strdup_printf (P_ ("Connected to Wi-Fi “%s”"), id != NULL ? id : "");
+  else if (g_strcmp0 (type, NM_SETTING_WIRED_SETTING_NAME) == 0)
+    summary = g_strdup (P_ ("Connected to the wired network"));
+  else
+    summary = g_strdup_printf (P_ ("Connected to “%s”"), id != NULL ? id : "");
+  cc_notify (_("CaramOS Control Center"), summary, "", wifi ? "network-wireless" : "network-wired", TRUE);
+  g_free (summary);
+}
+
+/* NetworkManager keeps the time of a profile's last connection, also over a restart: 0 is one that never had any. */
+static void
+on_connection_added (NMClient *client, NMRemoteConnection *remote, gpointer user_data)
+{
+  CcNetworkBackend *self = user_data;
+  NMSettingConnection *setting = nm_connection_get_setting_connection (NM_CONNECTION (remote));
+  NMSettingWireless *wifi = nm_connection_get_setting_wireless (NM_CONNECTION (remote));
+
+  if (setting == NULL || nm_setting_connection_get_timestamp (setting) != 0
+      || nm_setting_connection_get_uuid (setting) == NULL
+      || (wifi != NULL && g_strcmp0 (nm_setting_wireless_get_mode (wifi), NM_SETTING_WIRELESS_MODE_AP) == 0))
+    return;
+  g_hash_table_add (self->new_networks, g_strdup (nm_setting_connection_get_uuid (setting)));
+}
+
+static void
+tell_new_networks (CcNetworkBackend *self, GPtrArray *devices)
+{
+  for (guint i = 0; i < devices->len && g_hash_table_size (self->new_networks) > 0; i++)
+    {
+      NMDevice *device = g_ptr_array_index (devices, i);
+      NMActiveConnection *active = nm_device_get_active_connection (device);
+      const char *uuid = active != NULL ? nm_active_connection_get_uuid (active) : NULL;
+
+      if (uuid != NULL && nm_device_get_state (device) == NM_DEVICE_STATE_ACTIVATED
+          && g_hash_table_remove (self->new_networks, uuid))
+        tell_connected (active);
+    }
+}
 
 static void
 set_state (CcNetworkBackend *self, CcNetworkState *state)
@@ -336,6 +415,7 @@ refresh (CcNetworkBackend *self)
       g_ptr_array_unref (state->wifi_networks);
       state->wifi_networks = wifi_networks (client, wifi);
     }
+  tell_new_networks (self, devices);
   g_ptr_array_unref (devices);
   set_state (self, state);
   g_signal_emit (self, network_signals[SIGNAL_CHANGED], 0);
@@ -368,6 +448,7 @@ on_client (GObject *source, GAsyncResult *result, gpointer data)
       return;
     }
   self->client = client;
+  g_signal_connect (client, "connection-added", G_CALLBACK (on_connection_added), self);
   for (guint i = 0; i < G_N_ELEMENTS (client_signals); i++)
     g_signal_connect (client, client_signals[i], G_CALLBACK (on_change), self);
   refresh (self);
@@ -401,6 +482,7 @@ cc_network_backend_finalize (GObject *object)
   CcNetworkBackend *self = CC_NETWORK_BACKEND (object);
 
   g_ptr_array_unref (self->watched);
+  g_hash_table_unref (self->new_networks);
   cc_network_state_free (self->state);
   G_OBJECT_CLASS (cc_network_backend_parent_class)->finalize (object);
 }
@@ -419,6 +501,7 @@ cc_network_backend_init (CcNetworkBackend *self)
 {
   self->state = cc_network_state_new ();
   self->watched = g_ptr_array_new_with_free_func (g_object_unref);
+  self->new_networks = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   self->cancellable = g_cancellable_new ();
   /* Never nm_client_new: it waits for NetworkManager's answers in the panel's main loop. */
   nm_client_new_async (self->cancellable, on_client, cc_weak_new (self));

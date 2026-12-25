@@ -1,0 +1,132 @@
+# mugshot 0.4.3 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2013-2020 Sean Davis (https://github.com/bluesabre/mugshot), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: mugshot 0.4.3\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "<b>Crop</b>"
+msgstr "<b>Cắt ảnh</b>"
+
+msgid "<b>Email Address</b>"
+msgstr "<b>Email</b>"
+
+msgid "<b>Fax</b>"
+msgstr "<b>Số fax</b>"
+
+# The program puts the first word of the full name here: in Vietnamese that is the family name.
+msgid "<b>First Name</b>"
+msgstr "<b>Họ</b>"
+
+msgid "<b>Home Phone</b>"
+msgstr "<b>Điện thoại nhà</b>"
+
+msgid "<b>Initials</b>"
+msgstr "<b>Chữ viết tắt</b>"
+
+msgid "<b>Last Name</b>"
+msgstr "<b>Tên đệm và tên</b>"
+
+msgid "<b>Office Phone</b>"
+msgstr "<b>Điện thoại cơ quan</b>"
+
+msgid "<b>Preview</b>"
+msgstr "<b>Xem trước</b>"
+
+msgid "About Me"
+msgstr "Thông tin cá nhân"
+
+msgid "An error occurred when saving changes."
+msgstr "Có lỗi khi lưu thay đổi."
+
+msgid "Authentication cancelled."
+msgstr "Bạn đã hủy xác thực."
+
+msgid "Authentication failed."
+msgstr "Xác thực không được."
+
+msgid "Browse…"
+msgstr "Chọn tệp…"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Capture - Mugshot"
+msgstr "Chụp ảnh - Mugshot"
+
+msgid "Capture from camera…"
+msgstr "Chụp bằng webcam…"
+
+msgid "Center"
+msgstr "Giữa"
+
+msgid "Configure your profile image and contact details"
+msgstr "Đổi ảnh đại diện, tên và thông tin liên hệ của bạn"
+
+msgid "Enter your password to\nperform administrative tasks."
+msgstr "Nhập mật khẩu của bạn để\nlàm việc cần quyền quản trị."
+
+msgid "Enter your password to change user details."
+msgstr "Nhập mật khẩu để đổi thông tin cá nhân."
+
+msgid "Incorrect password... try again."
+msgstr "Mật khẩu không đúng, bạn nhập lại nhé."
+
+msgid "Left"
+msgstr "Trái"
+
+msgid "Lightweight user configuration"
+msgstr "Đổi thông tin cá nhân"
+
+msgid "Mugshot"
+msgstr "Mugshot"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Password Required"
+msgstr "Cần mật khẩu"
+
+msgid "Password:"
+msgstr "Mật khẩu:"
+
+msgid "Retry"
+msgstr "Thử lại"
+
+msgid "Right"
+msgstr "Phải"
+
+msgid "Select a photo…"
+msgstr "Chọn ảnh…"
+
+msgid "Select from stock…"
+msgstr "Chọn từ ảnh có sẵn…"
+
+msgid "The application '%s' lets you\nmodify essential parts of your system."
+msgstr "Ứng dụng '%s' cho phép bạn\nsửa những phần quan trọng của hệ thống."
+
+msgid "This is a security measure to prevent unwanted updates\nto your personal information."
+msgstr "Bước này để không ai tự ý đổi\nthông tin cá nhân của bạn."
+
+msgid "Update LibreOffice user details?"
+msgstr "Cập nhật cả thông tin trong LibreOffice?"
+
+msgid "Update Pidgin buddy icon?"
+msgstr "Cập nhật cả ảnh trong Pidgin?"
+
+msgid "User details were not updated."
+msgstr "Chưa đổi được thông tin cá nhân."
+
+msgid "Would you also like to update your Pidgin buddy icon?"
+msgstr "Bạn có muốn đổi luôn ảnh đại diện trong Pidgin không?"
+
+msgid "Would you also like to update your user details in LibreOffice?"
+msgstr "Bạn có muốn đổi luôn thông tin của bạn trong LibreOffice không?"

@@ -3,6 +3,10 @@
 # checksum, one that CaramOS wrote gets out of the way before the unpack, and is deleted when the package's own is in
 # its place. Any other content is a person's: it stays, and dpkg leaves the package's version next to it (.dpkg-dist).
 #
+# dpkg gives a file its name and notes the checksum after that. After a power cut in between it says `newconffile` until
+# the package's next version, for which the file would be a person's. That version's preinst knows better: the installed
+# postinst names the content that was put there. One that a person deleted after such a cut comes back once.
+#
 # tools/maintscripts.py writes one call of each function for every file that a package ships in /etc. After a kill the
 # old file can be at PATH.caramos-adopt only. dpkg then wants the package installed again, and that goes on from there;
 # it calls the preinst with `upgrade` for it, so the functions never ask whether this is the first install.
@@ -10,7 +14,7 @@
 # caramos_adopt_preinst PATH SHA256...: SHA256 are the contents that CaramOS is known to have written to PATH, and the
 # one that the package ships.
 caramos_adopt_preinst() {
-    local file md5 path recorded sha256
+    local file md5 ours path recorded sha256
     path=$1
     file=$DPKG_ROOT$path
     shift
@@ -31,15 +35,16 @@ caramos_adopt_preinst() {
         fi
     elif [ -f "$file" ] && [ ! -L "$file" ]; then
         sha256=$(caramos_sha256 "$file") || caramos_adopt_unreadable "$path" || return
+        ours=
         case " $* " in
-            *" $sha256 "*)
-                if ! caramos_fixed "$file"; then
-                    mv -f -T -- "$file" "$file.caramos-adopt" || return
-                    caramos_log "adopt: took over $path"
-                    return 0
-                fi
-                ;;
+            *" $sha256 "*) ours=yes ;;
+            *) if [ "$sha256" = "$(caramos_adopt_installed "$path")" ]; then ours=yes; fi ;;
         esac
+        if [ -n "$ours" ] && ! caramos_fixed "$file"; then
+            mv -f -T -- "$file" "$file.caramos-adopt" || return
+            caramos_log "adopt: took over $path"
+            return 0
+        fi
     fi
     caramos_log "adopt: kept user file $path"
 }
@@ -180,6 +185,28 @@ caramos_adopt_forget() {
     if [ -d "${aside%/*}" ]; then
         rmdir --ignore-fail-on-non-empty -- "${aside%/*}" || return
     fi
+}
+
+# caramos_adopt_installed PATH, in the preinst: print the sha256 of what the installed version put at PATH, as its
+# postinst names it (caramos_adopt_postinst PATH SHA256). Nothing when it names none, or when there is no such script: at
+# the first install, or after a removal.
+caramos_adopt_installed() {
+    dpkg-query --control-show "$DPKG_MAINTSCRIPT_PACKAGE" postinst 2>/dev/null | path=$1 awk '
+        BEGIN { call = "caramos_adopt_postinst "; plain = ENVIRON["path"] " "; quoted = "\047" ENVIRON["path"] "\047 " }
+        {
+            sub(/^[ \t]+/, "")
+            if (index($0, call) != 1) { next }
+            words = substr($0, length(call) + 1)
+            if (index(words, plain) == 1) {
+                sum = substr(words, length(plain) + 1)
+            } else if (index(words, quoted) == 1) {
+                sum = substr(words, length(quoted) + 1)
+            } else {
+                next
+            }
+            if (length(sum) == 64 && sum !~ /[^0-9a-f]/) { print sum; exit }
+        }
+    '
 }
 
 # caramos_adopt_ask: read what dpkg records of the configuration files of all packages. Once per script, because

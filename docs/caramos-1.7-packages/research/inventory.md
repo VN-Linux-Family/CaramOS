@@ -19,7 +19,10 @@ so the counts stay (228 rows) and takeover-paths.txt too. caramos-ota ships one 
 (`/usr/share/caramos-ota/copyq/translations`, section 7). Everything else that main brought is in files of rows that are
 here already.
 
-Scope: everything that makes a CaramOS system differ from Linux Mint 22.3 (noble). 228 rows: 6 build-script rows, 25 hook rows (6 hooks), 110 migrations (99 timestamped + 11 v1_0_*), 20 overlay groups (312 files in includes.chroot + 16 in includes.chroot.xfce), 7 package-list rows, 13 PPA/own packages, 21 caramos-ota payload groups, 19 caramos-ota runtime-code rows, 7 maintainer-script/trigger rows. The App Center (submodule) is one row, insides not inventoried.
+Updated for phase 4b: a row for the handover's migration, 20270105100000_hand_over_to_packages (section 3), and the
+counts that it changes (228 -> 229 rows).
+
+Scope: everything that makes a CaramOS system differ from Linux Mint 22.3 (noble). 229 rows: 6 build-script rows, 25 hook rows (6 hooks), 111 migrations (100 timestamped + 11 v1_0_*), 20 overlay groups (312 files in includes.chroot + 16 in includes.chroot.xfce), 7 package-list rows, 13 PPA/own packages, 21 caramos-ota payload groups, 19 caramos-ota runtime-code rows, 7 maintainer-script/trigger rows. The App Center (submodule) is one row, insides not inventoried.
 
 ## Legend
 
@@ -35,7 +38,7 @@ Caveats: (1) /etc/skel and system defaults (C) only reach new accounts; existing
 
 ## Summary
 
-### Counts per kind (228 rows)
+### Counts per kind (229 rows)
 
 | kind | primary kind | listed under kind (any) | of those items flagged J |
 |---|---|---|---|
@@ -44,12 +47,12 @@ Caveats: (1) /etc/skel and system defaults (C) only reach new accounts; existing
 | C | 34 | 53 | 1 |
 | D | 14 | 33 | 2 |
 | E | 10 | 22 | 3 |
-| F | 35 | 42 | 4 |
+| F | 36 | 43 | 4 |
 | G | 23 | 40 | 2 |
 | H | 5 | 17 | 5 |
 | I | 12 | 19 | 0 |
 | J | 2 | 3 | 2 |
-| total rows | 228 | - | 30 |
+| total rows | 229 | - | 30 |
 
 Reading: "primary kind" counts each row once under its first kind; "any" counts a row under every kind it carries. Rows flagged J keep their functional primary kind in the first column; the J column says how many of them are obsolete.
 
@@ -83,7 +86,7 @@ Hooks 0100 (removals, package-data-downloads, hostname/timezone, ubiquity launch
 
 Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release codename plumbing (G1, G3 in the audit), every +caramos PPA build (G2), appGroup.js and inputMethod.js patches, CopyQ 13, xfce4-power-manager keys, gnome-terminal default in 99 override, stale grouped-window-list schema, nemo-fileroller and caramos-business build-deps.
 
-## 3. caramos-ota migrations (110)
+## 3. caramos-ota migrations (111)
 
 | item | ed | what it changes | kind | superseded / obsolete | /etc conffile? | user may have changed | noble vs resolute (audit) | basis |
 |---|---|---|---|---|---|---|---|---|
@@ -186,6 +189,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 | 20261216100200_whisker_caramos_first | Xfce | Adds sort-categories=false to /etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc: Whisker keeps the order of caramos-order.menu (caramos-ota), the CaramOS group first | C | the overlay file has the line since 1.6.0 | yes | yes (the user's own choice, in xfconf, wins) | not in the audit (after 2026-12-19) | V |
 | 20261218100000_app_center_desktop_icon | both | Icon line in App Center Desktop launcher (skel + users) | E | extends 20261009120000 | skel: yes | yes | OK(i) | V |
 | 20261220120000_lunar_mark_orange | Cinnamon | In a calendar@cinnamon.org calendar.js (cinnamon-common) that 20261120100200 already patched, replaces the red lunar mark ' color: #d1493f;' with CaramOS orange ' color: #e8930c;' in place (atomic rename); a calendar without the red string is left alone | B +J | J2 for a fresh system: 20261120100200 writes orange itself; needed only where it ran before main 621ac04 | no | no | not in the audit (after 2026-12-19) | V |
+| 20270105100000_hand_over_to_packages | both | The handover of phase 4b: when the CaramOS site says that it is this computer's turn, installs caramos-desktop-cinnamon or -xfce with all that it recommends, and the packages take over the files that 1.x wrote (`handover_step.py`). It writes no file of its own | F | the packages themselves | no | no | not in the audit (after 2026-12-19) | V |
 | v1_0_10 | Cinnamon | Panel icon sizes: local.d keys + gsettings; caramos-theme-apply | C+D +J | J: panel keys superseded by 20260803120000 / hook 0170 | no | yes | OK(v) | V |
 | v1_0_11 | both | No system change (OTA live-user detection code only) | J | J | no | no | OK(i) | V |
 | v1_0_12 | both | Lotus system-enable service in /etc/systemd/system + helper, out of login | G +J | 20261006090100 then 20261130120100 | yes | no | OK(i) | V |

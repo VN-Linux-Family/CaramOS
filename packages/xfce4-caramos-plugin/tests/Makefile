@@ -7,10 +7,11 @@
 # with src/appname/ (the app name of the top bar; its plugin entry point is src/caramos-appname.c), test-workspaces with
 # src/workspaces/ (its entry point is src/caramos-workspaces.c), test-feedback with src/feedback/ (its entry point is
 # src/caramos-feedback.c), test-hotcorner with src/hotcorner/ (its program is src/caramos-hot-corner.c).
+# test-show-in-files runs the built program src/caramos-show-in-files.
 C_TESTS := lunar text look status copied-files widgets tooltips backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
 LN_TESTS := model settings window follow pad appcenter winstart files spin
-AN_TESTS := appname workspaces feedback hotcorner
+AN_TESTS := appname workspaces feedback hotcorner show-in-files
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py test-launcher.py test-launcher-dirs.py test-launcher-use.py
 
@@ -95,6 +96,14 @@ $(OUT)/test-hotcorner: test-hotcorner.c $(HC_SOURCES) $(wildcard $(HC_SRCDIR)/*.
 	@mkdir -p $(OUT)
 	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter -I$(HC_SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags glib-2.0) \
 	  -o $@ test-hotcorner.c $(HC_SOURCES) $(LDFLAGS) $(shell $(PKG_CONFIG) --libs glib-2.0)
+
+../src/caramos-show-in-files: ../src/caramos-show-in-files.c
+	$(MAKE) -C ../src caramos-show-in-files
+
+$(OUT)/test-show-in-files: test-show-in-files.c ../src/caramos-show-in-files
+	@mkdir -p $(OUT)
+	$(CC) $(CPPFLAGS) -O2 -g -Wall -Wextra -Wno-unused-parameter $(SAN) $(shell $(PKG_CONFIG) --cflags gio-unix-2.0) \
+	  -o $@ test-show-in-files.c $(LDFLAGS) $(shell $(PKG_CONFIG) --libs gio-unix-2.0)
 
 clean:
 	rm -rf out out-asan

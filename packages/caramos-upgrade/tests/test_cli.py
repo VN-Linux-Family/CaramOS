@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import io
+import json
 import os
 import shutil
 import signal
@@ -20,7 +21,7 @@ from unittest import mock
 from caramos17 import FOREIGN, PPA, Caramos17
 
 from caramos_convert.view import ViewError
-from caramos_upgrade import checks, cli, rehearse, stages, support, texts
+from caramos_upgrade import checks, cli, journal, only_one, rehearse, stages, support, texts
 
 
 class CliTests(unittest.TestCase):
@@ -34,7 +35,7 @@ class CliTests(unittest.TestCase):
 
     def snapshot(self) -> dict[str, tuple[int, int, str]]:
         """All of it but the lock, which every program of this kind has in /run, and the folder that held the cache."""
-        return self.machine.snapshot("run", str(cli.LOCK), "var/cache")
+        return self.machine.snapshot("run", str(only_one.LOCK), "var/cache")
 
     def check_changes_nothing(self, *more: str, **how: object) -> tuple[int, str]:
         before = self.snapshot()
@@ -58,7 +59,7 @@ class CliTests(unittest.TestCase):
         code, text = self.check_changes_nothing()
         self.assertEqual(code, cli.CANNOT)
         self.assertIn("    sudo apt-mark unhold fcitx5\n", text)
-        self.assertIn(FOREIGN, text)
+        self.assertIn(FOREIGN.split("/")[2], text)
         self.assertNotIn("secret", text)
         self.assertIn("cannot go to CaramOS 2 yet.", text)
 
@@ -78,7 +79,7 @@ class CliTests(unittest.TestCase):
         shutil.rmtree(self.machine.new[PPA].folder / "dists/resolute")
         code, text = self.check_changes_nothing()
         self.assertEqual(code, cli.CANNOT)
-        self.assertIn(PPA, text)
+        self.assertIn("PPA vietnamlinuxfamily/caram-os", text)
 
     def test_refused(self) -> None:
         """At once: nothing is asked of a server."""
@@ -101,8 +102,52 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, cli.CANNOT)
         self.assertIn("sudo", text)
 
+    def test_what_a_button_calls_asks_for_the_password_itself(self) -> None:
+        """Going back has an action of its own, which asks each time."""
+        for word, command in (("--window", ["pkexec", "/usr/bin/caramos-upgrade", "--window"]),
+                              ("--disarm", ["pkexec", "/usr/bin/caramos-upgrade", "--disarm"]),
+                              ("--go-on", ["pkexec", "/usr/bin/caramos-upgrade", "--go-on"]),
+                              ("--go-back", ["pkexec", "/usr/lib/caramos-upgrade/way-back", "--restart"])):
+            with mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=126)) as run:
+                self.assertEqual(cli.main([word], root=self.machine.root, env={}, stdout=io.StringIO(), euid=1000), 126)
+            self.assertEqual(run.call_args.args[0], command)
+
+    def test_a_pupils_computer(self) -> None:
+        """Before any password: the whole room goes at once, and no pupil decides that."""
+        for role, asked in (("student", False), ("teacher", True)):
+            self.machine.write(f"/{cli.LAB}", json.dumps({"role": role}))
+            out = io.StringIO()
+            with mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=0)) as run:
+                cli.main(["--window"], root=self.machine.root, env={"LANG": "vi_VN.UTF-8"}, stdout=out, euid=1000)
+            self.assertEqual((run.called, "thầy cô" in out.getvalue()), (asked, not asked))
+
+    def test_no_way_back_with_the_password_of_the_upgrade(self) -> None:
+        """The upgrade keeps its password for some minutes. A program of the person's must not go back with that one."""
+        out = io.StringIO()
+        with mock.patch.object(cli.arm.wayback, "exists", return_value=object()), mock.patch.object(cli.wayback, "main") as main:
+            self.assertEqual(cli.main(["--go-back", "--yes"], root=self.machine.root, env={"PKEXEC_UID": "1000"}, stdout=out, euid=0), cli.CANNOT)
+            main.assert_not_called()
+            cli.main(["--go-back", "--yes"], root=self.machine.root, env={}, stdout=out, euid=0)
+            main.assert_called_once_with(["--restart"], self.machine.root)
+
+    def test_go_on(self) -> None:
+        """After three starts it does nothing by itself, until the person says so."""
+        root = self.machine.root
+        with mock.patch.object(cli.subprocess, "run") as run:
+            self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=io.StringIO(), euid=0), cli.CANNOT)
+            run.assert_not_called()
+            for stage, then in ((journal.OFFLINE, journal.OFFLINE), (journal.FINISH, journal.FINISH), (journal.BACK, journal.OFFLINE)):
+                journal.write(root, journal.Journal(stage, "cinnamon", ["x"], [], {}, starts=3))
+                flag = root / cli.wayback.BOOT / cli.wayback.FLAG
+                flag.parent.mkdir(parents=True, exist_ok=True)
+                flag.touch()
+                self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=io.StringIO(), euid=0), cli.CAN)
+                made = journal.read(root)
+                self.assertEqual((made.stage, made.starts, flag.exists()), (then, 0, False))
+                self.assertEqual(run.call_args.args[0], ["systemctl", "--no-block", "reboot"])
+
     def test_running_already(self) -> None:
-        lock = self.machine.root / cli.LOCK
+        lock = self.machine.root / only_one.LOCK
         lock.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("w") as other:
             # A shared one too: two of this program would be in one folder.
@@ -112,7 +157,7 @@ class CliTests(unittest.TestCase):
 
     def test_a_link_in_the_place_of_the_lock(self) -> None:
         target = self.machine.write("/home/lan/letter", "Dear")
-        lock = self.machine.root / cli.LOCK
+        lock = self.machine.root / only_one.LOCK
         lock.parent.mkdir(parents=True, exist_ok=True)
         lock.symlink_to(target)
         with self.assertRaises(OSError):
@@ -129,13 +174,13 @@ class CliTests(unittest.TestCase):
         self.assertFalse(self.machine.view().work.exists())
 
     def test_the_commands(self) -> None:
-        """Each has a stage of its own to go to, and there is none for the upgrade yet."""
+        """Each has a stage of its own to go to; test_arm.py has the upgrade."""
         for word, until in (("--check", "look"), ("--download", "fetch"), ("--rehearse", "rehearse")):
             for more, metered in (((), False), (("--even-metered",), True)):
                 with mock.patch.object(cli, "go", return_value=0) as go:
                     cli.main([word, *more], root=self.machine.root, euid=0, arch="amd64")
                 self.assertEqual(go.call_args.args[-2:], (until, metered))
-        for words in (["--upgrade"], ["--check", "--rehearse"]):
+        for words in ([], ["--check", "--rehearse"]):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 cli.main(words, root=self.machine.root, euid=0)
 

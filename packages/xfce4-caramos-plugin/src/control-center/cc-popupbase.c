@@ -29,6 +29,7 @@ typedef struct
   guint retry_id;
   gint64 hidden_at; /* monotonic microseconds */
   GtkWidget *part;  /* cc_card_popup_set_part: the caller keeps it alive as long as the popup */
+  int plain_height; /* the window's height the last time it was shown without the part */
   int edge, gap;    /* CC_POPUP_EDGE and CC_POPUP_GAP unless cc_card_popup_set_margins */
   GdkScreen *screen; /* whose "composited-changed" marks the window .caramos-cc-solid */
 } CcCardPopupPrivate;
@@ -76,6 +77,14 @@ cc_card_popup_set_part (CcCardPopup *popup, GtkWidget *part)
   priv->part = part;
 }
 
+static gboolean
+part_open (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  return priv->part != NULL && gtk_widget_is_ancestor (priv->part, GTK_WIDGET (popup));
+}
+
 /* TOP, or higher when the opened part would end below the screen; its heading before its last rows. */
 static int
 keep_part (CcCardPopup *popup, const GdkRectangle *area, int top)
@@ -83,7 +92,7 @@ keep_part (CcCardPopup *popup, const GdkRectangle *area, int top)
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
   int x, y, bottom;
 
-  if (priv->part == NULL || !gtk_widget_is_ancestor (priv->part, GTK_WIDGET (popup))
+  if (!part_open (popup)
       || !gtk_widget_translate_coordinates (priv->part, GTK_WIDGET (popup), 0, 0, &x, &y))
     return top;
   bottom = y + gtk_widget_get_allocated_height (priv->part);
@@ -109,18 +118,24 @@ card_top (CcCardPopup *popup, const GdkRectangle *area, int height)
 int
 cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
 {
-  return keep_part (popup, area, card_top (popup, area, height));
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  int top = card_top (popup, area, height);
+
+  /* Higher than the room above the panel because a part opened: what stands above the part stays where it was, so a second
+   * click on the button that opened it closes it. Moved up by some 90 px at 1280x800, "Suspend" lay under the pointer. */
+  if (top == area->y + priv->gap && part_open (popup) && priv->plain_height > 0)
+    top = MAX (top, card_top (popup, area, priv->plain_height));
+  return keep_part (popup, area, top);
 }
 
-/* The card's bottom just above the right island, or its top just under a button at the top of the screen. */
-void
-cc_card_popup_place (CcCardPopup *popup)
+/* The monitor of the anchor. Its geometry, not its work area, as popupbase.py: the card lines up with the screen's edge,
+ * where the right island ends, also when a panel at the side reserves room. */
+static gboolean
+monitor_area (CcCardPopup *popup, GdkRectangle *area)
 {
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
   GdkDisplay *display = gdk_display_get_default ();
   GdkMonitor *monitor = NULL;
-  GdkRectangle geometry;
-  int width, height;
 
   if (priv->has_anchor)
     monitor = gdk_display_get_monitor_at_point (display, priv->anchor.x + priv->anchor.width / 2, priv->anchor.y);
@@ -129,10 +144,35 @@ cc_card_popup_place (CcCardPopup *popup)
   if (monitor == NULL)
     monitor = gdk_display_get_monitor (display, 0);
   if (monitor == NULL)
+    return FALSE;
+  gdk_monitor_get_geometry (monitor, area);
+  return TRUE;
+}
+
+int
+cc_card_popup_room (CcCardPopup *popup)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  GdkRectangle area;
+
+  if (!monitor_area (popup, &area))
+    return G_MAXINT;
+  if (!priv->has_anchor)
+    return area.height - 48 + priv->edge - 2 * priv->gap;
+  if (priv->anchor.y + priv->anchor.height / 2 < area.y + area.height / 2)
+    return area.y + area.height - priv->anchor.y - priv->anchor.height - 2 * priv->gap;
+  return priv->anchor.y - area.y - 2 * priv->gap;
+}
+
+/* The card's bottom just above the right island, or its top just under a button at the top of the screen. */
+void
+cc_card_popup_place (CcCardPopup *popup)
+{
+  GdkRectangle geometry;
+  int width, height;
+
+  if (!monitor_area (popup, &geometry))
     return;
-  /* The monitor's geometry, not its work area, as popupbase.py: the card lines up with the screen's edge, where the
-   * right island ends, also when a panel at the side reserves room. */
-  gdk_monitor_get_geometry (monitor, &geometry);
   gtk_window_get_size (GTK_WINDOW (popup), &width, &height);
   gtk_window_move (GTK_WINDOW (popup), cc_card_popup_left (popup, &geometry, width),
                    cc_card_popup_top (popup, &geometry, height));
@@ -196,6 +236,10 @@ update_shape (CcCardPopup *popup)
 static void
 on_size_allocate (GtkWidget *widget, GdkRectangle *allocation, gpointer user_data)
 {
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (CC_CARD_POPUP (widget));
+
+  if (!part_open (CC_CARD_POPUP (widget)))
+    priv->plain_height = allocation->height;
   cc_card_popup_place (CC_CARD_POPUP (widget));
   update_shape (CC_CARD_POPUP (widget));
 }

@@ -75,7 +75,7 @@ Trước khi máy thứ hai được chuyển, `caram` nhìn thấy trên Mint m
 
 - Cài gói từ PPA thật thay cho kho thử trong phòng máy.
 - `xfce4-docklike-plugin` 0.4.2-0caramos3 phải lên PPA cùng bản này, nếu không F2 chỉ hết ở menu Start.
-- `mintupgrade` tới Mint 27: ở bước kiểm kho, nó sẽ báo PPA của CaramOS chưa có gói cho Ubuntu 26.04 và các gói Fcitx5 của CaramOS phải hạ về bản của Ubuntu, rồi tự dừng trước khi đổi gì. Đường nâng cấp đó thuộc CaramOS 2.0.
+- `mintupgrade` tới Mint 27: từ 1.7.0.2 apt không cài được công cụ này, và trên máy đã có sẵn thì lệnh chỉ hiện lời nhắn vì sao không nên dùng, không chạy tới bước kiểm kho (TC-ID-04 của [qa.md](../qa.md)). Xem lại: gõ `mintupgrade` trên máy cài từ ISO 1.7.0 rồi lên 1.7.0.2, phải thấy lời nhắn đó. Đường nâng cấp lên Mint 27 thuộc CaramOS 2.0.
 
 ## Lần chạy thứ hai, 24/12/2026: máy không chuyển được và lần chuyển bị chặn
 

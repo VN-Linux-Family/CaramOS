@@ -337,7 +337,9 @@ class PrintQueueWindowTests(unittest.TestCase):
         with mock.patch("gettext.dgettext", side_effect=lambda domain, text: f"{domain}:{text}") as dgettext:
             viewer, _gtk = self.run_script()
         viewer.return_value.JobsWindow.set_title.assert_called_once_with("caramos-ota:Print Queue")
-        dgettext.assert_called_once_with("caramos-ota", "Print Queue")
+        viewer.return_value.job_ui_manager.get_action.assert_called_once_with("/close")
+        viewer.return_value.job_ui_manager.get_action.return_value.set_label.assert_called_once_with("caramos-ota:Close")
+        self.assertEqual([mock.call("caramos-ota", "Print Queue"), mock.call("caramos-ota", "Close")], dgettext.call_args_list)
 
     def test_its_words_are_vietnamese_without_ubuntus_language_pack(self) -> None:
         """Job, User, Document: a computer installed without a network has no language-pack-gnome-vi, where
@@ -373,6 +375,12 @@ class PrintQueueWindowTests(unittest.TestCase):
         for state in ("--untranslated", "--only-obsolete", "--only-fuzzy"):
             left = subprocess.run(["msgattrib", state, "--no-wrap", "-"], input=merged, capture_output=True, text=True, check=True)
             self.assertNotIn("msgid \"", left.stdout.partition("\n\n")[2], state)
+
+    def test_the_words_of_its_ui_file_are_vietnamese_too(self) -> None:
+        """GtkBuilder asks C's gettext for them, in system-config-printer's own domain."""
+        catalog = (ROOT / "po/system-config-printer/vi_VN.po").read_text(encoding="utf-8")
+        for text in ("Refresh job list", "_Refresh", "Show completed jobs", "Show _completed jobs"):
+            self.assertRegex(catalog, rf'\nmsgid "{text}"\nmsgstr ".+"\n')
 
     def test_the_menu_entry(self) -> None:
         text = DESKTOP_FILE.read_text(encoding="utf-8")

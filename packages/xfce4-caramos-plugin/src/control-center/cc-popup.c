@@ -65,6 +65,8 @@ struct _CcPopup
   GtkWidget *inline_card; /* a reference of ours: it is taken out of the card and put back */
   char *inline_kind;
   FillFunc inline_fill;
+  GtkWidget *inline_anchor; /* the row the inline card stands under */
+  GPtrArray *aside; /* of GtkWidget (not owned): rows that make room for the inline card (make_room) */
   const char *confirming; /* a static action name, "" when not asking */
 
   GtkWidget *header, *pill;
@@ -100,8 +102,17 @@ const char *const CC_POPUP_TILE_IDS[] = { "wired", "wifi", "vpn", "bluetooth", "
 #define N_TILES 10
 #define N_TILE_ROWS 5
 
+enum
+{
+  LAYOUT_CARAMOS,
+  LAYOUT_QUICK,
+  LAYOUT_TAHOE,
+};
+
 static void refresh (CcPopup *popup);
 static void close_inline (CcPopup *popup);
+static void make_room (CcPopup *popup);
+static void apply_visibility (CcPopup *popup);
 static void apply_look (CcPopup *popup);
 static void fill_power (CcPopup *popup);
 static void tile_widgets (CcPopup *popup, GtkWidget **tiles);
@@ -258,6 +269,86 @@ on_lock (GtkWidget *widget, gpointer data)
 
 /* ---- the inline card ---- */
 
+static int
+window_height (CcPopup *popup)
+{
+  GtkRequisition size;
+
+  gtk_widget_get_preferred_size (GTK_WIDGET (popup), &size, NULL);
+  return size.height;
+}
+
+/* What the inline card adds to the window's height. Not measured by hiding it: make_room runs at each word of the battery,
+ * the network or the sound while the card is open, and a card that hides for a moment loses the keyboard's place and the
+ * click whose button is down ("Shut down…" did nothing). */
+static int
+inline_height (CcPopup *popup)
+{
+  int height;
+
+  gtk_widget_get_preferred_height_for_width (popup->inline_card, gtk_widget_get_allocated_width (popup->header), &height,
+                                             NULL);
+  return height + gtk_box_get_spacing (GTK_BOX (popup->card));
+}
+
+/* The rows that stood aside are back, each as visible as its state says. */
+static void
+rows_back (CcPopup *popup)
+{
+  gtk_widget_set_size_request (GTK_WIDGET (popup), -1, -1);
+  cc_inline_card_set_room (popup->inline_card, -1);
+  if (popup->aside->len == 0)
+    return;
+  for (guint i = 0; i < popup->aside->len; i++)
+    gtk_widget_show (g_ptr_array_index (popup->aside, i));
+  g_ptr_array_set_size (popup->aside, 0);
+  apply_visibility (popup);
+  tahoe_show (popup);
+}
+
+#define INLINE_ROW 40 /* about the height of a row of a part (a network, a sound output) */
+
+/* On a low screen (1280x800, 1366x768) the card fits, but not with a part open: its last rows lay below the screen. The
+ * rows nearest its end now stand aside until the part closes, and the card keeps the height it had, so the button
+ * that opened the part stays under the pointer. */
+static void
+make_room (CcPopup *popup)
+{
+  GList *children;
+  int total, plain, room;
+
+  rows_back (popup);
+  if (gtk_widget_get_parent (popup->inline_card) == NULL)
+    return;
+  total = window_height (popup);
+  room = cc_card_popup_room (CC_CARD_POPUP (popup));
+  if (total <= room)
+    return;
+  plain = MIN (total - inline_height (popup), room);
+  children = gtk_container_get_children (GTK_CONTAINER (popup->card));
+  for (GList *l = g_list_last (children); l != NULL && total > plain; l = l->prev)
+    {
+      if (l->data == popup->inline_card || l->data == popup->inline_anchor || !gtk_widget_get_visible (l->data))
+        continue;
+      gtk_widget_hide (l->data);
+      g_ptr_array_add (popup->aside, l->data);
+      total = window_height (popup);
+    }
+  g_list_free (children);
+  /* No row is left to stand aside, and the list of the part is still too long (Wi-Fi at 1366x768): it scrolls, with
+   * room for two rows at least. */
+  if (total > room)
+    {
+      int body = cc_inline_card_body_height (popup->inline_card);
+
+      cc_inline_card_set_room (popup->inline_card, MAX (MIN (body, 2 * INLINE_ROW), body - (total - room)));
+      total = window_height (popup);
+    }
+  /* Tahoe draws no card and has its buttons at the end: nothing to keep in place. */
+  if (total < plain && popup->quick != LAYOUT_TAHOE)
+    gtk_widget_set_size_request (GTK_WIDGET (popup), -1, plain);
+}
+
 static void
 toggle_inline (CcPopup *popup, const char *kind, const char *icon_name, const char *title, FillFunc fill,
                GtkWidget *anchor, FillFunc on_open)
@@ -283,6 +374,8 @@ toggle_inline (CcPopup *popup, const char *kind, const char *icon_name, const ch
   gtk_box_reorder_child (GTK_BOX (popup->card), popup->inline_card, index + 1);
   fill (popup);
   gtk_widget_show_all (popup->inline_card);
+  popup->inline_anchor = anchor;
+  make_room (popup);
   if (on_open != NULL)
     on_open (popup);
 }
@@ -295,6 +388,7 @@ close_inline (CcPopup *popup)
   if (gtk_widget_get_parent (popup->inline_card) != NULL)
     gtk_container_remove (GTK_CONTAINER (popup->card), popup->inline_card);
   cc_inline_card_clear (popup->inline_card); /* the next card starts empty */
+  rows_back (popup);
   g_free (popup->inline_kind);
   popup->inline_kind = g_strdup ("");
   popup->inline_fill = NULL;
@@ -317,17 +411,11 @@ refill (CcPopup *popup, const char *kind)
       cc_inline_card_clear (popup->inline_card);
       popup->inline_fill (popup);
       gtk_widget_show_all (popup->inline_card);
+      make_room (popup);
     }
 }
 
 /* ---- state ---- */
-
-enum
-{
-  LAYOUT_CARAMOS,
-  LAYOUT_QUICK,
-  LAYOUT_TAHOE,
-};
 
 static void
 apply_visibility (CcPopup *popup)
@@ -420,6 +508,7 @@ refresh_drives (CcPopup *popup)
       gtk_widget_show_all (popup->drive_rows);
     }
   gtk_widget_set_visible (popup->drives, drives->len > 0 && gtk_widget_get_visible (GTK_WIDGET (popup)));
+  make_room (popup);
   g_string_free (keys, TRUE);
   g_ptr_array_unref (drives);
 }
@@ -713,6 +802,7 @@ got_brightness (double fraction, gpointer data)
       return;
     }
   gtk_widget_set_visible (popup->brightness, fraction >= 0 && gtk_widget_get_visible (GTK_WIDGET (popup)));
+  make_room (popup);
   if (fraction >= 0)
     cc_slider_row_set_value (popup->brightness, fraction);
   g_object_unref (popup);
@@ -780,6 +870,7 @@ show_ddc (GPtrArray *displays, gpointer data)
         }
       gtk_widget_show_all (popup->ddc_box);
       tahoe_show (popup);
+      make_room (popup);
     }
   for (guint i = 0; i < displays->len; i++)
     {
@@ -1393,6 +1484,14 @@ fill_bluetooth (CcPopup *popup)
 {
   const CcBluetoothState *state = cc_bluetooth_backend_state (popup->b->bluetooth);
 
+  /* Off: nothing to search with and nothing to connect, as the Wi-Fi list says it. The tile switches it on. */
+  if (state->available && !state->powered)
+    {
+      append (popup, cc_empty_text (_("Bluetooth is off")));
+      append (popup, cc_separator ());
+      append (popup, settings_row (popup, _("Bluetooth settings"), "bluetoothSettings"));
+      return;
+    }
   if (state->discovering)
     append (popup, cc_empty_text (_("Searching for Bluetooth devices…")));
   if (state->devices->len > 0)
@@ -1806,6 +1905,7 @@ cc_popup_finalize (GObject *object)
 {
   CcPopup *popup = CC_POPUP (object);
 
+  g_ptr_array_unref (popup->aside);
   g_free (popup->inline_kind);
   g_free (popup->drive_keys);
   g_strfreev (popup->tiles);
@@ -1830,6 +1930,7 @@ cc_popup_class_init (CcPopupClass *klass)
 static void
 cc_popup_init (CcPopup *popup)
 {
+  popup->aside = g_ptr_array_new ();
   popup->inline_kind = g_strdup ("");
   popup->confirming = "";
   popup->drive_keys = g_strdup ("");

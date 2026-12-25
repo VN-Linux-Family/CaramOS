@@ -23,13 +23,14 @@ them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `vietnamese-screenshot` | GPL-2+ |
+| `cinnamon-common`, `cinnamon` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`, `shown-password`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `modal-dialogs`, `vietnamese-screenshot` | GPL-2+ |
+| `cinnamon-screensaver` | `lock-screen-password` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
 | `clockenstein-calendar`, `clockenstein-clocks` (source `clockenstein`) | for Mint 27 alone `vietnamese-calendar`, `vietnamese-clocks` | GPL-3 |
 | `unfold`, `velocitty`, `superlight`, `xepub` | for Mint 27 alone `vietnamese-<package>` | GPL-3+ |
 | `captain` | for Mint 27 alone `captain-buttons` | GPL-2+ |
-| `mintsysadm` | for Mint 27 alone `mintsysadm-menu` | GPL-3+ |
+| `mintsysadm` | for Mint 27 alone `mintsysadm-menu`, `account-password` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
 | `xfce4-whiskermenu-plugin` | `whiskermenu-in-panel` | GPL-2+ |
 | `xfce4-docklike-plugin` | `docklike-in-panel` | GPL-3 |
@@ -48,6 +49,9 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
   Giovanni Campagna; 2008, Intel Corp; 2013-2014, Jonas Kümmerlin; 2009, Marcelo Jorge Vieira (metal); 2008-2011, Red
   Hat, Inc; 1999-2001, Eazel, Inc; 2001, George Lebl; 2000, Helix Code, Inc; 2006-2008, OpenedHand Ltd; 2007-2011, Red
   Hat, Inc; 2002, Sun Microsystems Inc; 1997-2000, The Free Software Foundation.
+- **`cinnamon-screensaver`**, <https://github.com/linuxmint/cinnamon-screensaver>: 1989-1991, Free Software Foundation,
+  Inc; 1991-2004, Jamie Zawinski; 2002, Sun Microsystems; 2003, Bill Nottingham; 2004-2006, William Jon McCann; 2006, Ray
+  Strode; 2016, Michael Webster.
 - **`nemo-data`**, <https://github.com/linuxmint/nemo>: 2009, Alexander Larsson; 2007-2011, Amos Brocco; 2002, Anders
   Carlsson; 2002, Bent Spoon Software; 2003-2005, Christian Persch; 2002, Christophe Fergeau; 2008-2010, Cosimo Cecchi;
   2002, Darin Adler; 1999-2001, Eazel, Inc; 1999-2000 and 2008, Free Software Foundation, Inc; 2004, James Willcox;

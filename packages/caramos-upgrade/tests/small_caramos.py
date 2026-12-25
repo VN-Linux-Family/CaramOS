@@ -48,6 +48,11 @@ def make_world(root: Path, postinst: str, _: bool) -> None:
                     one.unlink()
             return super().write(path, *how)
 
+    # The cards of the computer that tests are not this one's: GitHub's runner has network cards of Azure (hv_netvsc, mana),
+    # whose drivers the small kernel of the copy has not, and the rehearsal said that the network would be lost. The small
+    # CaramOS has no network or graphics card of its own; devices.py has its own tests (test_devices.py).
+    for folder in ("sys/class/net", "sys/bus/pci/devices"):
+        small_mint.mount("-t", "tmpfs", "-o", "mode=755,size=1m", "tmpfs", str(root / folder))
     machine = Small(base).whole()
     machine.installed("app")
     machine.new[UBUNTU].add("app", "2", deb=make_deb(base, "app", version="2", postinst=f"#!/bin/sh\nset -e\n{postinst}\n"))

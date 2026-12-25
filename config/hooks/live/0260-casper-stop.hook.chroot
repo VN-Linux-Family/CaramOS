@@ -1,0 +1,63 @@
+#!/bin/bash
+# Hook: câu hỏi cuối phiên chạy thử, "rút USB cài đặt ra rồi nhấn Enter" (/usr/sbin/casper-stop của gói casper).
+#
+# - casper hiện câu hỏi, đẩy đĩa ra, rồi mới bắt đầu nghe bàn phím. Plymouth bỏ qua phím mà không ai chờ, nên Enter nhấn trong
+#   lúc đĩa đang ra bị mất. Lệnh nghe phím cũng được đọc từ chính cái đĩa vừa rút. Sửa: nghe trước, hỏi sau.
+# - casper chép các tệp cần dùng vào RAM trước khi đẩy đĩa ra, nhưng bỏ qua liên kết, mà phần lớn thư viện được gọi qua liên kết
+#   (libzstd.so.1). Những chương trình đang chạy vì vậy vẫn cần bản nằm trên đĩa. systemd (PID 1) đụng tới một đoạn thư viện không
+#   còn trong RAM (RAM vừa bị dùng gần hết, như sau khi cài) thì đứng luôn, nhấn Enter bao nhiêu lần cũng vậy. Sửa: đọc hết các tệp
+#   đang được dùng vào RAM trước khi hỏi.
+# - Câu hỏi luôn là tiếng Anh. Sửa: phiên tiếng Việt thì hỏi bằng tiếng Việt. Màn hình chữ (không có Plymouth) giữ tiếng Anh, vì
+#   phông của nó không đủ dấu.
+# Chỉ sửa đúng tệp đã xem (casper 1.498 của Ubuntu 24.04; casper 26.04.2 của Ubuntu 26.04 giống hệt). Tệp khác thì dừng
+# build: xem lại chỗ sửa với bản mới, rồi cập nhật KNOWN và tools/build/tests/data/casper.
+set -e
+
+python3 - "${CASPER_STOP:-/usr/sbin/casper-stop}" <<'PY'
+import hashlib
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+MARKER = "# CaramOS: listen first"
+KNOWN = "25bd214ffef20ad7a2569073df3a2385cbb5bb5547adbf5f3cf1526e15a8206f"
+CHANGES = (
+    ('''            plymouth message --text="$MSG"
+''', '''            # CaramOS: listen first, then ask: plymouthd forgets a key that nobody waits for.
+            plymouth watch-keystroke > /dev/null &
+            watch=$!
+            case "$(sed -n 's/^LANG=//p' /etc/default/locale 2>/dev/null | tr -d '"')" in
+                vi*) plymouth message --text="Rút USB cài đặt ra, rồi nhấn Enter." ;;
+                *) plymouth message --text="$MSG" ;;
+            esac
+'''),
+    ('''    if [ -x /bin/plymouth ] && plymouth --ping; then
+        plymouth watch-keystroke > /dev/null
+''', '''    if [ "$watch" ]; then
+        wait "$watch"
+    elif [ -x /bin/plymouth ] && plymouth --ping; then
+        plymouth watch-keystroke > /dev/null
+'''),
+    ('''    prompt=1
+''', '''    prompt=1
+    watch=
+'''),
+    # Trước vòng lặp cache_path: sau đó đường dẫn đã chỉ sang bản chép trong RAM.
+    ('''    for path in $(which halt)''', '''    # CaramOS: what runs keeps the files of the medium open (systemd itself too), so read all of each now.
+    cat /proc/[0-9]*/maps 2>/dev/null | awk '$6 ~ "^/usr/" && !seen[$6]++ { print $6 }' | xargs -r cat > /dev/null 2>&1
+
+    for path in $(which halt)'''),
+)
+if MARKER in source:
+    print("[OK] casper-stop đã được sửa từ trước")
+    sys.exit()
+if hashlib.sha256(path.read_bytes()).hexdigest() != KNOWN:
+    sys.exit("[LỖI] casper-stop khác bản đã biết, không sửa. Xem đầu tệp hook 0260.")
+for old, new in CHANGES:
+    if source.count(old) != 1:
+        sys.exit("[LỖI] casper-stop khớp bản đã biết nhưng không thấy chỗ cần sửa")
+    source = source.replace(old, new)
+path.write_text(source, encoding="utf-8")
+print("[OK] casper-stop: nghe phím Enter trước khi hỏi, hỏi bằng tiếng Việt, không dừng máy khi đĩa đã ra")
+PY

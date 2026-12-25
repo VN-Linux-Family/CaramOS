@@ -40,8 +40,9 @@ class TrialTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / "x.ko.zst").touch()
 
-    def run_(self, command, **_options):
+    def run_(self, command, **options):
         self.commands.append(command)
+        self.assertEqual("C", options["env"]["LC_ALL"])   # what apt says goes into the log
         if command[0] == "apt-get":
             return subprocess.CompletedProcess(command, self.download, "", "E: no")
         Path(command[command.index("-c") + 2]).write_text(self.answer)
@@ -140,6 +141,24 @@ class TrialTests(unittest.TestCase):
         self.assertLess(time.monotonic() - began, 5)
         self.assertEqual([], list(self.work.iterdir()))
         self.assertEqual(before, signal.getsignal(signal.SIGTERM))
+
+    def failing_packages(self, *kernels: str) -> list[str]:
+        return dkms_trial.failing_packages(["evdi-dkms", "virtualbox-dkms"], [OLD, *kernels], work=self.work,
+                                           dkms=self.dkms, run=self.run_)
+
+    def test_a_new_version_of_a_driver_is_tried_with_the_kernels_that_are_here(self) -> None:
+        self.answer = "evdi-dkms 10\n"
+        self.assertEqual(["evdi-dkms"], self.failing_packages(NEW))
+        self.assertEqual(["evdi-dkms", "virtualbox-dkms"], self.commands[0][-2:])
+        self.assertIn("--download-only", self.commands[0])
+        self.assertEqual([OLD, NEW], self.commands[1][-2:])
+        self.assertEqual([], list(self.work.iterdir()))
+
+    def test_a_new_version_that_could_not_be_tried(self) -> None:
+        self.download = 100
+        self.assertRaises(dkms_trial.NotTried, self.failing_packages)
+        self.download, self.status = 0, 9
+        self.assertRaises(dkms_trial.NotTried, self.failing_packages)
 
     def test_no_trial_begins_when_the_computer_goes_off(self) -> None:
         self.known("evdi/1.14", OLD)

@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update, ppa_source, system_update
+from caramos_ota import auto_update, ppa_source, rollout, system_update
 from caramos_ota.i18n import _, ngettext
 
 from .constants import CANCELLED, FAILED, NO_AGENT, NO_AGENT_MARKERS, PKEXEC_COMMAND, PKEXEC_REFUSED, STATE_FILE
@@ -129,6 +129,21 @@ def _source_is_on() -> bool:
         return False
 
 
+def source_is_off() -> bool:
+    """The CaramOS update source is switched off or gone. False when the files cannot say: also when one of them is
+    only for root to read (a tool of an administrator with umask 077), where the source may be on."""
+
+    try:
+        from caramos_ota import handover, repo
+
+        if handover.source_state() == handover.ON:
+            return False
+        files = [repo.SOURCES_LIST, *(repo.SOURCES_DIR.iterdir() if repo.SOURCES_DIR.is_dir() else ())]
+        return all(os.access(path, os.R_OK) for path in files if path.exists())
+    except Exception:   # noqa: BLE001 - the check's own answer stands then
+        return False
+
+
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -157,12 +172,24 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
     ("", "") when they did not try, and for ppa-disabled once the source is on again: the record stays until a later try
     writes another. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
     while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
-    (H14 of plan 4b)."""
+    (H14 of plan 4b). On a drive that is full to the end no try can write down why it waits: then the drive itself is
+    asked."""
 
     if not update_info:
         return "", ""
     switched_on = enabled()
-    state = read_state() if state is None else state
+    reason, detail = _recorded_wait(update_info, read_state() if state is None else state, switched_on, now)
+    if switched_on and not reason:
+        full = auto_update._nearly_full()
+        if full and not service_running():
+            return auto_update.DISK, full
+    return reason, detail
+
+
+def _recorded_wait(update_info: dict[str, Any], state: dict[str, Any], switched_on: bool,
+                   now: datetime | None) -> tuple[str, str]:
+    """waiting() as the last try left it in state.json."""
+
     last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
         return "", ""
@@ -180,6 +207,14 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
         return "", ""
     detail = last.get("detail")
     return reason, detail if isinstance(detail, str) else ""
+
+
+def held_release() -> str:
+    """The newer CaramOS that waits because caramos-ota itself is on hold, as the last check found; "" for none. A wait
+    for this computer's turn is not told: it ends by itself."""
+
+    release, reason = rollout.waiting() or ("", "")
+    return release if reason == auto_update.HELD else ""
 
 
 def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None, *,
@@ -432,12 +467,36 @@ def show_notification(title: str, body: str, button: str, on_open: Callable[[], 
     return True
 
 
+def after_first_login_windows() -> None:
+    """Return once the first login's own windows are closed: CaramOS's welcome and CaramOS Looks' chooser, which share
+    their mark (caramos_ota.look_chooser). On a computer just installed from an ISO, the daily check 10 minutes after
+    the start can bring a newer version while the person is still in them. A service of the session may not know its
+    desktop (XDG_CURRENT_DESKTOP): then as on Cinnamon, which costs at most look_chooser.START_WAIT where no chooser
+    opens. Never raises."""
+
+    try:
+        from caramos_ota import look_chooser
+
+        look_chooser.wait(desktop=os.environ.get("XDG_CURRENT_DESKTOP") or look_chooser.DESKTOPS[0])
+    except Exception:   # noqa: BLE001 - the notice comes now, then
+        pass
+
+
 def notify_result(*, at_login: bool = False) -> int:
-    """`caramos-ota-notifier --auto-update-result`: the notification for the last automatic update, once."""
+    """`caramos-ota-notifier --auto-update-result`: the notification for the last automatic update, once. The result is
+    read again after the first login's windows: during that wait a later try may have written another one, or another
+    notifier may have shown it."""
 
     result = auto_update.read_result()
     decision = pending(result, read_state(), load_seen(), at_login=at_login)
-    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION) or not mark(result, "notified"):
+    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
+        return 0
+    after_first_login_windows()
+    result = auto_update.read_result()
+    decision = pending(result, read_state(), load_seen(), at_login=at_login)
+    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
+        return 0
+    if not mark(result, "notified"):
         return 0
     if decision == DONE_NOTIFICATION and before_this_account(result):
         return 0
@@ -475,7 +534,7 @@ def at_login() -> dict[str, Any] | None:
 # whose Wi-Fi came up after the start-up update had given up saw the Update Center at each login, automatic updates on.
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
-                                   auto_update.TIME_LIMIT})
+                                   auto_update.TIME_LIMIT, auto_update.HALF_INSTALLED})
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
 WAITS_ITS_TURN = auto_update.WAITS_ITS_TURN
 # With automatic updates off, such a wait counts until a check that ended more than this after it (_turn_record_stands).
@@ -588,7 +647,7 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     if reason in WAITS_ITS_TURN:
         return LOGIN_SILENT
     since_key = WAITING_SINCE + auto_update.update_key(update_info)
-    if reason in WAITS_FOR_YOU:
+    if for_you(reason, detail):
         return _notice_for_you(reason, detail, since_key, now, path)
     if reason and reason not in TRIES_AGAIN_BY_ITSELF:
         return LOGIN_WINDOW
@@ -608,8 +667,17 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     return LOGIN_NOTICE if due else LOGIN_SILENT
 
 
+def for_you(reason: str, detail: str) -> bool:
+    """The wait is for the person: a reason of WAITS_FOR_YOU, or one that no longer ends by itself (HALF_INSTALLED that
+    stays, ui.needs_help)."""
+
+    from . import ui
+
+    return reason in WAITS_FOR_YOU or ui.needs_help(reason, detail)
+
+
 def _to_do(reason: str, detail: str) -> list[str]:
-    """What the person has to do about a wait of WAITS_FOR_YOU, an entry each: the packages to unlock, the drive to
+    """What the person has to do about a wait for them (for_you), an entry each: the packages to unlock, the drive to
     make room on (without the MB, which change at every check), a read-only /boot. [""] when the detail names none."""
 
     from . import ui
@@ -660,6 +728,8 @@ def _for_you_sentence(reason: str, detail: str) -> str:
         return ui.waiting_text(reason)
     if reason == auto_update.BOOT_FAT:
         return _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot be installed.")
+    if reason == auto_update.HALF_INSTALLED and ui.needs_help(reason, detail):
+        return ui.half_installed_sentence(detail)
     return ""
 
 

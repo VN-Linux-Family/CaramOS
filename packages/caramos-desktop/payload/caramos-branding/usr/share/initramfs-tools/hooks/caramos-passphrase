@@ -1,0 +1,40 @@
+#!/bin/sh
+# The question for the passphrase of an encrypted disk, in words that people know. cryptsetup asks "Please unlock disk vda3_crypt: ", always
+# in English and with a name that the installer made up. Only the copy in the initramfs is changed (this hook runs after cryptroot's).
+#
+# - In the language of the system: Vietnamese on the start screen. Plymouth takes only the font Ubuntu along, which has no "ẩ", "ể", "ở"
+#   (empty boxes, seen on a machine), so Be Vietnam Pro of caramos-artwork goes in before it; without that font the question is English.
+#   Without a start screen (recovery mode) the console's font has no such letters either, and the question stays cryptsetup's.
+# - More than one encrypted disk: the name stands behind the question, else nobody knows which passphrase is meant.
+# When cryptsetup changes its text, nothing is changed here and the question is the old one: a start never depends on this.
+PREREQ="cryptroot plymouth"
+case "$1" in prereqs) echo "$PREREQ"; exit 0 ;; esac
+
+functions="$DESTDIR/usr/lib/cryptsetup/functions"
+[ -f "$functions" ] || functions="$DESTDIR/lib/cryptsetup/functions"
+[ -f "$functions" ] || exit 0
+
+font="${CARAMOS_FONT:-/usr/share/fonts/truetype/be-vietnam-pro/BeVietnamPro-Regular.ttf}"
+latin="$DESTDIR/etc/fonts/conf.d/60-latin.conf"
+lang="$(sed -n 's/^LANG=//p' "${CARAMOS_LOCALE:-/etc/default/locale}" 2>/dev/null | tr -d '"' | tail -n 1)"
+case "$lang" in vi*)
+    if [ -f "$font" ] && grep -q "<family>Ubuntu</family>" "$latin" 2>/dev/null && mkdir -p "$DESTDIR/usr/share/fonts/truetype/be-vietnam-pro" &&
+        cp "$font" "$DESTDIR/usr/share/fonts/truetype/be-vietnam-pro/"; then
+        sed -i "s|<family>Ubuntu</family>|<family>Be Vietnam Pro</family>&|" "$latin"
+        fc-cache -s -y "$DESTDIR" >/dev/null 2>&1 || true
+    else
+        lang=en
+    fi ;;
+esac
+case "$lang" in
+    vi*) question="Nhập mật khẩu để mở khóa ổ đĩa" wrong="Mật khẩu chưa đúng. Bạn nhập lại nhé." ;;
+    *) question="Enter the passphrase to unlock this computer's disk" wrong="That passphrase is not right. Please try again." ;;
+esac
+[ "$(grep -c '^[^#]' "$DESTDIR/cryptroot/crypttab" 2>/dev/null)" -le 1 ] 2>/dev/null || question="$question \$CRYPTTAB_NAME"
+
+sed -i "s|^\( *\)keyscriptarg=\"Please unlock disk \$CRYPTTAB_NAME: \"\$|&\n\1if plymouth --ping 2>/dev/null; then keyscriptarg=\"$question\"; fi|" "$functions"
+# After a wrong one it says "cryptsetup: ERROR: vda3_crypt: cryptsetup failed, bad password or options?".
+script="$DESTDIR/scripts/local-top/cryptroot"
+[ ! -f "$script" ] ||
+    sed -i "s|^\( *\)\(cryptsetup_message \"ERROR: \$CRYPTTAB_NAME: cryptsetup failed, bad password or options?\"\)\$|\1plymouth message --text=\"$wrong\" 2>/dev/null \|\| \2|" "$script"
+exit 0

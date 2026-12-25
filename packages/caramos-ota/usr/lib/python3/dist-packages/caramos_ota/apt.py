@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import glob
 import os
 import re
 import shutil
@@ -224,6 +225,32 @@ def update_caramos_sources() -> bool:
     return result.returncode == 0
 
 
+NO_SPACE = "No space left on device"
+# Less room than this on a drive that an update writes to: an install that failed there failed for want of room.
+FULL_BYTES = 100 * 1024 * 1024
+
+
+def drive_full(statvfs=os.statvfs) -> bool:
+    """A drive that apt and dpkg write to has next to no room left."""
+
+    for path in ("/", "/var/lib/apt/lists", "/var/cache/apt/archives", "/var/lib/dpkg"):
+        try:
+            info = statvfs(path)
+        except OSError:
+            continue
+        if info.f_bavail * info.f_frsize < FULL_BYTES:
+            return True
+    return False
+
+
+def say_drive_full() -> None:
+    """The Update Center knows this line (DRIVE_FULL in caramos_ota_notifier.app)."""
+
+    print("Error: The drive is full.")
+    print("Free some room, then try again.")
+    log_error("The drive is full")
+
+
 def unreachable_ppa() -> None:
     """The CaramOS PPA could not be fetched: stop, so the check counts as failed. systemd tries it again an hour later,
     and the Update Center says it could not check (UNREACHABLE in caramos_ota_notifier.app)."""
@@ -235,15 +262,62 @@ def unreachable_ppa() -> None:
     raise SystemExit(EXIT_APT)
 
 
+LISTS = Path("/var/lib/apt/lists")
+_SHA256_LINE = re.compile(r"^ [0-9a-f]{64} +(\d+) (\S+)$", re.MULTILINE)
+
+
+def _damaged_list(path: Path, size: int | None) -> bool:
+    """The list has another size than its InRelease names (None: it names none), or zeros in place of its text."""
+
+    with path.open("rb") as handle:
+        return size not in (None, os.fstat(handle.fileno()).st_size) or handle.read(1) == b"\0"
+
+
+def drop_damaged_lists(lists: Path | None = None) -> list[str]:
+    """Remove the package lists that a power cut left empty or cut off; their names. apt never fetches such a list again
+    while its source has nothing newer: the computer then finds no CaramOS update, and a caramos-ota that the same cut
+    left half installed cannot be repaired, for as long as nothing new is on the PPA. An empty list can be right (a PPA
+    without packages for this architecture), so each one is held against the size that its own InRelease names."""
+
+    lists = lists or LISTS
+    dropped = []
+    for release in sorted(lists.glob("*_InRelease")):
+        try:
+            text = release.read_text(encoding="utf-8", errors="replace")
+            prefix = release.name.removesuffix("InRelease")
+            sizes = {name.replace("/", "_"): int(size) for size, name in _SHA256_LINE.findall(text)}
+            # Empty or cut off itself: apt would call its source unsigned for ever. Then its lists go with it: nothing says
+            # whether they are whole, and beside an empty list apt fails with "Hash Sum mismatch" at every try.
+            whole = text.rstrip().endswith("-----END PGP SIGNATURE-----")
+            damaged = [path for path in lists.glob(f"{glob.escape(prefix)}*_Packages")
+                       if not whole or _damaged_list(path, sizes.get(path.name.removeprefix(prefix)))]
+            if not whole:
+                damaged.append(release)
+            for path in damaged:
+                path.unlink(missing_ok=True)
+                dropped.append(path.name)
+        except OSError as error:
+            log_warn(f"Could not look at the package list {release.name}: {error}")
+    if dropped:
+        log_warn(f"Damaged package lists removed, they are fetched again: {', '.join(dropped)}")
+    return dropped
+
+
 def apt_update() -> None:
     print_ok("Updating package index...")
     disable_cdrom_sources()
+    drop_damaged_lists()
     result = _apt_get_update([])
     failed = failed_sources(result.stderr or "")
     ppa_failed = any(PPA_PATTERN in uri for uri in failed)
     if result.returncode == 0 and not ppa_failed:
         log_info("apt-get update completed")
         return
+    if NO_SPACE in (result.stderr or "") and (failed or result.returncode != 0):
+        # apt reports it as a download that failed, the CaramOS PPA's too: the network is fine.
+        say_drive_full()
+        print(f"Log: {current_log_file()}")
+        raise SystemExit(EXIT_APT)
     if ppa_failed:
         # apt-get update ends with 0 when a source cannot be reached at all (no network, a name that does not
         # resolve, a firewall), with only a warning; it then keeps the old CaramOS list. Up to 1.5.0 the check
@@ -564,6 +638,7 @@ def configure_once() -> None:
 
 
 DPKG_UPDATES = Path("/var/lib/dpkg/updates")
+DPKG_LOCKS = (Path("/var/lib/dpkg/lock-frontend"), Path("/var/lib/dpkg/lock"))
 
 
 def dpkg_interrupted(updates: Path | None = None) -> bool:
@@ -580,11 +655,16 @@ def dpkg_interrupted(updates: Path | None = None) -> bool:
 
 def finish_interrupted_dpkg() -> bool:
     """dpkg --configure -a when dpkg was interrupted, asking nothing, as every dpkg run of the OTA; whether dpkg is
-    usable afterwards. While another dpkg runs, its journal is there too, but it holds dpkg's lock: this run then fails
-    at once and changes nothing."""
+    usable afterwards. While another dpkg runs, its journal is there too, but it holds dpkg's lock, and
+    dpkg --configure -a would fail at once: nothing was interrupted then, and nothing is done."""
+
+    from . import auto_update
 
     if not dpkg_interrupted():
         return True
+    if auto_update.apt_busy(DPKG_LOCKS):
+        log_info("Another program is installing software at this moment; dpkg has nothing to finish")
+        return False
     log_warn("dpkg was interrupted (the computer was turned off or shut down while it installed): "
              "finishing its work first with dpkg --configure -a")
     print("Finishing an install that was interrupted (dpkg --configure -a)...")
@@ -623,9 +703,11 @@ def mend_package_scripts() -> bool:
             ok = False
     return ok
 
-def repair_apt() -> bool:
-    return run_command(apt_get("--fix-broken", "install", "--yes"), allow_fail=True,
-                       env=noninteractive_environment()).returncode == 0
+def repair_apt(*, download: bool = True) -> bool:
+    """download=False: apt finishes what it can with the files that are here, and brings no package."""
+
+    return run_command(apt_get(*([] if download else ["--no-download"]), "--fix-broken", "install", "--yes"),
+                       allow_fail=True, env=noninteractive_environment()).returncode == 0
 
 
 def print_repair_result(ok: bool, success_message: str, failure_message: str) -> None:

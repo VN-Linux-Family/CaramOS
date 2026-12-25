@@ -13,10 +13,16 @@ real ones and belong to caramos-ota in dpkg's database. Only the scripts differ:
 - the real postrm, whose `purge` works through `$DPKG_ROOT`. Its `systemctl daemon-reload` reaches whatever `systemctl`
   is first in PATH: the tests put a stand-in there;
 - no triggers: those of the real package start its postinst for work on `/`.
+
+A conversion installs caramos-ota from CaramOS's PPA, which names that PPA. A test build for a series on trial (caramos-ota's
+series/<name>/TRIAL, as resolute is before CaramOS 2.0) names the test PPA instead and says so in usr/share/caramos-ota/trial:
+debian/rules does that, and no conversion ever gets such a package, as caramos-convert refuses Mint 27. The stand-in of one
+is what the same build gives without TRIAL, as the main PPA has it: the same address, without the file of the trial version.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import subprocess
@@ -25,6 +31,10 @@ from pathlib import Path
 # The files that the conversion needs from it, and checks.
 NEEDED = ("etc/apt/sources.list.d/caramos-ppa.sources", "usr/share/keyrings/caramos-archive-keyring.gpg",
           "usr/lib/caramos-ota/caramos-package-helper")
+# What debian/rules of caramos-ota changes in a trial version (TRIAL there): the two copies of the source, and its number.
+PPA_SOURCES = ("etc/apt/sources.list.d/caramos-ppa.sources", "usr/share/caramos-ota/source/caramos-ppa.sources")
+TRIAL_ADDRESS, ADDRESS = "/caram-os-test/ubuntu\n", "/caram-os/ubuntu\n"
+TRIAL_FILE = "usr/share/caramos-ota/trial"
 POSTINST = """\
 #!/bin/sh
 # Stand-in for the tests of caramos-convert (tests/ota_standin.py): the real postinst works on /.
@@ -46,6 +56,8 @@ def standin(real: Path, folder: Path) -> Path:
         if not (tree / path).is_file():
             raise AssertionError(f"{real.name} has no {path}: the stand-in would test nothing")
     control = tree / "DEBIAN"
+    if (tree / TRIAL_FILE).exists():
+        _not_a_trial(tree)
     for name in ("preinst", "prerm", "triggers"):
         (control / name).unlink(missing_ok=True)
     (control / "postinst").write_text(POSTINST, encoding="utf-8")
@@ -58,3 +70,20 @@ def standin(real: Path, folder: Path) -> Path:
                    capture_output=True)
     shutil.rmtree(tree)
     return target
+
+
+def _not_a_trial(tree: Path) -> None:
+    """The trial version in `tree` (dpkg-deb -R) as the build of the release makes it, its md5sums too."""
+    (tree / TRIAL_FILE).unlink()
+    for path in PPA_SOURCES:
+        text = (tree / path).read_text(encoding="utf-8")
+        if TRIAL_ADDRESS not in text:
+            raise AssertionError(f"{path} of a trial version names no test PPA: {text!r}")
+        (tree / path).write_text(text.replace(TRIAL_ADDRESS, ADDRESS), encoding="utf-8")
+    sums = tree / "DEBIAN/md5sums"
+    lines = []
+    for line in sums.read_text(encoding="utf-8").splitlines():
+        name = line.split(None, 1)[1]
+        if name != TRIAL_FILE:
+            lines.append(f"{hashlib.md5((tree / name).read_bytes()).hexdigest()}  {name}")  # noqa: S324 - dpkg's own sums
+    sums.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")

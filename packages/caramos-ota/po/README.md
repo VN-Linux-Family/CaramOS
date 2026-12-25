@@ -16,6 +16,8 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 |---|---|---|
 | `nemo` | Files (Nemo) | The words of the right-click "Mới" menu, as in Windows (`en.po` has the English ones) |
 | `xfdesktop` | The Xfce desktop | Only `en.po`: "New Folder..." and "New Document" in the right-click menu instead of "Create Folder..." and "Create Document" |
+| `xfce4-session` | Xfce's window "Log out" and its session settings | What Xfce 4.18 leaves in English: "Switch User", "Hybrid Sleep", "Saving Session" |
+| `system-config-printer` | The Print Queue window | The four texts of `ui/JobsWindow.ui`, which come through C and not through the catalog `caramos-print-queue` |
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
 
@@ -53,7 +55,7 @@ xgettext --language=Python --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 
   --package-name=caramos-ota -o po/caramos-ota/caramos-ota.pot \
   usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update,reboot_notice}.py \
   usr/lib/python3/dist-packages/caramos_ota_audit/{ui,cli}.py \
-  usr/lib/python3/dist-packages/caramos_ota/{notices_window,welcome}.py \
+  usr/lib/python3/dist-packages/caramos_ota/{cli,notices_window,wait_words,welcome}.py \
   $(find usr/share/caramos-ota/driver-check/caramos_driver_check -name '*.py' | sort) \
   $(find usr/share/caramos-ota/lab/caramos_lab -name '*.py' | sort) \
   usr/share/caramos-ota/open-document/caramos_open_document.py \

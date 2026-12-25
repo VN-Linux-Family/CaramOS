@@ -18,16 +18,31 @@ from test_vietnamese import PLACE_RE, PO, PROGRAMS, catalog
 MINTSYSADM = PACKAGE_DIR / "tests/data/words/mintsysadm.txt"
 # How many texts each catalog has. One less is a text that people see in English again.
 TEXTS = {
-    "captain": 2, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3, "cinnamon-settings-daemon": 3,
-    "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143, "mintreport": 2, "mintsysadm": 193, "nemo": 55,
-    "thingy": 40, "xfce4-notifyd": 121, "xfce4-session": 41, "xfce4-settings": 534, "xfdesktop": 263,
+    "captain": 2, "catfish": 132, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3,
+    "cinnamon-settings-daemon": 3, "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143,
+    "light-locker-settings": 24, "mintreport": 2, "mintsysadm": 193, "mugshot": 39, "nemo": 55, "pavucontrol": 85,
+    "thingy": 40, "thunar-archive-plugin": 1, "thunar-volman": 38, "xfce4-appfinder": 33, "xfce4-dict": 18,
+    "xfce4-notifyd": 121, "xfce4-power-manager": 97, "xfce4-pulseaudio-plugin": 1, "xfce4-screenshooter": 46, "xfce4-session": 41,
+    "xfce4-settings": 534, "xfce4-terminal": 291, "xfdesktop": 263,
 }
 # The same word in both languages.
 SAME = re.compile(r"""[\W\d]*                                                  # a number, a sign
     | [^ ]*%[^ ]*(\ (kbps|kHz|mm|Hz|ms|px))? | \(%i,\ %i\) | ISO\ %d | %\.\*s\ %u%s  # a measure
     | (Celluloid|Edge|LTS|Secure\ Boot|WPA3|XCB|Webcam|Video|Menu|Album:|CPU|DPI|RGB|BGR|2x|(32|64)-bit|ISO8601|_Internet)
     | [_&]?OK | Alt | Control | Shift | Tab | Home | Page\ (Up|Down) | Print\ Screen
+    | AAC | (E-)?AC-3 | DTS(-HD)? | MPEG | PCM | TrueHD | ms | W | ASCII\ Del | Unicode | XTerm | Tango | Catfish | Mugshot
+    | <(b|small)>[%\d][^A-Za-z<]*(s\ %s|f%%\ \((%0\.2f|-&\#8734;)\ dB\)|0%\ \(0\ dB\))</(b|small)>(\n%s|\n%0\.0f%%)?
     | SOCKET[ _]ID | TYPE\ \[PARAMETER\]""", re.VERBOSE)
+# A menu: the letters that words from elsewhere underline in it (the program's own Vietnamese, caramos-ota's), and ours.
+MENUS = (
+    ("xfce4-terminal", "gms", ("_Open File Manager Here", "_Undo Close Tab", "Close T_ab", "Close Other Ta_bs", "Close _Window")),
+    ("xfce4-terminal", "cdt", ("Copy as _HTML", "Paste _Selection", "Select _All", "Copy _Input To All Tabs...")),
+    ("xfce4-terminal", "nms", ("Show _Toolbar", "Zoom _In", "Zoom _Out", "_Normal Size")),
+    ("xfce4-terminal", "tu", ("Set Title Co_lor...", "_Find...", "Find Ne_xt", "Find Pre_vious", "Sa_ve Contents...",
+                              "_Clear Scrollback and Reset", "_Read-Only", "Scroll on _Output")),
+    ("catfish", "", ("Show _sidebar", "Show _hidden files", "Search file _contents", "_Match results exactly",
+                     "_Refresh search index...", "_Preferences", "_About")),
+)
 # What a person types in Start, and the entry that must come up.
 SEARCHES = (
     ("người dùng", "mintsysadm.desktop"), ("nguoi dung", "mintsysadm.desktop"),
@@ -104,12 +119,22 @@ class CatalogTests(unittest.TestCase):
                     with self.subTest(program=program, text=english):
                         self.assertEqual(len(letter.findall(text)), 1)
 
+    def test_no_two_lines_of_a_menu_have_one_letter(self) -> None:
+        """The second one makes the letter only move between the two, and nothing is opened."""
+        for program, taken, menu in MENUS:
+            words = texts(program)
+            letters = [re.search(r"_(\w)", words[english][0])[1].lower() for english in menu]
+            with self.subTest(program=program, letters="".join(letters)):
+                self.assertEqual(len({*taken, *letters}), len(taken) + len(letters))
+
     def test_the_terminal_and_the_trash_have_one_name(self) -> None:
         for program in TEXTS:
             for key, vietnamese in texts(program).items():
                 for text in vietnamese:
                     if ";" in text:  # search words may say terminal
                         continue
+                    # The program's own name, on its web site and as a command.
+                    text = text.replace("Xfce Terminal", "").replace("xfce4-terminal", "")
                     with self.subTest(program=program, text=key):
                         self.assertNotRegex(text, r"(?i)\bterminal\b|sọt rác|thư mục rác")
 
@@ -187,6 +212,25 @@ class PatchTests(unittest.TestCase):
         for item in PATCHES:
             with self.subTest(path=item.path):
                 self.assertEqual(hashlib.sha256(patched(item)).hexdigest(), item.patched_sha256)
+
+
+class DiskQuestionTests(unittest.TestCase):
+    def test_the_password_question_of_a_disk_is_vietnamese_and_asks_the_same_people(self) -> None:
+        [item] = [item for item in PRISTINE_27 if item.patch == "vietnamese-udisks"]
+        lang = "{http://www.w3.org/XML/1998/namespace}lang"
+        before, after = ElementTree.fromstring(item.file.read_bytes()), ElementTree.fromstring(patched(item))
+        asked = {}
+        for action in after.findall("action"):
+            for message in action.findall("message"):
+                if message.get(lang) == "vi":
+                    asked[action.get("id").removeprefix("org.freedesktop.udisks2.")] = message.text
+                    action.remove(message)
+        self.assertEqual(ElementTree.canonicalize(ElementTree.tostring(before), strip_text=True),
+                         ElementTree.canonicalize(ElementTree.tostring(after), strip_text=True))
+        mount, unlock = "Bạn nhập mật khẩu để mở ổ đĩa này", "Bạn nhập mật khẩu để mở khóa ổ đĩa đã mã hóa này"
+        self.assertEqual(asked, {
+            **{f"filesystem-mount{who}": mount for who in ("", "-system", "-other-seat", "-other-user")},
+            **{f"encrypted-unlock{who}": unlock for who in ("", "-system", "-other-seat", "-crypttab")}})
 
 
 class FolderTests(unittest.TestCase):

@@ -70,6 +70,9 @@ SUITES: dict[str, tuple[str, ...]] = {
 
 DEFAULTS: dict[str, tuple[str, ...]] = {content_type: SUITES[kind] + (DESKTOP_ID,)
                                        for content_type, kind in TYPES.items()}
+# A table as text (exports of banks, shops and schools): a suite opens it as a table, as on Windows. It is text/plain to
+# GIO, so with no suite the text editor opens it, and with one it did too while no list named this type.
+DEFAULTS["text/csv"] = SUITES[SPREADSHEET]
 
 # Apps that take an office document only as the zip archive it is, or as the folder it is in.
 NOT_FOR_DOCUMENTS = frozenset({

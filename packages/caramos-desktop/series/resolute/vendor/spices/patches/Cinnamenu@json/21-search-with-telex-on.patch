@@ -1,0 +1,164 @@
+With Vietnamese typing on, a word that is not Vietnamese loses the letters Telex takes for marks: "term" comes as "tẻm".
+The menu tries what the word may have been before, as the menu of the Xfce edition does.
+
+--- a/5.8/caramosSearch.js
++++ b/5.8/caramosSearch.js
+@@ -156,15 +156,92 @@
+     return fields;
+ }
+ 
++// With Vietnamese typing on, a word that is not Vietnamese loses the letters Telex takes for marks: "term" comes as
++// "tẻm", "word" as "ửod" or "wỏd". Which key made which mark is known, where it was typed is not: after its letter,
++// anywhere up to the end of the word. So each place is tried (the Xfce menu does the same, ln-model.c).
++const TELEX_KEYS = {'\u0301': 's', '\u0300': 'f', '\u0309': 'r', '\u0303': 'x', '\u0323': 'j', '\u0306': 'w',
++                    '\u031b': 'w', 'đ': 'd'};
++const TELEX_MARKS = 3;    // a word with more marks is no foreign word
++const TELEX_LENGTH = 16;  // letters
++const TELEX_WORTH = 0.9;  // what is found this way comes after what is found as it was typed
++
++// What a typed word may have been before Telex changed it, without the word itself.
++function telexSpellings(word) {
++    let base = '';
++    let horn = false;
++    const keys = [];
++    for (const c of word.toLowerCase().normalize('NFD')) {
++        if (c >= '\u0300' && c <= '\u036f' || c === 'đ') {
++            if (c === '\u031b' && horn) {
++                continue; // "ươ" takes one w
++            }
++            horn = horn || c === '\u031b';
++            base += c === 'đ' ? 'd' : '';
++            const key = c === '\u0302' ? base.slice(-1) : TELEX_KEYS[c];
++            if (!key) {
++                return [];
++            }
++            keys.push({key, at: base.length});
++        } else {
++            base += c;
++        }
++    }
++    if (keys.length === 0 || keys.length > TELEX_MARKS || base.length > TELEX_LENGTH) {
++        return [];
++    }
++    let found = [[base, 0]];  // the word, and how many keys are back in it
++    keys.forEach(({key, at}, i) => {
++        const next = i + 1 < keys.length ? keys[i + 1].at : Infinity;
++        found = found.flatMap(([text, moved]) => {
++            const out = [];
++            for (let place = at + moved; place <= text.length; place++) {
++                out.push([text.slice(0, place) + key + text.slice(place), place <= next + moved ? moved + 1 : moved]);
++            }
++            return out;
++        });
++    });
++    const spellings = new Set(found.map(([text]) => text));
++    if (horn) {
++        for (const text of [...spellings]) {
++            spellings.add(text.replace('uw', 'w')); // a w by itself is typed as "ư": "word" begins with it
++        }
++    }
++    return [...spellings];
++}
++
++// The ways to read what was typed: [the words, what a match of them is worth], as typed first. Of what Telex may have
++// changed only a word that begins one of the texts searched counts, so that nothing else is found.
++function readings(query, texts) {
++    const typed = words(query);
++    const raw = String(query || '').normalize('NFC').split(SPLIT).filter(Boolean);
++    let all = [[]];
++    let known = null;
++    for (const word of raw) {
++        const spellings = telexSpellings(word);
++        const ways = [fold(word)];
++        if (spellings.length > 0) {
++            known = known || [...new Set(texts())];
++            ways.push(...spellings.filter(text => known.some(other => other.startsWith(text))).slice(0, 3));
++        }
++        all = all.flatMap(before => ways.map(way => [...before, way])).slice(0, 16);
++    }
++    return [[typed, 1], ...all.slice(1).map(reading => [reading, TELEX_WORTH])];
++}
++
++function bestReading(ways, score) {
++    return Math.max(...ways.map(([typedWords, worth]) => score(typedWords) * worth));
++}
++
+ // items: [{item, fields, name}]; recent: ids of the apps opened lately, the newest first. The best first.
+ function rank(query, entries, recent = []) {
+     const typedWords = words(query);
+     if (typedWords.length === 0) {
+         return [];
+     }
++    const ways = readings(query, () => entries.flatMap(entry => Object.values(entry.fields).flat()));
+     const results = [];
+     for (const entry of entries) {
+-        let score = itemScore(typedWords, entry.fields);
++        let score = bestReading(ways, typed => itemScore(typed, entry.fields));
+         if (score < THRESHOLD) {
+             continue;
+         }
+@@ -219,13 +296,19 @@
+     }
+     // An alternative is the catalog's app when the catalog installs it, from Flathub or its own way (Chrome, WPS).
+     const catalogApp = choice => byFlatpak.get(choice.flatpak_id) || byName.get(fold(choice.name)) || null;
++    const software = alternatives && Array.isArray(alternatives.software) ? alternatives.software : [];
++    const ways = readings(query, () => [...apps.flatMap(app => [app.name, app.name_en]),
++                                        ...software.flatMap(program => [program.name, ...(program.keys || [])])].flatMap(words));
+     const results = [];
+     const seen = new Set();
+-    const add = (score, result) => {
++    // What only a word before Telex changed it finds is never a strong suggestion: the apps of the menu were found the
++    // same way, worth less ("tẻm" gives the terminal 0.81 and WezTerm 1.05), and a strong one would push them out.
++    const asTyped = ways.slice(0, 1);
++    const add = (score, result, typed) => {
+         const key = result.app ? result.app.id : result.flatpak;
+         if (!seen.has(key)) {
+             seen.add(key);
+-            results.push({score, ...result});
++            results.push({score: typed ? score : Math.min(score, STRONG_SUGGESTION - 0.01), ...result});
+         }
+     };
+     for (const app of apps) {
+@@ -233,20 +316,24 @@
+             continue;
+         }
+         const summary = app.summary || {};
+-        const score = Math.max(
+-            fieldScore(typedWords, words(app.name)),
+-            fieldScore(typedWords, words(app.name_en)) * 0.95,
+-            fieldScore(typedWords, words(summary[lang] || ''), true) * 0.6,
+-            fieldScore(typedWords, words(summary.en || ''), true) * 0.55);
++        const appScore = typed => Math.max(
++            fieldScore(typed, words(app.name)),
++            fieldScore(typed, words(app.name_en)) * 0.95,
++            fieldScore(typed, words(summary[lang] || ''), true) * 0.6,
++            fieldScore(typed, words(summary.en || ''), true) * 0.55);
++        const score = bestReading(ways, appScore);
+         if (score >= SUGGEST_THRESHOLD && !installed(app)) {
+             // The app asked for by its name comes before the ones that stand in for a program of the same name.
+-            add(score + 0.15, {app, flatpak: null, name: app.name, instead: null});
++            add(score + 0.15, {app, flatpak: null, name: app.name, instead: null},
++                bestReading(asTyped, appScore) >= SUGGEST_THRESHOLD);
+         }
+     }
+-    const software = alternatives && Array.isArray(alternatives.software) ? alternatives.software : [];
+     for (const program of software) {
+-        const score = Math.max(fieldScore(typedWords, words(program.name)),
+-                               ...(program.keys || []).map(key => fieldScore(typedWords, words(key)) * 0.95));
++        const programScore = typed => Math.max(
++            fieldScore(typed, words(program.name)),
++            ...(program.keys || []).map(key => fieldScore(typed, words(key)) * 0.95));
++        const score = bestReading(ways, programScore);
++        const typed = bestReading(asTyped, programScore) >= SUGGEST_THRESHOLD;
+         if (score < SUGGEST_THRESHOLD || VIETNAMESE_INPUT.has(program.slug)) {
+             continue; // UniKey and the like: CaramOS types Vietnamese already (Lotus)
+         }
+@@ -262,7 +349,7 @@
+             }
+             add(score - 0.01 * results.length, {app, flatpak: app ? null : choice.flatpak_id,
+                                                 name: app ? app.name : choice.name,
+-                                                instead: choice.is_same ? null : program.name});
++                                                instead: choice.is_same ? null : program.name}, typed);
+         }
+     }
+     results.sort((a, b) => b.score - a.score);

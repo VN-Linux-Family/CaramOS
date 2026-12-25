@@ -49,15 +49,56 @@ def console_name(backend: str) -> str:
     return "Veyon Master" if backend == VEYON else "Epoptes"
 
 
-def open_console(backend: str) -> None:
-    """Veyon Master, or Epoptes with the epoptes group the teacher joined before their next login."""
+# Where veyon-cli keeps the room's computers (the helper adds the students there). Veyon Master reads it once, at its start.
+VEYON_CONFIG = Path("/etc/xdg/Veyon Solutions/Veyon.conf")
+
+
+def master_started(proc: Path = Path("/proc")) -> float | None:
+    """When this user's Veyon Master started (seconds since 1970), None when none runs."""
+
+    try:
+        boot = next(float(line.split()[1]) for line in (proc / "stat").read_text().splitlines()
+                    if line.startswith("btime "))
+        ticks = os.sysconf("SC_CLK_TCK")
+    except (OSError, StopIteration, ValueError, IndexError):
+        return None
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if (entry / "comm").read_text().strip() != "veyon-master" or entry.stat().st_uid != os.getuid():
+                continue
+            fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+            if fields[0] in "ZX":     # closed; this window started it and has not asked for its end yet
+                continue
+            return boot + int(fields[19]) / ticks     # field 22 of proc(5): the start, in ticks after the boot
+        except (OSError, IndexError, ValueError):
+            continue
+    return None
+
+
+def open_console(backend: str, *, config: Path = VEYON_CONFIG, proc: Path = Path("/proc")) -> str:
+    """Veyon Master, or Epoptes with the epoptes group the teacher joined before their next login. A Veyon Master that
+    is open already is not opened a second time (LAB-7 of batch 1): what to tell the teacher then, else ""."""
 
     if backend == VEYON:
-        subprocess.Popen(["veyon-master"], start_new_session=True)
+        started = master_started(proc)
+        if started is None:
+            subprocess.Popen(["veyon-master"], start_new_session=True)
+            return ""
+        try:
+            changed = config.stat().st_mtime > started
+        except OSError:
+            changed = False
+        if changed:
+            return _("Veyon Master was opened before the last student's computer joined, and does not show it yet. Close "
+                     "Veyon Master, then open it again here.")
+        return _("Veyon Master is open already: you find it on the taskbar.")
     elif shutil.which("sg"):
         subprocess.Popen(["sg", "epoptes", "-c", "epoptes"], start_new_session=True)
     else:
         subprocess.Popen(["epoptes"], start_new_session=True)
+    return ""
 
 
 def teacher_line(teacher: pairing.Teacher) -> str:
@@ -214,6 +255,11 @@ def build_window(app):
             outer.append(box)
             return outer
 
+        def open_console(self, backend: str) -> None:
+            told = open_console(backend)
+            if told:
+                self.toast(told)
+
         def toast(self, message: str) -> None:
             self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=6))
 
@@ -293,7 +339,7 @@ def build_window(app):
             hint = label(_("{console} shows the students' screens, locks them and shows yours.").format(
                 console=console_name(backend)), "dim-label")
             console = button(_("Open Veyon Master") if backend == VEYON else _("Open Epoptes"),
-                             lambda: open_console(backend), primary=True)
+                             lambda: self.open_console(backend), primary=True)
             return self.page(_("Computer Lab"), scrolled(box), "home", bar=self.bar(hint, [console]))
 
         def home_student(self, state: dict) -> Adw.NavigationPage:
@@ -524,7 +570,7 @@ def build_window(app):
             group.add(empty)
             count = label(_("Keep this page open while the students pair."), "dim-label")
             console = button(_("Open Veyon Master") if backend == VEYON else _("Open Epoptes"),
-                             lambda: open_console(backend), primary=True)
+                             lambda: self.open_console(backend), primary=True)
             done = button(_("Done"), lambda: self.nav.pop())
             self.push(self.page(_("Pair students' computers"), scrolled(box), "pairing",
                                 bar=self.bar(count, [done, console])))

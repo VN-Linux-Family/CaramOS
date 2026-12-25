@@ -51,16 +51,17 @@ def state(root: Path = Path("/")) -> str:
     return READY if isinstance(device, str) and device.strip() else OFF
 
 
-def create(log: logging.Logger) -> None:
-    """Make the copy, or raise TimeshiftError.
+def create(log: logging.Logger, comment: str = COMMENT) -> str:
+    """Make the copy and return its name, or raise TimeshiftError.
 
     Timeshift exits with 0 also when it made nothing (a device that is not there, a first run), so only the name of the
     new copy in its output counts. Its words are read in English: LANGUAGE would win over LC_ALL in another locale.
     """
     environment = {key: value for key, value in os.environ.items() if key != "LANGUAGE"}
     environment["LC_ALL"] = "C.UTF-8"
+    command = [comment if word == COMMENT else word for word in COMMAND]
     try:
-        result = subprocess.run(COMMAND, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        result = subprocess.run(command, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
     except OSError as error:
         raise TimeshiftError(f"timeshift: {error.strerror or error}") from error
@@ -70,7 +71,9 @@ def create(log: logging.Logger) -> None:
     found = _SNAPSHOT_RE.search(result.stdout)
     if result.returncode != 0 or not found:
         raise TimeshiftError(_reason(lines) or f"timeshift made no copy (exit status {result.returncode})")
-    log.info("Timeshift copy %s made", found.group(1) or found.group(2))
+    name = found.group(1) or found.group(2)
+    log.info("Timeshift copy %s made", name)
+    return name
 
 
 def _reason(lines: list[str]) -> str:

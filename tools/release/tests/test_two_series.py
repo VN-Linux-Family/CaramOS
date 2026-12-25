@@ -6,10 +6,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import re
 import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import ppa
 import two_series
@@ -189,11 +191,61 @@ class SingleForResolute(Sending, Case):
             self.job()
 
 
+class TheBranchOfTwo(SingleForResolute):
+    """HEAD is on caramos-2.0 only: what is made there goes to the computers of resolute, never to noble's."""
+
+    def set_up_world(self) -> None:
+        super().set_up_world()
+        for branch, status in (("caramos-2.0", "identical"), ("caramos-1.7-packages", "ahead"), ("main", "ahead")):
+            self.github.answers[f"compare/{branch}...{self.head}"] = {"status": status}
+
+    def test_noble_s_package_is_refused_from_there(self) -> None:
+        job = upload.read_job(self.repo, self.folder, self.archive, None, launchpad=self.launchpad)
+        checks = upload._Checks(job, self.world, contextlib.ExitStack(), None)
+        checks.check_on_github()
+        self.assertEqual([3], [refusal.check for refusal in checks.refusals])
+        self.assertIn("is on neither caramos-1.7-packages nor main on GitHub", checks.refusals[0].text)
+
+    def test_the_patches_of_that_branch(self) -> None:
+        """main's run tried main's patches, against Mint 22's Cinnamon alone."""
+
+        def reasons(branch: str, **run: str) -> list[str]:
+            answer = self.github.answers["actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"]
+            answer["workflow_runs"][0].update(run)
+            job = self.job()._replace(folder="caramos-desktop", source="caramos-desktop")
+            checks = upload._Checks(job, self.world, contextlib.ExitStack(), None)
+            checks.branch = branch
+            checks.check_patches()
+            self.world.answers.clear()
+            return [refusal.text for refusal in checks.refusals]
+        found = reasons("caramos-2.0", head_branch="main")
+        self.assertEqual(1, len(found), found)
+        self.assertIn("cinnamon-patches.yml has no finished run on caramos-2.0. Start a run: gh workflow run "
+                      "cinnamon-patches.yml -R VN-Linux-Family/CaramOS --ref caramos-2.0", found[0])
+        self.assertEqual([], reasons("main", head_branch="main"))
+        self.assertEqual([], reasons("caramos-2.0", head_branch="caramos-2.0"))
+        self.assertIn("--ref main", reasons("main", head_branch="caramos-2.0")[0])
+
+    def test_make_in_the_folder_of_the_package(self) -> None:
+        """`make -C packages/caramos-ky-so upload-test SERIES=resolute`: its Makefile does not hand the series on."""
+
+        command = [self.folder, "--ppa", "test", "--key", "x@example.invalid"]
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+                mock.patch.dict(os.environ, {"MAKEFLAGS": " -- N= SERIES=resolute"}):
+            self.assertEqual(0, upload.main(command, world=self.world, top=self.repo, cache=self.cache), out.getvalue())
+        self.assertIn("Distribution: resolute\n", self.sent[0])
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as said, \
+                mock.patch.dict(os.environ, {"MAKEFLAGS": " -- SERIES=resolut"}):
+            self.assertEqual(1, upload.main(command, world=self.world, top=self.repo, cache=self.cache))
+        self.assertIn("SERIES=resolut: CaramOS is built for noble and resolute", said.getvalue())
+
+
 class SingleForResoluteOnMain(SingleForResolute):
     archive, ota = ppa.MAIN, "1.7.0-0caramos1"
 
     def set_up_world(self) -> None:
         super().set_up_world()
+        self.world.main_takes = "resolute"
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2+26.04.1", series="resolute", commit=self.head)
 
     def test_the_same_number_went_to_noble(self) -> None:
@@ -208,6 +260,28 @@ class SingleForResoluteOnMain(SingleForResolute):
         self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=self.head)
         self.assert_one(9, "0.1.2+26.04.1 is not PUBLISHED")
+
+    def test_not_without_a_word_of_its_own(self) -> None:
+        self.world.main_takes = ""
+        self.assert_one(1, "the main PPA takes nothing for resolute (CaramOS 2.x) without a word of its own")
+
+    def test_nothing_is_built_or_sent_without_the_word(self) -> None:
+        """The person types the version, as always, and never says that 2.x is to go out."""
+
+        command = [self.folder, "--ppa", "main", "--series", "resolute", "--key", "x@example.invalid"]
+        with contextlib.redirect_stdout(io.StringIO()) as said, contextlib.redirect_stderr(said):
+            code = upload.main(command, world=self.world, top=self.repo, cache=self.cache)
+        self.assertEqual((1, []), (code, self.sent), said.getvalue())
+        self.assertIn("MAIN_TAKES=resolute", said.getvalue())
+
+    def test_the_last_step_refuses_too(self) -> None:
+        """Whatever the checks said, and whoever calls it."""
+
+        self.world.main_takes, done = "", []
+        self.world.do = lambda *step: done.append(step) or 0
+        with self.assertRaisesRegex(upload.Refused, "takes nothing for resolute"):
+            upload.send(self.job(), self.repo / "x.changes", self.world)
+        self.assertEqual([], done)
 
     test_a_source_of_its_own_for_resolute = None
     test_it_is_built_and_sent_for_resolute = None
@@ -335,6 +409,7 @@ class ReleaseTwo(Case):
             "packages/caramos-desktop/debian/changelog": changelog("caramos-desktop", "2.0.0-0caramos1", "resolute"),
             LIST: json.dumps(listing)})
         self.set_up_world()
+        self.world.main_takes = "resolute"
         self.github.answers["git/ref/tags/v2.0.0"] = {"object": {"type": "commit", "sha": self.head}}
         self.github.answers["git/ref/tags/ota-2.0.0"] = None
         for source, version in (("caramos-ky-so", "0.1.2+26.04.1"), ("caramos-desktop", "2.0.0-0caramos1")):
@@ -345,6 +420,13 @@ class ReleaseTwo(Case):
         job = self.job()
         self.assertEqual(("2.0.0-0caramos1", RESOLUTE, True), (job.version, job.series, job.own))
         self.assert_good()
+
+    def test_a_trial_version_ends_first(self) -> None:
+        change(self.repo, {"packages/caramos-ota/series/resolute/TRIAL": "On trial.\n"})
+        checks = upload._Checks(self.job(), self.world, contextlib.ExitStack(), None)
+        checks.check_version()
+        self.assertEqual(1, len(checks.refusals))
+        self.assertIn("would stay on the test PPA", checks.refusals[0].text)
 
     def test_the_number_and_the_series_disagree(self) -> None:
         change(self.repo, {"packages/caramos-ota/debian/changelog":

@@ -4,7 +4,7 @@ Thư mục này giữ phần việc của CaramOS 2.0 trên Linux Mint 27 (Ubunt
 
 ## Vì sao có nhánh này
 
-Ngày 20/12/2026, anh Dũng quyết định tách mọi việc về Mint 27 ra khỏi bản 1.7.0, làm sau trên nhánh này:
+Ngày 20/12/2026, chủ dự án quyết định tách mọi việc về Mint 27 ra khỏi bản 1.7.0, làm sau trên nhánh này:
 - chuyển máy Mint 27 sang CaramOS;
 - dựng gói cho resolute;
 - ISO CaramOS 2.0;
@@ -16,6 +16,7 @@ Bản 1.7.0 chỉ làm trên Mint 22 (noble), trên nhánh `caramos-1.7-packages
 
 | File | Nội dung |
 |---|---|
+| `release-notes.md` | Những dòng phải có trong ghi chú phát hành của 2.0. |
 | `from-1.7-design.md` | Các đoạn về Mint 27 và hai nền, chép nguyên văn từ thiết kế và bộ QA của 1.7 (commit 464f649) trước khi tách. Đây là đầu vào cho thiết kế 2.0, chưa phải quyết định. |
 | `research/mint27-kiem-tra.md` | Báo cáo tiếng Việt ngày 19/12: máy CaramOS có lên Mint 27 được không, migration có chạy trên Mint 27 không. |
 | `research/mint27-migrations-audit.md` | Kiểm từng migration với Mint 27: 1 migration hỏng, 17 migration phải sửa. |

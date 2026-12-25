@@ -1,0 +1,29 @@
+--- a/usr/share/cinnamon/js/ui/endSessionDialog.js
++++ b/usr/share/cinnamon/js/ui/endSessionDialog.js
+@@ -9,6 +9,7 @@
+ const Dialog = imports.ui.dialog;
+ const Main = imports.ui.main;
+ const PopupDialog = imports.ui.popupDialog;
++const ModalDialog = imports.ui.modalDialog;  // CaramOS
+ 
+ const SessionDialogInterface =
+     "<node> \
+@@ -51,7 +52,7 @@
+ }
+ 
+ var EndSessionDialog = GObject.registerClass(
+-class EndSessionDialog extends PopupDialog.PopupDialog {
++class EndSessionDialog extends ModalDialog.ModalDialog {  // CaramOS: Mint has PopupDialog.PopupDialog here
+     _init(mode) {
+         super._init({
+             styleClass: 'end-session-dialog',
+@@ -124,6 +125,9 @@
+             label: _("Cancel"),
+             action: () => {
+                 this._dialogProxy.CancelRemote();
++                // CaramOS: the session closes a question it asked; one the Control Center asks through
++                // ShowEndSessionDialog nobody else closes, and Cancel and Esc did nothing
++                Main.closeEndSessionDialog();
+             },
+             key: Clutter.KEY_Escape
+         });

@@ -3,12 +3,12 @@
 # Những biến người dựng có thể đặt, ví dụ `MINT_EDITION=xfce make build`. sudo bỏ mọi biến không có tên ở đây;
 # docker-compose.yml có cùng danh sách, nên dựng trong Docker hay ngoài Docker đều như nhau. CARAMOS_ARTWORK_DEB là
 # đường dẫn tính từ thư mục này.
-SUDO := sudo --preserve-env=MINT_VERSION,MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY
+SUDO := sudo --preserve-env=MINT_VERSION,MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY,CARAMOS_NO_PPA
 
 # Một bản phát hành qua đủ các bước kiểm tra. build.sh --release cũng từ chối, nhưng lúc đó số phiên bản đã được ghi vào
-# cây mã nguồn; nên make hỏi trước khi ghi. make không thấy tệp .env mà Docker Compose đọc, nên docker-release đặt hai biến
+# cây mã nguồn; nên make hỏi trước khi ghi. make không thấy tệp .env mà Docker Compose đọc, nên docker-release đặt các biến
 # này thành rỗng: giá trị đã đặt, kể cả rỗng, được dùng thay cho giá trị trong .env.
-RELEASE_CHECK := test -z "$(CARAMOS_NOCHECK)$(CARAMOS_ISO_ANY)" || { echo "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ hai biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" >&2; exit 2; }
+RELEASE_CHECK := test -z "$(CARAMOS_NOCHECK)$(CARAMOS_ISO_ANY)$(CARAMOS_NO_PPA)" || { echo "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ các biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY CARAMOS_NO_PPA" >&2; exit 2; }
 
 build:
 	@echo "CaramOS Build — Dev mode (lz4, nhanh)"
@@ -63,10 +63,10 @@ upload-test:
 	$(RELEASE_TOOL) upload --ppa test --n '$(N)' --key '$(GPG_KEY)' $(if $(SERIES),--series '$(SERIES)') $(if $(filter 1,$(TOGETHER)),--together) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
 
 tag-release:
-	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)')
+	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)') $(if $(MAIN_TAKES),--main-takes '$(MAIN_TAKES)')
 
 upload-release:
-	$(RELEASE_TOOL) upload --ppa main --version '$(VERSION)' --key '$(GPG_KEY)' $(if $(filter 1,$(ANY_HOUR)),--any-hour) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
+	$(RELEASE_TOOL) upload --ppa main --version '$(VERSION)' --key '$(GPG_KEY)' $(if $(MAIN_TAKES),--main-takes '$(MAIN_TAKES)') $(if $(filter 1,$(ANY_HOUR)),--any-hour) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
 
 debug-iso:
 	@echo "CaramOS Debug ISO — kiểm tra boot menu/Plymouth"
@@ -135,7 +135,7 @@ docker-release:
 	@echo "CaramOS Build — Docker Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
 	$(MAKE) -C packages/caramos-ota check-release VERSION='$(VERSION)'
-	CARAMOS_NOCHECK= CARAMOS_ISO_ANY= docker compose run --rm builder $(SUDO) ./build.sh --release $(ISO)
+	CARAMOS_NOCHECK= CARAMOS_ISO_ANY= CARAMOS_NO_PPA= docker compose run --rm builder $(SUDO) ./build.sh --release $(ISO)
 
 docker-clean:
 	@echo "CaramOS Build — Docker Clean dọn dẹp"

@@ -442,6 +442,50 @@ test_popup_keeps_the_opened_part_on_the_screen (void)
   g_object_unref (part);
 }
 
+/* The Control Center on a small screen: the power button's list opens under it, and the card is then higher than the room
+ * above the panel. What stands above the list stays where it was: the card moved up, and a second click on the power button
+ * hit "Suspend" (1280x800). */
+static void
+test_popup_header_stays_where_it_was (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *header = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), *rest = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *part = g_object_ref_sink (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0));
+  GdkRectangle screen = { 0, 0, 1280, 800 };
+  GdkRectangle bottom = { 1100, 752, 60, 48 };
+  int plain, height, top;
+
+  cc_card_popup_set_margins (popup, 4, 6);
+  cc_card_popup_set_part (popup, part);
+  gtk_widget_set_size_request (header, 200, 50);
+  gtk_widget_set_size_request (rest, 200, 550);
+  gtk_widget_set_size_request (part, 200, 250);
+  gtk_container_add (GTK_CONTAINER (cc_card_popup_card (popup)), header);
+  gtk_container_add (GTK_CONTAINER (cc_card_popup_card (popup)), rest);
+  cc_card_popup_show (popup, &bottom, GDK_CURRENT_TIME);
+  iterate_for (100);
+  plain = gtk_widget_get_allocated_height (GTK_WIDGET (popup));
+  top = cc_card_popup_top (popup, &screen, plain);
+  g_assert_cmpint (top, ==, 752 - 6 - plain);
+  g_assert_cmpint (top, >, 6);
+
+  gtk_box_pack_start (GTK_BOX (cc_card_popup_card (popup)), part, FALSE, FALSE, 0);
+  gtk_box_reorder_child (GTK_BOX (cc_card_popup_card (popup)), part, 1);
+  gtk_widget_show_all (part);
+  iterate_for (100);
+  height = gtk_widget_get_allocated_height (GTK_WIDGET (popup));
+  g_assert_cmpint (height, >=, plain + 250);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, height), ==, top);
+  /* With room for all of it the card stands above the panel, as ever. */
+  screen.height = 1080;
+  bottom.y = 1032;
+  cc_card_popup_show (popup, &bottom, GDK_CURRENT_TIME);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, height), ==, 1032 - 6 - height);
+
+  gtk_widget_destroy (GTK_WIDGET (popup));
+  g_object_unref (part);
+}
+
 static GPtrArray *spawned;
 
 static gboolean
@@ -599,6 +643,43 @@ test_set_only_when_changed (void)
   g_object_unref (image);
 }
 
+/* IN-14 of batch 1: a part with a long list (the Wi-Fi networks) on a low screen (1366x768) made the Control Center
+ * taller than the screen. The list now gets the room it is given and scrolls, and as much as all its rows otherwise. */
+static void
+test_inline_card_list_takes_the_room_it_is_given (void)
+{
+  GtkWidget *card = cc_inline_card_new (NULL, NULL);
+  GtkRequisition size;
+  int body;
+
+  g_object_ref_sink (card);
+  cc_inline_card_set_heading (card, "network-wireless-symbolic", "Wi-Fi");
+  for (int i = 0; i < 20; i++)
+    {
+      char *name = g_strdup_printf ("Network %d", i);
+
+      cc_inline_card_append (card, gtk_button_new_with_label (name));
+      g_free (name);
+    }
+  gtk_widget_show_all (card);
+  body = cc_inline_card_body_height (card);
+  g_assert_cmpint (body, >, 300);
+
+  cc_inline_card_set_room (card, -1);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  cc_inline_card_set_room (card, 120);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, <, 120 + 60);
+  cc_inline_card_set_room (card, 10 * body);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  cc_inline_card_set_room (card, -1);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  g_object_unref (card);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -612,6 +693,8 @@ main (int argc, char **argv)
     }
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/inline-card-list-takes-the-room-it-is-given",
+                   test_inline_card_list_takes_the_room_it_is_given);
   g_test_add_func ("/widgets/tile-badge", test_tile_badge);
   g_test_add_func ("/widgets/tile-badge-follows-enabled", test_tile_badge_follows_enabled);
   g_test_add_func ("/widgets/tile-icon-centred", test_tile_icon_centred);
@@ -624,6 +707,8 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/popup-top-stays-on-the-screen", test_popup_top_stays_on_the_screen);
   g_test_add_func ("/widgets/popup-keeps-the-opened-part-on-the-screen",
                    test_popup_keeps_the_opened_part_on_the_screen);
+  g_test_add_func ("/widgets/popup-header-stays-where-it-was",
+                   test_popup_header_stays_where_it_was);
   g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);

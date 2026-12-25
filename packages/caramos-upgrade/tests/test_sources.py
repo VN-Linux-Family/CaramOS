@@ -9,7 +9,7 @@ from pathlib import Path
 
 from caramos17 import FOREIGN, MINT, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
-from caramos_upgrade.sources import mapped, names_the_old_release, of_the_new_release, of_the_old_release, suite, switched
+from caramos_upgrade.sources import MOVED, mapped, names_the_old_release, of_the_new_release, of_the_old_release, suite, switched
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
@@ -32,6 +32,40 @@ class SuiteTests(unittest.TestCase):
             "deb http://noble.example.org/noble  resolute-updates main noble # noble\n"
             "  deb-src [arch=amd64 signed-by=/noble.gpg] https://a.example.org adrien main\n"
             "nonsense noble\ndeb https://b.example.org ./\n"))
+
+    def test_at_another_address(self) -> None:
+        """Only an address that is in the table, as a whole. Everything else of the line stays, a password too."""
+        moved = {"https://a.example.org/x_24.04": "https://a.example.org/x_26.04"}
+        self.assertEqual(mapped("deb [signed-by=/x_24.04.gpg] https://a.example.org/x_24.04/ ./ # x_24.04\n"
+                                "deb https://me:pw@a.example.org/x_24.04 noble main\ndeb https://a.example.org/x_24.04/more ./\n"
+                                "deb http://a.example.org/x_24.04 ./\n# deb https://a.example.org/x_24.04 ./\n", False, moved),
+                         "deb [signed-by=/x_24.04.gpg] https://a.example.org/x_26.04/ ./ # x_24.04\n"
+                         "deb https://me:pw@a.example.org/x_26.04 resolute main\ndeb https://a.example.org/x_24.04/more ./\n"
+                         "deb http://a.example.org/x_24.04 ./\n# deb https://a.example.org/x_24.04 ./\n")
+        self.assertEqual(switched("Types: deb\nURIs: https://a.example.org/x_24.04/ https://b\nSuites: ./\n", True, [], moved),
+                         "Types: deb\nURIs: https://a.example.org/x_26.04/ https://b\nSuites: ./\n")
+
+    def test_the_table(self) -> None:
+        for old, new in MOVED.items():
+            self.assertEqual((names_the_old_release(old), names_the_old_release(new), new.endswith("/")), (True, False, False))
+            self.assertEqual(old.split("/")[:3], new.split("/")[:3], "the same vendor")
+
+    def test_as_app_center_writes_them(self) -> None:
+        """The addresses of the three vendors: installed on both releases there, by App Center's own window."""
+        for old, new in (
+            ("https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/noble pgadmin4 main",
+             "https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/resolute pgadmin4 main"),
+            ("https://mega.nz/linux/repo/xUbuntu_24.04/ ./", "https://mega.nz/linux/repo/xUbuntu_26.04/ ./"),
+            ("https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_24.04 ./",
+             "https://download.opensuse.org/repositories/home:/npreining:/debian-ubuntu-onedrive/xUbuntu_26.04 ./"),
+            ("https://download.docker.com/linux/ubuntu noble stable", "https://download.docker.com/linux/ubuntu resolute stable"),
+            ("https://linux.dropbox.com/ubuntu noble main", "https://linux.dropbox.com/ubuntu resolute main"),
+            ("https://repo.waydro.id/ noble main", "https://repo.waydro.id/ resolute main"),
+        ):
+            self.assertEqual(mapped(f"deb [arch=amd64] {old}\n", False, MOVED), f"deb [arch=amd64] {new}\n")
+            (address, name, *_), (there, then, *_) = old.split(), new.split()
+            self.assertEqual(mapped(f"Types: deb\nURIs: {address}\nSuites: {name}\n", True, MOVED),
+                             f"Types: deb\nURIs: {there}\nSuites: {then}\n")
 
     def test_switched_off(self) -> None:
         """What has nothing for the new release: still there to be read, and the file has no line less."""

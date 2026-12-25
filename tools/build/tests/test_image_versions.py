@@ -12,9 +12,12 @@ class ImageVersionsTests(Tmp):
         root = good_root(self.dir, "xfce")
         write(root, "etc/os-release", 'UBUNTU_CODENAME="resolute"\n')
         lines = only(check(root, "xfce"), "versions")
-        self.assertEqual([line.split()[2] for line in lines],
-                         ["fcitx5-modules", "xfdesktop4", "xfdesktop4-data"])
-        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos2 or higher", lines[1])
+        self.assertEqual(sorted(line.split()[2] for line in lines),
+                         ["fcitx5-modules", "hunspell-vi", "language-pack-gnome-vi", "language-pack-vi", "libxfce4panel-2.0-4",
+                          "xfce4-helpers", "xfce4-panel", "xfce4-settings", "xfce4-taskmanager", "xfdesktop4",
+                          "xfdesktop4-data"])
+        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos2 or higher",
+                      next(line for line in lines if line.split()[2] == "xfdesktop4"))
         write(root, "etc/os-release", "UBUNTU_CODENAME=questing\n")
         self.assertEqual(only(check(root, "xfce"), "versions"),
                          ["FAIL versions: image-versions.tsv has no row for the series of etc/os-release, questing"])

@@ -28,6 +28,10 @@ execute_before_dh_install:
 	  "$$step"; \
 	done
 
+# No trigger for a new initrd, which debhelper adds for the hook of caramos-branding: every version would build one, and a
+# full /boot would stop dpkg. 20-boot.postinst builds it when what is ours in it has changed.
+override_dh_installinitramfs:
+
 # No snippets: dh_installsystemd's look at the running machine's /run and call its systemctl, also in a fake root.
 # The unit of caramos-settings-common is enabled by its own fragment (35-input-method) and starts at the next boot.
 override_dh_installsystemd:

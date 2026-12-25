@@ -16,10 +16,13 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import types
+import unicodedata
 import unittest
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 import iso_image
 
@@ -28,7 +31,7 @@ from .test_mint_iso import REPO, ScriptTests
 
 HOOKS = REPO / "config/hooks/live"
 # The installer of Linux Mint 22.3 (package ubiquity 24.04.3+mint19, GPL-2+, copyright beside them): both editions have the
-# same four files.
+# same files.
 UBIQUITY = Path(__file__).resolve().parent / "data/ubiquity-22.3"
 
 
@@ -80,11 +83,23 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("Ctrl+Shift", slide)
 
 
+    def test_the_installer_does_not_look_like_app_center(self) -> None:
+        # With the logo of CaramOS the installer had nearly the icon of App Center on the desktop of the live session, 25 December
+        # 2026. The theme's own icon of the installer: Tela Circle has it, and its light and dark folders link to it.
+        entry = (REPO / "config/includes.chroot/usr/share/applications/ubiquity.desktop").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^Icon=(.*)$", entry), ["ubiquity"])
+        listing = subprocess.run(["tar", "-tvJf", str(REPO / "packages/caramos-artwork/vendor/tela-circle.tar.xz")],
+                                 capture_output=True, text=True, check=True).stdout
+        self.assertIn(" usr/share/icons/Tela-circle/scalable/apps/ubiquity.svg\n", listing)
+        for theme in ("light", "dark"):
+            self.assertIn(f" usr/share/icons/Tela-circle-{theme}/scalable -> ../Tela-circle/scalable\n", listing)
+
+
 class HookTests(unittest.TestCase):
     def test_hooks_only_do_image_work(self) -> None:
         # What CaramOS is comes from its packages, also on a computer that is updated or converted. A hook is for the live
         # medium and the installer only.
-        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0900"])
+        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0260", "0900"])
         for path in sorted(HOOKS.iterdir()):
             text = path.read_text(encoding="utf-8")
             for word in ("wget", "curl", "apt-get", "dpkg ", "os-release", "lsb-release", "linuxmint/info",
@@ -114,12 +129,16 @@ class HookTests(unittest.TestCase):
 class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
+    EMPTY_KEY = "# CaramOS: the empty password of a disk without encryption"
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
               "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
               "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
-              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py"}
-    # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
+              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py",
+              "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
+              "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py"}
+    # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
+    # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
     TEMPLATES = {
         "var/lib/dpkg/info/ubiquity.templates":
             "Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
@@ -139,7 +158,7 @@ class InstallerHookTests(unittest.TestCase):
             shutil.copy(UBIQUITY / name, self.root / place)
         for place, text in self.TEMPLATES.items():
             (self.root / place).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / place).write_text(text, encoding="utf-8")
+            (self.root / place).write_text(f"{text}\n{(UBIQUITY / Path(place).name).read_text(encoding='utf-8')}", encoding="utf-8")
 
     def run_hook(self, number: str = "0250", **env: str) -> subprocess.CompletedProcess[str]:
         script = re.sub(r"(?<=[\s=])/(?=(usr|etc|var)/)", f"{self.root}/", hook(number))
@@ -158,10 +177,13 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-partman.py", "# CaramOS: too little free space"),
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
-                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed")):
+                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
+                             ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
+                             ("ubi-partman.py", self.EMPTY_KEY)):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -244,6 +266,66 @@ class InstallerHookTests(unittest.TestCase):
                 installer.run("high", "tzsetup/detected")
                 installer.ui.set_timezone.assert_called_once_with(shown)
 
+    def test_a_click_on_the_map_leaves_only_the_name_of_the_city(self) -> None:
+        """The input method hands over the word that is being typed when the page writes the city: "Ho Chi MinhMinh"."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        wanted = ("select_city", "only_the_city", "note_half_typed")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        glib = mock.Mock()
+        names = {"GLib": glib}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+
+        class Entry:
+            """GtkEntry with an input method that commits `word` once the text was set."""
+
+            text = ""
+            set_position = mock.Mock()
+
+            def set_text(self, text: str) -> None:
+                self.text = text
+
+            def get_text(self) -> str:
+                return self.text
+
+        city = mock.Mock(**{"get_property.return_value": "Asia/Ho_Chi_Minh"})
+        for half_typed, comes, shown in (("Minh", "Minh", "Ho Chi Minh"), ("Minh", "", "Ho Chi Minh"), ("", "", "Ho Chi Minh"),
+                                         ("Minh", " City", "Ho Chi Minh City")):
+            with self.subTest(half_typed=half_typed, comes=comes):
+                glib.reset_mock()
+                installer = names["PageGtk"]()
+                installer.controller, installer.tzdb, installer.city_entry = mock.Mock(), mock.Mock(), Entry()
+                installer.half_typed = ""
+                installer.tzdb.get_loc.return_value.human_zone = "Ho Chi Minh"
+                if half_typed and hasattr(installer, "note_half_typed"):
+                    installer.note_half_typed(installer.city_entry, half_typed)
+                installer.select_city(None, city)
+                installer.city_entry.text += comes
+                for call in glib.timeout_add.call_args_list:
+                    self.assertFalse(call.args[1](*call.args[2:]), "once")
+                self.assertEqual(installer.city_entry.text, shown)
+                self.assertEqual(installer.timezone, "Asia/Ho_Chi_Minh")
+
+    def test_a_suggestion_leaves_only_its_own_name(self) -> None:
+        """The same with a click on a city in the list below the field, whose name the page writes after the map's."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        chosen = next(n for n in ast.walk(page) if isinstance(n, ast.FunctionDef) and n.name == "match_selected")
+        only = next(n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "only_the_city")
+        installer, glib = mock.Mock(half_typed="Minh"), mock.Mock()
+        names = {"GLib": glib, "self": installer}
+        exec(compile(ast.Module([chosen, only], []), "ubi-timezone.py", "exec"), names)
+        installer.only_the_city = lambda name, word: names["only_the_city"](installer, name, word)
+        installer.tzmap.set_coords.side_effect = lambda *_: setattr(installer, "half_typed", "")  # select_city took it
+        self.assertTrue(names["match_selected"](None, {0: ["Hồ Chí Minh", "", "Việt Nam", "10.75", "106.66"]}, 0))
+        installer.city_entry.get_text.return_value = "Hồ Chí MinhMinh"
+        for call in glib.timeout_add.call_args_list:
+            self.assertFalse(call.args[1](*call.args[2:]), "once")
+        self.assertEqual("Hồ Chí Minh", installer.city_entry.set_text.call_args.args[0])
+        self.assertEqual(2, installer.city_entry.set_text.call_count)
+
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
 db_fget() { RET=false; }; db_metaget() { RET=; }
@@ -322,6 +404,32 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                              ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
                               "_Cancel", "_Quit"])
 
+    # What ubiquity 24.04 and 26.04 have no Vietnamese for, on pages that a person sees.
+    ONLY_ENGLISH = ("wireless_section_label", "no_wireless", "preparing_ud_label", "efi_secureboot_info", "recovery_key_enable",
+                    "recovery_key_warning", "recovery_key_label", "verified_recovery_key_label", "show_recovery_key",
+                    "recovery_key_location_label", "recovery_key_location_warning", "recovery_key_filename",
+                    "save_recovery_key_info")
+
+    def test_the_wifi_page_and_the_recovery_key_are_in_vietnamese(self) -> None:
+        """Who installed in Vietnamese on a laptop without a cable read English on the Wi-Fi page."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        space: dict[str, object] = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": mock.MagicMock()}):
+            exec(compile(self.files()["i18n.py"], "i18n.py", "exec"), space)
+        space["get_translations"] = lambda: {f"ubiquity/text/{name}": {"c": "English"} for name in self.ONLY_ENGLISH}
+        for name in self.ONLY_ENGLISH:
+            for asked in (name, f"ubiquity/text/{name}"):  # by the name of the widget, and by that of the template
+                with self.subTest(asked=asked):
+                    word = space["get_string"](asked, "vi_VN.UTF-8")
+                    self.assertNotEqual(word, "English")
+                    self.assertNotIn("\\", word)
+                    self.assertEqual(space["get_string"](asked, "en_US.UTF-8"), "English")
+        # The page puts the reason in.
+        self.assertIn("${ERRORMSG}", space["get_string"]("ubiquity/text/save_recovery_key_info", "vi"))
+        # These have no template: without a word of ours the page keeps the English of its .ui file.
+        self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
+        self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
         window "Trình cài đặt đã bị ngắt" with a traceback."""
@@ -370,32 +478,340 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                                        env={"PATH": os.environ["PATH"], "DISPLAY": ":none", **names})
                 self.assertEqual((shown.returncode, shown.stdout.strip()), (0, str(expected)), shown.stderr)
 
+    SHOWN = "# CaramOS: a password box stays one when its text is shown"
+
+    def test_a_name_is_filled_in_where_the_translation_has_a_space_too_many(self) -> None:
+        """Seen on the page of the encrypted disk, 25 December 2026: "ngoài $ {RELEASE} sẽ không được mã hóa"."""
+        script = hook("0200").split("/var/cache/debconf/templates.dat << 'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        templates = self.root / "templates.dat"
+        templates.write_text("Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài $ {RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: Linux Mint ${DEV}\n", encoding="utf-8")
+        for said in ("1 mẫu cảnh báo, 1 chỗ điền tên", "0 mẫu cảnh báo, 0 chỗ điền tên"):
+            run = subprocess.run(["python3", "-", str(templates)], input=script, capture_output=True, text=True, check=False)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn(said, run.stdout)
+            self.assertEqual(templates.read_text(encoding="utf-8"),
+                             "Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài ${RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: CaramOS ${DEV}\n")
+
+    def test_a_shown_password_is_not_typed_in_vietnamese(self) -> None:
+        """The eye beside a password box shows its text, and the input method took the box for an ordinary one: Lotus made
+        "dduongw" into "đương" in both boxes, which the computer's start and its login screen, without Vietnamese typing,
+        cannot repeat. Every box whose text an eye shows is marked as a password box, once the page has its boxes."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        for name, extra in (("ubi-usersetup.py", {"domain_passwd", "username", "hostname"}), ("ubi-partman.py", set())):
+            with self.subTest(name=name):
+                tree = ast.parse(self.files()[name])
+                shown = {node.func.value.attr for node in ast.walk(tree) if isinstance(node, ast.Call)
+                         and isinstance(node.func, ast.Attribute) and node.func.attr == "set_visibility"
+                         and isinstance(node.func.value, ast.Attribute)}
+                page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+                init = next(n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
+                [mark] = [i for i, n in enumerate(init.body) if isinstance(n, ast.For) and "set_input_purpose" in ast.unparse(n)]
+                # The boxes are there: nothing after the mark gives the page another box of that name.
+                later = ast.unparse(ast.Module(init.body[mark + 1:], []))
+                self.assertNotIn("setattr(self", later)
+                for box in shown | extra:
+                    self.assertNotIn(f"self.{box} =", later)
+                page_self, gtk = mock.Mock(), mock.Mock()
+                exec(compile(ast.Module([init.body[mark]], []), name, "exec"), {"self": page_self, "Gtk": gtk})
+                marked = {box for box in shown | extra
+                          if getattr(page_self, box).set_input_purpose.call_args == mock.call(gtk.InputPurpose.PASSWORD)}
+                self.assertGreaterEqual(len(shown), 2)
+                self.assertEqual(marked, shown | extra)
+                if name == "ubi-partman.py":  # "/boot" became "/bôt" there, and the installer took it
+                    page_self.partition_mount_combo.get_child().set_input_purpose.assert_called_once_with(gtk.InputPurpose.PASSWORD)
+
+    def test_words_that_misled_are_written_anew_in_vietnamese(self) -> None:
+        """Seen on 25 December 2026: "Something else" was "Vài thứ khác", and "Turn off RST" said that it was off already."""
+        package, kept = (self.root / place for place in self.TEMPLATES)
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+            text = package.read_text(encoding="utf-8")
+            self.assertIn("\nDescription-vi.UTF-8: Tự chia ổ đĩa\n", text)
+            self.assertIn("Máy này chỉ có ${SIZE}.", text)
+            self.assertIn("là chỗ chứa CaramOS.\n .\n Hãy chọn một phân vùng, bấm Đổi", text)
+            text = kept.read_text(encoding="utf-8")
+            self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
+            self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
+            self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+
+    def test_a_sentence_that_the_translators_changed_stops(self) -> None:
+        for place in self.TEMPLATES:
+            with self.subTest(place=place):
+                self.setUp()
+                path = self.root / place
+                path.write_text(path.read_text(encoding="utf-8").replace("Đã tắt RST", "Tắt RST đi"), encoding="utf-8")
+                result = self.run_hook()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"[LỖI] {path.name} không có câu: Đã tắt RST", result.stdout)
+
+    def test_a_bios_computer_is_not_asked_for_an_efi_partition(self) -> None:
+        """Own partitions on a BIOS computer, 25 December 2026: "This system will likely not be able to boot"; it did."""
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            check = self.root / self.PLACES["07efi"]
+            text = check.read_text(encoding="utf-8")
+            self.assertEqual(text.count("\nif [ -d /sys/firmware/efi ] && [ -e /var/lib/partman/efi ] && \\\n   [ \"$have_efi\" = no ]; then\n"), 1)
+            self.assertEqual(text.count("/sys/firmware/efi"), 1)
+            self.assertEqual(subprocess.run(["sh", "-n", str(check)], check=False).returncode, 0)
+
+    def test_the_words_about_secure_boot_fit_a_small_screen(self) -> None:
+        """One line without a break made the window 1247 pixels wide in Vietnamese, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            labels = {o.get("id"): o for o in ElementTree.parse(self.root / self.PLACES["stepPrepare.ui"]).iter("object")}
+            widths = [p.text for p in labels["secureboot_label"].findall("property") if p.get("name") == "max_width_chars"]
+            self.assertEqual(widths, ["70"])
+            self.assertIn("secureboot_more_label", labels)
+        self.assertIn("'secureboot_more_label': '<u>Xem thêm</u>'", self.files()["i18n.py"])
+
+    def test_the_strength_of_a_disk_password_can_be_read_on_dark(self) -> None:
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            for name in ("stepPartCrypto.ui", "stepPrepare.ui"):
+                colours = set(re.findall(r'name="foreground" value="(.*?)"', self.files()[name]))
+                self.assertLessEqual({"#e5484d", "#2a8f5c"}, colours)
+                self.assertFalse(colours & {"#8b8b00000000", "#000064640000"})
+
+    def test_going_back_from_the_last_question_can_go_on_again(self) -> None:
+        """"Go back" in the box about the disk left "Continue" grey for good, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        source = self.files()["ubi-partman.py"]
+        call = "            keystore_key = self.ui.get_crypto_keys()\n"
+        self.assertEqual(source.count(call), 1)
+        lines = source.partition(call)[2].splitlines()[:3]
+        said: list[bool] = []
+        exec(textwrap.dedent("\n".join(lines)), {"self": types.SimpleNamespace(  # pylint: disable=exec-used
+            frontend=types.SimpleNamespace(allow_go_forward=said.append))})
+        self.assertEqual(said, [True])
+        self.assertEqual(source.count("self.frontend.allow_go_forward(True)"), 1)
+
+    def test_only_another_size_is_a_resize(self) -> None:
+        """The box rounds 42408.6 MB to 42409, and the installer asked to write a resize to the disk, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        source = self.files()["ubi-partman.py"]
+        start = source.index("            if (current_size is not None and size is not None and\n")
+        check = textwrap.dedent("\n".join(source[start:].splitlines()[:3]))
+        for before, after, wanted in (("42408.607744", "42409.0", None), ("42408.607744", "42408.607744", None),
+                                      ("42408.607744", "30000.0", "30000.0"), (None, None, None)):
+            names = {"current_size": before, "size": after}
+            exec(check, names)  # pylint: disable=exec-used
+            self.assertEqual(names["size"], wanted, (before, after))
+
+    def test_an_empty_first_disk_is_not_proposed_for_the_boot_loader(self) -> None:
+        """BIOS, empty first disk, CaramOS on the second: the first one was proposed, and grub-install failed there, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        tree = ast.parse(self.files()["ubi-partman.py"])
+        (method,) = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "maybe_update_grub"]
+
+        def offered(disks: dict[str, str], parts: dict[str, tuple[str, str, str | None]], efi: bool = False,
+                    choice: str | None = None, before: str | None = None) -> str:
+            """What the box proposes: disks are path and partition table, parts are parent disk, file system and mount point."""
+            said: list[str] = []
+            proposed = before or "/dev/vda"
+            box = types.SimpleNamespace(get_grub_choice=lambda: choice or proposed,
+                                        set_grub_options=lambda default, installable: said.append(default))
+            page = types.SimpleNamespace(
+                install_bootloader=True, is_bootdev_preseeded=lambda: False, ui=box, debug=lambda *args: None,
+                disk_cache={f"={path}//": {"device": path, "label": label} for path, label in disks.items()},
+                partition_cache={name: {"parent": parent, "parted": {"path": name, "fs": fs}, "mountpoint": mountpoint}
+                                 for name, (parent, fs, mountpoint) in parts.items()},
+                get_current_mountpoint=lambda partition: partition["mountpoint"])
+            if before:
+                page.caramos_offered_bootdev = before
+            names = {"os": types.SimpleNamespace(path=types.SimpleNamespace(isdir=lambda _path: efi, realpath=lambda path: path)),
+                     "misc": types.SimpleNamespace(grub_default=lambda: "/dev/vda",
+                                                   grub_options=lambda: [[path, ""] for path in [*disks, *parts]]),
+                     "FS_RESERVED_FIRST_SECTOR": {"ext4"}}
+            exec(compile(ast.Module(body=[method], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+            names["maybe_update_grub"](page)
+            self.assertEqual(getattr(page, "caramos_offered_bootdev", None), said[0])
+            return said[0]
+
+        caramos = {"/dev/vdb1": ("/dev/vdb", "ext4", "/")}
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/vdb": "msdos"}, caramos), "/dev/vdb")
+        self.assertEqual(offered({"/dev/vda": "gpt", "/dev/vdb": "gpt"}, caramos), "/dev/vdb")
+        self.assertEqual(offered({  # a /boot of its own wins
+"/dev/vda": "unknown", "/dev/vdb": "msdos", "/dev/vdc": "msdos"},
+                                 {**caramos, "/dev/vdc1": ("/dev/vdc", "ext4", "/boot")}), "/dev/vdc")
+        # Moved once, the box follows / to the next disk, but a disk the person chose stays theirs.
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/vdb": "msdos"}, caramos, before="/dev/vdb"), "/dev/vdb")
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/vdb": "msdos"}, caramos, before="/dev/vdb", choice="/dev/vda"),
+                         "/dev/vda")
+        # What works today stays as it is: a first disk with something on it, UEFI, nothing for / chosen yet, / on LVM.
+        self.assertEqual(offered({"/dev/vda": "msdos", "/dev/vdb": "msdos"},
+                                 {**caramos, "/dev/vda1": ("/dev/vda", "ntfs", None)}), "/dev/vda")
+        self.assertEqual(offered({"/dev/vda": "msdos", "/dev/vdb": "msdos"}, caramos), "/dev/vda")  # a table, no partition
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/vdb": "msdos"}, caramos, efi=True), "/dev/vda")
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/vdb": "msdos"}, {"/dev/vdb1": ("/dev/vdb", "ext4", None)}),
+                         "/dev/vda")
+        self.assertEqual(offered({"/dev/vda": "unknown", "/dev/mapper/vg-root": "loop"},
+                                 {"/dev/mapper/vg-root": ("/dev/mapper/vg-root", "ext4", "/")}), "/dev/vda")
+
+    def test_used_is_what_is_used_and_the_second_dialog_has_a_focus(self) -> None:
+        """"Used" said the whole size for a nearly empty partition; the second "Create partition" had no box focused, 25 December 2026."""
+        self.assertIn("[BỎ QUA] partman không thêm chỗ dư", self.run_hook().stdout)  # a partman without the margin
+        self.assertNotIn("without partman's margin", self.files()["ubi-partman.py"])
+        self.setUp()
+        resize = self.root / "usr/lib/partman/lib/resize.sh"
+        resize.parent.mkdir(parents=True)
+        resize.write_text("add_margin_to_minsize()\n{\n}\n", encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        tree = ast.parse(self.files()["ubi-partman.py"])
+        methods = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+
+        def used(fs: str, size: int, least: int) -> str:
+            said: list[str] = []
+            page = types.SimpleNamespace(controller=types.SimpleNamespace(get_string=lambda name: name))
+            cell = types.SimpleNamespace(set_property=lambda _name, text: said.append(text))
+            names: dict = {}
+            exec(compile(ast.Module(body=[methods["partman_column_used"]], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+            partition = {"id": "1", "parted": {"fs": fs, "size": str(size)}, "resize_min_size": str(least)}
+            names["partman_column_used"](page, None, cell, [[None, partition]], 0, None)
+            return said[0]
+
+        gib = 1024 ** 3
+        self.assertEqual(used("ext4", 40 * gib, 2 * gib + 500 * 10 ** 6), "500 MB")
+        self.assertEqual(used("ntfs", 100 * gib, 25 * 10 ** 9), "20000 MB")  # a quarter more above 8 GiB
+        self.assertEqual(used("ext4", 3 * gib, 3 * gib), "partition_used_unknown")  # stopped at the size of the partition
+        self.assertEqual(used("fat32", 1 * gib, 300 * 10 ** 6), "300 MB")  # no margin there
+        source = self.files()["ubi-partman.py"]
+        show = "        self.partition_dialog.show()\n"
+        lines = source.partition(show)[2].splitlines()[:5]
+        for grid, wanted in ((True, "size"), (False, "mount point")):
+            focused: list[str] = []
+            box = types.SimpleNamespace(grab_focus=lambda: focused.append("mount point"))
+            page = types.SimpleNamespace(partition_size_grid=types.SimpleNamespace(get_visible=lambda grid=grid: grid),
+                                         partition_size_spinbutton=types.SimpleNamespace(grab_focus=lambda: focused.append("size")),
+                                         partition_mount_combo=types.SimpleNamespace(get_child=lambda: box))
+            exec(textwrap.dedent("\n".join(lines)), {"self": page})  # pylint: disable=exec-used
+            self.assertEqual(focused, [wanted])
+
+    def test_an_error_after_the_copying_does_not_go_back_to_the_partitions(self) -> None:
+        """grub-install failed on an empty first disk; choosing the other disk and OK did nothing any more, 25 December 2026."""
+        path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
+        self.assertIn("[BỎ QUA] không có gtk_ui.py", self.run_hook().stdout)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("class Wizard:\n    pass\n", encoding="utf-8")
+        result = self.run_hook()  # Mint changed it: the build stops, or an ISO would go out with the fault back in it
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("[LỖI] gtk_ui.py", result.stdout)
+        path.write_text("""class Wizard:
+    installing, installing_no_return, went_back = True, False, 0
+
+    def return_to_partitioning(self):
+        if self.installing and not self.installing_no_return:
+            self.went_back += 1
+
+    def maybe_start_installing(self):
+        # Start the actual install
+        dbfilter = install.Install(self, db=self.parallel_db)
+        dbfilter.start(auto_process=True)
+""", encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        names: dict = {"install": mock.MagicMock()}
+        exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
+        wizard = names["Wizard"]()
+        wizard.parallel_db = None
+        wizard.return_to_partitioning()
+        self.assertEqual(wizard.went_back, 1)  # partitioning itself failed: back is right
+        wizard.maybe_start_installing()
+        wizard.return_to_partitioning()
+        self.assertEqual(wizard.went_back, 1)
+
+    def test_dev_stays_until_the_account_with_an_encrypted_home_is_made(self) -> None:
+        """Without /dev/random ecryptfs asked for a passphrase where nobody could see it: the installation stood still, 25 December 2026."""
+        path = self.root / "usr/lib/ubiquity/user-setup/user-setup-apply"
+        self.assertIn("[BỎ QUA] không có user-setup-apply", self.run_hook().stdout)
+        path.parent.mkdir(parents=True)
+        path.write_text("#!/bin/sh\n", encoding="utf-8")
+        result = self.run_hook()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("[LỖI] user-setup-apply", result.stdout)
+        path.write_text("""\tif [ "$ENCRYPT_HOME" = true ]; then
+\t\tumountdev=false
+\t\tif [ -z "$DEV" ]; then
+\t\t\tmount --bind /dev $ROOT/dev
+\t\t\tumountdev=:
+\t\tfi
+\t\tif $umountdev; then
+\t\t\tumount $ROOT/dev
+\t\tfi
+\tfi
+\techo adduser
+\tif [ "$HOME_EXISTED" ]; then
+\t\ttrue
+\tfi
+""", encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+        tools = 'mount() { echo "mount $1"; }; umount() { echo "umount $1"; }; ROOT=/t; HOME_EXISTED=; '
+        for given, wanted in (("ENCRYPT_HOME=true DEV=", ["mount --bind", "mount --make-private", "adduser", "umount /t/dev"]),
+                              ("ENCRYPT_HOME=true DEV=there", ["adduser"]), ("ENCRYPT_HOME=false DEV=", ["adduser"])):
+            run = subprocess.run(["sh", "-ec", f"{tools}{given.replace(' ', '; ')}\n{path.read_text(encoding='utf-8')}"], capture_output=True, text=True, check=False)
+            self.assertEqual((run.returncode, run.stdout.splitlines()), (0, wanted), run.stderr)
+
+    def test_no_company_login_is_fetched_and_thrown_away(self) -> None:
+        """With a network the installer put in adcli, realmd and sssd with some twenty packages, and took them out again."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["install.py"])
+        (keep,) = (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "keep_ad_tools")
+        space: dict = {}
+        exec(compile(ast.Module([keep], []), "install.py", "exec"), space)  # install_misc is not here: a call to it is a NameError
+        self.assertIsNone(space["keep_ad_tools"](None))
+
+    def test_our_words_name_the_button_as_it_is_called(self) -> None:
+        self.assertEqual(hook("0250").count('chọn "Tự chia ổ đĩa" để'), 2)
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
-        for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
+        for name, line, *mine in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
                            ("im_switch.py", "cfg = read_config()"),
+                           ("ubi-timezone.py", "self.city_entry.connect('changed', queue_entry_changed)"),
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
                            ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
                            ("i18n.py", "    question = map_widget_name(prefix, name)"),
-                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')")):
+                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')"),
+                           ("ubi-usersetup.py", "self.domain_passwd = builder.get_object('domain_passwd')", self.SHOWN),
+                           ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
+                           ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY),
+                           ("install.py", "install_misc.record_installed(['adcli', 'realmd', 'sssd'])"),
+                           ("07efi", "if [ -e /var/lib/partman/efi ]", "/sys/firmware/efi"),
+                           ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
+                           ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),
+                           ("stepPartCrypto.ui", '<attribute name="foreground"', "#e5484d"),
+                           ("ubi-partman.py", "grub_bootdev = self.ui.get_grub_choice()", "# CaramOS: an empty disk"),
+                           ("ubi-partman.py", "cell.set_property('text', '%d MB' % size_mb)", "# CaramOS: the dialog is made once")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()
                     path = self.root / self.PLACES[name]
                     text = path.read_text(encoding="utf-8")
                     self.assertIn(line, text)
-                    path.write_text(text.replace(line, f"{line}  # newer"), encoding="utf-8")
+                    path.write_text(text.replace(line, line[:-1] + "+" + line[-1]), encoding="utf-8")
                     if change == "missing":
                         path.unlink()
                     result = self.run_hook()
                     self.assertEqual(result.returncode, 1, result.stdout)
                     self.assertIn(name, result.stdout)
                     if change == "changed":
-                        self.assertNotIn("CaramOS", path.read_text(encoding="utf-8"))
-
+                        # Patches before this one may have gone into the same file.
+                        self.assertNotIn(mine[0] if mine else "CaramOS", path.read_text(encoding="utf-8"))
 
 def code(path: Path) -> str:
     """A shell script without its comments."""
@@ -551,6 +967,13 @@ class CustomizeTests(ScriptTests):
         self.assertIn("caramos-desktop-xfce caramos-settings-xfce ", reinstalled[0])
         self.assertEqual(reinstalled[1], "libxfce4panel-2.0-4 xfce4-caramos-plugin xfce4-panel xfdesktop4 xfdesktop4-data")
 
+    def test_xfce_of_mint_27_takes_its_settings_too(self) -> None:
+        self.new_tree("xfce")
+        result = self.customize("step_install_packages", MINT_VERSION="27", MINT_EDITION="xfce")
+        reinstalled = [call.partition("--allow-downgrades ")[2] for call in self.calls() if "--reinstall" in call]
+        self.assertEqual(reinstalled[1:], ["libxfce4panel-2.0-4 xfce4-caramos-plugin xfce4-helpers xfce4-panel "
+                                           "xfce4-settings xfce4-taskmanager xfdesktop4 xfdesktop4-data"], result.stdout)
+
     def test_only_what_is_installed_is_purged(self) -> None:
         self.assertEqual(self.customize().returncode, 0)
         self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox", self.calls())
@@ -597,6 +1020,17 @@ class CustomizeTests(ScriptTests):
         (newer,) = [index for index, call in enumerate(calls) if "--only-upgrade" in call]
         (pack,) = [index for index, call in enumerate(calls) if call.split()[-1:] == ["firefox-locale-vi"]]
         self.assertLess(newer, pack)
+
+    def test_the_image_of_mint_27_has_the_vietnamese_language_packs(self) -> None:
+        # Mint's image has the packs of eight languages and not Vietnamese. The installer fetches them, so an installation
+        # without a network stayed half in English, and so did the live session (25 December 2026).
+        result = self.customize("step_language_packs", MINT_VERSION="27")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls(), ["chroot apt-get install -y --no-install-recommends language-pack-vi language-pack-gnome-vi hunspell-vi"])
+        self.assertNotEqual(self.customize("step_language_packs", MINT_VERSION="27", FAIL_AT="1").returncode, 0)
+        self.assertEqual(self.customize("step_language_packs", MINT_VERSION="22.3").returncode, 0)
+        self.assertFalse((self.folder / "calls").exists())  # 1.x stays as it is
+        self.assertIn("step_language_packs", (Path(__file__).resolve().parents[3] / "scripts/customize.sh").read_text(encoding="utf-8"))
 
     def test_what_a_changed_package_no_longer_needs_goes(self) -> None:
         # Only in a tree that had our packages already: a new tree never gets such a package.

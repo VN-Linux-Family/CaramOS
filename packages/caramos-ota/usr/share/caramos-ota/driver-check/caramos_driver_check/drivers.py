@@ -26,6 +26,8 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from caramos_ota import series as series_table
+
 from . import knowledge
 from .hardware import NVIDIA_DRIVER, PCI_ADDRESS, PCI_DISPLAY, USB_DEVICE, Snapshot
 
@@ -54,6 +56,7 @@ class DriverProposal:
     # False: Ubuntu lists this driver for the device, but it cannot work with the running kernel (NVIDIA 470 and
     # older on Linux 6.12 and later: no signed modules, and the DKMS build fails). Never offered; it tells the
     # analysis that the card has no NVIDIA driver to install, so nouveau is the right driver (ticket H-1177).
+    # With an empty `package` the archive has no driver for this card at all: without_a_driver().
     usable: bool = True
 
     @property
@@ -151,6 +154,27 @@ def proposals_from(devices: dict[str, dict], installed, usable=lambda package: T
     return proposals
 
 
+# The modalias of an NVIDIA graphics card and of a Broadcom Wi-Fi card.
+NEEDS_A_PACKAGE = re.compile(r"pci:v0000(?P<nvidia>10DE)d0000(?P<card>\w{4})sv\w{8}sd\w{8}bc03|pci:v000014E4d\w{8}sv\w{8}sd\w{8}bc02sc80")
+# GM108 (GeForce 830M), the lowest number of a Maxwell chip. A newer card that the archive does not know yet is another matter.
+FIRST_WITH_A_DRIVER = 0x1340
+
+
+def without_a_driver(cards: dict[str, str], devices: dict[str, dict]) -> list[DriverProposal]:
+    """The NVIDIA and Broadcom cards that no package of this release is for: Ubuntu 26.04 has no NVIDIA 470 (GeForce GT 710,
+    GT 730 and older) and no package that says it is for a Broadcom card. Driver Manager is empty for them, so nobody may be
+    sent there. Not on CaramOS 1.x (the series with migrations), where 470 and Broadcom's driver exist.
+    `cards`: UbuntuDrivers.detect.system_modaliases(); `devices`: system_device_drivers()."""
+
+    if series_table.here().migrations:
+        return []
+    known = {address_of(syspath) for syspath in devices}
+    return [DriverProposal(package="", target="", address=address, vendor="NVIDIA" if match["nvidia"] else "Broadcom", usable=False)
+            for alias, syspath in sorted(cards.items())
+            if (match := NEEDS_A_PACKAGE.match(alias)) and (address := address_of(syspath)) and address not in known
+            and not (match["nvidia"] and int(match["card"], 16) >= FIRST_WITH_A_DRIVER)]
+
+
 def wanted(snapshot: Snapshot) -> str:
     """Why UbuntuDrivers is worth asking on this computer; "" when its answer cannot matter.
 
@@ -235,6 +259,9 @@ def find_proposals() -> list[DriverProposal]:
         apt_pkg.init_system()
         cache = apt_pkg.Cache(None)
         devices = detect.system_device_drivers(cache)
+        cards = detect.system_modaliases()
+        # The lists of a computer that has never been online say nothing about any card.
+        lists = any(package.has_versions for package in cache.packages if NVIDIA_DRIVER.match(package.name))
     except Exception:
         return []
 
@@ -260,4 +287,4 @@ def find_proposals() -> list[DriverProposal]:
         # Without signed modules it answers nvidia-dkms-<version>: a build that may well fail.
         return bool(modules) and modules.startswith("linux-modules-nvidia-")
 
-    return proposals_from(devices, installed, usable)
+    return proposals_from(devices, installed, usable) + (without_a_driver(cards, devices) if lists else [])

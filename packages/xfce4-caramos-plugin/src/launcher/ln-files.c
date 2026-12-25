@@ -11,6 +11,7 @@
  * with Gio's async calls (in its thread pool), one folder at a time, LN_FILES_BATCH names at a time.
  */
 
+#include <gdk/gdkkeysyms.h>
 #include <string.h>
 
 #include "ln-files.h"
@@ -581,6 +582,32 @@ ln_files_is_for (LnFiles *f, const char *query)
   g_autofree char *folded = fold_query (query);
 
   return f->query[0] != '\0' && g_str_equal (folded, f->query);
+}
+
+gboolean
+ln_files_key_chooses (guint keyval)
+{
+  switch (keyval)
+    {
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_ISO_Enter:
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+    case GDK_KEY_Left:
+    case GDK_KEY_KP_Left:
+    case GDK_KEY_Right:
+    case GDK_KEY_KP_Right:
+    case GDK_KEY_Tab:
+    case GDK_KEY_ISO_Left_Tab:
+    case GDK_KEY_KP_Tab:
+    case GDK_KEY_Menu:
+      return TRUE;
+    default:
+      return FALSE;
+    }
 }
 
 void

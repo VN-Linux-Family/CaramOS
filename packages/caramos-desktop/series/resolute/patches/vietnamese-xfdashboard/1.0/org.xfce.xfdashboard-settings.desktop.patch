@@ -1,0 +1,13 @@
+--- a/usr/share/applications/org.xfce.xfdashboard-settings.desktop
++++ b/usr/share/applications/org.xfce.xfdashboard-settings.desktop
+@@ -33,2 +33,3 @@
+ Name[tr]=Xfdashboard ayarları
++Name[vi]=Cài đặt Xfdashboard
+ Name[zh_CN]=Xfdashboard 设置
+@@ -64,4 +65,6 @@
+ Comment[tr]=Xfdashboard'ı yapılandır
++Comment[vi]=Tùy chỉnh màn hình tổng quan Xfdashboard
+ Comment[zh_CN]=配置 xfdashboard
+ GenericName=Xfdashboard settings
++GenericName[vi]=Cài đặt Xfdashboard
+ TryExec=/usr/bin/xfdashboard-settings

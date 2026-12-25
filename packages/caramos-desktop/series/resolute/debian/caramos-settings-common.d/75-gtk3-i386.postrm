@@ -1,0 +1,7 @@
+# The pin of 75-gtk3-i386.postinst goes with the package: then Mint's GTK 3 is preferred again, as on Linux Mint 27.
+case "$1" in
+    remove | purge)
+        rm -f -- "$DPKG_ROOT/etc/apt/preferences.d/caramos-gtk3-i386.pref" \
+            "$DPKG_ROOT/etc/apt/caramos-gtk3-i386.pref.new"
+        ;;
+esac

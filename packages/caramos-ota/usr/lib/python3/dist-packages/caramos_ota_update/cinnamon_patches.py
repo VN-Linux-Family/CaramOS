@@ -142,7 +142,8 @@ def restore(
     applied: Collection[str] | None = None,
     root: Path = Path("/"),
 ) -> None:
-    """Make the changes again; with applied, only those of the migrations in it.
+    """Make the changes again; with applied, only those of the migrations in it. One that fails does not keep the others
+    away: RuntimeError names it once all have been tried.
 
     Makes none of them when caramos-settings-cinnamon diverts any of TARGETS. `root` is only where dpkg's diversions
     are read: the changes themselves are always made to the files of TARGETS on this machine.
@@ -152,20 +153,19 @@ def restore(
     if diverted is not None:
         context.log(f"{SETTINGS_CINNAMON} makes the CaramOS changes to Cinnamon ({diverted} is diverted)")
         return
-    if applied is None or TASKBAR_MIGRATION in applied:
-        restore_taskbar(context)
-    if applied is None or WALLPAPER_MIGRATION in applied:
-        restore_wallpaper_collection_name(context)
-    if applied is None or LUNAR_MIGRATION in applied:
-        _migration(LUNAR_MIGRATION).restore(context)
-    if applied is None or PASSWORD_MIGRATION in applied:
-        _migration(PASSWORD_MIGRATION).restore(context)
-    if applied is None or TRAY_ORDER_MIGRATION in applied:
-        _migration(TRAY_ORDER_MIGRATION).restore(context)
-    if applied is None or NEMO_SPACES_MIGRATION in applied:
-        _migration(NEMO_SPACES_MIGRATION).restore(context)
-    if applied is None or TASKBAR_ROOM_MIGRATION in applied:
-        _migration(TASKBAR_ROOM_MIGRATION).restore(context)
+    own = {TASKBAR_MIGRATION: restore_taskbar, WALLPAPER_MIGRATION: restore_wallpaper_collection_name}
+    failed = []
+    for name in (TASKBAR_MIGRATION, WALLPAPER_MIGRATION, LUNAR_MIGRATION, PASSWORD_MIGRATION, TRAY_ORDER_MIGRATION,
+                 NEMO_SPACES_MIGRATION, TASKBAR_ROOM_MIGRATION):
+        if applied is not None and name not in applied:
+            continue
+        try:
+            (own.get(name) or _migration(name).restore)(context)
+        except Exception as exc:   # noqa: BLE001 - the others do not depend on it
+            context.log(f"warning: {name}: {exc}")
+            failed.append(f"{name}: {exc}")
+    if failed:
+        raise RuntimeError("; ".join(failed))
 
 
 def cinnamon_installed(root: Path = Path("/")) -> bool:

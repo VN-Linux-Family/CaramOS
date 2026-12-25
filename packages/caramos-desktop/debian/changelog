@@ -1,3 +1,27 @@
+caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
+
+  * Release CaramOS 2.0.0.
+  * Firefox's policies: a policies.json nested more than a hundred levels
+    deep is no policies file and is left as it is; reading it could take all
+    the memory of the computer with the Python of Ubuntu 26.04.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
+
+caramos-desktop (1.7.0.2-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.2.
+  * Cinnamon: a new password typed in Account details with "Show password"
+    ticked is set as typed; Vietnamese typing no longer changes it, which
+    could leave a person unable to log in.
+  * Cinnamon: the lock screen takes the password as typed also while its eye
+    shows it.
+  * Cinnamon: an account whose bar still has the height of CaramOS 1.0.12
+    gets the height that the islands need.
+  * The desktop packages recommend fcitx5-frontend-gtk2 instead of depending
+    on it: computers from the oldest ISOs get them at the handover too.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 12:17:13 +0700
+
 caramos-desktop (1.7.0.1-0caramos1) noble; urgency=medium
 
   * Typing: twenty seconds after a login caramos-settings-common looks once
@@ -11,7 +35,7 @@ caramos-desktop (1.7.0.1-0caramos1) noble; urgency=medium
     names Ctrl+Shift.
   * The first login of a new account does less and does not wait for the disk.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 09:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:30:00 +0700
 
 caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
 

@@ -41,14 +41,16 @@ import tarfile
 import tempfile
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
 from caramos_ota_update.ledger import fsync_directory, open_temporary, replace_file
 
-from . import auto_update, diskspace, handover, own_apps
-from .apt import apt_get, english_environment, lock_held, noninteractive_environment, package_status, run_command
+from . import auto_update, diskspace, handover, own_apps, release_packages
+from .apt import (apt_get, broken_packages, english_environment, lock_held, noninteractive_environment, package_status,
+                  run_command)
 from .constants import NONINTERACTIVE_ENV, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn, now_iso
 from .stopping import finishing_before_stopping
@@ -56,6 +58,8 @@ from .stopping import finishing_before_stopping
 ROOT = Path("/")
 ARCHIVES = auto_update.APT_ARCHIVES
 STATE = STATE_DIR / "handover.json"
+# Beside it: the day on which others_half_installed() first found the packages that stand half installed now.
+HALF_INSTALLED_SINCE = "half-installed-since"
 SCHEMA = 1
 # Where the packages, too, put a person's files that they replace (packages/caramos-desktop/lib/adopt.sh): root only.
 SET_ASIDE = Path("/var/lib/caramos/set-aside")
@@ -145,8 +149,15 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
     shutdown that waited for the removal of old kernels."""
 
     try:
-        return _prepare(step, manual)
+        readiness = _prepare(step, manual)
+        if readiness.ready:     # apt could plan it: nothing stands half installed any more
+            _forget_half_installed()
+        return readiness
     except handover.HandoverError as error:
+        detail = others_half_installed()
+        if detail:
+            log_warn(f"Handover waits, other packages are not fully installed: {error}")
+            return Readiness(False, auto_update.HALF_INSTALLED, detail)
         log_error(f"Handover: {error}")
         return Readiness(False, error=str(error))
     except _NotYet as wait:
@@ -160,6 +171,55 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
             return Readiness(False, auto_update.DISK, f"{_full_drive(error)} 50")
         log_error(f"Handover: preparing it failed: {type(error).__name__}: {error}")
         return Readiness(False, error=f"{type(error).__name__}: {error}")
+
+
+def others_half_installed() -> str:
+    """The detail of auto_update.HALF_INSTALLED while other packages stand half installed (the power went during the
+    system's update), else "". apt installs nothing at all then. As a failure of the step that would end the handover
+    for this release, and the next system update repairs them: the next check asks again. Not once the handover has
+    begun. Never raises.
+
+    The detail: the day since when, then the half-installed packages, "2026-12-24 bluez cups". No name when only
+    `apt-get check` is not content (it cannot read its own files, say): the wait is right then too, but not the sentence
+    about a program. The Update Center offers help by the day (ui.needs_help)."""
+
+    try:
+        from . import unfinished
+
+        if handover.begun(ROOT) or unfinished.dependencies()[0]:
+            _forget_half_installed()
+            return ""
+        return " ".join((_half_installed_since(), *_half_installed()))
+    except Exception as error:  # noqa: BLE001 - then it is the error that it was
+        log_warn(f"Handover: cannot tell whether other packages are half installed ({error or type(error).__name__})")
+        return ""
+
+
+def _forget_half_installed() -> None:
+    with contextlib.suppress(OSError):
+        STATE.with_name(HALF_INSTALLED_SINCE).unlink(missing_ok=True)
+
+
+def _half_installed_since() -> str:
+    """The day in HALF_INSTALLED_SINCE; today, which is written there, when it holds none."""
+
+    path = STATE.with_name(HALF_INSTALLED_SINCE)
+    with contextlib.suppress(OSError, ValueError):
+        return date.fromisoformat(path.read_text(encoding="ascii").strip()).isoformat()
+    today = date.today().isoformat()
+    try:
+        replace_file(path, f"{today}\n".encode("ascii"), ".tmp")
+    except OSError as error:   # a full drive: the wait is as true without the note
+        log_warn(f"Handover: the day of the half-installed packages is not written down ({error})")
+    return today
+
+
+def _half_installed() -> list[str]:
+    """Those packages, ten at most, by dpkg's state of each. Not by the words of dpkg --audit: it also names a healthy
+    package that came without checksums, as some programs from elsewhere do."""
+
+    # Once each: a library of two architectures is two packages of one name to dpkg.
+    return [name for name in dict.fromkeys(broken_packages()) if release_packages.valid_name(name)][:10]
 
 
 def _full_drive(error: OSError) -> str:
@@ -234,15 +294,26 @@ def _short(answer: handover.Set | handover.Wait) -> bool:
 
 
 def _ask(step: Any, manual: bool) -> handover.Set | handover.Wait:
-    """handover.check(); when a disk is too full, room is made once and it is asked again."""
+    """handover.check(); when a disk is too full, room is made once and it is asked again. Also when it is so full that
+    apt answers nothing and the check ends in an error."""
 
-    answer = handover.check(step, manual=manual)
+    def ask() -> handover.Set | handover.Wait:
+        try:
+            return handover.check(step, manual=manual)
+        except handover.HandoverError as error:
+            detail = handover.nearly_full()
+            if not detail:
+                raise
+            log_warn(f"Handover waits, the drive is full: {error}")
+            return handover.Wait(auto_update.DISK, detail)
+
+    answer = ask()
     if not _short(answer):
         return answer
 
     def enough() -> bool:
         nonlocal answer
-        answer = handover.check(step, manual=manual)
+        answer = ask()
         return not _short(answer)
 
     make_room(enough)
@@ -273,20 +344,33 @@ def _simulated(*arguments: str) -> own_apps.Simulation:
     return own_apps.read_simulation(result.stdout or "")
 
 
+def _kept_kernel() -> str:
+    """old_kernel.kept(), "" when it cannot be asked."""
+
+    try:
+        from . import old_kernel
+
+        return old_kernel.kept()
+    except Exception as error:  # noqa: BLE001 - as without such a kernel
+        log_warn(f"Cannot tell which kernel is kept for a driver ({error or type(error).__name__})")
+        return ""
+
+
 def _remove_old_kernels(who: str = "Handover") -> bool:
-    """Remove the kernels that autoremove names, never the running one; nothing when anything else would go or come
-    with them. Whether apt-get was told to. `who` begins the log lines: the system update calls it too, while a
-    handover has begun and its autoremove waits (caramos_ota.system_update.cleanup)."""
+    """Remove the kernels that autoremove names, never the running one, nor the one that the computer goes on starting
+    because of a driver (old_kernel.kept(); without it GRUB starts the newest one, in which that driver does not work);
+    nothing when anything else would go or come with them. Whether apt-get was told to. `who` begins the log lines: the
+    system update calls it too, while a handover has begun and its autoremove waits (system_update.cleanup)."""
 
     unneeded = _simulated("autoremove", "--yes")
     if not unneeded.ok:
         log_warn(f"{who}: apt-get autoremove cannot say which kernels are not needed")
         return False
-    running = KERNEL_RELEASE.match(os.uname().release)
+    stay = {found[0] for release in (os.uname().release, _kept_kernel()) if (found := KERNEL_RELEASE.match(release))}
     names = []
     for name in sorted(unneeded.removes):
         kernel = KERNEL.fullmatch(name)
-        if kernel and not (running and kernel[1] == running[0]):
+        if kernel and kernel[1] not in stay:
             names.append(name)
     if not names:
         return False
@@ -674,7 +758,8 @@ def _keep_artwork(files: Files) -> None:
     changed = _changed_artwork(deb)
     if changed:
         owned = _owned(changed)
-        changed = [path for path in changed if path not in owned]
+        written = _written_by_1x(changed, files)
+        changed = [path for path in changed if path not in owned and path not in written]
     if changed:
         SET_ASIDE.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not _pack(changed):
@@ -683,6 +768,21 @@ def _keep_artwork(files: Files) -> None:
                      f"{ARTWORK_LIMIT // diskspace.MIB} MiB: only their names are in {SET_ASIDE / ARTWORK_NAMES}")
     ARTWORK_SEEN.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     replace_file(ARTWORK_SEEN, f"{version}\n".encode("utf-8"), ".tmp")
+
+
+def _written_by_1x(paths: Iterable[str], files: Files) -> set[str]:
+    """Those of these files that hold what CaramOS 1.x is known to have written there. The download comes before the
+    migrations that an old computer still lacks: Cinnamon's style sheet of 1.4.0 is not a person's work."""
+
+    table = _shipped(handover.COMMON, files, {CHECKSUMS}).get(CHECKSUMS, b"").decode("utf-8", "replace")
+    known = {tuple(line.split("\t")[:2]) for line in table.splitlines()}
+    written = set()
+    for path in paths:
+        file = ROOT / path
+        with contextlib.suppress(OSError):
+            if not file.is_symlink() and ("/" + path, hashlib.sha256(file.read_bytes()).hexdigest()) in known:
+                written.add(path)
+    return written
 
 
 def _changed_artwork(deb: Path) -> list[str]:

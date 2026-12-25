@@ -26,7 +26,7 @@ What belongs to the release, and when it may go in:
   the next check on a metered connection, on a low battery and with too little room on a disk (auto_update.conditions).
   Only this step does: the repair of what a power cut left (unfinished.py) and the self-update come before it.
 - With automatic updates off, the packages of caramos-desktop, which are the CaramOS version that the person sees, wait
-  until somebody clicks Update (cli.desktop_waits, from 1.7.0.1). The others go in as before, unless one would bring a
+  until somebody clicks Update (cli.desktop_waits). The others go in as before, unless one would bring a
   waiting package along.
 - Then the rollout gate is asked about the release of the installed caramos-ota
   (rollout.py). On "wait", or when the gate itself is broken, nothing is installed; the next check asks again.
@@ -421,8 +421,8 @@ def ask_gate(release: str) -> object:
 
 
 def turn_of(decision: object) -> str:
-    """What a click on Update would meet at the gate: "" when it goes ahead, else the gate's reason, ROLLOUT_UNREACHABLE
-    when it did not answer."""
+    """What a click on Update would meet at the gate (ask_gate's decision): "" when it goes ahead, else the gate's
+    reason, ROLLOUT_UNREACHABLE when it did not answer."""
 
     from .auto_update import ROLLOUT_UNREACHABLE
 
@@ -452,21 +452,28 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                               conditions: Callable[[], tuple[str, str] | None] = automatic_conditions,
                               status: Callable[[str], tuple[str, str]] = package_status,
                               by_hand: bool = False, desktop_waits: bool = False,
-                              left_out: list[str] | None = None, waiting: list[str] | None = None,
-                              turn: list[str] | None = None) -> list[str]:
+                              left_out: list[str] | None = None, held: dict[str, object] | None = None) -> list[str]:
     """Daily check: upgrade the installed PPA packages to the versions of this release, when the rollout gate says go,
     in one apt-get install, then one by one if that is refused or fails; the packages it upgraded. Never fails the OTA
     run: not even a module of it that ends the program (SystemExit). by_hand: somebody started this run and does not
     wait for the conditions. desktop_waits: the packages of caramos-desktop wait for the person (cli.desktop_waits), but
     not when dpkg has not finished one of them: a newer version is its repair. left_out gets the names of those that
-    were tried and did not go in; waiting those that were not tried: the moment, the gate or an error held them. turn
-    gets, while they wait for the person, what a click on Update would meet at the rollout gate: its reason, "" when it
-    would go ahead (auto_update.record_turn)."""
+    were tried and did not go in. held gets why the packages of caramos-desktop, which were to come, were not tried:
+    "reason" and "detail" of a wait (auto_update.REASONS; "" when they wait for the person), or "error"; an Update must
+    then not raise the version without them (cli.update_own_apps). When they wait for the person, "turn" is what a click
+    on Update would meet at the rollout gate: its reason (also ROLLOUT_UNREACHABLE when the gate does not answer), or ""
+    when it would go ahead; the login does not offer an Update that only waits (auto_update.record_turn)."""
 
-    desktop: set[str] = set()
+    desktop: set[str] | None = None   # None: not known yet
     asked: list[object] = []
 
+    def hold(**why: str) -> None:
+        if held is not None and desktop != set():
+            held.update(why, names=sorted(desktop or ()))
+
     def gate_now() -> object:
+        """The gate's decision about this release, asked once a run."""
+
         if not asked:
             asked.append((decide or ask_gate)(release))
         return asked[0]
@@ -482,8 +489,7 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
         desktop = {upgrade.name for upgrade in upgrades} & packages.with_this_release
         if desktop and desktop_waits and all(status(name)[0].strip() == "ii" for name in desktop):
             log_info(f"Automatic updates are off: {', '.join(sorted(desktop))} wait until somebody clicks Update")
-            if turn is not None:
-                turn.append(turn_of(gate_now()))
+            hold(reason="", detail="", turn=turn_of(gate_now()))
             upgrades = [upgrade for upgrade in upgrades if upgrade.name not in desktop]
             # Not listed any more: refusal() then stops a package that would bring one of them along.
             packages, desktop = replace(packages, with_this_release=frozenset()), set()
@@ -492,15 +498,20 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
         wait = None if by_hand else conditions()
         if wait:
             log_info(f"CaramOS packages wait: {wait[0]} ({wait[1]})")
-            return _held(desktop, waiting)
+            hold(reason=wait[0], detail=wait[1])
+            return []
 
         decision = gate_now()
         if decision is None:
             log_error("CaramOS packages not updated: the rollout gate did not answer")
-            return _held(desktop, waiting)
+            from .auto_update import ROLLOUT_UNREACHABLE
+
+            hold(reason=ROLLOUT_UNREACHABLE, detail="")
+            return []
         if not getattr(decision, "go", False):
             log_info(f"CaramOS packages wait: {getattr(decision, 'reason', '')} ({getattr(decision, 'why', '')})")
-            return _held(desktop, waiting)
+            hold(reason=str(getattr(decision, "reason", "") or ""), detail="")
+            return []
 
         def put_in(chosen: list[Upgrade]) -> str:
             try:
@@ -531,12 +542,5 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                     log_error(f"Could not mark {', '.join(was_auto)} as automatically installed again: {exc}")
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - this step must never stop the update of CaramOS itself
         log_error(f"CaramOS packages not updated: {exc if isinstance(exc, Exception) else type(exc).__name__}")
-    return _held(desktop, waiting)
-
-
-def _held(desktop: set[str], waiting: list[str] | None) -> list[str]:
-    """Nothing went in: the packages of caramos-desktop that were due go to `waiting`."""
-
-    if waiting is not None:
-        waiting.extend(sorted(desktop))
+        hold(error=str(exc) or type(exc).__name__)
     return []

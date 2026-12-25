@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -60,6 +62,19 @@ class HistoryTests(unittest.TestCase):
         history = self.add("success", "success", *["failed"] * 30)
         self.assertEqual(["1 success", *[f"{number} failed" for number in range(13, 32)]], history)
         self.assertEqual("1 success", ota_state.latest_success_transaction(ota_state.load_state())["id"])
+
+    def test_what_a_cut_left_of_a_file_goes_the_next_day(self) -> None:
+        (self.tmp / "handover").mkdir()
+        old = time.time() - 2 * 86400
+        for name in (".rollout.json.k2j4x9ab", ".boot-update-pending.zz_19abc",   # two cuts
+                     ".rollout.json.12345678x", ".hidden", "rollout.json", "state.json.corrupt.1766600000"):
+            (self.tmp / name).write_text("{", encoding="utf-8")
+            os.utime(self.tmp / name, (old, old))
+        (self.tmp / ".rollout.json.aaaaaaaa").write_text("{", encoding="utf-8")   # at work now
+        ota_state.sweep_staging()
+        self.assertEqual({".rollout.json.aaaaaaaa", ".rollout.json.12345678x", ".hidden", "rollout.json",
+                          "state.json.corrupt.1766600000", "handover"}, {path.name for path in self.tmp.iterdir()})
+        ota_state.sweep_staging(self.tmp / "missing")
 
 
 if __name__ == "__main__":

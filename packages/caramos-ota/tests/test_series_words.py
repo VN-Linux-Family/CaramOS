@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = ROOT / "series/resolute/po"
+APPEND = ROOT / "series/resolute/append"
 
 
 def compiled(suite: str) -> dict[str, dict]:
@@ -47,9 +48,18 @@ class SeriesWordsTests(unittest.TestCase):
         nemo = {"Cu_t": "Cắ_t", "_Copy": "Sao _chép", "P_in": "_Ghim", "Unp_in": "Bỏ _ghim",
                 "Move to _Trash": "Chuyển vào Thùng _rác"}
         self.assertEqual(nemo, {key: self.catalog("nemo").get(key) for key in nemo})
+        self.assertEqual("Máy tính", self.catalog("nemo")["My Computer"])
+        self.assertLess(len(self.catalog("cinnamon")["Keep these display settings?"]), 30)   # the window's own limit
         self.assertEqual("_Cài đặt", self.catalog("captain")["_Install"])
         self.assertEqual("Đăng _xuất…", self.catalog("xfce4-panel")["Log _Out..."])
         self.assertEqual("Thu _nhỏ", self.catalog("cinnamon")["Mi_nimize"])
+        self.assertEqual("Trình dòng lệnh", self.catalog("xfce4-terminal")["Terminal"])
+        self.assertEqual("Tìm ứng dụng", self.catalog("xfce4-appfinder")["Application Finder"])
+        self.assertEqual("Không tạo được tệp nén", self.catalog("thunar-archive-plugin")["Failed to create archive"])
+        # The question for the password on Xfce: Ubuntu's language pack has "Một ứng dụng là cố gắng thực hiện...".
+        asked = self.catalog("polkit-gnome-1")["An application is attempting to perform an action that requires privileges. "
+                                               "Authentication is required to perform this action."]
+        self.assertTrue(asked.startswith("Một ứng dụng cần quyền quản trị"), asked)
 
     def test_the_words_of_every_series_stay(self) -> None:
         # The package has one file per domain: without the joining, the words of po/ would be gone on resolute.
@@ -75,6 +85,23 @@ class SeriesWordsTests(unittest.TestCase):
                     self.assertEqual("_" in english, "_" in word, "the underlined letter")
                     self.assertEqual(english.count("%"), word.count("%"))
                     self.assertEqual(word.strip() == word, english.strip() == english)
+
+    def test_the_names_at_login_are_the_newer_series_alone(self) -> None:
+        """The six entries are shared with 1.x, whose package must not change with them."""
+
+        added = sorted(path for path in APPEND.rglob("*") if path.is_file())
+        self.assertEqual(6, len(added))
+        install = (ROOT / "debian/install").read_text(encoding="utf-8")
+        for path in added:
+            name = str(path.relative_to(APPEND))
+            with self.subTest(name):
+                shared, lines = (ROOT / name).read_text(encoding="utf-8"), path.read_text(encoding="utf-8")
+                self.assertIn(f"\n{name} etc/xdg/autostart/\n", install)
+                self.assertNotIn("[vi]", shared)
+                self.assertEqual(["Name[vi]", "Comment[vi]"], [line.split("=")[0] for line in lines.splitlines()])
+                # The lines go to the end: a line break before them, and no second group that would take them.
+                self.assertTrue(shared.endswith("\n") and lines.endswith("\n"))
+                self.assertEqual(1, sum(line.startswith("[") for line in shared.splitlines()))
 
 
 if __name__ == "__main__":

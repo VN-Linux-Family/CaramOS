@@ -1,4 +1,5 @@
 Files: series/resolute/patches/hidden-password-fcitx/*
+       series/resolute/patches/modal-dialogs/*
        series/resolute/patches/driver-notice/*
        series/resolute/patches/vietnamese-screenshot/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
@@ -72,6 +73,17 @@ Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
            2026 Vietnam Linux Family (the changes)
 License: GPL-3+
 Comment: Settings of Linux Mint's package mint-artwork (/usr/share/mint-artwork/xfce), changed by CaramOS.
+
+Files: tests/data/mint-27/cinnamon-screensaver/*
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1991-2004 Jamie Zawinski
+           2002 Sun Microsystems
+           2003 Bill Nottingham
+           2004-2006 William Jon McCann
+           2006 Ray Strode
+           2016 Michael Webster
+License: GPL-2+
+Comment: Unchanged file of Linux Mint 27's package cinnamon-screensaver, which the tests patch.
 
 Files: tests/data/mint-27/cinnamon-common/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
@@ -163,6 +175,7 @@ License: GPL-3+
 Comment: Unchanged files of Linux Mint 27's package unfold, which the tests patch.
 
 Files: series/resolute/patches/vietnamese-velocitty/*
+       series/resolute/patches/home-title/*
        series/resolute/po/velocitty/*
 Copyright: 2026 Velocitty
            2026 Vietnam Linux Family (the Vietnamese lines)
@@ -212,10 +225,73 @@ Comment: The menu entry of Ubuntu 26.04's package xfce4-terminal, which Linux Mi
 
 Files: series/resolute/patches/vietnamese-mintsysadm/*
        series/resolute/patches/mintsysadm-password/*
+       series/resolute/patches/account-password/*
        tests/data/mint-27/mintsysadm/*
 Copyright: 2026 Linux Mint <root@linuxmint.com>
            2026 Vietnam Linux Family (the Vietnamese lines)
 License: GPL-3+
-Comment: The menu entries and the users page of Linux Mint 27's package mintsysadm, unchanged in tests/data, and
- CaramOS's changes to them (Vietnamese lines, a password for every new account).
+Comment: The menu entries and the pages of the users and of the own account of Linux Mint 27's package mintsysadm, unchanged in tests/data, and
+ CaramOS's changes to them (Vietnamese lines, a password for every new account, no Vietnamese typing in a shown one).
  https://github.com/linuxmint/mintsysadm
+
+Files: series/resolute/patches/vietnamese-garcon/*
+       tests/data/mint-27/libgarcon-common/*
+Copyright: 2006-2010 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Menu entries of Ubuntu 26.04's package libgarcon-common, unchanged in tests/data, and their Vietnamese
+ lines, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/garcon
+
+Files: series/resolute/patches/vietnamese-thunar-volman/*
+       tests/data/mint-27/thunar-volman/*
+Copyright: 2004-2007 The Thunar development team
+           2005-2008 Benedikt Meurer <benny@xfce.org>
+           2010 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Menu entries of Ubuntu 26.04's package thunar-volman, unchanged in tests/data, and their Vietnamese
+ lines, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/thunar-volman
+
+Files: series/resolute/patches/vietnamese-pavucontrol/*
+       tests/data/mint-27/pavucontrol/*
+Copyright: 2006-2008 Lennart Poettering
+           2009 Colin Guthrie
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Menu entries of Ubuntu 26.04's package pavucontrol, unchanged in tests/data, and their Vietnamese
+ lines, which are CaramOS's.
+ https://gitlab.freedesktop.org/pulseaudio/pavucontrol
+
+Files: series/resolute/patches/vietnamese-xfdashboard/*
+       tests/data/mint-27/xfdashboard/*
+Copyright: 2012-2022 Stephan Haller <nomad@froevel.de>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Menu entries of Ubuntu 26.04's package xfdashboard, unchanged in tests/data, and their Vietnamese
+ lines, which are CaramOS's.
+ https://github.com/gmc-holle/xfdashboard
+
+Files: series/resolute/patches/vietnamese-mugshot/*
+       tests/data/mint-27/mugshot/*
+Copyright: 2013-2019 Sean Davis <sean@bluesabre.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The menu entry of Ubuntu 26.04's package mugshot, unchanged in tests/data, and its Vietnamese lines, which are
+ CaramOS's.
+ https://github.com/bluesabre/mugshot
+
+Files: series/resolute/patches/vietnamese-udisks/*
+       tests/data/mint-27/udisks2/*
+Copyright: 2007-2011 David Zeuthen <zeuthen@gmail.com>
+           2011 Martin Pitt <martin.pitt@ubuntu.com>
+           2013 Marius Vollmer <marius.vollmer@redhat.com>
+           2014-2020 Tomas Bzatek <tbzatek@redhat.com>
+           2015 Dominika Hodovska <dhodovsk@redhat.com>
+           2019 Vojtech Trefny <vtrefny@redhat.com>
+           2026 Vietnam Linux Family (the added lines)
+License: GPL-2+ and GPL-3+
+Comment: A file of Ubuntu 26.04's package udisks2, unchanged in tests/data, and CaramOS's Vietnamese lines in it. The
+ lines of the file itself are GPL-2+; the lines that the patch adds are CaramOS's, GPL-3+.
+ https://github.com/storaged-project/udisks

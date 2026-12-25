@@ -9,3 +9,4 @@ files:/usr/share/backgrounds/CaramOS  # 6: the folder of those links is new here
 # 12. One copy of Cinnamon Delight for both editions.
 files:/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css.caramos-dock-shell-backup  # 12: an old copy of cinnamon.css that nothing reads
 files:/usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css  # 12: one import more, for the Xfce panel; it was in the Xfce image already
+files:/usr/share/glib-2.0/schemas/zz_caramos_cinnamon.gschema.override  # 9: new: the default values of Cinnamon's bar

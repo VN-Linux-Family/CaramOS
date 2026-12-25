@@ -1,4 +1,4 @@
-fastfetch (2.71.0-0caramos2) UNRELEASED; urgency=medium
+fastfetch (2.71.0-0caramos2) noble; urgency=medium
 
   * On CaramOS 2.x (Ubuntu 26.04), which has no neofetch any more, the
     command neofetch is there and shows fastfetch. The package takes the

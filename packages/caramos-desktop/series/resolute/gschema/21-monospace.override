@@ -1,0 +1,4 @@
+# CaramOS 2.0: Linux Mint names DejaVu Sans Mono here, which Ubuntu 26.04 draws with the hook of ể, ổ and ử beside the
+# letter. "Monospace" is what /etc/fonts/conf.d/56-caramos-monospace.conf says, so the font stands in one place.
+[org.gnome.desktop.interface]
+monospace-font-name='Monospace 10'

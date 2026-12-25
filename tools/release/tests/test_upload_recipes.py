@@ -30,7 +30,7 @@ KEY = "someone@example.invalid"
 MAIN_PPA, TEST_PPA = "ppa:vietnamlinuxfamily/caram-os", "ppa:vietnamlinuxfamily/caram-os-test"
 PACKAGES = ("broadcom-sta", "caramos-artwork", "caramos-business", "caramos-canon-capt-libs", "caramos-desktop",
             "caramos-gtk-trim", "caramos-ky-so", "caramos-ota", "evdi", "fastfetch", "fcitx5", "fcitx5-lotus", "opensc", "printer-driver-captdriver", "veyon", "veyon/4.11", "xfce4-caramos-plugin",
-            "xfce4-docklike-plugin", "xfce4-panel", "xfdesktop4")
+            "xfce4-docklike-plugin", "xfce4-panel", "xfce4-settings", "xfce4-taskmanager", "xfdesktop4")
 COPIED = (".gitignore", "tools/release/ppa.py", "tools/release/upload.py", "packages/series.mk",
           "packages/ubuntu-source.mk",
           *(f"packages/{folder}/Makefile" for folder in PACKAGES))

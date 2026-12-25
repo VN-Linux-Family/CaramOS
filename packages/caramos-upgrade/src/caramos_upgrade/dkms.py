@@ -8,9 +8,12 @@ kernel by hand has nobody either (by_hand)."""
 from __future__ import annotations
 
 import re
+import subprocess
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import drivers
 
 TREE = Path("var/lib/dkms")
 MODULES = Path("usr/lib/modules")
@@ -18,8 +21,14 @@ SOURCE = re.compile(r"/usr/src/([^/]+)/dkms\.conf")
 ONLY_FOR = re.compile(r"""^\s*BUILD_EXCLUSIVE_KERNEL=["']?([^"'\n]*)""", re.MULTILINE)
 SERIES = re.compile(r"\d+\.\d+")
 RUNNING = Path("proc/sys/kernel/osrelease")
-# Where modules lie that did not come with the kernel. DKMS has its own folder in the second.
-BY_HAND, OF_DKMS = ("extra", "updates"), "dkms"
+# What nobody has put there by hand, though no package has these files: DKMS's own folder, and the ready-made modules of
+# NVIDIA, which their package puts together on the computer.
+NOT_BY_HAND = re.compile(r"updates/dkms/|kernel/nvidia-\d")
+# Packages of Ubuntu 26.04 whose module does not build for this kernel and later ones, up to this version (tried on
+# 24/12/2026 with 7.3.0-23; for 7.0 they all build). A newer one passes by itself, from Ubuntu or from the PPA of CaramOS. Whoever changes the kernel tries them
+# again: without this table a computer hears of it from the rehearsal, after more than a gigabyte.
+TOO_NEW = "7.3"
+TOO_OLD = {"broadcom-sta-dkms": "6.30.223.271-29ubuntu1", "evdi-dkms": "1.14.15+dfsg-0ubuntu1", "virtualbox-dkms": "7.2.6-dfsg-4"}
 
 
 @dataclass(frozen=True)
@@ -52,11 +61,15 @@ def by_hand(root: Path) -> list[Module]:
     except OSError:
         return []
     top = root / MODULES / kernel
-    files = sorted(path for name in BY_HAND for path in (top / name).rglob("*.ko*") if path.relative_to(top).parts[1] != OF_DKMS)
+    files = sorted(path for path in top.rglob("*.ko*") if not NOT_BY_HAND.match(str(path.relative_to(top))))
     if not files:
         return []
     owned = {line.partition("/modules/")[2] for listed in (root / "var/lib/dpkg/info").glob("*.list")
              for line in listed.read_text(encoding="utf-8", errors="replace").splitlines() if f"/modules/{kernel}/" in line}
+    # NVIDIA's own installer and those of Wi-Fi cards write between the files of the kernel. Only a kernel that a package has
+    # brought can tell them apart.
+    if not any(name.startswith(f"{kernel}/kernel/") for name in owned):
+        files = [path for path in files if path.relative_to(top).parts[0] != "kernel"]
     return [Module(_plain(path), "", (kernel,), frozenset({_plain(path)})) for path in files
             if str(path.relative_to(root / MODULES)) not in owned]
 
@@ -75,6 +88,17 @@ def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:
         if not (same and _allows(root, module, kernel)):
             alone.append(module)
     return alone + by_hand(root)
+
+
+def too_old(versions: Mapping[str, str], kernel: str) -> set[str]:
+    """Of these packages, in the version that the new release has, those whose module does not build for its kernel."""
+    if not kernel or not _compare(kernel, "ge", TOO_NEW):
+        return set()
+    return {name for name, last in TOO_OLD.items() if name in versions and _compare(versions[name], "le", last)}
+
+
+def _compare(one: str, how: str, other: str) -> bool:
+    return subprocess.run(["dpkg", "--compare-versions", one, how, other], check=False).returncode == 0
 
 
 def without_build(root: Path, before: Mapping[str, Collection[str]], kernel: str) -> list[str]:
@@ -100,7 +124,9 @@ def _allows(root: Path, module: Module, kernel: str) -> bool:
 def _owners(root: Path) -> dict[str, str]:
     """The folder in /usr/src -> the package that has it."""
     found = {}
-    for listed in (root / "var/lib/dpkg/info").glob("*dkms*.list"):
+    info = root / "var/lib/dpkg/info"
+    # Broadcom's old package has no `dkms` in its name.
+    for listed in (*info.glob("*dkms*.list"), *(path for name in drivers.SUCCESSORS if (path := info / f"{name}.list").exists())):
         for match in SOURCE.finditer(listed.read_text(encoding="utf-8", errors="replace")):
             found[match[1]] = listed.stem.partition(":")[0]
     return found

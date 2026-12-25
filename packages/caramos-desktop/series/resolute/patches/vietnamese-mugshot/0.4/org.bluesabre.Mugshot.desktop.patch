@@ -1,0 +1,14 @@
+--- a/usr/share/applications/org.bluesabre.Mugshot.desktop
++++ b/usr/share/applications/org.bluesabre.Mugshot.desktop
+@@ -34,2 +34,3 @@
+ Name[tr]=Hakkımda
++Name[vi]=Thông tin cá nhân
+ Name[zh_CN]=关于我
+@@ -66,2 +67,3 @@
+ Comment[tr]=Profil resminizi ve iletişim bilgilerinizi yapılandırın
++Comment[vi]=Đổi ảnh đại diện, tên và thông tin liên hệ của bạn
+ Comment[zh_CN]=设置您的头像和详细联系信息
+@@ -69,2 +71,3 @@
+ Keywords=Configuration;Profile;User;
++Keywords[vi]=Configuration;Profile;User;ảnh đại diện;avatar;thông tin cá nhân;anh dai dien;thong tin ca nhan;
+ Exec=/usr/bin/mugshot

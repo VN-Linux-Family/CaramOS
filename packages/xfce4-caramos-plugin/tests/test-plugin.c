@@ -2077,6 +2077,49 @@ body_vertical_panel (void)
   stop_bus ();
 }
 
+/* The Bluetooth list while Bluetooth is off says so and offers no search and no device; switched on, both are there. */
+static void
+body_bluetooth_off_offers_no_search (void)
+{
+  GtkWidget *box, *window, *card;
+  CcBluetoothDevice *device;
+  CcBluetoothState *state;
+  CcPopup *popup;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  state = (CcBluetoothState *) cc_bluetooth_backend_state (cc_control_center_backends (box)->bluetooth);
+  pump (500); /* BlueZ (none here) has answered; then a computer with Bluetooth and one paired device */
+  state->available = TRUE;
+  state->powered = FALSE;
+  device = cc_bluetooth_device_new ();
+  g_free (device->name);
+  device->name = g_strdup ("Headphones");
+  device->paired = TRUE;
+  g_ptr_array_add (state->devices, device);
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open details for Bluetooth")));
+  g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "bluetooth");
+  g_assert_nonnull (find (card, is_label, "Bluetooth is off"));
+  g_assert_nonnull (find (card, is_label, "Bluetooth settings"));
+  g_assert_null (find (card, is_label, "Search for new devices"));
+  g_assert_null (find (card, is_label, "Headphones"));
+
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open details for Bluetooth")));
+  state->powered = TRUE;
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open details for Bluetooth")));
+  g_assert_null (find (card, is_label, "Bluetooth is off"));
+  g_assert_nonnull (find (card, is_label, "Search for new devices"));
+  g_assert_nonnull (find (card, is_label, "Headphones"));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
 static void
 body_power_menu_asks_before_restart (void)
 {
@@ -2119,6 +2162,134 @@ body_power_menu_asks_before_restart (void)
   g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
   g_assert_true (press_key (GTK_WIDGET (popup), GDK_KEY_Escape));
   g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
+
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+/* A low screen (1280x800, 1366x768): with the power menu open every entry of it can be seen, the card is as high as before, so
+ * the button stays under the pointer, and the rows that stood aside for it come back when it closes. On a high screen no row
+ * goes. */
+static void
+body_power_menu_fits_a_low_screen (void)
+{
+  GtkWidget *box, *window, *card;
+  GtkRequisition before, open;
+  GdkRectangle anchor = { 1100, 0, 60, 48 };
+  GList *children;
+  GArray *shown = g_array_new (FALSE, FALSE, sizeof (gboolean));
+  GtkWidget *shut_down;
+  CcPopup *popup;
+  CcBackends *b;
+  guint i, gone;
+  int x, y;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  b = cc_control_center_backends (box);
+  pump (500);
+  b->session_state.available = TRUE;
+  b->session_state.can_suspend = b->session_state.can_restart = b->session_state.can_shutdown = TRUE;
+  b->session_state.can_logout = b->session_state.can_switch_user = TRUE;
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  anchor.y = 976;
+  cc_card_popup_show (CC_CARD_POPUP (popup), &anchor, GDK_CURRENT_TIME);
+  pump (300);
+  gtk_widget_get_preferred_size (GTK_WIDGET (popup), &before, NULL);
+  children = gtk_container_get_children (GTK_CONTAINER (card));
+  for (GList *l = children; l != NULL; l = l->next)
+    {
+      gboolean visible = gtk_widget_get_visible (l->data);
+
+      g_array_append_val (shown, visible);
+    }
+
+  /* High: the card grows, all its rows stay. */
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+  gtk_widget_get_preferred_size (GTK_WIDGET (popup), &open, NULL);
+  g_assert_cmpint (open.height, >, before.height + 150);
+  g_assert_cmpint (open.height, <=, cc_card_popup_room (CC_CARD_POPUP (popup)));
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+
+  /* Low: 60 px more than the card needs. */
+  anchor.y = before.height + 60;
+  cc_card_popup_show (CC_CARD_POPUP (popup), &anchor, GDK_CURRENT_TIME);
+  for (int round = 0; round < 2; round++)
+    {
+      gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+      pump (300);
+      g_assert_cmpint (gtk_widget_get_allocated_height (GTK_WIDGET (popup)), ==, before.height);
+      shut_down = button_with_label (card, "Shut down…");
+      g_assert_true (gtk_widget_get_mapped (shut_down));
+      g_assert_true (gtk_widget_get_mapped (button_with_label (card, "Suspend")));
+      g_assert_true (gtk_widget_translate_coordinates (shut_down, GTK_WIDGET (popup), 0, 0, &x, &y));
+      g_assert_cmpint (y + gtk_widget_get_allocated_height (shut_down), <, before.height);
+      for (i = 0, gone = 0; i < shown->len; i++)
+        gone += g_array_index (shown, gboolean, i) && !gtk_widget_get_visible (g_list_nth_data (children, i));
+      g_assert_cmpuint (gone, >, 0);
+      gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+      pump (100);
+      for (i = 0; i < shown->len; i++)
+        g_assert_cmpint (gtk_widget_get_visible (g_list_nth_data (children, i)), ==, g_array_index (shown, gboolean, i));
+      g_assert_cmpint (gtk_widget_get_allocated_height (GTK_WIDGET (popup)), ==, before.height);
+    }
+
+  g_list_free (children);
+  g_array_free (shown, TRUE);
+  gtk_widget_destroy (window);
+  pump (200);
+  stop_bus ();
+}
+
+static void
+count_unmap (GtkWidget *widget, int *unmapped)
+{
+  (*unmapped)++;
+}
+
+/* The power menu open on a low screen while the battery, the network or the sound says something: the card is fitted again, and
+ * the entry with the keyboard's focus keeps it. An entry that is unmapped meanwhile also loses the click whose button is
+ * down. */
+static void
+body_power_menu_keeps_its_place_on_a_low_screen (void)
+{
+  GtkWidget *box, *window, *card, *shut_down;
+  GtkRequisition before;
+  GdkRectangle anchor = { 1100, 976, 60, 48 };
+  CcPopup *popup;
+  CcBackends *b;
+  int unmapped = 0;
+
+  start_bus (FALSE);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  b = cc_control_center_backends (box);
+  pump (500);
+  b->session_state.available = TRUE;
+  b->session_state.can_suspend = b->session_state.can_restart = b->session_state.can_shutdown = TRUE;
+  b->session_state.can_logout = b->session_state.can_switch_user = TRUE;
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  cc_card_popup_show (CC_CARD_POPUP (popup), &anchor, GDK_CURRENT_TIME);
+  pump (300);
+  gtk_widget_get_preferred_size (GTK_WIDGET (popup), &before, NULL);
+  anchor.y = before.height + 60;
+  cc_card_popup_show (CC_CARD_POPUP (popup), &anchor, GDK_CURRENT_TIME);
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+  pump (300);
+  g_assert_cmpint (gtk_widget_get_allocated_height (GTK_WIDGET (popup)), ==, before.height);
+
+  shut_down = button_with_label (card, "Shut down…");
+  g_signal_connect (shut_down, "unmap", G_CALLBACK (count_unmap), &unmapped);
+  gtk_widget_grab_focus (shut_down);
+  g_assert_true (gtk_window_get_focus (GTK_WINDOW (popup)) == shut_down);
+  g_signal_emit_by_name (b->battery, "changed");
+  g_signal_emit_by_name (b->network, "changed");
+  pump (100);
+  g_assert_cmpint (unmapped, ==, 0);
+  g_assert_true (gtk_window_get_focus (GTK_WINDOW (popup)) == shut_down);
+  g_assert_cmpint (gtk_widget_get_allocated_height (GTK_WIDGET (popup)), ==, before.height);
 
   gtk_widget_destroy (window);
   pump (200);
@@ -2302,6 +2473,11 @@ main (int argc, char **argv)
   g_test_add_data_func ("/plugin/clock-opens-calendar", body_clock_opens_calendar, in_subprocess);
   g_test_add_data_func ("/plugin/indicator-checked-while-open", body_indicator_checked_while_open, in_subprocess);
   g_test_add_data_func ("/plugin/vertical-panel", body_vertical_panel, in_subprocess);
+  g_test_add_data_func ("/plugin/bluetooth-off-offers-no-search", body_bluetooth_off_offers_no_search, in_subprocess);
+  g_test_add_data_func ("/plugin/power-menu-fits-a-low-screen", body_power_menu_fits_a_low_screen,
+                        in_subprocess);
+  g_test_add_data_func ("/plugin/power-menu-keeps-its-place-on-a-low-screen",
+                        body_power_menu_keeps_its_place_on_a_low_screen, in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);
 #endif

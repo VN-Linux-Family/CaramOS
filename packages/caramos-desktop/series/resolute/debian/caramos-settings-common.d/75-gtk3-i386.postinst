@@ -1,0 +1,35 @@
+# A computer with programs for 32-bit PCs (i386), such as Wine or Steam. Linux Mint 27 builds GTK 3 for 64-bit (amd64)
+# alone, and both halves of a library must have the same version, so caramos-upgrade took Ubuntu's GTK 3 for both. Mint's
+# component "upstream" is preferred to every other source (700): without this pin the package manager would want Mint's
+# GTK 3 for amd64, find none for i386, and keep all of GTK 3 back for ever, so that no fix of Ubuntu's would ever come.
+# The pin is there while GTK 3 for i386 is installed (75-gtk3-i386.triggers), and only then: every other computer keeps
+# Mint's GTK 3. Below 1000 it never takes a newer GTK 3 away.
+case "$1" in
+    configure | abort-remove | triggered)
+        pin=$DPKG_ROOT/etc/apt/preferences.d/caramos-gtk3-i386.pref new=$DPKG_ROOT/etc/apt/caramos-gtk3-i386.pref.new
+        case "$(dpkg-query -W -f '${db:Status-Status}' libgtk-3-0t64:i386 2>/dev/null)" in
+            '' | not-installed | config-files)
+                if [ -e "$pin" ]; then
+                    caramos_log "gtk3-i386: no GTK 3 for i386 any more, the pin goes"
+                fi
+                rm -f -- "$pin" "$new"
+                ;;
+            *)
+                if [ ! -e "$pin" ]; then
+                    caramos_log "gtk3-i386: GTK 3 for i386 is installed, GTK 3 comes from Ubuntu for both"
+                fi
+                mkdir -p -- "$DPKG_ROOT/etc/apt/preferences.d"
+                cat > "$new" <<'PIN'
+# Written by caramos-settings-common while GTK 3 for 32-bit programs (libgtk-3-0t64:i386) is installed, and taken away
+# with it. Linux Mint 27 has GTK 3 for 64-bit alone; both halves must have the same version, so they come from Ubuntu.
+Package: src:gtk+3.0
+Pin: release o=Ubuntu
+Pin-Priority: 701
+PIN
+                # On the disk before it gets its name: a file of zeros here makes the package manager refuse every
+                # command ("Unable to parse package file"), and with it all updates, for good.
+                caramos_settle "$new" "$pin"
+                ;;
+        esac
+        ;;
+esac

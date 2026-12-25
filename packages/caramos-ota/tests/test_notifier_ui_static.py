@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from caramos_ota_notifier import ui
-from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED
+from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED, PENDING
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -103,6 +103,62 @@ class UpdatePageTextTests(unittest.TestCase):
         self.assertEqual("You are using the latest version.\nThe computer checks for new versions every day.",
                          ui.no_update_text({"current_version": "Unknown"}))
 
+    def test_the_check_page_says_how_long_it_takes_in_both_languages(self) -> None:
+        """A few seconds, and about a minute when the Update Center itself updates first."""
+
+        from unittest import mock
+
+        said = []
+        with mock.patch.object(ui, "import_gtk", return_value=(None, None, None)), \
+                mock.patch.object(ui, "_button", return_value=None), \
+                mock.patch.object(ui, "_status_page", side_effect=lambda *args, **_k: said.append(args[3:5])):
+            ui.build_checking_page(lambda: None)
+        (title, text), = said
+        self.assertEqual("Checking for updates…", title)
+        lines = text.split("\n")
+        self.assertEqual(2, len(lines))
+        self.assertIn("a few seconds", lines[1])
+        self.assertIn("If the Update Center itself has a new version, that is installed first, which takes about a "
+                      "minute.", lines[1])
+        catalog = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        entries = {re.sub(r'"\n"', "", match.group(1)): re.sub(r'"\n"', "", match.group(2))
+                   for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
+        vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
+        self.assertIn("mất khoảng một phút", vietnamese.get(lines[1], ""))
+
+    def test_an_update_stopped_at_the_gate_says_nothing_went_in_in_both_languages(self) -> None:
+        """Automatic updates off, nothing of the update went in: "not updated yet", no "part of",
+        no promise that the computer updates by itself, and the window passes it on only then."""
+
+        from caramos_ota import auto_update as system
+
+        catalog = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        entries = {re.sub(r'"\n"', "", match.group(1)): re.sub(r'"\n"', "", match.group(2))
+                   for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
+        vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
+        for reason in (system.ROLLOUT, system.ROLLOUT_UNREACHABLE):
+            with self.subTest(reason=reason):
+                title, text = ui.result_texts(PENDING, UPDATE, can_ask_for_help=False, reason=reason,
+                                              until_a_click=True)
+                self.assertEqual("Not updated yet", title)
+                lines = text.split("\n")
+                self.assertEqual(2, len(lines))
+                self.assertTrue(lines[0].endswith("so nothing was installed."))
+                self.assertIn("the Update Center will let you know", lines[1].replace("The Update", "the Update"))
+                said = [vietnamese.get(line, "") for line in (title, *lines)]
+                self.assertEqual("Chưa cập nhật", said[0])
+                self.assertTrue(said[1].endswith("nên máy chưa cài gì cả."), said[1])
+                self.assertTrue(said[2].endswith("Trung tâm cập nhật sẽ báo để bạn bấm Cập nhật."), said[2])
+                for words in ("tự cập nhật", "Còn một phần", "by itself", "Part of"):
+                    self.assertNotIn(words, " ".join((title, text, *said)))
+                # The switch on, or a wait of a step of the runner: the words of the wait, as before.
+                self.assertEqual("Part of this update has to wait",
+                                 ui.result_texts(PENDING, UPDATE, can_ask_for_help=False, reason=reason)[0])
+        page = (DIST / "caramos_ota_notifier/app.py").read_text(encoding="utf-8").split("def on_upgrade_done", 1)[1]
+        page = page.split("\n    def ", 1)[0]
+        self.assertIn("whole_update_waits(waited) and not auto_update_ui.enabled()", page)
+        self.assertIn("until_a_click=until_a_click", page)
+
     def test_no_technical_words_outside_details(self) -> None:
         # DESIGN.md: migration, systemd, timer, the stable channel, severity, package, PPA only under "Details".
         details_only = {"The pkexec command was not found."}
@@ -160,11 +216,12 @@ LAYOUT_CHECK = textwrap.dedent(
     """
     import json, sys, time
     from caramos_ota_notifier import ui
-    from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED
+    from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED, PENDING
     Gtk, Adw, GLib = ui.import_gtk()
     if not Gtk.init_check():
         print("SKIP"); sys.exit(0)
     ui.apply_theme(Gtk, Adw)
+    ui.upgrade_unfinished = lambda: False   # the page "moved" as on every such computer, not as the host is
     long = "Như Win+V trên Windows: Super+V hiện những gì bạn sao chép gần đây ngay chỗ con trỏ chuột. " * 2
     info = {"release": "1.4.0", "current_version": "1.3.11", "channel": "stable", "severity": "security",
             "size": "CopyQ (~3 MB)", "packages": [{"name": "Thay đổi %d" % n, "description": long} for n in range(8)]}
@@ -174,6 +231,16 @@ LAYOUT_CHECK = textwrap.dedent(
         "update": ui.build_update_page(info, noop, noop, auto_update=switch),
         "progress": ui.build_progress_page(info)[0],
         "none": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch),
+        "held": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, held="1.4.1"),
+        "still-installing": ui.build_still_installing_page(noop),
+        "checking": ui.build_checking_page(noop),
+        "busy-check": ui.build_busy_page(noop),
+        "moved": ui.build_moved_page(noop, noop),
+        "invited": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, on_upgrade=noop),
+        "upgrading": ui.build_upgrading_page(noop, noop),
+        "getting-upgrade": ui.build_getting_upgrade_page(noop),
+        "upgrade-failed": ui.build_upgrade_failed_page(FAILED, "", noop, noop),
+        "upgrade-closed": ui.build_upgrade_failed_page(PENDING, "", noop, noop),
         "auto-updated": ui.build_auto_updated_page({"update": info, "restart": True}, noop, auto_update=switch),
         "auto-restart": ui.build_auto_updated_page({"update": info, "restart": True}, noop, auto_update=switch,
                                                    on_restart=noop),
@@ -216,39 +283,67 @@ LAYOUT_CHECK = textwrap.dedent(
 
 
 class SmallWindowLayoutTests(unittest.TestCase):
-    def test_buttons_are_fully_visible_in_the_smallest_window(self) -> None:
-        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
-        try:
-            run = subprocess.run([sys.executable, "-c", LAYOUT_CHECK], env=env, capture_output=True, text=True,
-                                 timeout=60)
-        except subprocess.TimeoutExpired:
-            self.skipTest("GTK did not answer")
-        if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
-                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+    """Every page in the smallest window, 380x360, under a real GTK 4. The pull request checks run this class under
+    xvfb-run with CARAMOS_TEST_NEEDS_X=1 (pr-checks.yml): there a missing GTK or display is a failure, not a skip.
+    The pages are measured once, in one process; each test looks at its own."""
+
+    EXPECTED = {"update": ["Later", "Update"], "none": ["Close"], "auto-updated": ["Close"],
+                "still-installing": ["Close"], "checking": ["Close"], "busy-check": ["Close"], "moved": ["Close", "Ask for help"],
+                "invited": ["Close", "View"], "upgrading": ["Close", "Open the upgrade"],
+                "getting-upgrade": ["Close"], "upgrade-failed": ["Close", "Try again"], "upgrade-closed": ["Close"],
+                "held": ["Copy the command", "Close"], "auto-restart": ["Later", "Restart"], DONE: ["Close"],
+                FAILED: ["Close", "Ask for help"], CANCELLED: ["Close", "Try again"], BUSY: ["Close", "Try again"],
+                "progress": []}
+    measured: dict | None = None
+
+    @classmethod
+    def pages(cls) -> dict:
+        if cls.measured is None:
+            env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
+            try:
+                run = subprocess.run([sys.executable, "-c", LAYOUT_CHECK], env=env, capture_output=True, text=True,
+                                     timeout=60)
+                cls.measured = {"code": run.returncode, "stdout": run.stdout, "stderr": run.stderr}
+            except subprocess.TimeoutExpired:
+                cls.measured = {"code": None, "stdout": "", "stderr": "GTK did not answer"}
+        return cls.measured
+
+    def measure(self) -> dict:
+        run = self.pages()
+        missing = run["code"] is None or "No module named 'gi'" in run["stderr"] or "not available" in run["stderr"] \
+            or run["stdout"].strip() == "SKIP" or "cannot open display" in run["stderr"].lower() \
+            or "GDK_IS_DISPLAY (display)" in run["stderr"]   # GTK 4 without a display: init_check said yes
+        if missing:
+            if os.environ.get("CARAMOS_TEST_NEEDS_X") == "1":
+                self.fail(f"GTK 4 with a display is needed here: {run['stderr'][-500:]}")
             self.skipTest("GTK 4 with a display is not available")
-        self.assertEqual(0, run.returncode, run.stderr[-2000:])
-        pages = json.loads(run.stdout.strip().splitlines()[-1])
-        self.assertEqual({"update", "progress", "none", "auto-updated", "auto-restart", DONE, FAILED, CANCELLED, BUSY},
-                         set(pages))
-        expected = {"update": ["Later", "Update"], "none": ["Close"], "auto-updated": ["Close"],
-                    "auto-restart": ["Later", "Restart"], DONE: ["Close"],
-                    FAILED: ["Close", "Ask for help"], CANCELLED: ["Close", "Try again"], BUSY: ["Close", "Try again"],
-                    "progress": []}
-        for name, page in pages.items():
+        self.assertEqual(0, run["code"], run["stderr"][-2000:])
+        pages = json.loads(run["stdout"].strip().splitlines()[-1])
+        self.assertEqual(set(self.EXPECTED), set(pages))
+        return pages
+
+    def check(self, name: str, page: dict) -> None:
+        # The page fits the smallest window: it did not grow the window, and is not cut off by it.
+        self.assertLessEqual(page["width"], 380)
+        self.assertLessEqual(page["height"], 360)
+        self.assertLessEqual(page["content"], page["height"])
+        self.assertEqual(self.EXPECTED[name], [button["label"] for button in page["buttons"]])
+        for button in page["buttons"]:
+            self.assertGreaterEqual(button["x"], 0)
+            self.assertGreaterEqual(button["y"], 0)
+            self.assertLessEqual(button["x"] + button["w"], page["width"])
+            if button["label"] == "View":    # in a row under Close, as the switches: the page scrolls to it
+                self.assertTrue(button["scrolled"])
+                continue
+            self.assertLessEqual(button["y"] + button["h"], page["height"])
+        if name in ("update", "auto-updated"):
+            # In the fixed bar, not in the scrolled list of changes.
+            self.assertFalse(any(button["scrolled"] for button in page["buttons"]))
+
+    def test_buttons_are_fully_visible_in_the_smallest_window(self) -> None:
+        for name, page in self.measure().items():
             with self.subTest(page=name):
-                # The page fits the smallest window: it did not grow the window, and is not cut off by it.
-                self.assertLessEqual(page["width"], 380)
-                self.assertLessEqual(page["height"], 360)
-                self.assertLessEqual(page["content"], page["height"])
-                self.assertEqual(expected[name], [button["label"] for button in page["buttons"]])
-                for button in page["buttons"]:
-                    self.assertGreaterEqual(button["x"], 0)
-                    self.assertGreaterEqual(button["y"], 0)
-                    self.assertLessEqual(button["x"] + button["w"], page["width"])
-                    self.assertLessEqual(button["y"] + button["h"], page["height"])
-                if name in ("update", "auto-updated"):
-                    # In the fixed bar, not in the scrolled list of changes.
-                    self.assertFalse(any(button["scrolled"] for button in page["buttons"]))
+                self.check(name, page)
 
 
 WIDE_CHECK = textwrap.dedent(
@@ -322,8 +417,8 @@ class LargeScreenLayoutTests(unittest.TestCase):
         for size in ("1366x720", "1920x1032"):
             with self.subTest(size=size):
                 found = sizes[size]
-                # Each change once, in reading order: the first three on the left, the other two on the right.
-                self.assertEqual(["Thay đổi %d" % n for n in range(5)], found["rows"])
+                # Each change once, in reading order, the newest first: the first three on the left, the other two on the right.
+                self.assertEqual(["Thay đổi %d" % n for n in reversed(range(5))], found["rows"])
                 changes, extras = found["lists"][:2], found["lists"][2:]
                 left, right = changes
                 self.assertEqual(left[2], right[2])   # side by side
@@ -334,7 +429,7 @@ class LargeScreenLayoutTests(unittest.TestCase):
                 self.assertEqual(extras[0][2], extras[1][2])
                 self.assertEqual(right[1], found["buttons"][-1][1])   # Update ends where the text ends
         narrow = sizes["640x700"]
-        self.assertEqual(["Thay đổi %d" % n for n in range(5)], narrow["rows"])
+        self.assertEqual(["Thay đổi %d" % n for n in reversed(range(5))], narrow["rows"])
         changes = narrow["lists"][0]
         self.assertEqual(560 - 48, changes[1] - changes[0])
         self.assertEqual(changes[1], narrow["buttons"][-1][1])
@@ -436,7 +531,8 @@ class WhatsNewNotesTests(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.skipTest("GTK did not answer")
         if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
-                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower() \
+                or "GDK_IS_DISPLAY (display)" in run.stderr:   # GTK 4 without a display: init_check said yes
             self.skipTest("GTK 4 with a display is not available")
         self.assertEqual(0, run.returncode, run.stderr[-2000:])
         labels = json.loads(run.stdout.strip().splitlines()[-1])

@@ -1,0 +1,17 @@
+--- a/usr/share/cinnamon/js/ui/networkAgent.js
++++ b/usr/share/cinnamon/js/ui/networkAgent.js
+@@ -15,12 +15,13 @@
+ const Main = imports.ui.main;
+ const MessageTray = imports.ui.messageTray;
+ const PopupDialog = imports.ui.popupDialog;
++const ModalDialog = imports.ui.modalDialog;  // CaramOS
+ const CinnamonEntry = imports.ui.cinnamonEntry;
+ 
+ const VPN_UI_GROUP = 'VPN Plugin UI';
+ 
+ var NetworkSecretDialog = GObject.registerClass(
+-class NetworkSecretDialog extends PopupDialog.PopupDialog {
++class NetworkSecretDialog extends ModalDialog.ModalDialog {  // CaramOS: Mint has PopupDialog.PopupDialog here
+     _init(agent, requestId, connection, settingName, hints, flags, contentOverride) {
+         super._init({ styleClass: 'prompt-dialog' });
+ 

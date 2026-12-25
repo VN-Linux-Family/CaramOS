@@ -1,11 +1,45 @@
-xfce4-caramos-plugin (2.23.1) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.24.0) noble; urgency=medium
 
+  * Control Center: on a low screen (1280x800) a second click on the power
+    button closes the power menu again. The card grew upwards under the
+    pointer, and the click met "Suspend".
+  * Control Center: with a part open on a low screen (1280x800, 1366x768) the
+    end of the card no longer lies below the screen: the rows at its end stand
+    aside until the part closes, and the card keeps its height.
+  * Control Center: a part with a long list, such as the Wi-Fi networks, no
+    longer makes the card taller than a low screen (1366x768), over the
+    taskbar and past the edge: when no other row can stand aside, the list
+    scrolls.
+  * Control Center: while Bluetooth is off its page says so and offers no
+    search for devices, which could find nothing.
+  * Launcher: "giới thiệu", "cấu hình" or "phiên bản" finds System Reports,
+    and the words CaramOS knows an app by ("máy chiếu", "loa", "zip rar") also
+    count when the app has a Vietnamese name of its own, and for Linux
+    Mint 27's sound, calendar, archive and account windows.
+  * Launcher: a word that Vietnamese typing changed is found as it was typed
+    ("tẻm" finds Terminal).
+  * Launcher: an icon that "Add to the desktop" makes has the name of the
+    menu in a Vietnamese session, not the app's English one.
+  * Launcher: an app that the person renamed in "Sửa menu" keeps that name,
+    in the menu and on the desktop.
+  * All three menus: Enter after a word typed with Vietnamese typing on opens
+    the app each time. The word goes from the input method to the search box
+    in two steps; a search that ran between them found nothing, and Enter
+    came before the next one (4 of 340 searches). Enter, the arrow keys, Tab
+    and the Menu key now wait for the search of what the box holds.
+  * "Show in folder" of the browsers and other programs opens Files, as on
+    Cinnamon. Thunar, which Xfce starts in every session to mount USB
+    sticks, answered them. caramos-show-in-files (about 1 MB) answers before
+    it and hands on to Files, or to Thunar where the person opens folders
+    with Thunar. caramos-settings-xfce starts it with the session.
+  * Control Center: the first connection to a new network is told, in
+    Vietnamese. nm-applet no longer says it, as it did so at every login.
   * Control Center: a sound key pressed in the very moment when the
     Control Center takes the place of an older one shows its bar too.
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux
-    Mint 27 (Xfce 4.20). On CaramOS 1.x this changes nothing.
+    Mint 27 (Xfce 4.20). On CaramOS 1.x that changes nothing.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:20:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 10:00:00 +0700
 
 xfce4-caramos-plugin (2.23.0) noble; urgency=medium
 
@@ -27,7 +61,8 @@ xfce4-caramos-plugin (2.23.0) noble; urgency=medium
     notification instead of nothing.
   * Launcher: the first click in a menu opened with the Windows key starts
     the app also when the mouse has not moved. The button had seen no
-    pointer come in and took the release for one outside it.
+    pointer come in and took the release for one outside it. The same for
+    the groups and the power button, and in Windows 11 Start and Launchpad.
   * Windows 11 Start and Launchpad: a right click on an app (or the Menu
     key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
     does since 2.22.0 and the old menu did. The menu stays open after the
@@ -38,6 +73,9 @@ xfce4-caramos-plugin (2.23.0) noble; urgency=medium
     press of an arrow key moves the choice, and the first press of the Menu
     key opens its menu. That press also hands the word to the search box,
     which searched for it again and forgot the press.
+  * All three menus: a right click with the mouse while a word is still
+    being typed hands the word to the search box first; the word was lost
+    at the next key and the small menu closed with it.
   * Windows 11 Start: the shadow of the account and power menus no longer
     stays on the card after they close.
   * Windows 11 Start: its shadow is as wide as on Cinnamon and fades out;

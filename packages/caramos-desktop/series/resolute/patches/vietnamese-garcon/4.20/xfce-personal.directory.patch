@@ -1,0 +1,9 @@
+--- a/usr/share/desktop-directories/xfce-personal.directory
++++ b/usr/share/desktop-directories/xfce-personal.directory
+@@ -68,2 +68,3 @@
+ Name=Personal
++Name[vi]=Cá nhân
+ Comment[am]=የ ግል ማሰናጃዎች
+@@ -132 +133,2 @@
+ Comment=Personal settings
++Comment[vi]=Cài đặt cho riêng bạn

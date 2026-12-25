@@ -2258,6 +2258,14 @@ function setTileEnabled(tile, enabled) {
     }
 }
 
+// The second line of a tile. Clutter measures a text again only while the text has a place on the screen. A tile of the
+// closed popup may have none after a login: it kept the width of the text before, and "Unavailable" had the room of "Off".
+function setTileText(label, text) {
+    if (label.get_text() === text) return;
+    label.set_text(text);
+    label.clutter_text.queue_relayout();
+}
+
 function createSplitTile(iconName, title, subtitle, active, onToggle, onExpand) {
     const wrapper = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-split-wrapper', x_expand: true, x_align: Clutter.ActorAlign.FILL });
     const tile = new St.BoxLayout({
@@ -3282,6 +3290,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._container = container;
         this._expandedPanel = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-expanded-panel', x_expand: true });
         this._expandedPanel.hide();
+        this._rowsAside = [];   // _makeRoom
 
         root.add_child(container);
         root.add_child(this._buildOverlay());
@@ -3490,6 +3499,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 ccDebug('inline-close-focus-transferred', { focus: ccActorDebug(global.stage.key_focus) });
                 this._expandedPanel.destroy_all_children();
                 this._expandedPanel.hide();
+                this._rowsBack();
                 this._expandedPanel.set_translation(0, 0, 0);
                 this._expandedPanel.opacity = 255;
                 ccDebug('inline-close-complete', { menuOpen: this.menu.isOpen, focus: ccActorDebug(global.stage.key_focus) });
@@ -3532,6 +3542,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._expandedPanel.remove_all_transitions();
         this._expandedPanel.destroy_all_children();
         this._expandedPanel.hide();
+        this._rowsBack();
         // The popup's height without any panel: what is left of the screen is the panel's.
         const [, popupHeight] = this.menu.actor.get_preferred_height(-1);
         this._expandedKind = kind;
@@ -3590,7 +3601,11 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
         this._anchorRow = anchorRow;
         fillFn(body);
-        scroll.style = `max-height: ${this._inlineListRoom(popupHeight, head)}px;`;
+        const scale = global.ui_scale || 1;   // lengths in a style are for a scale of 1
+        const wanted = kind === 'power' ? body.get_preferred_height(-1)[1] : INLINE_LIST_MIN_ROOM * scale;
+        const screenRoom = this._popupRoom();
+        const room = this._makeRoom(kind, popupHeight, wanted, this._inlineListRoom(screenRoom, popupHeight, head), screenRoom);
+        scroll.style = `max-height: ${Math.floor(room / scale)}px;`;
 
         // Entrance animation: fade + slight slide down.
         this._expandedPanel.opacity = 0;
@@ -3613,9 +3628,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         });
     }
 
-    // The height an inline panel's list may take: the work area of the popup's monitor less the popup's own
-    // height, its edge margins and the panel's head.
-    _inlineListRoom(popupHeight, head) {
+    // The height the popup may have: the work area of its monitor less its edge margins.
+    _popupRoom() {
         let areaHeight = global.screen_height;
         try {
             const monitor = (Main.layoutManager.findMonitorForActor && Main.layoutManager.findMonitorForActor(this.actor))
@@ -3624,9 +3638,54 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         } catch (e) {
             global.logError(e);
         }
+        return areaHeight - 2 * POPUP_EDGE_MARGIN;
+    }
+
+    // The height an inline panel's list may take: what the screen has for the popup less the popup's own height
+    // and the panel's head.
+    _inlineListRoom(screenRoom, popupHeight, head) {
         const [, headHeight] = head.get_preferred_height(-1);
-        return Math.max(INLINE_LIST_MIN_ROOM,
-            Math.floor(areaHeight - 2 * POPUP_EDGE_MARGIN - popupHeight - headHeight - INLINE_CARD_CHROME));
+        return Math.floor(screenRoom - popupHeight - headHeight - INLINE_CARD_CHROME * (global.ui_scale || 1));
+    }
+
+    // On a low screen (1280x800, 1366x768) the popup fits, but not with a panel open: the power menu showed "Suspend"
+    // alone. The rows nearest the popup's end now stand aside until the panel closes. For the power menu they leave
+    // the popup as high as it was, so its button stays under the pointer, but never higher than SCREENROOM, what the
+    // screen has for a popup: at 1280x720 and 150 % its last entry lay behind the taskbar. ROOM is what the screen has
+    // left for the panel's list, WANTED what the list should get. Returns the height the list may take.
+    _makeRoom(kind, popupHeight, wanted, room, screenRoom) {
+        if (room >= wanted) return room;
+        const highest = Math.min(popupHeight, screenRoom);
+        // The popup measures itself after each step: the looks give the rows and the panel margins of their own.
+        const popup = () => this.menu.actor.get_preferred_height(-1)[1];
+        const rows = this._container.get_children().filter(row =>
+            row !== this._expandedPanel && row !== this._anchorRow && row.visible);
+        this._expandedPanel.show();
+        let height = popup();
+        while (rows.length && (kind === 'power' ? height > highest : room < wanted)) {
+            const row = rows.pop(), before = height;
+            row.hide();
+            this._rowsAside.push(row);
+            height = popup();
+            room += before - height;
+        }
+        // What the last row gave too much stays empty at the popup's end, and the power menu needs no limit.
+        if (kind === 'power' && height <= highest) {
+            this._roomFiller = new St.Widget({ height: 0 });
+            this._container.add_child(this._roomFiller);
+            this._roomFiller.height = Math.max(0, highest - popup());
+            return popupHeight;
+        }
+        return Math.max(INLINE_LIST_MIN_ROOM * (global.ui_scale || 1), room);
+    }
+
+    _rowsBack() {
+        if (this._roomFiller) this._roomFiller.destroy();
+        this._roomFiller = null;
+        const rows = this._rowsAside;
+        this._rowsAside = [];
+        rows.forEach(row => row.show());
+        if (rows.includes(this._brightnessRow.actor) && !this._brightnessReady) this._brightnessRow.actor.hide();
     }
 
     _applyDim(dim) {
@@ -3732,7 +3791,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                     : state.available
                         ? this._powerProfileLabel(state.activeProfile)
                         : _('Unavailable');
-            this._powerModeTile.subtitleLabel.set_text(label);
+            setTileText(this._powerModeTile.subtitleLabel, label);
             setAccessibleName(this._powerModeTile.mainButton, _('%s: %s').format(_('Power mode'), label));
             this._setSplitTileState(this._powerModeTile, !!(state.available && state.activeProfile), !!state.pendingProfile || state.loading);
         }
@@ -4090,7 +4149,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (!this._notificationSettings) return;
         const quiet = !this._notificationSettings.get_boolean(NOTIFICATIONS_KEY);
         const label = quiet ? _('Notifications hidden') : _('Disabled');
-        tile.subtitleLabel.set_text(label);
+        setTileText(tile.subtitleLabel, label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Do not disturb'), label));
         this._setSimpleTileState(tile, quiet, false);
     }
@@ -4285,7 +4344,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         }
         const percent = Math.max(0, Math.min(100, Math.round(numericValue)));
         setSliderEnabled(this._brightnessRow, true);
-        this._brightnessRow.actor.show();
+        if (!this._rowsAside.includes(this._brightnessRow.actor)) this._brightnessRow.actor.show();
         if (this._brightnessSliderDragging || this._brightnessApplyId || this._brightnessInFlight || this._brightnessPending !== null) return;
         this._updatingSliders = true;
         setSliderValue(this._brightnessRow, percent / 100);
@@ -4565,7 +4624,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const name = key === 'custom' ? _('Custom colour') : accentName(key);
         // Translators: subtitle of the accent colour tile when the colour follows the theme; %s is a colour name.
         const label = this._accentChoice() === 'auto' ? _('%s · from the theme').format(name) : name;
-        tile.subtitleLabel.set_text(label);
+        setTileText(tile.subtitleLabel, label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Accent colour'), label));
     }
 
@@ -4616,7 +4675,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const available = !!this._themeSettings && (!!this._portalSettings || this._appearanceStyles.length > 0);
         setTileEnabled(tile, available);
         if (!available) {
-            tile.subtitleLabel.set_text(_('Unavailable'));
+            setTileText(tile.subtitleLabel, _('Unavailable'));
             this._setSimpleTileState(tile, false, false);
             return;
         }
@@ -4626,7 +4685,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             : look ? look.dark : appearanceIsDark(this._appearanceStyles, this._currentAppearance());
         const label = dark ? _('Enabled') : _('Disabled');
         // A CaramOS Looks look switches by its engine, some seconds: "Đang đổi…" with the spinner until it is done.
-        tile.subtitleLabel.set_text(pending ? _('Changing…') : label);
+        setTileText(tile.subtitleLabel, pending ? _('Changing…') : label);
         setAccessibleName(tile.button, _('%s: %s').format(_('Dark mode'), label));
         this._setSimpleTileState(tile, dark, pending);
     }
@@ -4636,7 +4695,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (!tile) return;
         if (look === undefined) look = activeLook();
         const name = look ? look.name : 'CaramOS';
-        tile.subtitleLabel.set_text(name);
+        setTileText(tile.subtitleLabel, name);
         setAccessibleName(tile.button, _('%s: %s').format(_('CaramOS Looks'), name));
     }
 
@@ -4723,7 +4782,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         }
         const target = !state.enabled;
         this._wifiPendingTarget = target;
-        this._wifiTile.subtitleLabel.set_text(target ? _('On') : _('Off'));
+        setTileText(this._wifiTile.subtitleLabel, target ? _('On') : _('Off'));
         this._setSplitTileState(this._wifiTile, target, true);
         if (!this._wifiBackend.setEnabled(target)) {
             this._wifiPendingTarget = null;
@@ -4739,8 +4798,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const pending = this._wifiPendingTarget !== null;
         const renderedEnabled = pending ? this._wifiPendingTarget : state.enabled;
         setTileEnabled(this._wifiTile, state.available && state.hardwareEnabled);
-        this._wifiTile.subtitleLabel.set_text(
-            !state.available ? _('No device')
+        setTileText(this._wifiTile.subtitleLabel, !state.available ? _('No device')
                 : !state.hardwareEnabled ? _('Blocked by hardware')
                     : pending ? (this._wifiPendingTarget ? _('On') : _('Off'))
                         : !state.enabled ? _('Off')
@@ -4766,7 +4824,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
     _setBluetoothUi(powered) {
         this._bluetoothPowered = powered;
         if (!this._bluetoothTile) return;
-        this._bluetoothTile.subtitleLabel.set_text(powered ? _('On') : _('Off'));
+        setTileText(this._bluetoothTile.subtitleLabel, powered ? _('On') : _('Off'));
         this._setSplitTileState(this._bluetoothTile, powered, false);
     }
 
@@ -4793,7 +4851,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const bluezState = this._bluezBackend ? this._bluezBackend.snapshot() : null;
         if (bluezState && bluezState.available && bluezState.adapter) {
             const target = !bluezState.adapter.powered;
-            this._bluetoothTile.subtitleLabel.set_text(target ? _('On') : _('Off'));
+            setTileText(this._bluetoothTile.subtitleLabel, target ? _('On') : _('Off'));
             this._setSplitTileState(this._bluetoothTile, target, true);
             if (!this._bluezBackend.setPowered(target)) {
                 this._setBluetoothUi(bluezState.adapter.powered);
@@ -4919,8 +4977,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (!this._vpnTile) return;
         const active = state.profiles.filter(profile => profile.active);
         setTileEnabled(this._vpnTile, state.available);
-        this._vpnTile.subtitleLabel.set_text(
-            !state.available ? _('Unavailable')
+        setTileText(this._vpnTile.subtitleLabel, !state.available ? _('Unavailable')
                 : active.length === 1 ? active[0].name
                     : active.length > 1 ? ngettext('%d active connection', '%d active connections', active.length).format(active.length)
                         : state.profiles.length ? _('Not connected') : _('No profiles')
@@ -5229,7 +5286,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._bluetoothRenderSignature = this._bluetoothListSignature();
 
         const bluezState = this._bluezBackend ? this._bluezBackend.snapshot() : null;
-        const bluezDevices = bluezState && bluezState.available ? bluezState.devices : [];
+        // Off: nothing to search with and nothing to connect, as the Wi-Fi list says it. The tile switches it on.
+        const off = !!(bluezState && bluezState.available && !(bluezState.adapter && bluezState.adapter.powered));
+        const bluezDevices = bluezState && bluezState.available && !off ? bluezState.devices : [];
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
         if (bluezState && bluezState.adapter && bluezState.adapter.discovering) {
             list.add_child(new St.Label({
@@ -5250,9 +5309,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             });
         } else {
             list.add_child(new St.Label({
-                text: bluezState && bluezState.available
-                    ? _('No available or connected devices')
-                    : _('BlueZ unavailable; open Bluetooth settings'),
+                text: off ? _('Bluetooth is off')
+                    : bluezState && bluezState.available ? _('No available or connected devices')
+                        : _('BlueZ unavailable; open Bluetooth settings'),
                 style_class: 'caramos-cc-expand-empty',
             }));
         }
@@ -5260,16 +5319,18 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         body.add_child(list);
         body.add_child(new St.Widget({ style_class: 'caramos-cc-expand-separator' }));
         const discovering = !!(bluezState && bluezState.adapter && bluezState.adapter.discovering);
-        body.add_child(createIconRow(
-            discovering ? 'media-playback-stop-symbolic' : 'view-refresh-symbolic',
-            discovering ? _('Stop searching') : _('Search for new devices'),
-            null,
-            () => {
-                if (!this._bluezBackend) return;
-                if (discovering) this._bluezBackend.stopDiscovery();
-                else this._bluezBackend.startDiscovery();
-            }
-        ));
+        if (bluezState && bluezState.available && !off) {
+            body.add_child(createIconRow(
+                discovering ? 'media-playback-stop-symbolic' : 'view-refresh-symbolic',
+                discovering ? _('Stop searching') : _('Search for new devices'),
+                null,
+                () => {
+                    if (!this._bluezBackend) return;
+                    if (discovering) this._bluezBackend.stopDiscovery();
+                    else this._bluezBackend.startDiscovery();
+                }
+            ));
+        }
         body.add_child(createIconRow('preferences-system-symbolic', _('Bluetooth settings'), null, () => {
             this._closeInlinePanel();
             spawnAllowed('bluetoothSettings');
@@ -5321,17 +5382,17 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (hasBluetooth) {
             this._setBluetoothUi(!!bluezState.adapter.powered);
         } else {
-            this._bluetoothTile.subtitleLabel.set_text(_('Unavailable'));
+            setTileText(this._bluetoothTile.subtitleLabel, _('Unavailable'));
             this._setSplitTileState(this._bluetoothTile, false, false);
         }
 
         setTileEnabled(this._nightLightTile, this._nightLightSettings !== null);
         if (this._nightLightSettings) {
             const enabled = this._nightLightSettings.get_boolean(NIGHT_LIGHT_KEY);
-            this._nightLightTile.subtitleLabel.set_text(enabled ? _('Enabled') : _('Disabled'));
+            setTileText(this._nightLightTile.subtitleLabel, enabled ? _('Enabled') : _('Disabled'));
             this._setSimpleTileState(this._nightLightTile, enabled, false);
         } else {
-            this._nightLightTile.subtitleLabel.set_text(_('Unavailable'));
+            setTileText(this._nightLightTile.subtitleLabel, _('Unavailable'));
             this._setSimpleTileState(this._nightLightTile, false, false);
         }
     }
@@ -5386,28 +5447,26 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const wifiConnected = wifiAvailable && this._networkDeviceConnected(state.wifi);
 
         setTileEnabled(this._ethernetTile, ethernetAvailable);
-        this._ethernetTile.subtitleLabel.set_text(
-            !state.available ? _('Unavailable')
+        setTileText(this._ethernetTile.subtitleLabel, !state.available ? _('Unavailable')
                 : !ethernetAvailable ? _('No device')
                     : ethernetConnected ? (state.defaultDevice === state.ethernet.device ? _('In use for Internet') : networkDeviceStateText(state.ethernet.state))
                         : networkDeviceStateText(state.ethernet.state)
         );
         if (state.connectivity && state.connectivity !== 4 && ethernetConnected) {
-            this._ethernetTile.subtitleLabel.set_text(networkConnectivityText(state.connectivity));
+            setTileText(this._ethernetTile.subtitleLabel, networkConnectivityText(state.connectivity));
         }
         this._setSplitTileState(this._ethernetTile, ethernetConnected, false);
 
         if (!this._wifiBackend || !this._wifiBackend.snapshot().available) {
             setTileEnabled(this._wifiTile, wifiAvailable);
             const wifiName = wifiAvailable && state.wifi.connection ? state.wifi.connection : '';
-            this._wifiTile.subtitleLabel.set_text(
-                !state.available ? _('Unavailable')
+            setTileText(this._wifiTile.subtitleLabel, !state.available ? _('Unavailable')
                     : !wifiAvailable ? _('No device')
                         : wifiConnected ? (wifiName || networkDeviceStateText(state.wifi.state))
                             : networkDeviceStateText(state.wifi.state)
             );
             if (state.connectivity && state.connectivity !== 4 && wifiConnected && state.defaultDevice === state.wifi.device) {
-                this._wifiTile.subtitleLabel.set_text(networkConnectivityText(state.connectivity));
+                setTileText(this._wifiTile.subtitleLabel, networkConnectivityText(state.connectivity));
             }
             this._setSplitTileState(this._wifiTile, wifiConnected, false);
         }

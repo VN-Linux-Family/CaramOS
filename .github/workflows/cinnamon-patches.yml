@@ -25,7 +25,7 @@ jobs:
 
       # Exit 0: every change applies, 1: one or more do not, 2: the packages could not be fetched (the run fails).
       # Plain python3, not -I: it imports caramos-ota from the checkout. It runs nothing from the download.
-      - name: Every Cinnamon patch against Mint's newest cinnamon-common and nemo-data
+      - name: Every patch against Mint's newest Cinnamon and, on Mint 27, its own programs
         id: check
         env:
           PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
@@ -55,13 +55,13 @@ jobs:
           # The same report as yesterday (nothing done yet) adds nothing to the issue.
           marker="<!-- cinnamon-patches $(sha256sum report.txt | cut -c1-16) -->"
           {
-            echo "Có thay đổi của CaramOS trong file của Cinnamon không còn áp được lên Cinnamon mới nhất của Mint (\`tools/qa/cinnamon_patch_check.py\`):"
+            echo "Có thay đổi của CaramOS không còn áp được lên bản mới nhất của Cinnamon hay của một chương trình khác của Mint (\`tools/qa/cinnamon_patch_check.py\`):"
             echo
             echo '```'
             cat report.txt
             echo '```'
             echo
-            echo "Mỗi dòng \`<tên>: <đường dẫn>\` là một thay đổi không còn áp được. Sau khi máy người dùng nhận bản Cinnamon này của Mint, thay đổi đó bị bỏ qua mà không báo gì."
+            echo "Mỗi dòng \`<tên>: <đường dẫn>\` là một thay đổi không còn áp được. Sau khi máy người dùng nhận bản này của Mint, thay đổi đó bị bỏ qua mà không báo gì."
             echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
             echo
             echo "${marker}"

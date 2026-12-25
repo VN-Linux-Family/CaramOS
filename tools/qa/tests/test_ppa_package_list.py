@@ -15,6 +15,7 @@ CONTROL = ROOT / "packages/caramos-desktop/debian/control"
 LIST_FILE = ROOT / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
 OTA_CHANGELOG = ROOT / "packages/caramos-ota/debian/changelog"
 DESKTOP_CHANGELOG = ROOT / "packages/caramos-desktop/debian/changelog"
+HANDOVER = ROOT / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py"
 TOOL = ROOT / "packages/caramos-ota/tools/ppa-packages.py"
 FIRST_WITH_A_WRITTEN_LIST = "1.7.0-0caramos1"  # and the first with caramos-desktop
 
@@ -62,6 +63,18 @@ class PpaPackageListTests(unittest.TestCase):
         else:
             self.assertGreater(tool.compare_versions(desktop, ota), 0)
 
+    def test_what_the_handover_installs_by_name_is_in_the_list(self) -> None:
+        """The handover goes on without a package that the PPA does not offer, and says nothing. A package that the PPA
+        never had and whose changelog is UNRELEASED would be left out of the release's list, and nothing would ask for its
+        upload before caramos-ota: the handed-over computers would miss it."""
+
+        handover = HANDOVER.read_text(encoding="utf-8")
+        names = re.findall(r'^(?:PLUGIN|TRIM) = "([a-z0-9+.-]+)"$', handover, re.MULTILINE)
+        self.assertEqual(sorted(names), ["caramos-gtk-trim", "xfce4-caramos-plugin"])
+        self.assertIn('NEW_ON_THE_ISO = {"xfce": (TRIM,)}', handover, "name the new package above")
+        listed = json.loads(LIST_FILE.read_text(encoding="utf-8"))["packages"]
+        self.assertEqual(set(names) - set(listed) - set(load_tool().repository_versions(ROOT, {})), set())
+
     def test_the_list_matches_the_changelogs(self) -> None:
         """From 1.7.0 on, the list of caramos-ota at a released number is the one prepare-release.py wrote: every single
         package at the number at the top of its changelog. A pull request that gives a package its own number turns
@@ -82,9 +95,10 @@ class PpaPackageListTests(unittest.TestCase):
                     continue
                 with self.subTest(folder.path):
                     # fcitx5, opensc, veyon: only the index names their binaries. Their number is one of the list's,
-                    # or below another folder of the same source (veyon below veyon/4.11).
+                    # or below another folder of the same source (veyon below veyon/4.11), also while that one's entry is
+                    # still open.
                     newer = [other for other in folders if other.source == folder.source and other.binaries is not None
-                             and other.released and tool.compare_versions(folder.version, other.version) < 0]
+                             and tool.compare_versions(folder.version, other.version) < 0]
                     self.assertTrue(folder.version in listed.values() or newer,
                                     f"{folder.path} {folder.version} is not in the list: make prepare-release")
         else:

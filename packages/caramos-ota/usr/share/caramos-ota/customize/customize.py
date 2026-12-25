@@ -2859,14 +2859,14 @@ def side_scroll(sidebar):
 
 
 class Beside(Adw.ApplicationWindow):
-    """In place of CaramOS Looks in an Xfce that is not CaramOS's own (engine.xfce_beside()): why nothing can be changed
-    here, and where it can."""
+    """In place of CaramOS Looks in an Xfce or a Cinnamon that is not CaramOS's own (engine.beside()): why nothing can be
+    changed here, and where it can."""
 
     def __init__(self, app):
         super().__init__(application=app, title=tr("CaramOS Looks"), default_width=560, default_height=400)
-        title, why, cinnamon = engine.beside_words()
-        if shutil.which("cinnamon-session"):
-            why += " " + cinnamon
+        title, why, elsewhere = engine.beside_words()
+        if shutil.which("xfce4-session" if engine.desktop() == "cinnamon" else "cinnamon-session"):
+            why += " " + elsewhere
         view = Adw.ToolbarView(content=Adw.StatusPage(icon_name=ICON, title=title, description=why))
         view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
         self.set_content(view)
@@ -2921,7 +2921,7 @@ class App(Adw.Application):
             prov.load_from_data(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            win = Beside(self) if engine.xfce_beside() else firstrun.Chooser(self) if self.first_run else Window(self)
+            win = Beside(self) if engine.beside() else firstrun.Chooser(self) if self.first_run else Window(self)
             if self.page and isinstance(win, Window):
                 win.show_page(self.page)
             self.page = None

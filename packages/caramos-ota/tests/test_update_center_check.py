@@ -25,6 +25,7 @@ from unittest import mock
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_LOCK
 from caramos_ota_notifier import app, problem, ui
 from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, CHECK_HELPER, CHECKED, FAILED, OFFLINE
+from host_files import engine_of_this_series as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / CHECK_HELPER.lstrip("/")
@@ -90,7 +91,34 @@ class FakeGLib:
         return self.loop
 
 
+FULL = "[✓] Updating package index...\nError: The drive is full."
+
+
 class CheckOutcomeTests(unittest.TestCase):
+    def test_a_full_drive_is_told_as_that(self) -> None:
+        self.assertEqual("disk-full", app.check_outcome(EXIT_APT, FULL))
+        # A program that ended because it could not write a file.
+        self.assertEqual("disk-full", app.check_outcome(1, "OSError: [Errno 28] No space left on device"))
+        # Python's words for it, when it wants a temporary file (lab, 25/12/2026): errno 2, not 28.
+        self.assertEqual("disk-full", app.check_outcome(1, "FileNotFoundError: [Errno 2] No usable temporary directory "
+                                                           "found in ['/tmp', '/var/tmp', '/usr/tmp', '/']"))
+        # The same words on a failing disk that Linux made read-only: the Trash is not the reason, the log says so first.
+        self.assertEqual(FAILED, app.check_outcome(1, "[WARN] No log: /var/log/caramos-ota/x.log cannot be written (Read-only "
+                                                      "file system)\nFileNotFoundError: [Errno 2] No usable temporary "
+                                                      "directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/']"))
+        # caramos-ota measured the drive as full: a read-only file system elsewhere (a snap's squashfs, a USB stick) in
+        # the output does not hide that (rev-last-1703, S4 8).
+        self.assertEqual("disk-full", app.check_outcome(EXIT_APT, "W: /snap/core22/x: Read-only file system\n" + FULL))
+        # A full /boot, in what a package's script says: emptying the Trash does not help there.
+        self.assertEqual(FAILED, app.check_outcome(EXIT_APT, "cp: error writing '/boot/initrd.img-6.8.0-90-generic': "
+                                                             "No space left on device\nError: Failed to update"))
+        # apt cannot save the PPA's list either, and says so as a failed download.
+        self.assertEqual("disk-full", app.check_outcome(EXIT_APT, UNREACHABLE_OUTPUT + "\n" + FULL))
+        text = " ".join(ui.check_failed_texts("disk-full", can_ask_for_help=True))
+        self.assertIn("drive is full", text)
+        self.assertIn("Try again", text)
+        self.assertNotIn("error", text)
+
     def test_exit_codes_and_output_tell_what_happened(self) -> None:
         self.assertEqual(CHECKED, app.check_outcome(0, "No CaramOS OTA updates are available."))
         self.assertEqual(CANCELLED, app.check_outcome(126, ""))
@@ -116,13 +144,15 @@ class CheckOutcomeTests(unittest.TestCase):
             self.assertEqual((CHECKED, "No CaramOS OTA updates are available."), app.run_check())
         self.assertEqual(["pkexec", CHECK_HELPER], popen.call_args.args[0])
 
-    def test_a_check_that_takes_too_long_is_left_to_finish(self) -> None:
-        process = mock.Mock(returncode=None)
-        process.communicate.side_effect = subprocess.TimeoutExpired(["pkexec"], 300)
+    def test_a_check_that_takes_long_is_waited_for(self) -> None:
+        """It goes on as root, whatever this window does (R12): say so once, then find its end."""
+
+        process, slow = mock.Mock(returncode=0), mock.Mock()
+        process.communicate.side_effect = [subprocess.TimeoutExpired(["pkexec"], 300), ("All done.\n", None)]
         with mock.patch.object(app.subprocess, "Popen", return_value=process):
-            outcome, detail = app.run_check()
-        self.assertEqual(FAILED, outcome)
-        self.assertIn("took too long", detail)
+            self.assertEqual((CHECKED, "All done."), app.run_check(slow))
+        slow.assert_called_once_with()
+        self.assertEqual([mock.call(timeout=app.CHECK_TIMEOUT_SECONDS), mock.call()], process.communicate.mock_calls)
         process.kill.assert_not_called()   # root's process: stopping it halfway could leave a package half installed
 
     def test_no_check_on_a_live_usb_or_a_frozen_system_drive(self) -> None:
@@ -138,6 +168,22 @@ class CheckOutcomeTests(unittest.TestCase):
             self.assertFalse(app.check_first())
 
 
+class SourceIsOffTests(unittest.TestCase):
+    def test_a_source_that_only_root_can_read_is_not_off(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            files = Path(folder, "sources.list.d")
+            files.mkdir()
+            source = files / "caramos-ppa.sources"
+            source.write_text("Types: deb\n", encoding="utf-8")
+            with mock.patch("caramos_ota.repo.SOURCES_DIR", files), \
+                    mock.patch("caramos_ota.repo.SOURCES_LIST", Path(folder, "sources.list")), \
+                    mock.patch("caramos_ota.handover.source_state", return_value="missing"), \
+                    mock.patch("os.access", side_effect=lambda path, _mode: Path(path) != source) as access:
+                self.assertFalse(app.auto_update_ui.source_is_off())
+                access.side_effect = None
+                self.assertTrue(app.auto_update_ui.source_is_off())
+
+
 class CheckingControllerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.stack = FakeStack()
@@ -151,10 +197,16 @@ class CheckingControllerTests(unittest.TestCase):
                               side_effect=lambda *a, **k: (FakePage("progress"), mock.Mock(), mock.Mock(), mock.Mock())),
             mock.patch.object(app, "build_no_update_page", side_effect=lambda *a, **k: FakePage("no-update")),
             mock.patch.object(app, "build_checking_page", side_effect=lambda *a, **k: FakePage("checking")),
+            mock.patch.object(app, "build_still_installing_page",
+                              side_effect=lambda *a, **k: FakePage("still-installing")),
+            mock.patch.object(app, "build_busy_page", side_effect=lambda *a, **k: FakePage("busy")),
             mock.patch.object(app, "build_check_failed_page", side_effect=self.failed_page),
             mock.patch.object(app.threading, "Thread", FakeThread),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "waiting_reason", return_value=""),
+            mock.patch.object(app.auto_update_ui, "source_is_off", return_value=False, create=True),
+            mock.patch.object(app, "build_source_off_page", side_effect=lambda *a, **k: FakePage("source-off"),
+                              create=True),
         ]
         for patcher in patches:
             patcher.start()
@@ -183,12 +235,89 @@ class CheckingControllerTests(unittest.TestCase):
             controller._do_check()
         self.assertEqual([(controller.on_check_done, (CHECKED, "", False))], self.glib.idle)
 
+    def test_a_long_check_says_it_is_still_installing_and_then_how_it_ended(self) -> None:
+        controller = self.controller()
+
+        def run_check(on_slow):
+            on_slow()
+            return CHECKED, ""
+
+        with mock.patch.object(app, "run_check", side_effect=run_check), \
+                mock.patch.object(app, "engine_version", return_value="1.7.0.1-0caramos1"):
+            controller._do_check()
+        (slow, nothing), (done, result) = self.glib.idle
+        self.assertFalse(slow(*nothing))
+        self.assertEqual("still-installing", self.stack.visible)
+        self.assertTrue(controller.checking)
+        with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})):
+            done(*result)
+        self.assertEqual("no-update", self.stack.visible)
+
+    def test_another_update_is_waited_for(self) -> None:
+        """The window opened again, or by a second person, while the check of the first one goes on as root: it says so,
+        and finds the end by itself."""
+
+        controller = self.controller()
+        lock = iter((True, True, False, False))
+        with mock.patch.object(app, "run_check", side_effect=[(BUSY, ""), (BUSY, ""), (CHECKED, "")]) as run_check, \
+                mock.patch.object(app.time, "sleep") as sleep, \
+                mock.patch.object(app.system_auto_update, "ota_busy", side_effect=lambda: next(lock)), \
+                mock.patch.object(app, "engine_version", side_effect=["1.7.0-0caramos1", "1.7.0.1-0caramos1"]):
+            controller._do_check()
+        self.assertEqual(3, run_check.call_count, "only when the lock was free")
+        self.assertEqual([mock.call(app.BUSY_SECONDS)] * 4, sleep.mock_calls)
+        (busy, nothing), (done, result) = self.glib.idle
+        self.assertFalse(busy(*nothing))
+        self.assertEqual("busy", self.stack.visible)
+        self.assertTrue(controller.checking)
+        self.assertEqual((CHECKED, "", True), result, "the other one may have brought a newer updater")
+        self.assertEqual(controller.on_check_done, done)
+
     def test_nothing_new_after_the_check_says_up_to_date(self) -> None:
         controller = self.controller()
         with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {"current_version": "1.5.1"})):
             controller.on_check_done(CHECKED, "No CaramOS OTA updates are available.")
         self.assertEqual("no-update", self.stack.visible)
         self.assertFalse(controller.checking)
+
+    def test_a_held_caramos_ota_is_not_up_to_date(self) -> None:
+        """Somebody held caramos-ota (a school lab before its exams) and a newer one is there: the window says so."""
+
+        for waits, held in ((("1.7.0.2", "held"), "1.7.0.2"), (("1.7.0.2", "rollout"), ""), (None, "")):
+            with self.subTest(waits=waits):
+                controller = self.controller()
+                with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})), \
+                        mock.patch.object(app.auto_update_ui.rollout, "waiting", return_value=waits):
+                    controller.on_check_done(CHECKED, "")
+                self.assertEqual("no-update", self.stack.visible)
+                self.assertEqual(held, app.build_no_update_page.call_args.kwargs["held"])
+
+    def test_the_words_of_a_held_caramos_ota(self) -> None:
+        title, text = ui.held_texts("1.7.0.2")
+        self.assertEqual("CaramOS 1.7.0.2 cannot install yet", title)
+        self.assertIn("caramos-ota is locked to its current version", text)
+        self.assertEqual("sudo apt-mark unhold caramos-ota", ui.unhold_command("caramos-ota"))
+
+    def test_a_source_that_is_off_is_never_up_to_date(self) -> None:
+        # Switched off (Enabled: no), apt answers well and finds nothing; without the file the check ends with 4.
+        for outcome, output in ((CHECKED, "No CaramOS OTA updates are available."),
+                                (FAILED, "Error: CaramOS repository not found.")):
+            with self.subTest(outcome=outcome):
+                controller = self.controller()
+                with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})), \
+                        mock.patch.object(app.auto_update_ui, "source_is_off", return_value=True, create=True):
+                    controller.on_check_done(outcome, output)
+                self.assertEqual("source-off", self.stack.visible)
+                self.assertEqual([], self.failed_calls)
+
+    def test_a_full_drive_offers_try_again_and_no_help(self) -> None:
+        controller = self.controller()
+        with mock.patch.object(app.problem, "help_available", return_value=True):
+            controller.on_check_done(app.check_outcome(EXIT_APT, FULL), FULL)
+        outcome, _detail, on_help, on_retry = self.failed_calls[-1]
+        self.assertEqual("disk-full", outcome)
+        self.assertIsNone(on_help)
+        self.assertEqual(controller.start_check, on_retry)
 
     def test_an_update_found_by_the_check_is_offered(self) -> None:
         controller = self.controller()
@@ -220,8 +349,7 @@ class CheckingControllerTests(unittest.TestCase):
 
     def test_try_again_checks_again_in_the_same_window(self) -> None:
         controller = self.controller()
-        controller.on_check_done(BUSY, "")
-        self.assertIsNone(self.failed_calls[-1][2])   # a busy updater needs no help from VNLF
+        controller.on_check_done(APT_BUSY, "")
         controller.start_check()
         self.assertEqual("checking", self.stack.visible)
         self.assertEqual(2, len(FakeThread.started))
@@ -295,7 +423,6 @@ class TextTests(unittest.TestCase):
         self.assertIn("could not reach the CaramOS update server", text)
         self.assertIn("Try again", text)
         self.assertIn("company network", text)
-        self.assertIn("Try again", ui.check_failed_texts(BUSY, can_ask_for_help=False)[1])
         title, text = ui.check_failed_texts(APT_BUSY, can_ask_for_help=False)
         self.assertEqual("Another program is installing software", title)
         self.assertIn("Try again", text)
@@ -307,7 +434,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=True)[1])
         self.assertNotIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=False)[1])
         # Never "up to date" when it could not check.
-        for outcome in (OFFLINE, BUSY, APT_BUSY, CANCELLED, FAILED):
+        for outcome in (OFFLINE, APT_BUSY, CANCELLED, FAILED):
             self.assertNotIn("up to date", " ".join(ui.check_failed_texts(outcome, can_ask_for_help=True)))
 
 
@@ -342,11 +469,23 @@ class HelperTests(unittest.TestCase):
             self.assertFalse(Path(folder, "caramos-ota.ran").exists())
 
     def test_nothing_reaches_a_closed_window_until_the_check_has_finished(self) -> None:
-        # The check's own output goes to a file, never to the pipe of the window: apt-get and dpkg writing to a
+        # The check's own output goes to a file in memory, never to the pipe of the window: apt-get and dpkg writing to a
         # pipe nobody reads would be killed halfway.
         source = HELPER.read_text(encoding="utf-8")
         self.assertIn("stdout=output", source)
-        self.assertIn("TemporaryFile", source)
+        self.assertIn("memfd_create", source)
+
+    def test_the_helper_needs_no_room_on_the_drive(self) -> None:
+        """On a full drive it ended before the check began, and the window could not name the reason."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            helper = self.load_helper(self.fake_ota(folder, 'echo "Error: The drive is full."; exit 5\n'))
+            full = FileNotFoundError(2, "No usable temporary directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/']")
+            with mock.patch.object(tempfile, "_get_default_tempdir", side_effect=full), \
+                    mock.patch.object(tempfile, "tempdir", None), \
+                    redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(5, helper.main([]))
+        self.assertEqual("Error: The drive is full.\n", out.getvalue())
 
     def test_the_helper_is_executable_and_installed(self) -> None:
         self.assertTrue(HELPER.stat().st_mode & stat.S_IXUSR)

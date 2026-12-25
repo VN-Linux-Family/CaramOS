@@ -137,6 +137,25 @@ class StampTests(TreeTestCase):
         self.assertEqual(stamp.real_version(self.desktop), "1.7.0-0caramos1")
         self.assertEqual(stamp.base_version(self.desktop), "1.7.0")
 
+    def test_the_stamp_is_dated_after_the_entry_below_it(self) -> None:
+        # prepare-release dates a release for its morning; a test build of the evening before comes after it all the
+        # same, or lintian finds the newest entry older than the one below it.
+        later = self.desktop_text.replace("Sun, 20 Dec 2026 10:00:00 +0700", "Sat, 26 Dec 2099 09:00:00 +0700")
+        self.desktop.write_text(later, encoding="utf-8")
+        stamp.stamp_tree(self.tree, 1, auto=False)
+        self.assertTrue(self.desktop.read_text(encoding="utf-8").endswith(later))
+        self.assertIn(f" -- {MAINTAINER}  Sat, 26 Dec 2099 09:01:00 +0700\n", self.desktop.read_text(encoding="utf-8"))
+        # The other changelog keeps today's date: its entry below is older.
+        self.assertNotIn("2099", self.ota.read_text(encoding="utf-8"))
+
+    def test_a_date_that_cannot_be_read_stamps_nothing(self) -> None:
+        self.desktop.write_text(self.desktop_text.replace("Sun, 20 Dec 2026 10:00:00 +0700", "sometime"),
+                                encoding="utf-8")
+        before = self.ota.read_bytes()
+        with self.assertRaisesRegex(ValueError, "cannot be read"):
+            stamp.stamp_tree(self.tree, 1, auto=False)
+        self.assertEqual(self.ota.read_bytes(), before)
+
     def test_stamps_only_the_changelogs_that_exist(self) -> None:
         self.ota.unlink()
         self.assertEqual(stamp.stamp_tree(self.tree, 1, auto=False), {"caramos-desktop": "1.7.0~test1-0caramos1"})
@@ -200,6 +219,16 @@ class StampTests(TreeTestCase):
                 self.assertEqual(stamp.read_version(self.desktop), version or "1.7.0-0caramos2")
                 self.assertTrue(self.ota.read_text(encoding="utf-8").endswith(ota_text))
                 self.assertTrue(self.desktop.read_text(encoding="utf-8").endswith(rebuilt))
+
+    def test_auto_goes_on_for_a_series_on_trial(self) -> None:
+        for folder in ("resolute", "noble"):   # another series' trial version changes nothing here; its own does
+            self.write(DESKTOP, changelog("caramos-desktop", "1.7.0-0caramos1"))
+            self.write(OTA, changelog("caramos-ota", "1.7.0-0caramos1"))
+            self.write(f"packages/caramos-ota/series/{folder}/TRIAL", "")
+            with self.subTest(folder):
+                self.assertEqual({} if folder == "resolute" else {"caramos-ota": "1.7.0~test2-0caramos1",
+                                                                  "caramos-desktop": "1.7.0~test2-0caramos1"},
+                                 stamp.stamp_tree(self.tree, 2, auto=True))
 
     def test_auto_needs_the_caramos_ota_changelog(self) -> None:
         self.ota.unlink()

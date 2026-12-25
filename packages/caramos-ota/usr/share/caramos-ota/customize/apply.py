@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -326,13 +327,14 @@ def listed_wallpapers():
     return [re.sub(r"\\(.)", r"\1", uri[1:-1]) for uri in found]
 
 
-def gs_shown(schema, key):
-    """`gsettings get`, but for the wallpaper what the desktop shows: on Cinnamon 6.8 the first picture of its list."""
-    if (schema, key) == (BACKGROUND, "picture-uri"):
+def gs_shown(schema, key, **kw):
+    """`gsettings get`, but for the wallpaper what the desktop shows: on Cinnamon 6.8 the first picture of its list.
+    kw goes to run(): with the defaults' backend (save_orig) what the desktop shows is a look's, so it is not asked."""
+    if (schema, key) == (BACKGROUND, "picture-uri") and not kw:
         shown = next((uri for uri in listed_wallpapers() if uri), None)
         if shown:
             return "'" + shown.replace("'", "%27") + "'"  # the same URI, and every reader strips the quotes
-    return run("gsettings", "get", schema, key)
+    return run("gsettings", "get", schema, key, **kw)
 
 
 def before_wallpaper(value):
@@ -740,9 +742,26 @@ def write_whole(path, text):
         raise
 
 
+def read_orig():
+    """orig.json; None without one, or when it is no whole record. Up to 1.7.0 a full disk or a crash could cut it off,
+    and every change of look stopped at it from then on. Such a file is set aside (orig.json.broken)."""
+    try:
+        orig = json.loads(ORIG.read_text(encoding="utf-8"))
+        if all(isinstance(orig[part], dict) for part in ("gs", "menu", "calendar")) and "pins" in orig:
+            return orig
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError):
+        pass
+    print("orig.json is not whole: set aside, the settings before the first look are the defaults now", file=sys.stderr)
+    os.replace(ORIG, ORIG.with_name(ORIG.name + ".broken"))
+    return None
+
+
 def save_orig():
-    if ORIG.exists():
-        orig = json.loads(ORIG.read_text())
+    lost = ORIG.exists()  # with no whole record in it: what the settings are now is a look's
+    orig = read_orig()
+    if orig is not None:
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
         missing = {f"{s} {k}": gs_shown(s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
@@ -761,11 +780,12 @@ def save_orig():
             orig["calendar"].update(missing_cal)
             write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
+    defaults = {"env": {**os.environ, "GSETTINGS_BACKEND": "memory"}} if lost else {}
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
         "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
-        "gs": {f"{s} {k}": gs_shown(s, k) for s, k in GS},
+        "gs": {f"{s} {k}": gs_shown(s, k, **defaults) for s, k in GS},
         **({"shadows": get_shadows()} if LIVE else {}),
         "lotus-icons": lotus_icons(),
         "gwl": gwl_labels(),
@@ -1235,6 +1255,9 @@ CC_QUICK = [
      """    on_applet_removed_from_panel() {
         if (this._caramosWallClockId) {
             this._caramosWallClock.disconnect(this._caramosWallClockId);
+            // Kept for good, once a minute: freed while a setting changes, it ends Cinnamon (apply.calendar_can_go).
+            (global._caramosClocks = global._caramosClocks || new Set()).add(this._caramosWallClock);
+            try { this._caramosWallClock.set_format_string('%H:%M'); } catch (e) {}
             this._caramosWallClockId = 0;
         }
 """),
@@ -1900,7 +1923,7 @@ def cinnamon_call(method, sig, args):
 
 def dbus(method, sig, args):
     if LIVE:
-        if method == "ReloadXlet" and args[0] == CAL[0]:
+        if method == "ReloadXlet" and args[0] in (CAL[0], CC_USER.name):
             calendar_can_go()
         cinnamon_call(method, sig, args)
 
@@ -1956,11 +1979,25 @@ def calendar_can_go():
     freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
     Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
     connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
-    the lid) crashed Cinnamon then. An init() that fails is enough too."""
+    the lid) crashed Cinnamon then. An init() that fails is enough too.
+    Its clock is kept for good (global._caramosClocks): cinnamon-desktop's WallClock (6.6.2) does not leave its settings
+    when it is freed, and a change of org.cinnamon.desktop.interface on its way to it then, as the theme's right after
+    the bars, ended Cinnamon in update_clock (1.7.0.1, VM 25/12). A kept clock still wakes up, once a second when the
+    clock shows seconds: once its applet is gone it is set to a format without seconds, once a minute. The clock of the
+    CaramOS look's quick settings is kept here too: at the first change after an update the applet that runs is still the
+    old copy (CC_QUICK of 1.7.0), which lets its clock go. Whatever happens to the clocks, the client gets its init()."""
     if not LIVE:
         return
     try:
-        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+        cinnamon_eval("const all = uuid => imports.ui.appletManager.getRunningInstancesForUuid(uuid),"
+                      f" running = all({json.dumps(CAL[0])});"
+                      " try { const kept = global._caramosClocks = global._caramosClocks || new Set(),"
+                      " on = new Set([...running.map(a => a.clock),"
+                      f" ...all({json.dumps(CC_USER.name)}).map(a => a._caramosWallClock)].filter(c => c));"
+                      " kept.forEach(k => { if (!on.has(k) && k.format_string !== '%H:%M')"
+                      " try { k.set_format_string('%H:%M'); } catch (e) {} });"
+                      " on.forEach(c => kept.add(c)); } catch (e) {}"
+                      " running.forEach(a => {"
                       " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
                       " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
                       " try { c.init(null); } catch (e) {} }); 1")
@@ -2934,32 +2971,70 @@ def desktop_css(text):
     return re.sub(r"([^{}]+)\{[^{}]*\}", rule, text)
 
 
+def nemo_desktops():
+    """The process numbers of the account's nemo-desktop: one, none, or two while one leaves."""
+    out = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, text=True, check=False).stdout
+    return {int(pid) for pid in out.split()}
+
+
 def nemo_desktop_running():
-    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
-                          stdout=subprocess.DEVNULL).returncode == 0
+    return bool(nemo_desktops())
+
+
+def of_the_session(pid):
+    """Whether cinnamon-session started that process (and so starts it again when it leaves)."""
+    try:
+        stat = pathlib.Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        parent = stat.rpartition(")")[2].split()[1]
+        return pathlib.Path(f"/proc/{parent}/comm").read_text(encoding="utf-8").startswith("cinnamon-sess")
+    except (OSError, IndexError):
+        return False
 
 
 def restart_nemo_desktop():
     """nemo-desktop again, to read the look's gtk.css and icon size. "--quit" is asked without waiting on it: a
     nemo-desktop still busy (one started by the switch just before) kept it waiting 10 s. The old one gets 3 s to go,
-    then SIGTERM: a second nemo-desktop exits at once while the old one is still closing, and the old labels stay."""
-    def gone():
-        return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
-                              stdout=subprocess.DEVNULL).returncode != 0
-    if not gone():
-        subprocess.Popen(["nemo-desktop", "--quit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-        end = time.monotonic() + 3
-        while not gone() and time.monotonic() < end:
-            time.sleep(0.05)
-        if not gone():
-            trace("nemo-desktop did not quit: SIGTERM")
-            subprocess.run(["pkill", "-TERM", "-u", str(os.getuid()), "-x", "nemo-desktop"], check=False)
-            end = time.monotonic() + 2
-            while not gone() and time.monotonic() < end:
+    then SIGTERM: a second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
+    cinnamon-session brings its own one back the moment it leaves, once a minute: that one is taken. Ended as if it
+    were the old one, or met by another from here, it left again, and the session gave the desktop up ("respawning
+    too quickly"). A second look within that minute makes it give up all the same: then the one from here is started
+    once more should it end on its own, or the icons would stay away until the next login."""
+    old = nemo_desktops()
+    if old:
+        by_session = any(of_the_session(pid) for pid in old)
+        asked = subprocess.Popen(["nemo-desktop", "--quit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+
+        def left(seconds):
+            end = time.monotonic() + seconds
+            while old & nemo_desktops() and time.monotonic() < end:
                 time.sleep(0.05)
-    subprocess.Popen(["setsid", "nemo-desktop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+            return not old & nemo_desktops()
+
+        def back():
+            asked.poll()  # "--quit" bears the same name until it is done
+            return nemo_desktops() - old - {asked.pid}
+        if not left(3):
+            trace("nemo-desktop did not quit: SIGTERM")
+            for pid in old & nemo_desktops():
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            left(2)
+        end = time.monotonic() + 1
+        while by_session and time.monotonic() < end:
+            new = back()
+            if new:
+                time.sleep(0.3)  # one that met the old one still closing is gone again by now
+                if new & nemo_desktops():
+                    trace("nemo-desktop is back from the session")
+                    return
+            time.sleep(0.05)
+    # "--quit" ends it with 0, a crash or a signal with something else.
+    subprocess.Popen(["setsid", "sh", "-c", "nemo-desktop || nemo-desktop"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def set_bars(look):

@@ -8,6 +8,7 @@
 #include <libxfce4util/libxfce4util.h>
 
 #include "ln-desktop.h"
+#include "ln-names.h"
 
 char *
 ln_desktop_icon (const char *path)
@@ -40,6 +41,27 @@ trust (GFile *icon, GError **error)
   return xfce_g_file_set_trusted (icon, TRUE, NULL, error);
 }
 
+/* The icon's name as the menu shows it: an app without a Vietnamese name takes CaramOS's in a Vietnamese session
+ * (ln-names.c), and the desktop only knows what the file says. What cannot be written leaves the app's own name. */
+static void
+name_as_in_the_menu (const char *icon, const char *path)
+{
+  g_autofree char *id = g_path_get_basename (path);
+  const LnName *vi = ln_names_for (id, path);
+  g_autoptr (GKeyFile) file = g_key_file_new ();
+  g_autoptr (GError) error = NULL;
+
+  if (vi == NULL || vi->name == NULL)
+    return;
+  if (g_key_file_load_from_file (file, icon, G_KEY_FILE_KEEP_COMMENTS | G_KEY_FILE_KEEP_TRANSLATIONS, &error))
+    {
+      g_key_file_set_string (file, "Desktop Entry", "Name[vi]", vi->name);
+      g_key_file_save_to_file (file, icon, &error);
+    }
+  if (error != NULL)
+    g_info ("launcher: %s: %s", icon, error->message);
+}
+
 gboolean
 ln_desktop_add (const char *path, GError **error)
 {
@@ -53,6 +75,7 @@ ln_desktop_add (const char *path, GError **error)
   to = g_file_new_for_path (icon);
   if (!g_file_copy (from, to, G_FILE_COPY_NONE, NULL, NULL, NULL, error))
     return FALSE;
+  name_as_in_the_menu (icon, path);
   /* Xfce asks before it runs a launcher unless it is executable and carries its own checksum. Without the checksum
    * (no gvfs) the icon is there all the same, with that question. */
   g_chmod (icon, 0755);
@@ -98,4 +121,52 @@ ln_menu_key (GPtrArray *items, int *chosen, guint keyval)
   *chosen = *chosen < 0 || *chosen >= n ? (step > 0 ? 0 : n - 1) : (*chosen + step + n) % n;
   gtk_widget_set_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT, FALSE);
   return LN_MENU_KEY_DONE;
+}
+
+/* A button counts a release as a click only while it knows the pointer is in. The menu opened with the Windows key
+ * under a pointer that rests gives it no crossing, and the menu's grab, which GDK turns on at the press, tells it the
+ * pointer left: the first click was lost (for-1.7.md, "cú bấm đầu không ăn"). A release inside the button tells it the
+ * pointer is in, just before the button looks. */
+static gboolean
+on_release_enter (GtkWidget *button, GdkEventButton *event, gpointer user_data)
+{
+  GdkEvent *enter;
+
+  if (event->button != GDK_BUTTON_PRIMARY || event->x < 0 || event->y < 0
+      || event->x >= gdk_window_get_width (event->window) || event->y >= gdk_window_get_height (event->window))
+    return FALSE;
+  enter = gdk_event_new (GDK_ENTER_NOTIFY);
+  enter->crossing.window = g_object_ref (event->window);
+  enter->crossing.send_event = TRUE;
+  enter->crossing.time = event->time;
+  enter->crossing.x = event->x;
+  enter->crossing.y = event->y;
+  enter->crossing.x_root = event->x_root;
+  enter->crossing.y_root = event->y_root;
+  enter->crossing.mode = GDK_CROSSING_NORMAL;
+  enter->crossing.detail = GDK_NOTIFY_ANCESTOR;
+  gdk_event_set_device (enter, gdk_event_get_device ((GdkEvent *) event));
+  gtk_widget_event (button, enter);
+  gdk_event_free (enter);
+  return FALSE;
+}
+
+void
+ln_button_first_click (GtkWidget *button)
+{
+  g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
+}
+
+void
+ln_entry_take_word (GtkEntry *entry, char **preedit)
+{
+  g_autofree char *text = NULL;
+
+  if (*preedit == NULL || (*preedit)[0] == '\0')
+    return;
+  text = g_strconcat (gtk_entry_get_text (entry), *preedit, NULL);
+  gtk_entry_reset_im_context (entry);
+  g_clear_pointer (preedit, g_free);
+  gtk_entry_set_text (entry, text);
+  gtk_editable_set_position (GTK_EDITABLE (entry), -1);
 }

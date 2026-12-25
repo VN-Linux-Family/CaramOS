@@ -4,7 +4,7 @@ Thư mục này chứa toàn bộ tài liệu của việc chuyển CaramOS từ
 
 Ngày 20/12/2026 anh quyết thêm:
 - **1.7.0 chỉ làm cho Mint 22 (Ubuntu noble).** Mint 27, việc chuyển máy Mint 27 và việc nâng 1.x lên 2.0 để lại cho CaramOS 2.0, làm trên nhánh `caramos-2.0` (thư mục `docs/caramos-2.0/` của nhánh đó).
-- **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản 1.7.0.n, chỉ ra qua OTA và phát dần.
+- **1.7.0 gộp nhánh, bàn giao ra sau.** 1.7.0 gồm các gói, ISO dựng từ gói, `caramos-convert`, và caramos-ota có bộ phát dần. Máy 1.x được bàn giao sang gói ở bản 1.7.0.2, chỉ ra qua OTA và phát dần.
 - **Có PPA thử** `ppa:vietnamlinuxfamily/caram-os-test`. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính.
   Cùng ngày anh đổi lại: chưa tạo PPA thử. Tới 1.7.0, bản thử của `caramos-desktop` lên PPA chính, vì chưa máy nào có gói này; `make upload-test` từ chối khi PPA chính đã có một `caramos-desktop` thật. Bản thử của caramos-ota và mọi thứ sau 1.7.0 vẫn cần PPA thử.
   Ngày 21/12 anh đã tạo PPA thử.
@@ -57,7 +57,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 | `plan-phase-3.md` | Kế hoạch đầy đủ của giai đoạn 3: gói `caramos-convert` biến máy Linux Mint 22 thành CaramOS, và lệnh trả lại giao diện Mint kèm bộ gõ cũ. 16 việc. |
 | `plan-phase-4a-engine.md` | Kế hoạch phần máy móc bên trong caramos-ota của giai đoạn 4a: phát dần và dừng khẩn, kết quả "chờ" của migration, danh sách gói theo từng bản. 15 việc, 12 việc làm song song với 2b tới 2e được; nối vào trang CaramOS thật là việc cuối, chờ anh đồng ý. |
 | `plan-phase-4a-release.md` | Kế hoạch phần phát hành của giai đoạn 4a: các lệnh tải lên và gắn tag tự kiểm mọi thứ máy kiểm được, danh sách 12 bước, cách dừng khẩn, đợt kiểm trên máy trước khi phát hành, và thứ tự ngày gộp nhánh và ra 1.7.0, kèm cách quay lại ở từng lúc. 16 việc, 5 việc làm ngay được. |
-| `plan-phase-4b.md` | Kế hoạch đầy đủ của giai đoạn 4b: đưa các máy 1.x đang dùng sang gói ở bản 1.7.0.n. 19 việc, 5 việc làm được ngay; có bảng ghi rõ mất điện, mất mạng, đầy ổ, tắt máy cả năm thì máy làm gì, thứ tự chạy thử trên VM, và cách phát 5%, 25%, 100%. |
+| `plan-phase-4b.md` | Kế hoạch đầy đủ của giai đoạn 4b: đưa các máy 1.x đang dùng sang gói ở bản 1.7.0.2. 19 việc, 5 việc làm được ngay; có bảng ghi rõ mất điện, mất mạng, đầy ổ, tắt máy cả năm thì máy làm gì, thứ tự chạy thử trên VM, và cách phát 5%, 25%, 100%. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
 | `research/inventory.md` | Kiểm kê 228 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |

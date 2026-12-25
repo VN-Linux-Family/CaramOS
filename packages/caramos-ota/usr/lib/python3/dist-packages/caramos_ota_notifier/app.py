@@ -6,15 +6,17 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from typing import Any
 
 from caramos_ota.i18n import _
 
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota import session_restart
+from caramos_ota.release import moved_by_mint, waits_for_the_upgrade
 
 from . import auto_update as auto_update_ui
-from . import problem, reboot_notice
+from . import problem, reboot_notice, way_back
 from .constants import (
     APT_BUSY,
     APT_LOCKED,
@@ -25,7 +27,9 @@ from .constants import (
     CHECK_HELPER,
     CHECK_TIMEOUT_SECONDS,
     CHECKED,
+    DISK_FULL,
     DONE,
+    DOUBLE_CLICK_SECONDS,
     FAILED,
     OFFLINE,
     OTA_BUSY,
@@ -40,14 +44,22 @@ from .state import read_available_update, read_no_update_status, resolve_availab
 from .ui import (
     AutoUpdateSwitch,
     build_auto_updated_page,
+    build_busy_page,
     build_check_failed_page,
     build_checking_page,
+    build_getting_upgrade_page,
+    build_moved_page,
     build_no_update_page,
     build_progress_page,
     build_result_page,
+    build_source_off_page,
+    build_still_installing_page,
     build_update_page,
     build_update_window,
+    build_upgrade_failed_page,
+    build_upgrading_page,
     import_gtk,
+    moved_texts,
     needs_help,
     source_text,
     waiting_text,
@@ -57,6 +69,7 @@ LOG_VIEW_LINES = 2000   # the progress view keeps the end of the output; the res
 LOG_FLUSH_MS = 100      # queued output lines reach the progress view in one batch at most this often
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 AFTER_CHECK = "--after-check"
+BUSY_SECONDS = 5        # between two looks at whether another update has ended
 # The check could not reach the CaramOS PPA: caramos-ota's own message (from 1.5.1), or what apt-get says.
 UNREACHABLE = (
     "could not reach the caramos update server",
@@ -67,6 +80,13 @@ UNREACHABLE = (
     "connection timed out",
     "no route to host",
 )
+
+# The check found no room to write: caramos-ota's own message (caramos_ota.apt.say_drive_full), or Python's when it had to
+# end. Not every "No space left on device": the output has that of the packages' scripts too, and for a full /boot
+# (update-initramfs) emptying the Trash does nothing. The last one is what Python's tempfile says then, as errno 2.
+DRIVE_FULL = ("the drive is full", "[errno 28]", "no usable temporary directory found")
+# A failing disk that Linux made read-only gives those last words too, but emptying the Trash is no help there.
+READ_ONLY = ("read-only file system", "[errno 30]")
 
 
 def has_display() -> bool:
@@ -173,8 +193,8 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
 
 def check_outcome(return_code: int, output: str) -> str:
     """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), APT_BUSY (another program
-    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
-    be reached) or FAILED."""
+    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), DISK_FULL, OFFLINE (the CaramOS update server
+    could not be reached) or FAILED."""
 
     if return_code in (0, UPDATE_PENDING):
         # A step that waits is no problem of the check: the update page shows what is there to install.
@@ -186,24 +206,31 @@ def check_outcome(return_code: int, output: str) -> str:
     if return_code == APT_LOCKED:
         return APT_BUSY
     text = output.lower()
+    # caramos-ota's own line measured the free room: a read-only file system somewhere else in the output does not
+    # hide it (rev-last-1703, S4 8). Python's words alone can come from a failing disk.
+    if DRIVE_FULL[0] in text or (any(marker in text for marker in DRIVE_FULL)
+                                 and not any(marker in text for marker in READ_ONLY)):
+        return DISK_FULL
     if any(marker in text for marker in UNREACHABLE):
         return OFFLINE
     return FAILED
 
 
-def run_check() -> tuple[str, str]:
+def run_check(on_slow=lambda: None) -> tuple[str, str]:
     """Run the daily check now, through pkexec without a password: (check_outcome, output).
 
-    A check that takes too long is left to finish on its own: it runs as root, so this window could not stop it, and
-    stopping it halfway could leave a package half installed.
+    A check that takes longer than CHECK_TIMEOUT_SECONDS is waited for all the same, after on_slow(): it runs as root,
+    so this window could not stop it, and stopping it halfway could leave a package half installed.
     """
 
     try:
         process = subprocess.Popen([PKEXEC_COMMAND, CHECK_HELPER], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, errors="replace")
-        output, _unused = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
-        return FAILED, _("Checking for updates took too long.")
+        try:
+            output, _unused = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            on_slow()
+            output, _unused = process.communicate()
     except FileNotFoundError:
         return FAILED, _("The pkexec command was not found.")
     except Exception as exc:
@@ -249,11 +276,13 @@ class UpdateWindowController:
     """Drive every OTA state inside one top-level GTK window.
 
     auto_result: the result of the last automatic update (caramos_ota.auto_update), shown instead: what it installed,
-    or the failure page with Ask for help.
+    or the failure page with Ask for help. moved: Linux Mint's own tool moved this computer to Mint 27; the window says
+    that and nothing else. upgrading: caramos-upgrade is taking it to CaramOS 2; the window says that and nothing else.
     """
 
     def __init__(self, Gtk, GLib, update_info: dict[str, Any] | None, no_update_status: dict[str, str] | None,
-                 auto_result: dict[str, Any] | None = None, check: bool = False):
+                 auto_result: dict[str, Any] | None = None, check: bool = False, moved: bool = False,
+                 upgrading: bool = False):
         self.Gtk = Gtk
         self.GLib = GLib
         self.update_info = update_info
@@ -274,7 +303,11 @@ class UpdateWindowController:
 
         self.window.connect("close-request", self._on_close_request)
 
-        if auto_result is not None:
+        if moved:
+            self._show_page("moved", build_moved_page(self.close, self.help_after_mint if problem.help_available() else None))
+        elif upgrading:
+            self._show_page("upgrading", build_upgrading_page(self.close, self.open_upgrade_window))
+        elif auto_result is not None:
             self._show_auto_result(auto_result)
         elif update_info is None and check:
             # Opened by hand with nothing waiting: ask the CaramOS PPA before saying CaramOS is up to date.
@@ -299,7 +332,75 @@ class UpdateWindowController:
         self.stack.set_visible_child_name(name)
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
-        self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch()))
+        held = auto_update_ui.held_release()
+        self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch(),
+                                                          held=held, **self._way_back()))
+        if not held:
+            threading.Thread(target=lambda: self._ask_for_offer(status), daemon=True).start()
+
+    def _way_back(self) -> dict[str, tuple]:
+        back = way_back.words()
+        return {"way_back": (*back, self.open_way_back)} if back else {}
+
+    def open_way_back(self) -> None:
+        """To the question of caramos-upgrade; this window goes, as the computer restarts after a yes."""
+
+        if way_back.open_window():
+            self.close()
+
+    def _ask_for_offer(self, status: dict[str, str] | None) -> None:
+        """Is this computer invited to CaramOS 2? Asked anew each time the page shows, away from GTK's thread."""
+
+        try:
+            from . import upgrade_offer
+
+            who = upgrade_offer.invited()
+        except Exception:   # noqa: BLE001 - the page stays as it is
+            return
+        if who:
+            self.GLib.idle_add(self.on_offer, status, who)
+
+    def on_offer(self, status: dict[str, str] | None, who: str) -> bool:
+        if self.stack.get_visible_child_name() == "no-update":
+            self._show_page("no-update", build_no_update_page(
+                status, self.close, auto_update=self.auto_update_switch(), on_upgrade=self.open_upgrade, lab=who == "lab",
+                **self._way_back()))
+        return False
+
+    def open_upgrade(self) -> None:
+        """View on the invitation: bring caramos-upgrade, then open its window."""
+
+        self._show_page("getting-upgrade", build_getting_upgrade_page(self.close))
+        self.thread = threading.Thread(target=self._get_upgrade, daemon=True)
+        self.thread.start()
+
+    def _get_upgrade(self) -> None:
+        from . import upgrade_offer
+
+        self.GLib.idle_add(self.on_upgrade_there, *upgrade_offer.get())
+
+    def on_upgrade_there(self, outcome: str, output: str) -> bool:
+        if outcome == DONE:
+            self.open_upgrade_window()
+        else:
+            self._show_page("upgrade-failed", build_upgrade_failed_page(outcome, output, self.close, self.open_upgrade))
+        return False
+
+    def open_upgrade_window(self) -> None:
+        """To the window of caramos-upgrade; this one goes."""
+
+        from . import upgrade_offer
+
+        if upgrade_offer.open_window():
+            self.close()
+        else:
+            self._show_page("upgrade-failed", build_upgrade_failed_page(FAILED, "", self.close, self.open_upgrade))
+
+    def help_after_mint(self) -> None:
+        """Ask for help on a computer that Mint's own tool moved."""
+
+        title, sentence = moved_texts()
+        problem.ask_for_help(sentence, None, checking=True, message=title)
 
     def _show_update(self, update_info: dict[str, Any]) -> None:
         self.update_info = update_info
@@ -332,8 +433,30 @@ class UpdateWindowController:
 
     def _do_check(self) -> None:
         before = engine_version()
-        outcome, output = run_check()
+        outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
+        if outcome == BUSY:
+            self.GLib.idle_add(self.on_check_busy)
+        while outcome == BUSY:
+            # This window was opened again, or a second person has one: the other check goes on as root. The lock is
+            # looked at from here, as each try through pkexec would leave its lines in the logs.
+            time.sleep(BUSY_SECONDS)
+            if not system_auto_update.ota_busy():
+                outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
         self.GLib.idle_add(self.on_check_done, outcome, output, engine_version() != before)
+
+    def on_check_slow(self) -> bool:
+        """The check takes long: say what the computer is doing. on_check_done() replaces the page when it ends."""
+
+        if self.checking:
+            self._show_page("still-installing", build_still_installing_page(self.close))
+        return False
+
+    def on_check_busy(self) -> bool:
+        """Another check or update is at work: say so. on_check_done() replaces the page once it has ended."""
+
+        if self.checking:
+            self._show_page("busy", build_busy_page(self.close))
+        return False
 
     def on_check_done(self, outcome: str, output: str, engine_updated: bool = False) -> bool:
         """Show what the check found: the update, CaramOS up to date, or why it could not check."""
@@ -343,16 +466,27 @@ class UpdateWindowController:
             if engine_updated:
                 self.restart_after_check()
             update_info, status = resolve_available_update_now()
-            if update_info is None:
+            if update_info is None and auto_update_ui.source_is_off():
+                self._show_source_off()
+            elif update_info is None:
                 self._show_no_update(status)
             else:
                 self._show_update(update_info)
             return False
+        if outcome == FAILED and auto_update_ui.source_is_off():
+            self._show_source_off()
+            return False
         on_help = None
         if outcome in (FAILED, OFFLINE) and problem.help_available():
             on_help = lambda: problem.ask_for_help(output, None, checking=True)   # noqa: E731
-        self._show_page("check-failed", build_check_failed_page(outcome, output, self.close, on_help, self.start_check))
+        self._show_page("check-failed", build_check_failed_page(outcome, output, self.close, on_help, self.start_check, **self._way_back()))
         return False
+
+    def _show_source_off(self) -> None:
+        """The CaramOS update source is switched off or gone, and nothing is offered: nothing new can be found, which is
+        not "up to date" (up to 1.7.0 the window said that)."""
+
+        self._show_page("source-off", build_source_off_page(self.close, self.enable_source, self.help_with_source()))
 
     def restart_after_check(self) -> None:
         """The check installed a newer updater: open the Update Center again with that updater's code, which knows
@@ -489,6 +623,9 @@ class UpdateWindowController:
         self.thread.start()
 
     def _do_upgrade(self) -> None:
+        # The second click of a double click on "Update" would land on this window, below the password window, and take
+        # the keyboard from it (Xfce).
+        time.sleep(DOUBLE_CLICK_SECONDS)
         outcome, detail = run_upgrade_stream(self.queue_log_line)
         self.GLib.idle_add(self.on_upgrade_done, outcome, detail)
 
@@ -582,15 +719,19 @@ class UpdateWindowController:
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                         update_info=self.update_info))
         else:
-            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so.
-            reason, wait_detail = system_auto_update.pending_wait(auto_update_ui.read_state())
+            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so. With
+            # automatic updates off, an Update that installed nothing waits for the next click (result_texts).
+            waited = auto_update_ui.read_state()
+            reason, wait_detail = system_auto_update.pending_wait(waited)
+            until_a_click = system_auto_update.whole_update_waits(waited) and not auto_update_ui.enabled()
             if needs_help(reason, wait_detail) and problem.help_available():
                 on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                         update_info=self.update_info, reason=reason,
                                                         wait_detail=wait_detail,
                                                         on_enable_source=self.enable_source,
-                                                        on_source_help=self.help_with_source()))
+                                                        on_source_help=self.help_with_source(),
+                                                        until_a_click=until_a_click))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False
@@ -642,6 +783,22 @@ def main(argv: list[str] | None = None) -> int:
         Gtk, _adw, GLib = import_gtk()
         GLib.set_application_name(_("Update Center"))
     except Exception:
+        return 0
+
+    if moved_by_mint():
+        if args.autostart:
+            reboot_notice.at_login()   # system updates go on, kernels among them
+            return 0
+        controller = UpdateWindowController(Gtk, GLib, None, None, moved=True)
+        controller.show()
+        controller.run()
+        return 0
+
+    if waits_for_the_upgrade():
+        if not args.autostart:
+            controller = UpdateWindowController(Gtk, GLib, None, None, upgrading=True)
+            controller.show()
+            controller.run()
         return 0
 
     auto_result = None

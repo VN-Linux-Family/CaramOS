@@ -3,7 +3,7 @@
 On a 1.x machine (no diversions) it writes as caramos-ota always did: through base-files' /etc/os-release symlink into
 /usr/lib/os-release, which stays a symlink, and in place into lsb-release, issue, issue.net and /etc/linuxmint/info.
 Once caramos-branding has diverted those files and shipped symlinks to /etc/caramos/identity/*, it writes the five
-files there, each a temporary file renamed over the old one, and never opens a symlink or a diverted original.
+files there, each a temporary file renamed over the old one, and takes nothing from a symlink or a diverted original.
 Mint's names come from caramos-ota's own table (caramos_ota.series), by the Ubuntu series that Mint's os-release says.
 """
 
@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import series
+from caramos_ota import release, series, trial
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity, version_metadata
 from caramos_ota_update.identity import (
@@ -418,7 +418,8 @@ class DivertedModeTests(IdentityTestCase):
         self.assertIn('CARAMOS_BASE="Linux Mint 22.4"\n', (identity_dir / "os-release").read_text(encoding="utf-8"))
         for path in [*identity_dir.iterdir(), self.root / "etc/caramos-release"]:
             self.assertNotIn("poison", path.read_text(encoding="utf-8"))
-        # Neither the symlinks nor the diverted originals were opened.
+        # Neither the symlinks nor the diverted originals were opened, but for the one that tells whether Mint's own tool
+        # moved the computer to Mint 27 (test_moved_by_mint).
         for name, path in IDENTITY_FILES.items():
             self.assertNotIn(str(self.root / path), opened)
             if name != "os-release":
@@ -507,11 +508,34 @@ class SeriesOfTheRootTests(IdentityTestCase):
         self.assertEqual(("noble", "zena", "Linux Mint 22.3"), self.names())
         # Mint's upgrade puts its new file at the diverted place; CaramOS's names are the old ones until this runs.
         write(self.root / "usr/lib/os-release.distrib", MINT_OS_RELEASE.replace("noble", "resolute"))
-        write_identity("2.0.0", root=self.root, edition="Cinnamon")
+        # The caramos-ota of 1.x leaves such a computer alone (test_moved_by_mint); the one that comes with 2.0 does it.
+        with mock.patch.object(release, "TOOL_VERSION", "2.0.0-0caramos1"):
+            write_identity("2.0.0", root=self.root, edition="Cinnamon")
         self.assertEqual(("resolute", "adrien", "Linux Mint 27"), self.names())
         self.assertIn('UBUNTU_CODENAME="resolute"', (self.root / "etc/caramos-release").read_text(encoding="utf-8"))
         for name in ("lsb-release", "info"):
             self.assertIn("CODENAME=adrien\n", (self.root / IDENTITY_DIR / name).read_text(encoding="utf-8"))
+
+
+class TrialVersionTests(IdentityTestCase):
+    """What a person reads says that it is a trial version, until the update that takes the package's file away."""
+
+    def test_the_names_with_and_without_the_file(self) -> None:
+        self.make_diverted_root(distrib=MINT_OS_RELEASE)
+        file = self.root / trial.FILE
+        plain = "CaramOS 2.0.0 Cinnamon"
+        for there, name in ((True, plain + " (bản dùng thử)"), (False, plain)):
+            with self.subTest(there):
+                if there:
+                    write(file, "2.0.0~test2\n")
+                else:
+                    file.unlink()
+                write_identity("2.0.0", root=self.root, edition="Cinnamon")
+                for identity, key in (("os-release", "PRETTY_NAME"), ("lsb-release", "DISTRIB_DESCRIPTION"), ("info", "DESCRIPTION")):
+                    content = (self.root / IDENTITY_DIR / identity).read_text(encoding="utf-8")
+                    self.assertIn(f'{key}="{name}"\n', content)
+                # Programs compare this one.
+                self.assertIn('VERSION_ID="2.0.0"\n', (self.root / IDENTITY_DIR / "os-release").read_text(encoding="utf-8"))
 
 
 class HelperIdentityTests(IdentityTestCase):

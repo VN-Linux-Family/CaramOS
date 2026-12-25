@@ -1,5 +1,5 @@
-"""What a person met on CaramOS 2.0 and 1.7.0 did not have, in the files of the packages for resolute
-(plan-m27/use-xfce-report.md, use-cinnamon-report.md; plan-m27/cures-report.md has each finding)."""
+"""What a person met on CaramOS 2.0 and 1.7.0 did not have, in the files of the packages for resolute: what the use of
+both editions of 2.0 found."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import tempfile
 import types
 import unittest
 import unittest.mock
+import xml.etree.ElementTree
 from pathlib import Path
 
 from fakepkg import PACKAGE_DIR, composed_deb, make_deb
@@ -34,17 +35,28 @@ def hidden(binary: str) -> dict[str, str]:
 
 class FirstLoginTests(unittest.TestCase):
     def test_no_network_notice_over_the_welcome_window(self) -> None:
-        """nm-applet of Mint 27 says "You are now connected" at the first login, over the welcome window's button;
-        1.7.0 said nothing. Xfce only: Cinnamon tells it with its own applet, and nm-applet stays there for passwords.
-        The fragment is joined into zz_caramos.gschema.override of the build for resolute only."""
-        joined = subprocess.run([sys.executable, "-I", str(PACKAGE_DIR / "tools/join_schemas.py"), str(PACKAGE_DIR / "gschema"),
-                                 "/dev/stdout"], capture_output=True, text=True, check=True,
-                                env=dict(os.environ, CARAMOS_SERIES="resolute")).stdout
-        self.assertIn("[org.gnome.nm-applet:XFCE]\ndisable-connected-notifications=true\n", joined)
-        noble = subprocess.run([sys.executable, "-I", str(PACKAGE_DIR / "tools/join_schemas.py"), str(PACKAGE_DIR / "gschema"),
-                                "/dev/stdout"], capture_output=True, text=True, check=True,
-                               env=dict(os.environ, CARAMOS_SERIES="noble")).stdout
-        self.assertNotIn("disable-connected-notifications", noble)
+        """nm-applet of Mint 27 says "You are now connected" at the first login, over the welcome window's button. The
+        fragment that both series have (gschema/60-xfce.override) keeps it still, and nothing of resolute says it
+        again: tools/join_schemas.py refuses that. Xfce only: on Cinnamon nm-applet stays there for passwords."""
+        for name in ("noble", "resolute"):
+            with self.subTest(series=name):
+                joined = subprocess.run([sys.executable, "-I", str(PACKAGE_DIR / "tools/join_schemas.py"),
+                                         str(PACKAGE_DIR / "gschema"), "/dev/stdout"], capture_output=True, text=True,
+                                        check=True, env=dict(os.environ, CARAMOS_SERIES=name)).stdout
+                self.assertIn("[org.gnome.nm-applet:XFCE]\nshow-applet=false\ndisable-connected-notifications=true\n",
+                              joined)
+
+
+class FixedWidthFontTests(unittest.TestCase):
+    def test_the_fixed_width_font_has_the_letters_of_vietnamese(self) -> None:
+        """Ubuntu 26.04 draws DejaVu Sans Mono, the default of Mint 27, with the hook of "ể", "ổ" and "ử" beside the letter
+        (terminal, text editor). Noto Sans Mono comes first for "monospace", so its file stands before DejaVu's 57-."""
+        name = "payload/caramos-settings-common/etc/fonts/conf.d/56-caramos-monospace.conf"
+        self.assertFalse((PACKAGE_DIR / name).exists(), "1.x draws DejaVu right and keeps it")
+        alias = xml.etree.ElementTree.parse(PACKAGE_DIR / "series/resolute" / name).getroot().find("alias")
+        assert alias is not None
+        self.assertEqual((alias.findtext("family"), alias.findtext("prefer/family")), ("monospace", "Noto Sans Mono"))
+        self.assertIn("fonts-noto-mono", lines("caramos-settings-common", "recommends"))
 
 
 def in_use(path: str) -> str:
@@ -131,6 +143,54 @@ class HiddenWhileTests(unittest.TestCase):
                 self.assertEqual(root.diversions(), {})
 
 
+class GtkForBothTests(unittest.TestCase):
+    """Wine or Steam bring GTK 3 for i386, and Linux Mint 27 builds GTK 3 for amd64 alone: caramos-upgrade took Ubuntu's
+    for both, and without a pin apt kept all of GTK 3 back on CaramOS 2 for ever."""
+
+    PIN = "etc/apt/preferences.d/caramos-gtk3-i386.pref"
+    LIBRARY = "/usr/lib/i386-linux-gnu/libgtk-3.so.0"
+
+    def i386_deb(self, folder: Path) -> Path:
+        deb = make_deb(folder, "libgtk-3-0t64", {self.LIBRARY: "gtk\n"})
+        tree = folder / "gtk-i386"
+        subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
+        control = tree / "DEBIAN/control"
+        control.write_text(control.read_text(encoding="utf-8").replace("Architecture: all", "Architecture: i386"),
+                           encoding="utf-8")
+        built = folder / "libgtk-3-0t64_1_i386.deb"
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-b", str(tree), str(built)], check=True, capture_output=True)
+        return built
+
+    def test_the_pin_is_there_while_gtk_for_i386_is(self) -> None:
+        areas = {name: (PACKAGE_DIR / "series/resolute/debian/caramos-settings-common.d" / name).read_text(encoding="utf-8")
+                 for name in ("75-gtk3-i386.postinst", "75-gtk3-i386.postrm", "75-gtk3-i386.triggers")}
+        # Synced before the rename: zeros in this file after a power cut would stop apt for good.
+        self.assertIn('caramos_settle "$new" "$pin"', areas["75-gtk3-i386.postinst"])
+        self.assertNotIn("mv ", areas["75-gtk3-i386.postinst"])
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            ours = composed_deb(folder, "ours", areas=areas)
+            gtk = self.i386_deb(folder)
+            root = FakeRoot(folder / "root")
+            self.addCleanup(root.close)
+            root.mint()
+            pin = root.base / self.PIN
+            root.install(ours)
+            self.assertFalse(pin.exists(), "a computer without programs for i386 keeps Mint's GTK 3")
+            root.dpkg("--add-architecture", "i386")
+            root.install(gtk)
+            self.assertIn("Package: src:gtk+3.0\nPin: release o=Ubuntu\nPin-Priority: 701\n", pin.read_text(encoding="utf-8"))
+            root.install(ours)
+            self.assertTrue(pin.exists(), "a new version of ours keeps it")
+            root.dpkg("--remove", "libgtk-3-0t64:i386")
+            self.assertFalse(pin.exists(), "Wine and Steam are gone: Mint's GTK 3 again")
+            root.install(gtk)
+            self.assertTrue(pin.exists())
+            root.purge("ours")
+            self.assertFalse(pin.exists())
+            self.assertEqual(sorted(path.name for path in (root.base / "etc/apt").iterdir() if path.is_file()), [])
+
+
 class TerminalTests(unittest.TestCase):
     def test_xfce_calls_the_terminal_as_cinnamon_does(self) -> None:
         """xfce4-terminal has no Vietnamese name of its own, so the Start menu took "Dòng lệnh" from xfce4-caramos-plugin,
@@ -143,7 +203,7 @@ class TerminalTests(unittest.TestCase):
 
 class TaskbarTests(unittest.TestCase):
     # The window class each of Mint 27's new Python programs gives itself (the name of its script, not its id), as the
-    # use of 2.0 Xfce saw them (plan-m27/use-xfce-kit/shots/n-apps.jsonl).
+    # use of 2.0 Xfce saw them.
     CLASSES = {
         "/usr/share/applications/org.x.clockenstein.Calendar.desktop": "Calendar_app.py",
         "/usr/share/applications/org.x.clockenstein.Clocks.desktop": "Clocks_app.py",

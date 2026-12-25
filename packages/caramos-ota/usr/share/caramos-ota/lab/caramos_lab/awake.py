@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -63,6 +64,17 @@ class XfconfProperty:
         return f"xfconf {self.channel} {self.prop}"
 
 
+@dataclass(frozen=True)
+class XScreensaver:
+    """The X server's own screensaver, which blanks the screen: its seconds, 0 for never. It holds for one session."""
+
+    value: str = "0"
+
+    @property
+    def name(self) -> str:
+        return "xset s"
+
+
 CINNAMON_SETTINGS = (
     GSetting("org.cinnamon.desktop.session", "idle-delay", "uint32 0"),  # no screensaver when idle
     GSetting("org.cinnamon.desktop.screensaver", "lock-enabled", "false"),  # nor a lock after it
@@ -85,6 +97,9 @@ XFCE_SETTINGS = (
     XfconfProperty("xfce4-power-manager", "/xfce4-power-manager/inactivity-on-ac", "uint", "14"),
     XfconfProperty("xfce4-power-manager", "/xfce4-power-manager/inactivity-on-battery", "uint", "14"),
     XfconfProperty("xfce4-power-manager", "/xfce4-power-manager/lock-screen-suspend-hibernate", "bool", "false"),
+    # Xfce 4.20 (CaramOS 2.0): its power manager has no blank-on-ac, so caramos-screen-blank.desktop runs `xset s 900` at
+    # every login. The last one here, so that this comes after that entry.
+    XScreensaver(),
 )
 SETTINGS = {CINNAMON: CINNAMON_SETTINGS, XFCE: XFCE_SETTINGS}
 
@@ -130,6 +145,10 @@ def own_value(setting, run: Runner) -> tuple[bool, str | None]:
         result = run(["dconf", "read", setting.path])
         value = result.stdout.strip() if result.returncode == 0 else ""
         return True, value or None
+    if isinstance(setting, XScreensaver):
+        result = run(["xset", "q"])
+        found = re.search(r"^\s*timeout:\s+(\d+)", result.stdout, re.MULTILINE) if result.returncode == 0 else None
+        return (True, found[1]) if found else (False, None)
     if run(["xfconf-query", "-c", setting.channel, "-l"]).returncode != 0:
         return False, None  # no xfconf (not an Xfce session)
     result = run(["xfconf-query", "-c", setting.channel, "-p", setting.prop])
@@ -139,6 +158,8 @@ def own_value(setting, run: Runner) -> tuple[bool, str | None]:
 def set_value(setting, value: str, run: Runner) -> bool:
     if isinstance(setting, GSetting):
         return run(["gsettings", "set", setting.schema, setting.key, value]).returncode == 0
+    if isinstance(setting, XScreensaver):
+        return run(["xset", "s", value]).returncode == 0
     return run(["xfconf-query", "-c", setting.channel, "-p", setting.prop, "-n", "-t", setting.kind,
                 "-s", value]).returncode == 0
 

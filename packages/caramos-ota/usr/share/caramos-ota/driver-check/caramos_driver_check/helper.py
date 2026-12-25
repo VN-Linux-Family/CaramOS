@@ -12,7 +12,9 @@ downloads it from Canon and sets up the Canon printers plugged in, which the hel
 "canon-capt-net:<model>@<IPv4>" adds a network printer of a model Canon's driver knows.
 NVIDIA goes through UbuntuDrivers' desktop package list, like `ubuntu-drivers install nvidia:580-open`,
 so the signed kernel modules come with it: those of the newest kernel of the series, which then comes too
-(kernel_for_modules()). Offline, the Broadcom driver installs from the CaramOS USB stick through Linux
+(kernel_for_modules()). When another driver that DKMS builds on this computer does not build for that
+kernel, NVIDIA's is built here too, for the kernel that runs (without_new_kernel()). A driver that does not
+build is taken back (take_back()). Offline, the Broadcom driver installs from the CaramOS USB stick through Linux
 Mint's mintdrivers-add-live-media.
 
 Before installing, the helper checks that the disks have room for what APT is about to download and unpack,
@@ -21,7 +23,7 @@ an install that runs out of room halfway leaves dpkg broken, and every later ins
 
 Progress goes to stdout as JSON lines (events.py):
 
-    {"event": "stage", "stage": "update" | "media" | "install" | "finish"}
+    {"event": "stage", "stage": "update" | "media" | "trial" | "install" | "finish"}
     {"event": "progress", "percent": 0-100}
     {"event": "log", "line": "..."}
     {"event": "space", "path": "/", "need": bytes, "free": bytes}   (one per file system that lacks room)
@@ -42,7 +44,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from caramos_ota import series as series_table
+from caramos_ota import dkms_trial, old_kernel
 from caramos_ota.apt import UNFINISHED_STATES
 # The free space check, shared with automatic updates (caramos_ota.auto_update); its names stay helper.X as well.
 from caramos_ota.diskspace import (  # noqa: F401
@@ -244,6 +246,52 @@ def kernel_for_modules(packages: list[str], cache) -> list[str]:
     return found
 
 
+def _known(name: str, cache) -> bool:
+    try:
+        return bool(cache[name].has_versions)
+    except KeyError:
+        return False
+
+
+def without_new_kernel(packages: list[str], targets: list[str], cache) -> list[str] | None:
+    """The packages, with NVIDIA's modules built on this computer when the ready-made ones would bring a kernel that
+    another driver of this computer does not build for: dpkg would stay broken, or that driver would be gone after the
+    restart. The same when such a kernel is here already and the old one is kept (old_kernel). None when the driver
+    cannot come without the kernel."""
+
+    if not any(MODULES_META.match(name) for name in packages):
+        return packages
+    kept = old_kernel.kept()
+    if not kept:
+        try:
+            kernels = needs(cache, packages).kernels
+        except Exception as exc:   # noqa: BLE001 - as check_space()
+            emit("log", line=f"Could not see which kernel comes along ({type(exc).__name__}: {exc})")
+            return packages
+        if not kernels:
+            return packages
+        emit("stage", stage="trial")
+        try:
+            why = ", ".join(sorted({module for kernel in kernels for module in dkms_trial.failing(kernel)}))
+        except dkms_trial.NotTried as exc:
+            why = f"a driver that could not be tried ({exc})"
+        if not why:
+            return packages
+        emit("log", line=f"Linux {', '.join(kernels)} does not work with {why}: the driver is built for the kernel "
+                         "that runs now")
+    flavours = [target.split(":", 1)[1] for target in targets if target.startswith("nvidia:")]
+    left_out = kernel_for_modules(packages, cache)
+    wanted = [*(name for name in packages if not name.startswith("nvidia-") and not MODULES_META.match(name)
+                and name not in left_out),
+              *(f"nvidia-{part}-{flavour}" for flavour in flavours for part in ("driver", "dkms")),
+              f"linux-headers-{os.uname().release}"]
+    missing = [name for name in wanted if not _known(name, cache)]
+    if missing:
+        emit("log", line=f"Ubuntu does not have {', '.join(missing)}")
+        return None
+    return wanted
+
+
 def needs(cache, packages: list[str]) -> Needs:
     """Mark packages the way apt-get install does and read the sizes APT would print.
 
@@ -317,19 +365,53 @@ def _packages_here() -> dict[str, str]:
     return {row[0]: row[1] for row in rows if len(row) > 1 and row[1][1:2] not in ("n", "c")}
 
 
-def take_back(before: dict[str, str]) -> None:
-    """Remove what a failed install brought when it left one of its packages unfinished.
+def _would_go(names: list[str]) -> set[str]:
+    """The packages that apt removes when it is asked to remove these."""
+
+    done = subprocess.run(["apt-get", "-s", "purge", "-y", "--", *names], env=ENV, check=False, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    return set(re.findall(r"^(?:Purg|Remv) (\S+)", done.stdout, re.MULTILINE))
+
+
+def _would_install(packages: list[str]) -> set[str]:
+    """The packages that `apt-get install` of these newly installs, as APT reckons it now; empty when it cannot say.
+
+    Asked before the install: what is new afterwards may also be another program's, which installed it while this
+    install waited for dpkg's lock (DPkg::Lock::Timeout), or after this one gave up waiting."""
+
+    done = subprocess.run(["apt-get", "-s", "install", "-y", "--", *packages], env=ENV, check=False,
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    if done.returncode != 0:
+        return set()
+    return {name.split(":")[0] for name in re.findall(r"^Inst (\S+) (?!\[)", done.stdout, re.MULTILINE)}
+
+
+def _unbuilt() -> set[str]:
+    """The drivers that DKMS did not build for the kernel that runs, where it goes on without a word then."""
+
+    running = os.uname().release
+    return set(dkms_trial.to_build(running, running)) if old_kernel.skips() else set()
+
+
+def take_back(before: dict[str, str], useless: bool = False, planned: frozenset[str] | set[str] = frozenset()) -> None:
+    """Remove what a failed install brought when it left one of its packages unfinished, or `useless`. Only what it
+    was to bring (`planned`, _would_install()): a package that another program installed meanwhile stays.
 
     A driver that DKMS builds on this computer may not build for its kernel. dpkg then keeps the package half
     configured and fails at every later install, and what came with it may keep the open driver from loading: no Wi-Fi,
     no graphics card. The packages that were here before stay, also a broken one.
     """
 
-    new = {name: state for name, state in _packages_here().items() if name not in before}
-    if not any(state[1:2] in UNFINISHED_STATES for state in new.values()):
+    new = {name: state for name, state in _packages_here().items()
+           if name not in before and name.split(":")[0] in planned}
+    if not new or not (useless or any(state[1:2] in UNFINISHED_STATES for state in new.values())):
         return
-    emit("log", line=f"The driver did not install; removing what came with it: {' '.join(sorted(new))}")
-    if run_apt(["purge", "-y", "--", *sorted(new)], 95, 95) != 0:
+    names = sorted(new)
+    emit("log", line=f"The driver did not install; removing what came with it: {' '.join(names)}")
+    others = {name.split(":")[0] for name in _would_go(names)} - {name.split(":")[0] for name in names}
+    if others:
+        emit("log", line=f"It stays: {' '.join(sorted(others))} would go too")
+    elif run_apt(["purge", "-y", "--", *names], 95, 95) != 0:
         emit("log", line="What came with the driver could not be removed again")
 
 
@@ -363,16 +445,19 @@ def install(targets: list[str]) -> tuple[bool, bool, list[str], str]:
                 emit("log", line=f"Not enough free space on {item.path}: {item.need // MIB} MiB needed, "
                                  f"{item.free // MIB} MiB free")
             return False, False, [], "space"
+        packages = without_new_kernel(packages, targets, cache)
+        if packages is None:
+            return False, False, [], "kernel"
         nvidia = any(name.startswith("nvidia-") for name in packages)
         if nvidia:
             detect.nvidia_desktop_pre_installation_hook(packages)
         emit("stage", stage="install")
-        # CaramOS 1.x (the series with migrations) does as it always did.
-        before = None if series_table.here().migrations else _packages_here()
+        before, unbuilt, planned = _packages_here(), _unbuilt(), _would_install(packages)
         code = run_apt(["install", "-y", "-o", "DPkg::options::=--force-confnew", "--", *packages], 25, 95)
-        if code != 0:
+        useless = bool(_unbuilt() - unbuilt)
+        if code != 0 or useless:
             if before:
-                take_back(before)
+                take_back(before, useless, planned)
             return False, False, [], "apt"
         emit("stage", stage="finish")
         restart = nvidia

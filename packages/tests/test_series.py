@@ -12,11 +12,18 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 PACKAGES = Path(__file__).resolve().parents[1]
+TOP = PACKAGES.parent
+sys.path.insert(0, str(TOP / "tools/release"))
+import ppa  # noqa: E402
+import series_list  # noqa: E402
+
+tool = series_list.tool
 # Our own sources: one changelog for both series.
 OWN = ("caramos-artwork", "caramos-business", "caramos-gtk-trim", "caramos-ky-so", "fastfetch",
        "printer-driver-captdriver", "veyon/4.11", "xfce4-caramos-plugin")
@@ -26,7 +33,31 @@ REBUILT = {
     "fcitx5": ("5.1.7-1build3", "5.1.19-1", "5.1.19-1ubuntu0.1"),
     "opensc": ("0.25.0~rc1-1ubuntu0.2", "0.27.0~rc1-1", "0.27.0~rc1-1ubuntu0.1"),
     "xfce4-docklike-plugin": (None, "0.5.1-2", "0.5.1-2ubuntu0.1"),
+    "xfce4-panel": ("4.18.4-1ubuntu0.1", "4.20.7-1", "4.20.7-1ubuntu0.1"),
     "xfdesktop4": ("4.18.1-1build3", "4.20.1-1ubuntu3+mint27", "4.20.1-1ubuntu3.1"),
+}
+# Ubuntu's source with a patch, for resolute alone: what resolute has itself, and its security update that would come next.
+PATCHED_FOR_RESOLUTE = {
+    "xfce4-settings": ("4.20.1-1ubuntu2", "4.20.1-1ubuntu2.1"),
+    "xfce4-taskmanager": ("1.5.8-1build1", "1.5.8-1build2"),
+}
+
+# What a computer of 1.x has before it goes to 2.0: the main PPA on 24 December 2026, then 1.7.0.1's list
+# (ppa_packages.json); 1.7.0.2 changes caramos-ota and caramos-desktop only. A higher number for noble comes in here.
+LEFT_BY_1X = {
+    "caramos-artwork": ("0.2", "0.2.1"),
+    "caramos-business": ("0.4.3", "0.4.4", "0.4.5"),
+    "caramos-gtk-trim": ("1.0.0",),
+    "caramos-ky-so": ("0.1.1", "0.1.2"),
+    "fastfetch": ("2.71.0-0caramos1", "2.71.0-0caramos2"),
+    "fcitx5": ("5.1.7-1build3+caramos2",),
+    "opensc": ("0.25.0~rc1-1ubuntu0.2+caramos1",),
+    "printer-driver-captdriver": ("0.2.1~git20260813.f2d2da8-0caramos1",),
+    "veyon": ("4.11.7+repack1-0caramos1",),
+    "xfce4-caramos-plugin": ("2.22.0", "2.23.0", "2.23.1"),
+    "xfce4-docklike-plugin": ("0.4.2-0caramos3",),
+    "xfce4-panel": ("4.18.4-1ubuntu0.1+caramos1", "4.18.4-1ubuntu0.1+caramos2"),
+    "xfdesktop4": ("4.18.1-1build3+caramos1", "4.18.1-1build3+caramos2"),
 }
 
 # Debian's source built again for resolute alone, because resolute's own does not build for Linux 7.3: what resolute has
@@ -83,10 +114,12 @@ class Numbers(unittest.TestCase):
         """1.7.0 gave docklike a second patch (apps with pkexec) and Mint 27's build did not have it: the two lists of
         patches lie in two files, and nothing else compares them."""
 
-        for folder in ("xfce4-docklike-plugin", "xfdesktop4"):
+        # Xfce cured the tray icons itself in 4.20.4, so resolute's panel has the other patch alone.
+        cured = {"caramos-tray-icons-in-their-place.patch"}
+        for folder in ("xfce4-docklike-plugin", "xfce4-panel", "xfdesktop4"):
             noble = (PACKAGES / folder / "debian/patches/series").read_text(encoding="utf-8").split()
             recipe = (PACKAGES / folder / "series/resolute/recipe.mk").read_text(encoding="utf-8")
-            for patch in (name for name in noble if name.startswith("caramos-")):
+            for patch in (name for name in noble if name.startswith("caramos-") and name not in cured):
                 with self.subTest(folder, patch=patch):
                     self.assertIn(f"/{patch}", recipe)
                     self.assertTrue((PACKAGES / folder / "series/resolute/patches" / patch).is_file())
@@ -104,6 +137,39 @@ class Numbers(unittest.TestCase):
                 self.assert_rising(resolute_ubuntu, debian, f"{debian}build1", ours, f"{debian}ubuntu0.1",
                                    f"{debian}ubuntu1", f"{head}-{int(revision) + 1}")
                 self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
+
+    def test_ubuntu_s_source_with_a_patch_for_resolute_alone(self):
+        rows = {row.source: row.version for row in series_list.rows(TOP, ppa.BY_UBUNTU["resolute"])}
+        for source, (theirs, security) in PATCHED_FOR_RESOLUTE.items():
+            with self.subTest(source):
+                self.assert_rising(theirs, theirs + "build1", rows[source], security)
+
+    def test_no_package_is_forgotten_here(self):
+        """Every package that goes to the computers of resolute is in one of the tables above, or has a test of its own."""
+
+        tested = {*OWN, *REBUILT, *RESOLUTE_ONLY, *PATCHED_FOR_RESOLUTE, "fcitx5-lotus", "caramos-canon-capt-libs"}
+        folders = {row.folder.removeprefix("packages/") for row in series_list.rows(TOP, ppa.BY_UBUNTU["resolute"])}
+        self.assertEqual(folders - set(tool.OWN_RELEASE), tested)
+
+    def test_a_computer_that_comes_up_from_1x_gets_an_upgrade(self):
+        """What 1.7.0.1 and 1.7.0.2 leave on a computer, against what 2.0 has: never the same number, never a lower one."""
+
+        rows = {row.source: row.version for row in series_list.rows(TOP, ppa.BY_UBUNTU["resolute"])}
+        for source, versions in LEFT_BY_1X.items():
+            for version in versions:
+                with self.subTest(source, version=version):
+                    self.assert_rising(version, rows[source])
+        noble = {row.source for row in series_list.rows(TOP, ppa.OLDEST)} - set(tool.OWN_RELEASE)
+        self.assertEqual(noble & rows.keys(), LEFT_BY_1X.keys(), "a package for both series has no row in LEFT_BY_1X")
+
+    def test_the_numbers_of_the_releases(self):
+        """caramos-ota and caramos-desktop: from 1.7.0.1 or a hotfix after it, through the test builds of 2.0.0, to 2.0.0."""
+
+        for last in ("1.7.0-0caramos1", "1.7.0.1-0caramos1", "1.7.0.1-0caramos2", "1.7.0.2-0caramos1", "1.7.0.3-0caramos1"):
+            self.assert_rising(last, "2.0.0~test0-0caramos1", "2.0.0~test1-0caramos1", "2.0.0~test2-0caramos1",
+                               "2.0.0-0caramos1", "2.0.0-0caramos2", "2.0.0.1-0caramos1")
+        # Why the release commit comes before the evening: a tree that still says 1.7.0.1 gives a number BELOW 1.7.0.1.
+        self.assert_rising("1.7.0.1~test1-0caramos1+26.04.1", "1.7.0.1-0caramos1")
 
     def test_canon_libraries_for_resolute_alone(self):
         folder = "caramos-canon-capt-libs"
@@ -136,6 +202,25 @@ class Numbers(unittest.TestCase):
         theirs = lotus.split("+")[0]
         self.assert_rising(theirs, lotus, f"{theirs[:-1]}{int(theirs[-1]) + 1}")
         self.assertIn("is not built for noble", make("fcitx5-lotus", "print-version", "SERIES=noble").stderr)
+
+    def test_xfce4_settings(self):
+        """Ubuntu's 4.20.1 with patches, for resolute alone: above Ubuntu's and its rebuild, below its security update."""
+
+        ours = self.version("xfce4-settings")
+        self.assertEqual(ours, self.version("xfce4-settings", "SERIES=resolute"))
+        self.assert_rising("4.18.4-0ubuntu3", "4.20.1-1ubuntu2", ours, "4.20.1-1ubuntu2.1", "4.20.1-1ubuntu3")
+        self.assertIn("is not built for noble", make("xfce4-settings", "print-version", "SERIES=noble").stderr)
+        first = (PACKAGES / "xfce4-settings/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(first, f"xfce4-settings ({ours}) resolute; urgency=medium")
+
+    def test_xfce4_taskmanager(self):
+        """Ubuntu's 1.5.8 with patches, for resolute alone, like xfce4-settings."""
+
+        ours = self.version("xfce4-taskmanager")
+        self.assert_rising("1.5.7-1build2", "1.5.8-1build1", ours, "1.5.8-1build1.1", "1.5.8-1build2")
+        self.assertIn("is not built for noble", make("xfce4-taskmanager", "print-version", "SERIES=noble").stderr)
+        first = (PACKAGES / "xfce4-taskmanager/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        self.assertEqual(first, f"xfce4-taskmanager ({ours}) resolute; urgency=medium")
 
     def test_the_environment_does_not_choose(self):
         """A SERIES that another program exported (veyon-upstream.yml: same or new) is not make's."""
@@ -190,6 +275,19 @@ class Numbers(unittest.TestCase):
                     lines = (tree / "changelog").read_text(encoding="utf-8").splitlines()
                     self.assertEqual(lines[0], first)
                     self.assertEqual(lines[1:], text.splitlines()[1:])
+
+
+class NameOfTheSeriesTests(unittest.TestCase):
+    def test_the_packages_of_26_04_ask_for_a_caramos_ota_of_26_04(self) -> None:
+        """One built for 24.04, whatever its number, writes "Linux Mint 22.3" for caramos-branding on a computer with Mint 27."""
+
+        rules = (PACKAGES / "caramos-ota/debian/rules").read_text(encoding="utf-8")
+        name = re.search(r"-V'caramos:Provides=\$\(if \$\(filter resolute,\$\(SUITE\)\),(\S+)\)'", rules)[1]
+        self.assertIn("\nProvides: ${caramos:Provides}\n", (PACKAGES / "caramos-ota/debian/control").read_text(encoding="utf-8"))
+        parts = PACKAGES / "caramos-desktop/series/resolute/debian"
+        for package in ("caramos-branding", "caramos-settings-common"):
+            with self.subTest(package):
+                self.assertEqual((parts / f"{package}.d/15-ota.depends").read_text(encoding="utf-8"), f"{name}\n")
 
 
 if __name__ == "__main__":

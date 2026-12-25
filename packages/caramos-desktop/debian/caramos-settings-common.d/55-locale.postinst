@@ -1,0 +1,25 @@
+# LANG="vi_VN", as the installer of the 1.7 ISOs left it, becomes vi_VN.UTF-8, and so do the LC_ lines beside it. glibc
+# takes both names for the same locale and always has both. The X library takes vi_VN alone for the old TCVN
+# (/usr/share/X11/locale/locale.alias): the Vietnamese in a window title of a program without a toolkit comes out as other
+# letters. Every other line stays as it is, a file without such a line is not written, and so this can run at each
+# configure. It counts from the next login. New installations: the installer's 60caramos_language.
+case "$1" in
+    configure)
+        # On Mint the first is a link to the second.
+        for file in "$(caramos_real /etc/default/locale)" "$(caramos_real /etc/locale.conf)"; do
+            if [ ! -f "$file" ] || ! grep -Eq '^(LANG|LC_[A-Z]+)="?vi_VN"?$' "$file"; then
+                continue
+            fi
+            # A file that a person locked (chattr +i) stays as it is, and is no reason to stop apt. The copy first, for
+            # its mode and owner.
+            if rm -f -- "$file.caramos-new" && cp -a -T -- "$file" "$file.caramos-new" &&
+                sed -E 's/^((LANG|LC_[A-Z]+)="?vi_VN)("?)$/\1.UTF-8\3/' "$file" > "$file.caramos-new" &&
+                caramos_settle "$file.caramos-new" "$file"; then
+                caramos_log "locale: ${file#"$DPKG_ROOT"} says vi_VN.UTF-8 now, not vi_VN"
+            else
+                rm -f -- "$file.caramos-new" || true
+                caramos_log "locale: ${file#"$DPKG_ROOT"} could not be written, it still says vi_VN"
+            fi
+        done
+        ;;
+esac

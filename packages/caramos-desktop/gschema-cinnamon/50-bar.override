@@ -1,0 +1,13 @@
+# CaramOS's bar of Cinnamon. Its Start menu is in caramos-settings-cinnamon, and so is this default: a Cinnamon installed
+# beside CaramOS Xfce has only caramos-settings-common, and the bar there named a Start menu that was not on the computer.
+# It has Linux Mint's own bar now.
+
+# The pinned apps of the taskbar are not here: they are a setting of the applet, in its settings-override.json.
+[org.cinnamon]
+enabled-applets=['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']
+next-applet-id=11
+panels-height=['1:48']
+panel-scale-text-icons=false
+panel-zone-icon-sizes='[{"panelId": 1, "left": 32, "center": 32, "right": 18}]'
+panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 20, "center": 20, "right": 16}]'
+favorite-apps=@as []

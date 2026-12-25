@@ -18,13 +18,13 @@ from fakepkg import make_deb
 from harness import PATH
 
 from caramos_convert.rehearse import PYTHON
-from caramos_upgrade import cli, finish, rehearse
+from caramos_upgrade import cli, finish, kernel, rehearse
 from caramos_upgrade.view import WORK, UpgradeView
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 NEW_LOTUS = "https://fcitx5-lotus.pages.dev/apt/resolute"
 OLD_BASE, NEW_BASE = "13ubuntu10mint22.3.0", "14ubuntu6mint27.0.2"
-KERNEL = "7.0.0-3-generic"
+KERNEL = "7.3.0-3-generic"
 # What the packages of the new release bring that finish.py looks at, by package. In /etc there are links to these.
 IDENTITY = {
     "/usr/lib/os-release": 'NAME="CaramOS"\nID=caramos\nVERSION_CODENAME=adrien\nUBUNTU_CODENAME=resolute\n',
@@ -44,10 +44,12 @@ root=$1; shift
 case "$BOOT_FAILS" in "$1") echo "$1 says no"; exit 1;; "full") echo "No space left on device"; exit 1;; esac
 if [ "$1" = debconf-communicate ]; then
     read -r order name value; file="$root/var/cache/debconf/${name%/*}"
+    case $name in *_empty) file=$file.empty; mkdir -p "${file%/*}";; esac
     case $order in GET) [ -e "$file" ] && echo "0 $(cat "$file")" || echo "10 $name doesn't exist";; RESET) echo 0; : > "$file";;
-        SET) echo "0 value set"; echo "$value" > "$file";; esac
+        SET) echo "0 value set"; echo "$value" > "$file";; FSET) echo "0 ${value#seen }"; echo "$value" >> "$file";; esac
     exit
 fi
+case "$4" in *.postinst) call=$3; script=$4; shift 4; DPKG_ROOT="$root" DPKG_ADMINDIR="$root$DPKG_ADMINDIR" exec sh -c "$call" "$root$script" "$@";; esac
 [ "$1" = update-grub ] || { echo "usr/lib/modules/$4/kernel" > "$root/boot/initrd.img-$4"; }
 """,
     "lsinitramfs": '#!/bin/sh\ncat "$1"\n',
@@ -79,7 +81,8 @@ class Caramos17(Machine):
         mint.add("base-files", NEW_BASE)
         for name in ("mint-meta-codecs", "velocitty", "superlight", "unfold", "labwc", "clockenstein-calendar"):
             mint.add(name, "27", kib=1024)
-        ubuntu.add("linux-generic", "7.0", kib=2048)
+        ubuntu.add(kernel.META, "7.3", kib=2048)
+        ubuntu.add("linux-generic", "7.0")
         ubuntu.add("fcitx5", "5.1.19")
         ubuntu.add("dconf-cli", "2")
         ubuntu.add("os-prober", "2")
@@ -147,9 +150,10 @@ class Caramos17(Machine):
         """With all that an upgrade needs to come to a good end: a kernel, the names of the release, a login. publish()
         is done."""
         ubuntu, ppa = self.new[UBUNTU], self.new[PPA]
-        ubuntu.add("linux-generic", "7.0", depends="linux-image-generic")
-        ubuntu.add("linux-image-generic", "7.0", depends=f"linux-image-{KERNEL}")
-        ubuntu.add(f"linux-image-{KERNEL}", "7.0", deb=_with_files(f"linux-image-{KERNEL}", "7.0"))
+        image = f"linux-image-{kernel.LIST}"
+        ubuntu.add(kernel.META, "7.3", depends=image)
+        ubuntu.add(image, "7.3", depends=f"linux-image-{KERNEL}")
+        ubuntu.add(f"linux-image-{KERNEL}", "7.3", deb=_with_files(f"linux-image-{KERNEL}", "7.3"))
         ppa.add("caramos-branding", "2.0.0", deb=_with_files("caramos-branding", "2.0.0"))
         self.publish()
         self.write("/etc/X11/default-display-manager", "/usr/sbin/lightdm\n")
@@ -201,9 +205,10 @@ class Caramos17(Machine):
                 path.write_text(path.read_text(encoding="utf-8").replace(str(self.root.parent), str(base)), encoding="utf-8")
         return other
 
-    def upgrade(self, task: rehearse.Task, **variables: str) -> dict:
+    def upgrade(self, task: rehearse.Task, *, repair: bool = False, **variables: str) -> dict:
         """The program of the rehearsal that upgrades, on this computer itself."""
-        spec = {"root": str(self.root), "names": task.names, "off": task.off, "before": task.before.words()}
+        spec = {"root": str(self.root), "names": task.names, "off": task.off, "moved": task.moved, "before": task.before.words(),
+                "repair": repair}
         done = subprocess.run(["fakeroot", sys.executable, *PYTHON[1:], rehearse.PROGRAM, "", "packages"], text=True,
                               input=json.dumps(spec) + "\n", env=self.environment() | variables, capture_output=True, check=False)
         said = [json.loads(line) for line in done.stdout.splitlines()]

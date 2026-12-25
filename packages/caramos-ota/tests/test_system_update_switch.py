@@ -225,10 +225,14 @@ class UpdateCenterSwitchTests(unittest.TestCase):
     def test_what_waits_is_said_in_words(self) -> None:
         said = ui.system_waits_text("dkms-does-not-build: evdi/1.14.2+dfsg, virtualbox/7.0.16")
         self.assertIn(": evdi, virtualbox.", said)
+        self.assertIn(": NVIDIA 470.", ui.system_waits_text("dkms-no-prebuilt: NVIDIA 470"))
         self.assertNotIn("E: no", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
         self.assertIn("have been tried", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
-        self.assertIn("/boot", ui.system_waits_text("no-room: /boot 120"))
-        self.assertIn(" 740 MB ", ui.system_waits_text("no-room: / 740"))
+        self.assertIn("/boot", ui.system_waits_text("no-room-for-kernel: /boot 120"))
+        only_kernel = ui.system_waits_text("no-room-for-kernel: / 1084")
+        self.assertIn("The new kernel needs about 1200 MB ", only_kernel)
+        self.assertIn("Other fixes still install", only_kernel)
+        self.assertIn(" 850 MB ", ui.system_waits_text("no-room: / 740"))
         for nothing in ("", "held", "no-room: ", "dkms-does-not-build", "no-room: / x"):
             self.assertEqual("", ui.system_waits_text(nothing), nothing)
 

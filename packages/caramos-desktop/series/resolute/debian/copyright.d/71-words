@@ -116,3 +116,97 @@ Copyright: 2011-2020 Xuetian Weng (CSSlayer) <wengxt@gmail.com>
 License: GPL-2+
 Comment: Texts of Ubuntu 26.04's package fcitx5-config-qt, and their Vietnamese ones, which are CaramOS's.
  https://github.com/fcitx/fcitx5-configtool
+
+Files: series/resolute/po/xfce4-terminal/*
+Copyright: 2004-2008 os-cillation e.K
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-terminal, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-terminal
+
+Files: series/resolute/po/xfce4-power-manager/*
+Copyright: 2008-2009 Ali <aliov@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-power-manager, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-power-manager
+
+Files: series/resolute/po/thunar-volman/*
+Copyright: 2004-2007 The Thunar development team
+           2005-2008 Benedikt Meurer <benny@xfce.org>
+           2010 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package thunar-volman, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/thunar-volman
+
+Files: series/resolute/po/xfce4-appfinder/*
+Copyright: 2004-2006 Benedikt Meurer <benny@xfce.org>
+           2008-2010 Jannis Pohlmann <jannis@xfce.org>
+           2008 Jasper Huijsmans <jasper@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-appfinder, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-appfinder
+
+Files: series/resolute/po/thunar-archive-plugin/*
+Copyright: 2006 Benedikt Meurer <benny@xfce.org>
+           2011 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Texts of Mint 27's package thunar-archive-plugin, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/thunar-plugins/thunar-archive-plugin
+
+Files: series/resolute/po/xfce4-dict/*
+Copyright: 2006-2008 Enrico Tröger <enrico.troeger@uvena.de>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-dict, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-dict
+
+Files: series/resolute/po/xfce4-pulseaudio-plugin/*
+Copyright: 2009-2015 Steve Dodier-Lazaro <sidi@xfce.org>
+           2015-2017 Andrzej <andrzejr@xfce.org>
+           2017 Sean Davis <bluesabre@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-pulseaudio-plugin, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/panel-plugins/xfce4-pulseaudio-plugin
+
+Files: series/resolute/po/xfce4-screenshooter/*
+Copyright: 2008-2009 Jérôme Guelfucci <jerome.guelfucci@gmail.com>
+           2005-2006 Daniel Bobadilla Leal <dbobadil@dcc.uchile.cl>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-screenshooter, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-screenshooter
+
+Files: series/resolute/po/pavucontrol/*
+Copyright: 2006-2008 Lennart Poettering
+           2009 Colin Guthrie
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package pavucontrol, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.freedesktop.org/pulseaudio/pavucontrol
+
+Files: series/resolute/po/catfish/*
+Copyright: 2007-2012 Christian Dywan <christian@twotoasts.de>
+           2012-2022 Sean Davis <bluesabre@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package catfish, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/catfish
+
+Files: series/resolute/po/mugshot/*
+Copyright: 2013-2019 Sean Davis <sean@bluesabre.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Ubuntu 26.04's package mugshot, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/bluesabre/mugshot
+
+Files: series/resolute/po/light-locker-settings/*
+Copyright: 2014 Thomas Molloy <beetyrootey@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3
+Comment: Texts of Ubuntu 26.04's package light-locker-settings, and their Vietnamese ones, which are CaramOS's.
+ https://launchpad.net/light-locker-settings

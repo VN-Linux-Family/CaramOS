@@ -23,7 +23,8 @@ REPO = Path(__file__).resolve().parents[3]
 DESKTOP = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-cinnamon",
            "caramos-settings-xfce", "caramos-branding")
 # What a person may set for a build. Every way into build.sh passes these on, and nothing else.
-VARIABLES = {"MINT_VERSION", "MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
+VARIABLES = {"MINT_VERSION", "MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY",
+             "CARAMOS_NO_PPA"}
 # To build the packages, and to run their tests.
 BUILD_TOOLS = {"build-essential", "debhelper", "dpkg-dev", "fakeroot", "gettext", "patch", "strace", "python3-gi",
                "python3-pil", "python3-yaml"}
@@ -425,16 +426,42 @@ class LocalDebsTests(unittest.TestCase):
             self.write(f"{name}/Makefile", "include ../series.mk\n"
                                            f"print-version:\n\t@echo '{name} 9.0+26.04.1'\n")
         self.write("series.mk", "")
-        self.write("xfce4-panel/Makefile", "print-version:\n\t@false\n")  # without series.mk: Mint 22.3's alone
+        self.write("xfce4-panel/Makefile", "include ../series.mk\n"
+                                           "print-version:\n\t@echo 'xfce4-panel 4.20.7-1caramos1'\n")
+        # packages/ubuntu-source.mk puts its .deb files one folder deeper.
+        self.deb(self.packages / "xfce4-panel/build/resolute/debs", "xfce4-panel", "4.20.7-1caramos1")
+        self.mint_27_alone("xfce4-settings", "UNRELEASED")
+        self.mint_27_alone("xfce4-taskmanager", "resolute")  # released: the PPA has it
         self.assertIn("make -C packages/xfce4-caramos-plugin deb SERIES=resolute",
                       self.refused("xfce", str(self.out), **mint_27))
         for name in ("xfce4-caramos-plugin", "caramos-gtk-trim"):
             self.deb(self.packages / name / "build/resolute", name, "9.0+26.04.1")
+        self.assertIn("make -C packages/xfce4-settings deb SERIES=resolute",
+                      self.refused("xfce", str(self.out), **mint_27))
+        self.deb(self.packages / "xfce4-settings/build/resolute", "xfce4-settings", "4.20.1-1ubuntu2+caramos1")
+        self.deb(self.packages / "xfce4-settings/build/resolute", "xfce4-helpers", "4.20.1-1ubuntu2+caramos1")
         names = [name.partition("_")[0] for name in self.built("xfce", str(self.out), **mint_27)]
-        self.assertIn("caramos-gtk-trim", names)
+        self.assertLessEqual({"caramos-gtk-trim", "xfce4-panel"}, set(names))
         self.assertNotIn("xfdesktop4", names)  # released: the PPA has it
+        self.assertLessEqual({"xfce4-settings", "xfce4-helpers"}, set(names))
         versions = [name for name in self.built("xfce", str(self.out), **mint_27) if name.startswith("caramos-settings-common")]
         self.assertEqual(versions, ["caramos-settings-common_1.7.0~test0-0caramos1+26.04.1_all.deb"])
+
+    def mint_27_alone(self, name: str, distribution: str) -> None:
+        self.write(f"{name}/Makefile", "SERIES_DEFAULT := resolute\ninclude ../series.mk\n"
+                                       f"print-version:\n\t@echo '{name} 4.20.1-1ubuntu2+caramos1'\n")
+        self.write(f"{name}/debian/changelog",
+                   f"{name} (4.20.1-1ubuntu2+caramos1) {distribution}; urgency=medium\n\n  * x\n\n"
+                   " -- T <t@example.invalid>  Fri, 25 Dec 2026 01:00:00 +0700\n")
+        self.write(f"{name}/debian/control", f"Source: {name}\n\nPackage: {name}\nArchitecture: any\n\n"
+                                             "Package: xfce4-helpers\nArchitecture: any\n")
+
+    def test_a_package_of_mint_27_alone_is_not_asked_for_on_22_3(self) -> None:
+        """xfce4-settings: Mint 22.3 has 4.18, and a build of 4.20 that lies there does not get into its image."""
+        self.xfce_debs()
+        self.mint_27_alone("xfce4-settings", "UNRELEASED")
+        self.deb(self.packages / "xfce4-settings/build/resolute", "xfce4-settings", "4.20.1-1ubuntu2+caramos1")
+        self.assertNotIn("xfce4-settings", "".join(self.built("xfce", str(self.out))))
 
     def test_ready_made_deb_is_named_with_version_and_date(self) -> None:
         # Its version stays the same while its sources change: the date tells an old one.
@@ -602,7 +629,7 @@ class SameBuildEverywhereTests(unittest.TestCase):
         for line in recipes:
             with self.subTest(recipe=line.strip()):
                 # Only a release in Docker sets two of them, to nothing (test_release_refuses_what_skips_a_check).
-                line = line.replace("\tCARAMOS_NOCHECK= CARAMOS_ISO_ANY= docker ", "\tdocker ") if "--release" in line else line
+                line = line.replace("\tCARAMOS_NOCHECK= CARAMOS_ISO_ANY= CARAMOS_NO_PPA= docker ", "\tdocker ") if "--release" in line else line
                 self.assertRegex(line, r"^\t(docker compose run --rm builder )?\$\(SUDO\) \./build\.sh( |$)")
 
     def test_make_hands_the_variables_over(self) -> None:
@@ -630,7 +657,7 @@ class SameBuildEverywhereTests(unittest.TestCase):
         require_tools("make")
         with tempfile.TemporaryDirectory(prefix="caramos-release-") as name:
             stamped, given = Path(name, "stamped"), Path(name, "given")
-            note = f'echo "${{CARAMOS_NOCHECK-unset}}|${{CARAMOS_ISO_ANY-unset}}" > {given}'
+            note = f'echo "${{CARAMOS_NOCHECK-unset}}|${{CARAMOS_ISO_ANY-unset}}|${{CARAMOS_NO_PPA-unset}}" > {given}'
             for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", f'{note}\nshift 4\nexec "$@"'),
                                  ("stamp", f'echo "$*" >> {stamped}')):
                 stub = Path(name, tool)
@@ -646,18 +673,18 @@ class SameBuildEverywhereTests(unittest.TestCase):
             for command in ([*make, "release"], [*make, "docker-release"], [build, "--release", "--help"]):
                 result = run(command)
                 self.assertEqual(result.returncode, 0, result.stdout)
-                for variable in ("CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"):
+                for variable in ("CARAMOS_NOCHECK", "CARAMOS_ISO_ANY", "CARAMOS_NO_PPA"):
                     with self.subTest(command=command[-2:], variable=variable):
                         stamped.unlink(missing_ok=True)
                         result = run(command, **{variable: "1"})
                         self.assertNotEqual(result.returncode, 0, result.stdout)
                         self.assertFalse(stamped.exists(), result.stdout)
-                        said = [line for line in result.stdout.splitlines() if "unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" in line]
+                        said = [line for line in result.stdout.splitlines() if "unset CARAMOS_NOCHECK CARAMOS_ISO_ANY CARAMOS_NO_PPA" in line]
                         self.assertEqual(len(said), 1, result.stdout)
             # Docker Compose takes a variable that is not set from a .env file, which make does not see. One that is set,
             # also to nothing, wins over that file.
             self.assertEqual(run([*make, "docker-release"]).returncode, 0)
-            self.assertEqual(given.read_text(encoding="utf-8"), "|\n")
+            self.assertEqual(given.read_text(encoding="utf-8"), "||\n")
             # A build for a test may use them.
             self.assertEqual(run([build, "--help"], CARAMOS_NOCHECK="1", CARAMOS_ISO_ANY="1").returncode, 0)
 
@@ -671,7 +698,7 @@ class SameBuildEverywhereTests(unittest.TestCase):
         # xfce4-docklike-plugin 0caramos2 from there instead of this commit's 0caramos3. So the workflow builds all of
         # them, released or not.
         script = (REPO / "scripts/local_debs.sh").read_text(encoding="utf-8")
-        names = re.search(r"^ +for name in (xfce4-caramos-plugin .*); do$", script, re.MULTILINE)[1].split()
+        names = re.search(r"^ +local -a names=\((xfce4-caramos-plugin .*)\)$", script, re.MULTILINE)[1].split()
         workflow = (REPO / ".github/workflows/build.yml").read_text(encoding="utf-8")
         self.assertIn("xfce4-docklike-plugin", names)
         for name in names:

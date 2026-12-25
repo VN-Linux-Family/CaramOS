@@ -108,6 +108,7 @@ class Task:
     names: list[str]
     off: list[str]
     before: finish.Before
+    moved: dict[str, str] = field(default_factory=dict)
 
 
 # -- outside -----------------------------------------------------------------------------------------------------------
@@ -120,7 +121,7 @@ def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Re
     try:
         folder = trial.make_folder(view.root, FOLDER)
         cuts.point("rehearsal", view.root)
-        spec = {"folder": str(folder), "names": task.names, "off": task.off, "before": task.before.words()}
+        spec = {"folder": str(folder), "names": task.names, "off": task.off, "moved": task.moved, "before": task.before.words()}
         said = convert_rehearse._listen(spec, view.root, say, command, FOLDER)
     except OSError as error:
         log.exception("the rehearsal could not begin")
@@ -253,7 +254,7 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
                    if change.path.is_relative_to(person.home) and change.path not in seen[person.uid]]
         found += [Finding("place", texts.printable(str(path)), person.name) for path in changes.of_a_home(touched, [])[:LINES]]
     for number, person in enumerate(open_ones):
-        found += _compared(person, first[person.uid], _account(copy, person, edition))
+        found += _compared(person, first[person.uid], _account(copy, person, edition), copy.root)
         meter(done=CHECKED + (100 - CHECKED) * (number + 1) // len(open_ones))
     for person in everybody:
         found += _session(copy, person)
@@ -299,12 +300,13 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     outside = [change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody)]
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
-    touched = [path for path in touched if not USUAL.fullmatch(str(path))]
+    touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
     other = [path for path in touched if path not in lost and not MADE_ANEW.fullmatch(str(path))
              and not (str(path) in notes and _as_it_came(copy.real, path, notes))]
-    kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name))
+    kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name)
+                  and not _of_the_installer(copy.real, change.path.with_suffix("")))
     return [*(Finding("system", texts.printable(str(path))) for path in lost[:LINES]),
             *(Finding("rewritten", texts.printable(str(path))) for path in other[:LINES]),
             *(Finding("kept", texts.printable(str(path.with_suffix("")))) for path in kept[:LINES])]
@@ -316,6 +318,33 @@ USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)|/etc/time
 # What packages write anew from their own files, on a fresh computer too. It is only not worth a word: one that goes stops.
 MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/[^/]+\.gz|/etc/locale\.gen|/etc/profile|/root/\.(?:profile|bashrc)"
                        r"|/usr/lib/cups/backend/[^/]+")
+
+
+# cups' own list of the printers, for old programs. cups-bsd takes the link away with each of its versions, and cups-daemon makes
+# it anew only while cups runs: neither here nor during the upgrade. The list itself is made at every start of cups.
+PRINTERS = Path("/etc/printcap")
+
+
+def _of_cups(root: Path, path: Path) -> bool:
+    link = root / path.relative_to("/")
+    return path == PRINTERS and link.is_symlink() and link.readlink() == Path("/run/cups/printcap")
+
+
+# The installer (user-setup-apply of Ubiquity) writes this file for whoever chose to log in without a password.
+LOGIN = Path("/etc/lightdm/lightdm.conf")
+LOGIN_LINE = re.compile(r"\s*(?:\[Seat:\*\]|autologin-(?:guest|user|user-timeout)=.*|)")
+
+
+def _of_the_installer(root: Path, path: Path) -> bool:
+    """Whether a settings file that stays has nothing in it but what the installer wrote. No person knows of that one."""
+    if path != LOGIN:
+        return False
+    try:
+        text = (root / path.relative_to("/")).read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        # Gone from the computer since the copy was made: nobody loses it by the upgrade.
+        return True
+    return all(LOGIN_LINE.fullmatch(line) for line in text.splitlines())
 
 
 def _as_it_came(root: Path, path: Path, known: dict[str, str]) -> bool:
@@ -350,10 +379,19 @@ def _account(copy: Copy, person: Person, edition: str) -> dict:
     return said
 
 
-def _compared(person: Person, before: dict, after: dict) -> list[Finding]:
+# The Start menu of Xfce has a tile for the calendar on every computer, and Mint 27 has another calendar. The menu of the new
+# release opens that one when it knows it, and then the old name is no loss.
+CALENDAR, NEW_CALENDAR = "app org.gnome.Calendar.desktop", b"org.x.clockenstein.Calendar.desktop"
+MENU = "usr/lib/*/xfce4/panel/plugins/libcaramos-launcher.so"
+
+
+def _compared(person: Person, before: dict, after: dict, root: Path) -> list[Finding]:
+    """`root`: the computer after the upgrade."""
     if why := before.get("why") or after.get("why"):
         return [Finding("account", why, person.name)]
     changed, lost = account.compare(before, after)
+    if CALENDAR in lost and any(NEW_CALENDAR in path.read_bytes() for path in root.glob(MENU)):
+        lost.remove(CALENDAR)
     found = [Finding("account", f"{len(changed)} settings are not what they were", person.name)] if changed else []
     return found + [Finding(f"{LOST_BY}{kind}", texts.printable(name), person.name)
                     for kind, _, name in (word.partition(" ") for word in lost)]
@@ -400,7 +438,8 @@ def _view(root: Path) -> UpgradeView:
 
 def packages(root: Path, spec: dict, tell: Tell) -> dict:
     """The upgrade itself, as the computer will do it."""
-    outcome = steps.run(_view(root), spec["names"], spec["off"], spec["before"]["removals"], lambda percent: tell(done=percent))
+    outcome = steps.run(_view(root), spec["names"], spec["off"], spec["before"]["removals"], lambda percent: tell(done=percent),
+                        moved=spec.get("moved", {}), added=spec["before"].get("added", ()), repair=spec.get("repair", False))
     return {"code": outcome.code, "detail": outcome.detail}
 
 

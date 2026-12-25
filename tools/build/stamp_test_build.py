@@ -11,7 +11,8 @@ today). A build with no upload uses N=0; tools/release/upload.py refuses N=0, so
 
 Stamping prepends one entry to each changelog and changes no existing byte. --auto takes N from CARAMOS_TEST_N
 (default 0) and stamps only while caramos-ota's newest real version is below <base>~, so it stops by itself once
-1.7.0 is released. --series is the Ubuntu series the packages are built for, the distribution of the new entry: the one
+1.7.0 is released. A series with a trial version (caramos-ota's series/<name>/TRIAL) is always stamped by --auto: people
+install its ISO, and one with the number of the release itself would take no later test build. --series is the Ubuntu series the packages are built for, the distribution of the new entry: the one
 of caramos-desktop's newest entry unless it is given, there or in $UBUNTU_SERIES (scripts/config.sh sets it). The version gets what caramos_ota/series.py puts at the end of
 every version for that series (nothing for noble). With --series another than the changelog's, --auto always stamps: a
 package of one series is never built with the entry of another. Exit 0, or 2 on a bad N, a missing or bad changelog, or
@@ -35,7 +36,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PACKAGES = ("caramos-ota", "caramos-desktop")
@@ -55,7 +56,7 @@ ENV_SERIES = "UBUNTU_SERIES"
 
 HEADER_RE = re.compile(r"^(?P<package>[a-z0-9][a-z0-9.+-]*) \((?P<version>[^()\s]+)\)( |$)", re.MULTILINE)
 DISTRIBUTION_RE = re.compile(r"\S+ \([^()\s]+\) (?P<name>[a-z0-9-]+);")
-TRAILER_RE = re.compile(r"^ -- (?P<maintainer>.+?>)  \S", re.MULTILINE)
+TRAILER_RE = re.compile(r"^ -- (?P<maintainer>.+?>)  (?P<date>\S.*?)\s*$", re.MULTILINE)
 # caramos-desktop may have been built again (-0caramos2, docs/release-version-tracking.md): the base stays.
 BASE_RE = re.compile(r"^(?P<base>\d+(?:\.\d+)+)-0caramos[1-9][0-9]*$")
 N_RE = re.compile(r"^(0|[1-9][0-9]*)$")
@@ -133,6 +134,11 @@ def should_stamp(ota_version: str, base: str) -> bool:
     return result.returncode == 0
 
 
+def in_trial(tree: Path, series: str) -> bool:
+    """The test builds for this series are the trial version that people install."""
+    return (Path(tree) / f"packages/caramos-ota/series/{series}/TRIAL").is_file()
+
+
 def changelog_series(changelog: Path) -> str:
     """The distribution of the first entry."""
     match = DISTRIBUTION_RE.match(changelog.read_text(encoding="utf-8"))
@@ -150,16 +156,30 @@ def version_suffix(series: str, release: str) -> str:
     return "" if table.of_release(release) == known[series] else known[series].version_suffix
 
 
-def _new_entry(package: str, version: str, series: str, maintainer: str) -> str:
-    date = email.utils.format_datetime(datetime.now(timezone.utc).replace(microsecond=0))
+def _new_entry(package: str, version: str, series: str, maintainer: str, after: datetime) -> str:
+    """The stamped entry, dated now, or a minute after the entry below it when that one is dated later: prepare-release
+    dates a release for the morning it goes out, and a test build of the evening before would otherwise be older than
+    the entry it comes before (lintian's latest-debian-changelog-entry-without-new-date)."""
+
+    when = max(datetime.now(timezone.utc).replace(microsecond=0), after + timedelta(minutes=1))
+    date = email.utils.format_datetime(when)
     return f"{package} ({version}) {series}; urgency=medium\n\n  * {BULLET}\n\n -- {maintainer}  {date}\n\n"
 
 
-def _maintainer(changelog: Path) -> str:
+def _maintainer(changelog: Path) -> tuple[str, datetime]:
+    """The maintainer and the date of the newest entry."""
+
     match = TRAILER_RE.search(changelog.read_text(encoding="utf-8"))
     if not match:
         raise ValueError(f"{_label(changelog)} has no ' -- Name <email>  date' line")
-    return match["maintainer"]
+    try:
+        date = email.utils.parsedate_to_datetime(match["date"])
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{_label(changelog)}: the date {match['date']!r} of the newest entry cannot be read") \
+            from error
+    if date.tzinfo is None:
+        raise ValueError(f"{_label(changelog)}: the date {match['date']!r} of the newest entry has no time zone")
+    return match["maintainer"], date
 
 
 def _load(name: str, path: Path):
@@ -221,7 +241,7 @@ def stamp_tree(
     if auto and series == ours:
         if not ota.is_file():
             raise ValueError(f"{OTA_CHANGELOG} is missing: with --auto it decides whether to stamp")
-        if not should_stamp(real_version(ota), base):
+        if not in_trial(tree, series) and not should_stamp(real_version(ota), base):
             return {}
     plan = []
     for package, path in (("caramos-ota", ota), ("caramos-desktop", desktop)):
@@ -230,7 +250,7 @@ def stamp_tree(
         named = _entries(path)[0][0]
         if named != package:
             raise ValueError(f"{_label(path)} is the changelog of {named}, not {package}")
-        plan.append((package, path, _new_entry(package, version, series, _maintainer(path)).encode("utf-8")))
+        plan.append((package, path, _new_entry(package, version, series, *_maintainer(path)).encode("utf-8")))
     listing = raised_list(tree, tree if top is None else top, series)
     stamped = {}
     for package, path, entry in plan:

@@ -1,13 +1,16 @@
-Linux Mint 27 has other programs for the terminal, the system monitor and the screenshot (velocitty, superlight,
-cinnamon-screenshot): what people type for them has to find these.
+Linux Mint 27 has other programs for the terminal, the system monitor, the screenshot, the display and the account
+(velocitty, superlight, cinnamon-screenshot, cinnamon-settings-display, mintsysadm): what people type for them has to
+find these.
 
 --- a/5.8/caramosSearch.js
 +++ b/5.8/caramosSearch.js
-@@ -280,10 +280,10 @@
+@@ -279,11 +279,11 @@
+     'fcitx5-configtool.desktop': 'bộ gõ, cấu hình bộ gõ',
      'cinnamon-network-panel.desktop': 'wifi, internet, mạng không dây, lan',
      'cinnamon-settings-sound.desktop': 'loa, âm lượng, micro, tai nghe, volume',
-     'cinnamon-display-panel.desktop': 'màn hình, độ phân giải, máy chiếu, projector, resolution',
+-    'cinnamon-display-panel.desktop': 'màn hình, độ phân giải, máy chiếu, projector, resolution',
 -    'org.gnome.Screenshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
++    'cinnamon-settings-display.desktop': 'màn hình, độ phân giải, máy chiếu, projector, resolution',
 +    'cinnamon-screenshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
      'org.flameshot.Flameshot.desktop': 'chụp màn hình, screenshot, print screen, snipping tool',
 -    'org.gnome.Terminal.desktop': 'cmd, command prompt, dòng lệnh, powershell',
@@ -17,3 +20,12 @@ cinnamon-screenshot): what people type for them has to find these.
      'org.gnome.Calculator.desktop': 'calculator, tính toán',
      'org.x.editor.desktop': 'notepad, soạn thảo, ghi chép',
      'xreader.desktop': 'pdf, đọc pdf, adobe reader',
+@@ -291,7 +291,7 @@
+     'caramos-update-center.desktop': 'cập nhật, update, windows update, nâng cấp',
+     'caramos-help.desktop': 'trợ giúp, hỗ trợ, help, báo lỗi, liên hệ',
+     'caramos-app-center.desktop': 'cài ứng dụng, cài phần mềm, cửa hàng, store, microsoft store',
+-    'cinnamon-settings-users.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',
++    'mintsysadm-settings-user.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',
+     'cinnamon-settings-power.desktop': 'pin, battery, sạc, tiết kiệm điện',
+     'blueman-manager.desktop': 'bluetooth, tai nghe không dây, loa không dây',
+     'org.gnome.DiskUtility.desktop': 'usb, ổ cứng, định dạng, format',

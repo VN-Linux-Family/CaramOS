@@ -20,7 +20,7 @@ from test_seed_in_fakeroot import deb_of
 COMMON = "caramos-settings-common"
 NEW = ("unfold", "xepub", "clockenstein-calendar", "clockenstein-clocks")  # programs that Mint 22.3 does not have
 OWNERS = {
-    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport", "mintsysadm", *NEW, "velocitty", "superlight"),
+    "Cinnamon": ("cinnamon-common", "cinnamon", "nemo-data", "mint-artwork", "mintreport", "mintsysadm", *NEW, "velocitty", "superlight"),
     "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport", "mintsysadm",
              "xfce4-terminal", *NEW),
 }
@@ -30,9 +30,9 @@ VIETNAMESE = tuple(f"vietnamese-{name}" for name in ("calendar", "clocks", "unfo
 SETTINGS = {"Cinnamon": "caramos-settings-cinnamon", "Xfce": "caramos-settings-xfce"}
 # Patches of 22.3's versions that do not fit any more, each with the one that does the same on Mint 27.
 FOLLOWED = {"mintreport-look": "mintreport-name"}
-# Both editions have the two programs whose words these patches let through (test_vietnamese_words.py).
-WORDS = ("captain-buttons", "mintsysadm-menu")
-OWNERS = {edition: tuple(dict.fromkeys((*packages, "captain", "mintsysadm"))) for edition, packages in OWNERS.items()}
+# Both editions have the three programs whose words these patches let through (test_vietnamese_words.py).
+WORDS = ("captain-buttons", "mintsysadm-menu", "vietnamese-udisks")
+OWNERS = {edition: tuple(dict.fromkeys((*packages, "captain", "mintsysadm", "udisks2"))) for edition, packages in OWNERS.items()}
 
 
 def sha256(path: Path) -> str:
@@ -120,7 +120,7 @@ class HalfwayTests(Computers):
     computer that somebody upgraded without our update source."""
 
     # What only the packages for resolute change. Without them the file is Mint's own.
-    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "mintreport-name", "mintsysadm-password", *VIETNAMESE)
+    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "modal-dialogs", "home-title", "mintreport-name", "mintsysadm-password", "account-password", *VIETNAMESE)
     PANEL = "/usr/share/cinnamon/js/ui/panel.js"
 
     def assertGood(self, root: FakeRoot, edition: str) -> None:

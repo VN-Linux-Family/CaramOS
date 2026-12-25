@@ -11,7 +11,8 @@ What is sent
       machine-id nor the address can be read back from the id alone, and neither is sent, logged or saved. Someone who
       has both the id and the machine-id finds the address by trying, so the machine-id must never be sent anywhere,
       help requests included;
-    - version is the CaramOS version, edition the desktop;
+    - version is the CaramOS version, edition the desktop; while a handover to the packages has begun and not ended, the
+      version before it (version_to_count), so that nobody takes it for a computer that has been handed over;
     - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
       "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
       "home" otherwise, with no role;
@@ -24,7 +25,15 @@ What is sent
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
       "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
-      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it).
+      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it). "half-installed" (from
+      1.7.0.2): another package is, and apt installs nothing until it is repaired. "up-byhand" (from
+      1.7.0.2) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
+      and CaramOS does not update there (release.moved_by_mint).
+    - series (from 1.7.0.3): the Ubuntu release that the computer stands on, "noble", or "resolute" on one that Mint's
+      tool moved;
+    - up (from 1.7.0.3), only while the site asks for it: what stands in the way of the upgrade to CaramOS 2, codes such
+      as "disk" or "nvidia470" (upgrade_look.py), as the look of today or yesterday found them. An empty list: nothing;
+    - upgrade (from 1.7.0.3), for 30 days after an upgrade to CaramOS 2 ended here: how, in one word ("went-back").
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When
@@ -42,6 +51,7 @@ The setting
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -56,6 +66,8 @@ from pathlib import Path
 
 from .constants import STATE_DIR
 from .logging_utils import log_info
+from . import series
+from .release import moved_by_mint
 
 URL = "https://caramos.vietnamlinuxfamily.net/api/active"
 SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
@@ -64,13 +76,15 @@ SETTINGS_TEXT = """\
 # CaramOS counts the computers in use each day: the daily check sends a number that changes every day (made from this
 # computer's id and the address of a network card; neither can be read back from the number alone), the CaramOS
 # version, the edition, whether the computer is in a Computer Lab or in CaramOS Business, its role there and a group
-# number that also changes every day, and in one word why a newer version is not installed yet: rollout,
-# rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network,
-# failed and the like. Nothing else.
+# number that also changes every day, the Ubuntu release that CaramOS stands on, and in one word why a newer version is
+# not installed yet: rollout, rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery,
+# metered, in-use, no-network, failed and the like. Before an upgrade to CaramOS 2 also, in single words, what stands in
+# its way (a disk that is too full, a graphics driver that is too old and the like), and afterwards how it ended.
+# Nothing else.
 # no: this count is not sent. Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """
-# What 1.5.2, 1.5.4.1 and 1.5.4.2 wrote, byte for byte: a file with one of them gets the text above. When that text
+# What 1.5.2, 1.5.4.1, 1.5.4.2 and 1.7.0 wrote, byte for byte: a file with one of them gets the text above. When that text
 # changes again, the one it replaces joins them.
 OLD_SETTINGS_TEXTS = (
     """\
@@ -89,6 +103,16 @@ OLD_SETTINGS_TEXTS = (
 # version, the edition, whether the computer is in a Computer Lab or in CaramOS Business with a group number that
 # also changes every day, and why a waiting update did not install, nothing else. no: send nothing.
 # Change it with: sudo caramos-ota --stats on|off
+{key}={value}
+""",
+    """\
+# CaramOS counts the computers in use each day: the daily check sends a number that changes every day (made from this
+# computer's id and the address of a network card; neither can be read back from the number alone), the CaramOS
+# version, the edition, whether the computer is in a Computer Lab or in CaramOS Business, its role there and a group
+# number that also changes every day, and in one word why a newer version is not installed yet: rollout,
+# rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network,
+# failed and the like. Nothing else.
+# no: this count is not sent. Change it with: sudo caramos-ota --stats on|off
 {key}={value}
 """,
 )
@@ -111,6 +135,7 @@ ORG_SALT = "caramos-org"
 FINGERPRINT = re.compile(r"^[0-9a-f]{16}$")
 LAB_CODE = re.compile(r"^[0-9]{6}$")
 ACCEPTED = (200, 201, 202, 204)
+REFUSED = 400
 
 # How daily() ended.
 OFF = "off"
@@ -120,6 +145,11 @@ SENT = "sent"
 FAILED = "failed"
 NO_ID = "no-machine-id"
 OTHER_DESKTOP = "other-desktop"
+UPGRADED = Path("var/lib/caramos/upgraded.json")   # caramos-upgrade: {"code", "time", ...}, how an upgrade ended
+UPGRADE_CODE = re.compile(r"[a-z][a-z0-9-]{0,31}")
+UPGRADE_DAYS = 30
+UP_BYHAND = "up-byhand"         # the word of `wait` for a computer that Linux Mint's tool moved to Mint 27
+HANDING_OVER = "handing-over"   # a handover was cut, and nobody knows the version before it
 
 Post = Callable[[str, bytes, float], int]
 
@@ -272,9 +302,32 @@ def waiting(version: str, path: Path | None = None, rollout_file: Path | None = 
     return _last_try(version, path) or _turn(version, rollout_file)
 
 
+def version_to_count(version: str, root: Path | None = None) -> str:
+    """The version to report. caramos-branding writes the new number into /etc/caramos-release in the middle of the
+    handover: until the step has ended, the computer counts at the version before, which the record of the handover
+    keeps (handover.begin). "" when the record does not say it. waiting() gets this same version: the update that the
+    handover belongs to is then newer than it, so its reason is named also once the packages are in and only the last
+    part is left (a check can have repaired them)."""
+
+    from .notices import version_key
+
+    root = root or Path("/")
+    try:
+        from .handover import begun, begun_record
+
+        if not begun(root):
+            return version
+        before = (begun_record(root) or {}).get("from")
+    except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
+        from .auto_update import HANDOVER_BEGUN
+
+        before = _json(root, HANDOVER_BEGUN.relative_to("/")).get("from") or version    # the record alone answers
+    return before if isinstance(before, str) and version_key(before) is not None else ""
+
+
 def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
-    than this computer's."""
+    than the one that is counted (version_to_count)."""
 
     from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try
     from .notices import version_key
@@ -318,13 +371,15 @@ def _turn(version: str, rollout_file: Path | None) -> str | None:
 
 
 def body(machine: str, day: str, version: str, edition: str,
-         where: tuple[str, str | None, str | None] | None = None, wait: str | None = None) -> bytes:
+         where: tuple[str, str | None, str | None] | None = None, wait: str | None = None,
+         upgrade: dict[str, object] | None = None) -> bytes:
     """The report; without where (it could not be read), the site counts the computer with an unknown setting. Every
     field has its words in SETTINGS_TEXT."""
 
     data = {"id": daily_id(machine, day), "version": version, "edition": edition}
     if wait:
         data["wait"] = wait
+    data.update(upgrade or {})
     if where is None:
         return json.dumps(data, separators=(",", ":")).encode("utf-8")
     setting, role, group = where
@@ -334,6 +389,29 @@ def body(machine: str, day: str, version: str, edition: str,
         if group:
             data["org"] = org_id(setting, group, day)
     return json.dumps(data, separators=(",", ":")).encode("utf-8")
+
+
+def about_the_upgrade(root: Path, now: datetime | None = None, look: Path | None = None) -> dict[str, object]:
+    """series, up and upgrade, each only when it is known and wanted. None of them ever costs the count."""
+
+    fields: dict[str, object] = {"series": series.base(root).ubuntu}
+    try:
+        from .upgrade_look import last
+
+        codes = last(now=now, file=look)
+        if codes is not None and not moved_by_mint(root):
+            fields["up"] = codes
+    except Exception:   # noqa: BLE001
+        pass
+    ended = _json(root, UPGRADED)
+    code, at = ended.get("code"), ended.get("time")
+    # caramos-upgrade's word for the way back is "returned"; the site knows it as "went-back".
+    code = "went-back" if code == "returned" else code
+    seconds = (now or datetime.now(timezone.utc)).timestamp()
+    if isinstance(code, str) and UPGRADE_CODE.fullmatch(code) and type(at) in (int, float) \
+            and 0 <= seconds - at <= UPGRADE_DAYS * 86400:
+        fields["upgrade"] = code
+    return fields
 
 
 def last_day(path: Path | None = None) -> str:
@@ -380,7 +458,7 @@ def post(address: str, data: bytes, timeout: float) -> int:
 def daily(version: str, edition: str, *, now: datetime | None = None, sender: Post | None = None,
           settings: Path | None = None, last: Path | None = None, machine: Path | None = None,
           live: Callable[[], bool] | None = None, root: Path | None = None, update_state: Path | None = None,
-          rollout_file: Path | None = None, mac: Callable[[], str] | None = None) -> str:
+          rollout_file: Path | None = None, mac: Callable[[], str] | None = None, look: Path | None = None) -> str:
     """Count this computer for today, once (the daily check): how it ended (SENT, ALREADY, OFF, FAILED...)."""
 
     if not is_enabled(settings):
@@ -404,16 +482,31 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - without the card's address the computer still counts, by its machine-id
         card = ""
     computer = f"{identity}:{card}"
+    version = version_to_count(version, root)
+    if not version:
+        log_info("Daily count: a handover has begun here and not ended; counted once it has")
+        return HANDING_OVER
     try:
         where = place(root)
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
     try:
-        wait = waiting(version, update_state, rollout_file)
+        wait = UP_BYHAND if moved_by_mint(root or Path("/")) else waiting(version, update_state, rollout_file)
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
+    try:   # a trial version counts under its own number, 2.0.0~test2, and so apart from the release
+        from .trial import number
+        counted = number(root or Path("/")) or version
+    except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
+        counted = version
     try:
-        status = (sender or post)(url(), body(computer, day, version, edition, where, wait), TIMEOUT_SECONDS)
+        report = functools.partial(body, computer, day, counted, edition, where, wait)
+        status = (sender or post)(url(), report(about_the_upgrade(root or Path("/"), now, look)), TIMEOUT_SECONDS)
+        if status == REFUSED:
+            # The site refuses a whole report for one field that it does not know: this caramos-ota came before it, or
+            # it was put back. The computer still counts, with what every site knows.
+            log_info("Daily count: the site does not take the fields about the upgrade; sent without them")
+            status = (sender or post)(url(), report(), TIMEOUT_SECONDS)
     except Exception as exc:   # noqa: BLE001 - no network, a timeout, a broken answer: the next check tries again
         log_info(f"Daily count: not sent ({exc.__class__.__name__}); the next check tries again")
         return FAILED
@@ -451,9 +544,18 @@ def _count(version: str) -> None:
     try:
         from caramos_ota_update.desktop import current_desktop
 
-        daily(version, current_desktop())
+        sent = daily(version, current_desktop()) == SENT
     except BaseException as exc:   # noqa: BLE001 - counting must never cost the check; SystemExit too
         log_info(f"Daily count: skipped ({exc.__class__.__name__})")
+        return
+    if sent:
+        # Once a day, and never with the count switched off.
+        try:
+            from .upgrade_look import after_count
+
+            after_count()
+        except BaseException as exc:   # noqa: BLE001 - nor may this
+            log_info(f"The look before an upgrade: skipped ({exc.__class__.__name__})")
 
 
 def status_lines() -> list[str]:

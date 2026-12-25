@@ -133,11 +133,11 @@ def _hand_over(context, release: str) -> None:
         _install(context, edition, work, at_start)
     _copy_the_looks_again()
     _reinstall(context, edition, work, at_start)
-    _bring_the_plugin_back(context, at_start)
+    _bring_back(context, at_start)
     _keep_the_packages(context, edition)
 
     result = leftovers.remove(ROOT, log=context.log)
-    leftovers.after(result, context=context)
+    leftovers.after(result, context=context, root=ROOT)
     _tell_local_diversions(context, result)
 
     somebody_logged_in = auto_update.desktop_sessions() != []
@@ -378,6 +378,10 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
     else:
         asked, without_meta = _recorded_set(edition) if begun else ((), False)
         if not asked:
+            # On a drive that is full to the end apt-cache names no version either: the files may well be there.
+            full = handover.nearly_full()
+            if full:
+                raise MigrationPending(auto_update.DISK, full)
             raise MigrationPending(auto_update.NOT_DOWNLOADED, "nothing is prepared for a start")
     if not begun:
         decision = rollout.decide(release, asker=rollout.HANDOVER, manual=not context.unattended)
@@ -396,6 +400,14 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         held = handover._held_that_matter(list(asked))
         if held:
             raise MigrationPending(auto_update.HELD, " ".join(held))
+        full = handover.nearly_full()
+        if full:
+            log_warn(f"The handover waits, the drive is full: {change.words}")
+            raise MigrationPending(auto_update.DISK, full)
+        half_installed = handover_download.others_half_installed()
+        if half_installed:
+            log_warn(f"The handover waits, other packages are not fully installed: {change.words}")
+            raise MigrationPending(auto_update.HALF_INSTALLED, half_installed)
         raise handover.HandoverError(f"apt cannot install {' '.join(asked)}: {change.words}")
     # What was downloaded was enough the day before; an old computer's other migrations of this start may have removed
     # something that the packages need. And the PPA may offer a newer release by now, which the next check fetches with
@@ -490,7 +502,7 @@ def _begin(release: str, work: _Work, whole: bool) -> None:
             (record.get("without_meta") is True) == work.without_meta and \
             {spec.partition("=")[0] for spec in work.reinstall} <= set(_recorded(record, "reinstall")):
         return
-    # The panel's plugin of Xfce is upgraded in the same run and no package needs it: _bring_the_plugin_back().
+    # The panel's plugin of Xfce is upgraded in the same run and no package needs it: _bring_back().
     plugin = [f"{name}={version}" for name, version in work.installs.items() if name == handover.PLUGIN]
     handover.begin(release, asked=[*work.asked, *plugin], reinstall=work.reinstall, without_meta=work.without_meta)
 
@@ -562,16 +574,17 @@ def _wait_while_apt_works() -> None:
 
 
 def _no_room(installs: Mapping[str, str]) -> None:
-    """A wait when the drives are too full for what is still missing: that is why the install failed."""
+    """A wait when the drives are too full for what is still missing: that is why the install failed. Not only when apt
+    can say what it takes: on a drive that is full to the end it says nothing."""
 
     from caramos_ota import diskspace, handover
 
     try:
-        shortages = handover.room(installs)
-    except (handover.HandoverError, OSError):     # the first error is the one to tell
-        return
-    if shortages:
-        raise MigrationPending(auto_update.DISK, diskspace.detail(shortages))
+        detail = diskspace.detail(handover.room(installs))
+    except (handover.HandoverError, OSError):     # without a full drive the first error is the one to tell
+        detail = handover.nearly_full()
+    if detail:
+        raise MigrationPending(auto_update.DISK, detail)
 
 
 def _copy_the_looks_again() -> None:
@@ -620,24 +633,25 @@ def _reinstall(context, edition: str, work: _Work, at_start: bool) -> None:
     raise _did_not_go_in(edition, work)
 
 
-def _bring_the_plugin_back(context, at_start: bool) -> None:
-    """The panel's plugin of Xfce, when the record says that it was there and it is gone. After a cut in its unpack
-    and with a damaged file dpkg calls it half-installed without wanting it again, and apt, whatever somebody installs
-    then, takes it away. A start without its file waits for the next check. A check that cannot bring it goes on: no
-    package needs it, and the handover must not hang on it."""
+def _bring_back(context, at_start: bool) -> None:
+    """What the record names, no package needs, and is not there: the panel's plugin of Xfce, and what is new on the ISO
+    (handover.NEW_ON_THE_ISO). After a cut in its unpack and with a damaged file dpkg calls it half-installed without
+    wanting it again, and apt, whatever somebody installs then, takes it away. A start without its file waits for the
+    next check. A check that cannot bring it goes on: the handover must not hang on it."""
 
     from caramos_ota import handover
 
-    version = _recorded(handover.begun_record() or {}, "asked").get(handover.PLUGIN)
-    if not version or handover._present(handover._states([handover.PLUGIN], ROOT).get(handover.PLUGIN)):
-        return
-    spec = f"{handover.PLUGIN}={_offered_version(handover.PLUGIN, version)}"
-    if install_packages([spec], no_remove=True, downloaded_only=at_start, options=_options()):
-        return
-    _wait_while_apt_works()
-    if at_start:
-        raise MigrationPending(auto_update.NOT_DOWNLOADED, f"{spec} is gone since the beginning")
-    context.log(f"{spec} was there before and could not be installed again")
+    recorded = _recorded(handover.begun_record() or {}, "asked")
+    for name in (handover.PLUGIN, handover.TRIM):
+        if name not in recorded or handover._present(handover._states([name], ROOT).get(name)):
+            continue
+        spec = f"{name}={_offered_version(name, recorded[name])}"
+        if install_packages([spec], no_remove=True, downloaded_only=at_start, options=_options()):
+            continue
+        _wait_while_apt_works()
+        if at_start:
+            raise MigrationPending(auto_update.NOT_DOWNLOADED, f"{spec} is not there")
+        context.log(f"{spec} could not be installed; the handover goes on without it")
 
 
 def _is_finished(edition: str, work: _Work) -> bool:

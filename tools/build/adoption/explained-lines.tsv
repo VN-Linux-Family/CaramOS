@@ -23,6 +23,9 @@
 *-cinnamon	20261209200000_fcitx5_no_freeze_at_theme_change	changed nothing	it only upgrades packages	warning: fcitx5-modules is 5.1.7-1build3*, older than 5.1.7-1build3+caramos2; the CaramOS PPA may not have it yet
 *	20261215120000_start_menu_keeps_typing	nothing to mark: fcitx5 not installed or already manual	apt-mark is a stub and names no package; the mark is in apt's own records
 
+*	20270105100000_hand_over_to_packages	exit 1: dpkg-query -W '-f=${binary:Package}|${db:Status-Abbrev}|${Version}\n' caramos-artwork caramos-branding caramos-desktop-cinnamon caramos-desktop-xfce caramos-settings-cinnamon caramos-settings-common caramos-settings-xfce	the step asks which CaramOS packages are there; an image of 1.x has none, and dpkg-query says so with 1
+*	20270105100000_hand_over_to_packages	waits: overlayroot: / is an overlay (overlayroot)	the root of a replay is the overlay of its container, and the step moves no computer whose root is one; what the move writes comes from the packages
+
 # --- Units: systemctl is a stub, and the links that it makes for a package's units are nobody's to take over.
 *-cinnamon	20261215150000_cinnamon_no_firmware_refresh	changed nothing	it only switches fwupd-refresh.timer off	run: systemctl disable fwupd-refresh.timer
 

@@ -1,0 +1,19 @@
+--- a/usr/share/cinnamon/js/ui/polkitAuthenticationAgent.js
++++ b/usr/share/cinnamon/js/ui/polkitAuthenticationAgent.js
+@@ -39,6 +39,7 @@
+ const Dialog = imports.ui.dialog;
+ const Main = imports.ui.main;
+ const PopupDialog = imports.ui.popupDialog;
++const ModalDialog = imports.ui.modalDialog;  // CaramOS
+ const CinnamonEntry = imports.ui.cinnamonEntry;
+ const PopupMenu = imports.ui.popupMenu;
+ const UserWidget = imports.ui.userWidget;
+@@ -120,7 +121,7 @@
+ 
+ var AuthenticationDialog = GObject.registerClass({
+     Signals: { 'done': { param_types: [GObject.TYPE_BOOLEAN] } }
+-}, class AuthenticationDialog extends PopupDialog.PopupDialog {
++}, class AuthenticationDialog extends ModalDialog.ModalDialog {  // CaramOS: Mint has PopupDialog.PopupDialog here
+     _init(actionId, description, cookie, userNames) {
+         super._init({ styleClass: 'prompt-dialog' });
+ 

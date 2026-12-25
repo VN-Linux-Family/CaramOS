@@ -54,6 +54,20 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(user_state.NOTIFY_PROBLEMS, user_state.decide(report(NVIDIA), state).action)
         self.assertEqual(user_state.SHOW_WINDOW, user_state.decide(report(WIFI, NVIDIA), state).action)
 
+    def test_the_graphics_card_is_not_told_twice_at_one_login(self) -> None:
+        # Cinnamon of CaramOS 2.x has just told about it, with a button to Driver Check.
+        state = user_state.UserState(first_check_done=True, seen=set())
+        self.assertEqual(user_state.QUIET, user_state.decide(report(NVIDIA), state, graphics_told=True).action)
+        self.assertEqual((WIFI,), user_state.decide(report(WIFI, NVIDIA), state, graphics_told=True).new)
+        with tempfile.TemporaryDirectory() as home:
+            told = Path(home, ".local/state", user_state.CINNAMON_TOLD)
+            self.assertFalse(user_state.cinnamon_told({"HOME": home}))
+            told.parent.mkdir(parents=True)
+            told.touch()
+            written = told.stat().st_mtime
+            self.assertTrue(user_state.cinnamon_told({"HOME": home}, now=written + 20))
+            self.assertFalse(user_state.cinnamon_told({"HOME": home}, now=written + 86400))
+
     def test_a_solved_problem_is_announced_once(self) -> None:
         state = user_state.UserState(first_check_done=True, seen={WIFI.key})
         decision = user_state.decide(report(), state)

@@ -69,8 +69,9 @@ At the next start (boot_run)
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within
     NETWORK_WAIT_SECONDS or nothing; no migration starts later than BOOT_MINUTES after the start began
     (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the
-    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait
-    count at the start too (a metered connection, the battery, ...), except open desktops.
+    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP) for GAVE_UP_DAYS days; then
+    one start tries it once more, and so on, each time after as many days: where only pupils log in, or the Wi-Fi comes
+    up after the login, nobody presses Update. The other reasons to wait count at the start too (a metered connection, the battery, ...), except open desktops.
 
     The handover's step needs no network: its packages were downloaded in the daytime. So when it is all that is left,
     a start installs it alone from those files (`--offline`), or says nothing when they are gone. When its installation
@@ -83,7 +84,7 @@ At the next start (boot_run)
 A computer that runs on packages
     A version without a migration comes in as packages only. With automatic updates on, the daily check itself installs
     them (own_apps) and tells the users as below (tell_after_check). With automatic updates off they wait, the Update
-    Center offers the version, and its Update installs them (cli.desktop_waits). Both from 1.7.0.1.
+    Center offers the version, and its Update installs them (cli.desktop_waits).
 
 Telling the users
     The result goes to RESULT_FILE, which everyone can read. Each user's caramos-ota-auto-update-notify.path (a
@@ -194,8 +195,12 @@ HELD = "held"
 # The handover on a /boot where dpkg can replace no file (handover.boot_without_links): it waits for a release that
 # writes the boot menu's theme there in another way.
 BOOT_FAT = "boot-fat"
+# Another package stands half installed (the power went during the system's update), and apt installs nothing at all
+# until it is repaired, which the next system update does as a rule.
+HALF_INSTALLED = "half-installed"
 REASONS = (LIVE, OVERLAY, METERED, BATTERY, DISK, APT_BUSY, OTA_BUSY, FAILED_BEFORE, IN_USE, NO_NETWORK, TIME_LIMIT,
-           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD, BOOT_FAT)
+           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD, BOOT_FAT,
+           HALF_INSTALLED)
 RETRY = frozenset({APT_BUSY, OTA_BUSY})
 # Waiting for its turn in the rollout, or for packages that are not ready: over by itself.
 WAITS_ITS_TURN = frozenset({ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED})
@@ -214,11 +219,13 @@ INHIBIT_WHY = {
 INHIBIT_SECONDS = 4 * 3600   # longer than the unit lets an update run
 
 # The update at the next start (boot_run, BOOT_UNIT). BOOT_FLAG holds {"update": update_key, "tries": starts that
-# began installing it}; BOOT_GAVE_UP {"update": update_key} keeps starts from trying that update again.
+# began installing it}; BOOT_GAVE_UP {"update": update_key, "at": when} keeps starts from trying that update again for
+# GAVE_UP_DAYS.
 BOOT_UNIT = "caramos-ota-boot-update.service"
 BOOT_FLAG = STATE_DIR / "boot-update-pending"
 BOOT_GAVE_UP = STATE_DIR / "boot-update-gave-up"
 BOOT_TRIES = 3
+GAVE_UP_DAYS = 7
 # While first_repair() repairs: {"engine": this caramos-ota, "at": ...}. Still there at the next start: that repair
 # never ended.
 BOOT_REPAIR = STATE_DIR / "boot-repair-begun"
@@ -626,7 +633,9 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
     if begun and at_start:
         return (BATTERY, f"on battery under {REPAIR_BATTERY}%") if battery_low(minimum=REPAIR_BATTERY) else None
     wait = conditions(offline=offline)
-    if wait:
+    # The handover's step measures what its packages take (handover.room), makes room, and asks again at a start:
+    # alone it does not wait for OTA_NEEDS, which is an estimate for updates of any kind and asks for more.
+    if wait and not (wait[0] == DISK and step is not None and _alone_in(plan, step)):
         return wait
     waiting = [] if at_start else changes_open_desktops(plan)
     if waiting:
@@ -707,6 +716,16 @@ def pending_wait(state: dict[str, Any]) -> tuple[str, str]:
         return "", ""
     detail = first.get("detail")
     return reason, detail if isinstance(detail, str) else ""
+
+
+def whole_update_waits(state: dict[str, Any]) -> bool:
+    """The newest transaction is that of an Update which waits with nothing of it gone in: the packages of
+    caramos-desktop waited before any step ran (cli.desktop_waits_in_update writes it without migrations). A waiting
+    transaction of the runner has run or recorded steps."""
+
+    newest = _newest_transaction(state)
+    return newest.get("status") == "pending" and newest.get("planned_migrations") == [] and \
+        not newest.get("completed_migrations")
 
 
 def system_language(path: Path | None = None) -> str:
@@ -844,11 +863,27 @@ def _is_for(noted: dict[str, Any] | None, update: dict[str, Any], begun: bool) -
     return known == key or (begun and known.partition(":")[0] == key.partition(":")[0])
 
 
+def _given_up(update: dict[str, Any], begun: bool) -> bool:
+    """Starts leave this update alone now: some gave it up less than GAVE_UP_DAYS ago, or at a time that cannot be read
+    or lies ahead (a clock that was set back)."""
+
+    noted = _read_json(BOOT_GAVE_UP)
+    if not _is_for(noted, update, begun):
+        return False
+    try:
+        return (datetime.now().astimezone() - datetime.fromisoformat(str((noted or {}).get("at")))).days < GAVE_UP_DAYS
+    except (ValueError, TypeError):
+        return True
+
+
 def _tries(update: dict[str, Any], begun: bool) -> int:
-    """How many starts began installing this update."""
+    """How many starts began installing this update. One that starts gave up, and whose GAVE_UP_DAYS are over, has a
+    single try left."""
 
     flag = read_boot_flag()
-    return int((flag or {}).get("tries") or 0) if _is_for(flag, update, begun) else 0
+    if _is_for(flag, update, begun):
+        return int((flag or {}).get("tries") or 0)
+    return BOOT_TRIES - 1 if _is_for(_read_json(BOOT_GAVE_UP), update, begun) else 0
 
 
 def _keep_count_or_clear() -> None:
@@ -862,9 +897,9 @@ def _keep_count_or_clear() -> None:
 
 def leave_for_start(update: dict[str, Any], *, begun: bool = False) -> bool:
     """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
-    update up before (BOOT_GAVE_UP). begun: it is a handover whose installation has begun (_is_for)."""
+    update up a few days ago (_given_up). begun: it is a handover whose installation has begun (_is_for)."""
 
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         return False
     tries = _tries(update, begun)
     try:
@@ -1267,6 +1302,11 @@ def record_turn(turn: str = "") -> None:
     record that, so that the login does not offer it yet. Nothing is downloaded. Any other answer records nothing: the
     login offers the update as every other.
 
+    turn: on a computer that runs on packages, what a click on Update meets at the rollout gate for the packages of
+    caramos-desktop (own_apps.turn_of), as the caller found it: a stopped release or a gate without an answer is
+    recorded the same way, so that the login does not open the Update Center at every login on an Update that would
+    install nothing; once the gate says go, nothing is recorded and the login offers it.
+
     Called by all that writes last_check: the automatic update after the daily check, `caramos-ota --check` itself,
     which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a
     new `at`, also when nothing has changed: the login trusts the record only while no later check has left it as it
@@ -1281,11 +1321,10 @@ def record_turn(turn: str = "") -> None:
         if left is None:
             return
         _state, update, _release_info, plan = left
-        if turn in WAITS_ITS_TURN and not plan.migrations:
-            # The packages of caramos-desktop wait for a click that the gate would stop (cli.update_own_apps's turn):
-            # the login does not open the Update Center for an Update that would install nothing.
+        if turn in WAITS_ITS_TURN:
             record(SKIPPED, update, turn)
-            log_info(f"Update to {update.get('release')}: not offered at the login yet, its packages wait: {turn}")
+            log_info(f"Update to {update.get('release')}: not offered at the login yet, the CaramOS packages wait: "
+                     f"{turn}")
             return
         step = _handover_step(plan)[0]
         if step is None or without(plan, step).migrations:
@@ -1602,6 +1641,35 @@ def keep_handover_packages() -> None:
         log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 
 
+def keep_desktop_packages() -> None:
+    """The daily check: the packages that make this computer CaramOS are marked as manually installed. The ISO and the
+    handover mark them so; after a purge and `apt install caramos-desktop-<edition>` apt marks what came with the
+    metapackage as automatic. The metapackage goes when somebody removes one of its apps, and the next autoremove, Mint
+    Update's too, would then take the desktop, the system's name and caramos-ota away. While a handover is not finished
+    the marks are keep_handover_packages()'s. Nor when the metapackage itself is automatic: nothing needs it and apt never
+    marks it so by itself, somebody did (`apt-mark auto`). Never raises."""
+
+    try:
+        if handover_begun():
+            return
+        handover = _load_handover()
+        edition = handover.edition_here()    # not edition(): CaramOS 2.x is nothing to hand over
+        names = [handover.COMMON, handover.BRANDING, "caramos-ota",
+                 f"caramos-settings-{edition}", f"caramos-desktop-{edition}"]
+        states = handover._states(names)
+        if any(states.get(name, ("",))[0].strip() != "ii" for name in names):
+            return
+        from .own_apps import auto_installed, mark_manual
+
+        automatic = sorted(auto_installed(names))
+        if names[-1] in automatic:
+            return
+        if automatic and (marked := mark_manual(automatic)):
+            log_info(f"{', '.join(sorted(marked))} marked as manually installed: no autoremove takes them")
+    except (Exception, SystemExit) as error:  # noqa: BLE001 - the next check looks again
+        log_warn(f"CaramOS's packages were not marked as manually installed ({error or type(error).__name__})")
+
+
 def boot_run() -> int:
     """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG or the handover's record is there, before
     anyone can log in). first_repair() first, whatever comes after it."""
@@ -1617,7 +1685,7 @@ def boot_run() -> int:
         return EXIT_OK
     state, update, release_info, plan = waiting
     step, begun = _handover_step(plan)
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         # The unit still starts for the handover's record. What the last check recorded stays.
         clear_boot_flag()
         log_info(f"Update at start-up: earlier starts gave CaramOS {update.get('release')} up; the daily check goes on")
@@ -1691,9 +1759,11 @@ def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info
         return EXIT_OK
     if not begun and not _is_ready(step):
         # Before anything shows on the screen: the login comes as at every start.
-        record(SKIPPED, update, NOT_DOWNLOADED)
+        full = _nearly_full()
+        record(SKIPPED, update, DISK if full else NOT_DOWNLOADED, full)
         clear_boot_flag()
-        log_info("Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
+        log_info("Update at start-up: the drive is full; the handover waits" if full else
+                 "Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
         return EXIT_OK
     boot_message(boot_screen(system_language(), "handover"))
     if not _count_start(update, tries):
@@ -1713,6 +1783,16 @@ def _is_ready(step: Any) -> bool:
     except Exception as error:  # noqa: BLE001 - the login screen comes next
         log_warn(f"Handover: cannot tell whether its packages are on the disk ({error or type(error).__name__})")
         return False
+
+
+def _nearly_full() -> str:
+    """handover.nearly_full(): on a drive that is full to the end apt cannot say what is downloaded. Never raises."""
+
+    try:
+        return _load_handover().nearly_full()
+    except Exception as error:  # noqa: BLE001 - the login screen comes next
+        log_warn(f"Handover: cannot tell whether the drive is full ({error or type(error).__name__})")
+        return ""
 
 
 def status_lines(state: dict[str, Any]) -> list[str]:

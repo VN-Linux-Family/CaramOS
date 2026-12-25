@@ -18,6 +18,7 @@ from unittest import mock
 from caramos_ota import auto_update as system
 from caramos_ota_notifier import app, ui
 from caramos_ota_notifier import auto_update as notifier
+from host_files import engine_of_this_series as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -249,6 +250,80 @@ class NotificationTests(unittest.TestCase):
                 mock.patch.object(notifier, "show_notification") as show:
             notifier.notify_result()
         show.assert_not_called()
+
+    def test_a_failure_during_the_wait_is_told_to_a_new_account_too(self) -> None:
+        """The first login waits for the welcome with a result older than the account, which is not told; a later try
+        that failed meanwhile is."""
+
+        from caramos_ota import look_chooser
+
+        with tempfile.TemporaryDirectory() as home:   # made now
+            made = datetime.now().astimezone()
+            old, failure = result(now=made, age_days=1), result(system.FAILED, now=made)
+            with mock.patch.dict(os.environ, {"HOME": home}), mock.patch.object(look_chooser, "wait"), \
+                    mock.patch.object(notifier.auto_update, "read_result", side_effect=[old, failure]), \
+                    mock.patch.object(notifier, "read_state", return_value={"available_update": UPDATE}), \
+                    mock.patch.object(notifier, "home_made", return_value=(made + timedelta(hours=1)).timestamp()), \
+                    mock.patch.object(notifier, "load_seen", return_value={}), \
+                    mock.patch.object(notifier, "mark", return_value=True), \
+                    mock.patch.object(notifier, "show_notification") as show:
+                notifier.notify_result()
+        show.assert_called_once()
+
+    def test_the_notification_waits_for_the_first_login_windows(self) -> None:
+        """A fresh installation: the welcome and the chooser of CaramOS Looks first, also in a service that does not
+        know its desktop; a result that tells nothing does not wait."""
+
+        from caramos_ota import look_chooser
+
+        done, order = just_now(), []
+        for desktop, expected in (("XFCE", "XFCE"), ("", "X-Cinnamon")):
+            with self.subTest(desktop=desktop), \
+                    mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}), \
+                    mock.patch.object(look_chooser, "wait", side_effect=lambda **k: order.append(("wait", k))), \
+                    mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
+                    mock.patch.object(notifier, "read_state", return_value={}), \
+                    mock.patch.object(notifier, "load_seen", return_value={}), \
+                    mock.patch.object(notifier, "mark", side_effect=lambda *_a: order.append(("mark",)) or True), \
+                    mock.patch.object(notifier, "show_notification", side_effect=lambda *_a: order.append(("show",))):
+                order.clear()
+                notifier.notify_result()
+                self.assertEqual([("wait", {"desktop": expected}), ("mark",), ("show",)], order)
+        with mock.patch.object(look_chooser, "wait", side_effect=OSError), \
+                mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
+                mock.patch.object(notifier, "read_state", return_value={}), \
+                mock.patch.object(notifier, "load_seen", return_value={}), \
+                mock.patch.object(notifier, "mark", return_value=True), \
+                mock.patch.object(notifier, "show_notification") as show:
+            notifier.notify_result()
+        show.assert_called_once()
+        with mock.patch.object(look_chooser, "wait") as wait, \
+                mock.patch.object(notifier.auto_update, "read_result", return_value=None):
+            notifier.notify_result()
+        wait.assert_not_called()
+
+    def test_what_is_shown_after_the_wait_is_read_after_it(self) -> None:
+        """The wait can last 15 minutes: a later try may have written another result by then, or another notifier
+        may have told this one."""
+
+        from caramos_ota import look_chooser
+
+        done = just_now()
+        later = dict(done, id=done["id"] + "-later", from_version="1.4.1", to_version="1.4.2")
+        for after, seen, expected in ((later, {}, later), (done, {"notified": done["id"]}, None)):
+            with self.subTest(after=after["to_version"], seen=seen), \
+                    mock.patch.object(look_chooser, "wait"), \
+                    mock.patch.object(notifier.auto_update, "read_result", side_effect=[done, after]), \
+                    mock.patch.object(notifier, "read_state", return_value={}), \
+                    mock.patch.object(notifier, "load_seen", side_effect=[{}, seen]), \
+                    mock.patch.object(notifier, "mark", return_value=True) as mark, \
+                    mock.patch.object(notifier, "show_notification") as show:
+                notifier.notify_result()
+                if expected is None:
+                    show.assert_not_called()
+                else:
+                    mark.assert_called_once_with(expected, "notified")
+                    self.assertEqual(notifier.notification_texts(expected)[0], show.call_args.args[0])
 
     def test_an_account_made_after_the_update_is_not_told_about_it(self) -> None:
         """Its first login would say "CaramOS updated to 1.4.1" to a person who never saw another version. A failure is
@@ -503,6 +578,8 @@ class ControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_result_page", return_value="result"),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "system_enabled", return_value=True),
+            # "No updates" asks the site for the offer of CaramOS 2: never the real one from a test.
+            mock.patch.object(app.UpdateWindowController, "_ask_for_offer"),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -537,6 +614,10 @@ class ControllerTests(unittest.TestCase):
                     self.assertIs(UPDATE, info)
                     self.assertEqual("The update waits: disk\n" + ui.waiting_text(system.DISK, detail), text)
                     self.assertNotIn(detail, text)   # the detail never leaves the computer
+        with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.HALF_INSTALLED, "2026-11-30 bluez")), \
+                mock.patch.object(app.problem, "help_available", return_value=True):
+            self.controller(UPDATE)
+        self.assertIsNotNone(app.build_update_page.call_args.kwargs["auto_update"].on_help)
         with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.DISK, "/boot 12")), \
                 mock.patch.object(app.problem, "help_available", return_value=False):
             self.controller(UPDATE)
@@ -633,6 +714,19 @@ class LoginChoiceTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason)))
         self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
+
+    def test_another_half_installed_program(self) -> None:
+        """The next system update repairs it as a rule. When it does not, the person is told after three days."""
+
+        self.assertIn(system.HALF_INSTALLED, notifier.TRIES_AGAIN_BY_ITSELF)
+        since = datetime.now().date().isoformat()
+        with mock.patch.object(ui.system_update, "is_enabled", return_value=True):
+            self.assertIn("only partly installed", ui.waiting_text(system.HALF_INSTALLED, f"{since} bluez"))
+            # Of a program only when dpkg --audit names one: apt can fail to read its own files as well.
+            for detail in (since, "", "E: Unmet dependencies"):
+                self.assertEqual("The software installer of this computer reports an error, so this update cannot "
+                                 "install yet. The next check tries again.",
+                                 ui.waiting_text(system.HALF_INSTALLED, detail))
 
     def test_every_reason_is_sorted(self) -> None:
         needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
@@ -756,10 +850,10 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertIn("notes = [note] if note and not _waits_for_you(model) else []", builder_source("_auto_update_list"))
 
     def test_disk_says_how_much(self) -> None:
-        self.assertEqual("This update needs about 740 MB more free space. Try emptying the Trash and your Downloads "
+        self.assertEqual("This update needs about 850 MB more free space. Try emptying the Trash and your Downloads "
                          "folder; the update then installs by itself after the next check.",
                          ui.waiting_text(system.DISK, "/ 740"))
-        self.assertIn("about 1200 MB", ui.waiting_text(system.DISK, "/home 1200"))
+        self.assertIn("about 1300 MB", ui.waiting_text(system.DISK, "/home 1200"))
         general = "It did not update by itself this time: the disk is almost full."
         for detail in ("", "/", "/ 0", "/ -3", "/ many", "740", "/ 7.5"):
             with self.subTest(detail=detail):
@@ -791,6 +885,42 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
                          self.logins((0, system.BOOT_FAT, ""), (2, system.BOOT_FAT, ""), (7, system.BOOT_FAT, "")))
 
+    def test_a_program_that_stays_half_installed(self) -> None:
+        """Help after three days, or at once when the background system update, which would finish it, is off; the wait
+        is then one for the person, at the login and in the window."""
+
+        def days_ago(days: int, names: str = " bluez cups") -> str:
+            return (datetime.now().date() - timedelta(days=days)).isoformat() + names
+
+        reason, program, installer = system.HALF_INSTALLED, "Another program on this computer is only partly " \
+            "installed, so this update cannot install", "The software installer of this computer reports an error, so " \
+            "this update cannot install"
+        help_us = ". Click Ask for help and we will sort it out with you."
+        for on, detail, first, helped in (
+                (True, days_ago(0), program, False), (True, days_ago(2), program, False),
+                (True, days_ago(3), program, True), (True, days_ago(40), program, True),
+                (True, days_ago(-9), program, True),        # the clock was wrong on that day
+                (True, days_ago(2, ""), installer, False), (True, days_ago(3, ""), installer, True),
+                (True, "", installer, False), (True, "bluez cups", installer, False),
+                (False, days_ago(0), program, True), (False, "", installer, True)):
+            with self.subTest(on=on, detail=detail), \
+                    mock.patch.object(ui.system_update, "is_enabled", return_value=on):
+                self.assertEqual(helped, ui.needs_help(reason, detail))
+                text = ui.waiting_text(reason, detail)
+                self.assertTrue(text.startswith(first + (help_us if helped else " yet. ")), text)
+                self.assertNotIn("bluez", text)
+                model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, note=reason, note_detail=detail)
+                self.assertEqual(helped, ui._waits_for_you(model))
+                title, body, button = notifier.waiting_notice_texts(UPDATE, reason, detail)
+                if helped:
+                    self.assertEqual(("CaramOS 1.4.1 cannot install yet", f"{first}.", "See what to do"),
+                                     (title, body, button))
+                    self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
+                                     self.logins((0, reason, detail), (6, reason, detail), (7, reason, detail)))
+                else:
+                    self.assertEqual(("CaramOS 1.4.1 is waiting to install", "Update now"), (title, button))
+                    self.assertEqual([notifier.LOGIN_SILENT] * 2, self.logins((0, reason, detail), (2, reason, detail)))
+
     def test_packages_from_detail_are_names(self) -> None:
         general = "Some software is held at its old version (apt-mark hold), so this update cannot install."
         for detail in ("", " ", "xfce4-whiskermenu-plugin; reboot", "$(reboot)", "Xfce4-whiskermenu-plugin",
@@ -816,6 +946,27 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK)))
         self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK, ["/ 740"])))
         self.assertEqual(("", ""), notifier.waiting(UPDATE, self.state("cosmic rays", "/ 740")))
+
+    def test_a_full_drive_is_told_though_nothing_could_be_written_down(self) -> None:
+        """TC-HO-07b on 24/12/2026: with 0 bytes left the try stayed "running" in state.json, and the Update Center
+        offered the update without a word about the drive."""
+
+        cut = {system.STATUS_KEY: {"outcome": system.RUNNING, "reason": "", "detail": "", "update": system.update_key(UPDATE)}}
+        with mock.patch.object(notifier.auto_update, "_nearly_full", return_value="/ 612") as full, \
+                mock.patch.object(notifier, "service_running", return_value=False) as service:
+            for state in (cut, {}):
+                self.assertEqual((system.DISK, "/ 612"), notifier.waiting(UPDATE, state))
+            # What a try did write down stays, and one that runs now is not waiting.
+            self.assertEqual((system.HELD, self.WHISKER), notifier.waiting(UPDATE, self.state(system.HELD, self.WHISKER)))
+            service.return_value = True
+            self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            service.return_value = False
+            full.return_value = ""
+            self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            full.return_value = "/ 612"
+            with mock.patch.object(notifier, "enabled", return_value=False):
+                self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            self.assertEqual(("", ""), notifier.waiting(None, cut))
         self.assertEqual(system.HELD, notifier.waiting_reason(UPDATE, self.state(system.HELD, self.WHISKER)))
 
     def test_a_notice_a_week(self) -> None:
@@ -1043,6 +1194,11 @@ class WaitingForYouTests(unittest.TestCase):
         page = builder_source("build_result_page")
         self.assertIn("_waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source,", page)
 
+    def test_the_room_asked_for_is_round_and_has_some_to_spare(self) -> None:
+        for short, asked in ((1, 150), (49, 150), (50, 150), (51, 200), (404, 550), (1568, 1700)):
+            self.assertEqual(asked, ui.megabytes_to_free(short))
+            self.assertIn(f"about {asked} MB more", ui.waiting_text(system.DISK, f"/ {short}"))
+
     def test_the_vietnamese_words(self) -> None:
         """With the compiled catalog: the plan's sentences, word for word."""
 
@@ -1067,7 +1223,7 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr)
         texts = json.loads(run.stdout)
         self.assertEqual([
-            "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 740 MB là được, chẳng hạn trong thư mục "
+            "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 850 MB là được, chẳng hạn trong thư mục "
             "Tải về và Thùng rác. Lần kiểm tra sau máy sẽ tự cài.",
             # The button is called "Nhờ giúp đỡ" in the Update Center (the plan wrote "Nhờ hỗ trợ"): the words name
             # the button the person sees.
@@ -1077,10 +1233,10 @@ class WaitingForYouTests(unittest.TestCase):
             "mình hỗ trợ nhé.",
             "Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được bản mới.",
             "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài được. Muốn "
-            "mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             "sudo apt-mark unhold xfce4-whiskermenu-plugin",
             "Phiên bản của dconf-cli, xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài "
-            "được. Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "được. Muốn mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             ["CaramOS 1.7.0 chưa cài được", "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên "
              "bản cập nhật chưa cài được.", "Xem cách làm"],
             "Nhờ giúp đỡ",

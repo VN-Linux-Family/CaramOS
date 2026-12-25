@@ -13,7 +13,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[3] / ".github/scripts/changed-packages.sh"
 APP_CENTER = "caramos-app-center"
 EVERYTHING = [APP_CENTER, "caramos-business", "caramos-gtk-trim", "caramos-ky-so", "xfce4-caramos-plugin",
-              "xfce4-panel"]
+              "xfce4-panel", "xfce4-settings", "xfce4-taskmanager", "xfdesktop4"]
 
 
 class ChangedPackagesTests(unittest.TestCase):

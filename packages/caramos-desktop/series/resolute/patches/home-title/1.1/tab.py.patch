@@ -1,0 +1,11 @@
+--- a/usr/lib/python3/dist-packages/velocitty/tab.py
++++ b/usr/lib/python3/dist-packages/velocitty/tab.py
+@@ -401,6 +401,8 @@
+         shown = strip_local_host(self.terminal.get_window_title() or _("Terminal"))
+         if self.kind in ("idle", "active"):
+             shown = untrim_path(shown, self.shell_pid)
++        if shown == "~":
++            shown = _("Terminal")  # CaramOS: the home folder, where every window starts, is no name for one
+         suffix = " — " + self.command_line if self.kind == "active" and self.command_line else ""
+         self.auto_title = shown + suffix
+         self.title = self.custom_title or shorten_path(shown, self.settings.get_int("tab-folders")) + suffix

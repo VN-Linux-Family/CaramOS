@@ -171,11 +171,14 @@ prepare-rebuild:
 # tools/unconfirmed_accepted.tsv), before any version is looked at.
 # The repository's `make release` and `make docker-release` run this target too. Any build of the release passes
 # (1.7.0-0caramos2 is one of 1.7.0), and prepare-release.py --check wants the same number in caramos-desktop.
+# rollout_row.py: a release with the handover's step has to say its own number in it, or it goes to every computer at once.
+# REPOSITORY: the repository with the tags, when this folder is a copy without them (tools/release/release.py).
 check-release:
 	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
 	@version="$$(dpkg-parsechangelog -S Version)"; [[ "$${version%-0caramos*}" == '$(VERSION)' && "$$version" == *-0caramos[1-9]* ]] || { echo "Error: changelog version $$version is not a build of $(VERSION)" >&2; exit 1; }
+	python3 -I '$(TOP)/tools/release/rollout_row.py' --check '$(VERSION)' --tree '$(TOP)' --repository '$(or $(REPOSITORY),$(TOP))'
 	python3 -I ./tools/ppa-packages.py --check --release '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
 # caramos_ota/release_history.py from the "Release notes" blocks of debian/changelog (tools/release-history.py).

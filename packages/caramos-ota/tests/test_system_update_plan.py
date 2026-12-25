@@ -977,6 +977,38 @@ class PpaInTheCacheTests(CacheTestCase):
         self.assertEqual(packages["a"].removes, (BROKEN_DEPENDENCIES,))
 
 
+class DkmsInTheCacheTests(unittest.TestCase):
+    """The upgrades that bring a driver which DKMS builds on this computer."""
+
+    def cache(self):
+        cache = SystemCache()
+        cache.add("dkms")
+        cache.add("evdi-dkms", source="evdi", Depends=(("dkms", "1"),))
+        cache.add("libevdi1", source="evdi")
+        cache.add("displaylink", Depends=(("evdi-dkms", "2"),))
+        cache.add("bcmwl-kernel-source", Depends=(("broadcom-sta-dkms", "2"),))
+        cache.add("broadcom-sta-dkms", installed=None, Depends=(("dkms", "1"),))
+        cache.add("bash")
+        return cache
+
+    def test_what_builds_a_driver_is_found_also_behind_a_dependency(self):
+        cache = self.cache()
+        self.assertEqual(["broadcom-sta-dkms", "evdi-dkms"], system_update_apt.builds_drivers(
+            cache, ["bash", "bcmwl-kernel-source", "displaylink"]))
+        self.assertEqual([], system_update_apt.builds_drivers(cache, ["bash", "dkms"]))
+        self.assertEqual([], cache.get_changes())
+
+    def test_a_driver_that_stays_out_takes_out_what_brings_it(self):
+        """APT upgrades the packages of one source together: libevdi1 alone would bring evdi-dkms along."""
+
+        cache = self.cache()
+        names = ["bash", "bcmwl-kernel-source", "displaylink", "evdi-dkms", "libevdi1"]
+        self.assertEqual(["bash", "bcmwl-kernel-source"], system_update_apt.without(cache, names, ["evdi-dkms"]))
+        self.assertEqual(["bash", "displaylink", "evdi-dkms", "libevdi1"],
+                         system_update_apt.without(cache, names, ["broadcom-sta-dkms"]))
+        self.assertEqual([], cache.get_changes())
+
+
 class HeldInTheCacheTests(CacheTestCase):
     """build_packages() on a computer whose owner holds packages (apt-mark hold)."""
 

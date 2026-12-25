@@ -36,7 +36,14 @@ from caramos_ota_update.registry import (
     _descriptor,
     discover_migrations,
 )
-from computer_1x import on_noble as setUpModule  # noqa: F401
+from computer_1x import on_noble
+from host_files import keep_host_files_out
+
+
+def setUpModule() -> None:  # noqa: N802 - unittest's name
+    on_noble()
+    keep_host_files_out()  # the engine never reads the host's /etc/caramos-release
+
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -336,6 +343,25 @@ class SkipReasonTests(unittest.TestCase):
         self.low_disk.return_value = [Shortage("/", 1536 * MIB, 512 * MIB)]
         self.assertEqual((auto_update.DISK, "/: 512 MiB free, 1536 MiB needed"),
                          auto_update.skip_reason(UPDATE, self.plan, {}))
+
+    def test_the_handover_alone_does_not_wait_for_the_estimate(self) -> None:
+        """A 1.5.4 computer with 1198 MiB free after its old kernels were removed: the packages were on the disk and
+        had room (handover.room), and the update waited for 1568 MiB at every check."""
+
+        self.low_disk.return_value = [Shortage("/", 1568 * MIB, 1198 * MIB)]
+        step, other = migration("20270105100000_hand_over_to_packages", NOBODY_LOGGED_IN), migration("20270106_other")
+
+        def code(*migrations, **asked):
+            update = MigrationPlan("1.7.0", "1.7.0.2", list(migrations))
+            answer = auto_update.skip_reason(UPDATE, update, {}, **asked)
+            return answer and answer[0]
+
+        self.assertIsNone(code(step, step=step, at_start=True, offline=True))
+        self.assertEqual(auto_update.IN_USE, code(step, step=step))
+        self.assertEqual(auto_update.DISK, code(step, other, step=step, at_start=True))
+        self.assertEqual(auto_update.DISK, code(step, at_start=True))
+        self.battery_low.return_value = True
+        self.assertEqual(auto_update.BATTERY, code(step, step=step, at_start=True, offline=True))
 
     def test_changes_to_open_desktops_wait_until_nobody_is_logged_in(self) -> None:
         pending = plan(migration("20261105120000_keep_lotus_settings", NOBODY_LOGGED_IN))
@@ -849,28 +875,25 @@ class HandoverRunTests(unittest.TestCase):
         self.conditions["low_disk"] = [Shortage("/", need=2000 * MIB, free=1260 * MIB)]
 
     def test_a_full_disk_when_it_is_its_turn(self) -> None:
-        # Room was made: it installs.
+        """The step alone asks for its own room: before, the estimate for updates of any kind came after that, and a
+        drive that had room for the handover waited for 400 MiB more than the Update Center had told to free."""
+
         self.full()
-
-        def make_room(_step):
-            self.conditions["low_disk"] = []
-            return READY
-
-        self.prepare.side_effect = make_room
         self.installs()
         self.assertEqual(0, auto_update.run())
+        self.prepare.assert_called_once()
         self.upgrade.assert_called_once_with()
 
-        # It was not enough: how much is missing is told.
+        # It is not enough for the step: its own number is told.
         self.offer(STEP)
-        self.full()
-        self.prepare.side_effect = None
-        for answer in (READY, error()):
-            with self.subTest(answer=answer):
-                self.prepare.return_value = answer
-                self.state.pop(auto_update.STATUS_KEY)
-                self.assertEqual(0, auto_update.run())
-                self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.state.pop(auto_update.STATUS_KEY)
+        self.prepare.return_value = waits(auto_update.DISK, "/ 342")
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 342"), self.last_try())
+        # An error is one of its own: prepare() has looked at the drive (test_a_drive_so_full_that_apt_says_nothing).
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
         self.assertEqual(1, self.upgrade.call_count)
 
     def test_a_full_disk_before_its_turn(self) -> None:
@@ -1627,7 +1650,7 @@ class CliTests(unittest.TestCase):
         constants = (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                      auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD)
         self.assertEqual(codes, constants)
-        for code in (*codes, "boot-fat"):
+        for code in (*codes, "boot-fat", "half-installed"):
             self.assertIn(code, auto_update.REASONS)
         self.assertEqual(len(auto_update.REASONS), len(set(auto_update.REASONS)))
         self.assertFalse(auto_update.RETRY & set(codes))
@@ -1638,7 +1661,8 @@ class CliTests(unittest.TestCase):
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
-                mock.patch.object(cli.auto_update, "pending_reason", return_value="held"), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", return_value=("held", "")), \
                 mock.patch("builtins.print") as printed:
             with self.assertRaises(SystemExit) as stopped:
                 cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
@@ -1646,13 +1670,14 @@ class CliTests(unittest.TestCase):
         log_error.assert_not_called()
         said = " ".join(str(call.args[0]) for call in printed.call_args_list)
         # The reason, not a promise: a held package or a switched-off source waits for the person (plan 4b, Task 8).
-        self.assertIn("Part of this update waits: held.", said)
+        self.assertIn("Part of this update waits. Some software is held at its old version", said)
         self.assertNotIn("tries again by itself", said)
         self.assertNotIn("Update complete", said)
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
-                mock.patch.object(cli.auto_update, "pending_reason", return_value=""), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", return_value=("", "")), \
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit):
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
@@ -1661,7 +1686,8 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
                 mock.patch.object(cli, "log_warn") as log_warn, \
-                mock.patch.object(cli.auto_update, "pending_reason", side_effect=PermissionError(13, "denied")), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", side_effect=PermissionError(13, "denied")), \
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertEqual(11, stopped.exception.code)
@@ -1673,7 +1699,8 @@ class CliTests(unittest.TestCase):
         release = SimpleNamespace(version="1.4.0")
         updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
         # Why it waits is read from state.json; not this computer's.
-        self.enterContext(mock.patch.object(cli.auto_update, "pending_reason", return_value="held"))
+        self.enterContext(mock.patch.object(cli, "load_state", return_value={}))
+        self.enterContext(mock.patch.object(cli.auto_update, "pending_wait", return_value=("held", "")))
         self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
@@ -1759,11 +1786,12 @@ class ClassificationTests(unittest.TestCase):
 
     def test_no_timestamp_migration_waits_for_nobody_to_be_logged_in(self) -> None:
         # The update at start-up (caramos-ota-boot-update.service) is left to computers older than 1.0.12. A migration
-        # leaves what shows for the next login instead (caramos_ota_update.deferred, MIGRATIONS.md).
+        # leaves what shows for the next login instead (caramos_ota_update.deferred, MIGRATIONS.md). The one exception:
+        # nothing installs the CaramOS packages under an open desktop by itself (plan 4b, the handover's step).
         catalog = {item.migration_id: item for item in discover_migrations()}
         waiting = [migration_id for migration_id, item in catalog.items()
                    if not item.legacy and item.unattended == NOBODY_LOGGED_IN]
-        self.assertEqual([], waiting)
+        self.assertEqual([], [migration_id for migration_id in waiting if not migration_id.endswith(handover.STEP)])
         self.assertEqual(ANYTIME, catalog["v1_0_12"].unattended)
         self.assertTrue(all(item.unattended == NOBODY_LOGGED_IN for item in catalog.values()
                             if item.legacy and item.migration_id != "v1_0_12"))

@@ -62,6 +62,12 @@ jobs:
             run: make -C packages/caramos-desktop test TEST_PART=2/2
           - suite: caramos-convert
             run: make -C packages/caramos-convert test
+          # Both are built for resolute (resolute-builds.yml runs their tests inside the build), but that runs after a
+          # push, and only when a recipe changes: a pull request that changes their code met Python 3.14 a week later.
+          - suite: caramos-business, caramos-ky-so
+            run: >-
+              xvfb-run -a make -C packages/caramos-business test &&
+              make -C packages/caramos-ky-so test
     env:
       PYTHONDONTWRITEBYTECODE: 1
       DEBIAN_FRONTEND: noninteractive
@@ -80,7 +86,9 @@ jobs:
             gettext python3 python3-apt python3-gi python3-pil gpg gpgv gpg-agent squashfs-tools xorriso nodejs gjs \
             gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-adw-1 adwaita-icon-theme librsvg2-common fonts-dejavu-core \
             x11-xserver-utils xsettingsd xauth xvfb dbus dconf-cli dconf-gsettings-backend libglib2.0-bin \
-            xfconf libxfconf-0-3 systemd-zram-generator apparmor grub2-common desktop-file-utils ffmpeg tzdata
+            xfconf libxfconf-0-3 systemd-zram-generator apparmor grub2-common desktop-file-utils ffmpeg tzdata \
+            python3-cryptography python3-openpyxl python3-spake2 python3-asn1crypto python3-oscrypto python3-pykcs11 \
+            python3-qrcode python3-requests python3-tzlocal python3-uritools python3-yaml
           apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/ ./packages/caramos-desktop/
           useradd --create-home --shell /bin/bash tester
           chown -R tester: .

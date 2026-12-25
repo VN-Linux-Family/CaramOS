@@ -35,8 +35,8 @@ DEBUG_BOOT=0
 for arg in "$@"; do
     case "$arg" in
         --release)
-            [ -z "${CARAMOS_NOCHECK:-}${CARAMOS_ISO_ANY:-}" ] ||
-                error "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ hai biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY"
+            [ -z "${CARAMOS_NOCHECK:-}${CARAMOS_ISO_ANY:-}${CARAMOS_NO_PPA:-}" ] ||
+                error "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ các biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY CARAMOS_NO_PPA"
             SQUASHFS_COMP="xz"
             # Khối 128 KiB như ISO của Mint. Khối 1 MiB nhỏ hơn ISO ~143 MB nhưng mỗi lần đọc phải giải nén tới
             # 8 lần nhiều hơn: bản live 1.5.2 Xfce lên desktop sau 245 s so với 160 s ở máy ảo 1,6 GB RAM, CPU

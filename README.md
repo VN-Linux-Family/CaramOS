@@ -13,14 +13,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/VN-Linux-Family/CaramOS/releases/tag/v1.6.0"><img src="https://img.shields.io/github/v/release/VN-Linux-Family/CaramOS?style=for-the-badge&label=b%E1%BA%A3n%20m%E1%BB%9Bi%20nh%E1%BA%A5t&color=F59F22" alt="Bản mới nhất"></a>
+  <a href="https://github.com/VN-Linux-Family/CaramOS/releases/tag/v1.7.0.2"><img src="https://img.shields.io/github/v/release/VN-Linux-Family/CaramOS?style=for-the-badge&label=b%E1%BA%A3n%20m%E1%BB%9Bi%20nh%E1%BA%A5t&color=F59F22" alt="Bản mới nhất"></a>
   <img src="https://img.shields.io/badge/Linux%20Mint-22.3%20Cinnamon-87CF3E?style=for-the-badge&logo=linuxmint&logoColor=white" alt="Linux Mint 22.3 Cinnamon">
   <img src="https://img.shields.io/badge/Ubuntu-24.04%20LTS-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04 LTS">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2F7048?style=for-the-badge" alt="GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github"><strong>Tải CaramOS 1.6.0</strong></a> ·
+  <a href="https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github"><strong>Tải CaramOS 1.7.0.2</strong></a> ·
   <a href="https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github">Bản Xfce</a> ·
   <a href="https://caramos.vietnamlinuxfamily.net">Website</a> ·
   <a href="README_EN.md">English</a> ·
@@ -45,16 +45,16 @@ Windows chuyển sang mà không phải mày mò, có sẵn tiếng Việt, bộ
 khác chỉ cần vài cú bấm. Từ 1.4.0 có thêm **bản Xfce**, nhẹ hơn, cho máy 2 GB và phòng máy ở trường học.
 
 > [!IMPORTANT]
-> **CaramOS 1.6.0 là bản mới nhất** của dòng phát hành chính thức (Official Release) bắt đầu từ 1.3.0,
+> **CaramOS 1.7.0.2 là bản mới nhất** của dòng phát hành chính thức (Official Release) bắt đầu từ 1.3.0,
 > sau chuỗi bản Open Beta 1.0.x.
 >
-> - **Cài mới:** [tải ISO 1.6.0](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
->   (3,0 GB) · [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-cinnamon-amd64.iso/download) · [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS) ·
+> - **Cài mới:** [tải ISO 1.7.0.2](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
+>   (2,9 GB) · [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.7.0.2/CaramOS-1.7.0.2-cinnamon-amd64.iso/download) · [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.7.0.2/SHA256SUMS) ·
 >   [ghi chú phát hành](https://caramos.vietnamlinuxfamily.net/#release-notes)
-> - **Máy 2 GB, phòng máy ở trường:** [tải bản Xfce 1.6.0](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
->   (2,9 GB) · [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-xfce-amd64.iso/download) · [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS-xfce)
-> - **Đang dùng CaramOS 1.0.2 trở lên:** không cần cài lại. Trung tâm cập nhật tự báo bản 1.6.0, bấm
->   **Cập nhật** là xong. Xem [Nâng cấp từ bản cũ](#nâng-cấp-từ-bản-cũ).
+> - **Máy 2 GB, phòng máy ở trường:** [tải bản Xfce 1.7.0.2](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
+>   (2,9 GB) · [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.7.0.2/CaramOS-1.7.0.2-xfce-amd64.iso/download) · [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.7.0.2/SHA256SUMS-xfce)
+> - **Đang dùng CaramOS 1.0.2 trở lên:** không cần cài lại. Trung tâm cập nhật tự báo khi có bản mới, bấm
+>   **Cập nhật** là xong. Bản 1.7.0.2 tới từng nhóm máy trong vài ngày, máy chưa thấy thì chờ thêm là có. Xem [Nâng cấp từ bản cũ](#nâng-cấp-từ-bản-cũ).
 
 ## Tính năng nổi bật
 
@@ -266,7 +266,7 @@ Thanh tác vụ của CaramOS tách thành ba "đảo" nổi, bo tròn, cách đ
 - **earlyoom:** khi RAM và swap gần hết, CaramOS đóng ứng dụng tốn RAM nhất thay vì để cả máy treo. Trên
   máy thử với ổ cứng chậm, Linux Mint gốc đơ hơn 30 phút trong tình huống này, CaramOS không lần nào đứng
   hình.
-- ISO 3,0 GB, nhỏ hơn ISO Linux Mint 22.3 (3,1 GB) dù có thêm App Center, Kiểm tra driver và Góp ý & hỗ
+- ISO 2,9 GB, nhỏ hơn ISO Linux Mint 22.3 (3,1 GB) dù có thêm App Center, Kiểm tra driver và Góp ý & hỗ
   trợ.
 
 ### Cho trường học: bản Xfce, phòng máy, ứng dụng học tập
@@ -309,11 +309,11 @@ Thanh tác vụ của CaramOS tách thành ba "đảo" nổi, bo tròn, cách đ
 
 ### 1. Tải ISO
 
-- [CaramOS-1.6.0-cinnamon-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
-  (3,0 GB; [link dự phòng trên SourceForge](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-cinnamon-amd64.iso/download)). ISO không nằm trên GitHub vì GitHub giới hạn dung lượng mỗi tệp đính kèm.
-- Bản Xfce cho máy 2 GB và phòng máy: [CaramOS-1.6.0-xfce-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
-  (2,9 GB; [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.6.0/CaramOS-1.6.0-xfce-amd64.iso/download)), kiểm tra bằng [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS-xfce).
-- [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.6.0/SHA256SUMS) để kiểm tra
+- [CaramOS-1.7.0.2-cinnamon-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/cinnamon?from=github)
+  (2,9 GB; [link dự phòng trên SourceForge](https://sourceforge.net/projects/caramos/files/v1.7.0.2/CaramOS-1.7.0.2-cinnamon-amd64.iso/download)). ISO không nằm trên GitHub vì GitHub giới hạn dung lượng mỗi tệp đính kèm.
+- Bản Xfce cho máy 2 GB và phòng máy: [CaramOS-1.7.0.2-xfce-amd64.iso](https://caramos.vietnamlinuxfamily.net/tai/xfce?from=github)
+  (2,9 GB; [link dự phòng](https://sourceforge.net/projects/caramos/files/v1.7.0.2/CaramOS-1.7.0.2-xfce-amd64.iso/download)), kiểm tra bằng [SHA256SUMS-xfce](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.7.0.2/SHA256SUMS-xfce).
+- [SHA256SUMS](https://github.com/VN-Linux-Family/CaramOS/releases/download/v1.7.0.2/SHA256SUMS) để kiểm tra
   tệp tải về:
 
 ```bash
@@ -326,7 +326,7 @@ Dùng [balenaEtcher](https://etcher.balena.io), [Ventoy](https://www.ventoy.net)
 Trên Linux có thể dùng `dd`:
 
 ```bash
-sudo dd if=CaramOS-1.6.0-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=CaramOS-1.7.0.2-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
 ### 3. Chạy thử và cài đặt
@@ -340,7 +340,7 @@ sudo dd if=CaramOS-1.6.0-cinnamon-amd64.iso of=/dev/sdX bs=4M status=progress of
 
 Máy đã cài CaramOS không cần cài lại ISO.
 
-- **Từ CaramOS 1.0.2 trở lên:** Trung tâm cập nhật tự kiểm tra mỗi ngày và báo bản 1.6.0; bấm **Cập nhật
+- **Từ CaramOS 1.0.2 trở lên:** Trung tâm cập nhật tự kiểm tra mỗi ngày và báo khi có bản mới; bấm **Cập nhật
   ngay**. Muốn nâng cấp liền, mở Terminal và chạy:
 
   ```bash
@@ -624,25 +624,24 @@ Workflow CI nằm ở [.github/workflows/pr-checks.yml](.github/workflows/pr-che
 - Push tag `v*`: kiểm tra tag khớp `CARAMOS_VERSION`, build release bằng `./build.sh --release`, tạo
   `SHA256SUMS`, đưa ISO lên SourceForge và tạo GitHub Release có link tải.
 
-Ví dụ release `1.5.2`:
+Release bản `x.y.z`:
 
 ```bash
-# 1. Đóng dấu version: scripts/config.sh, metadata và changelog của caramos-ota
-make -C packages/caramos-ota prepare-release VERSION=1.5.2
-git commit -am "[build] Release 1.5.2"
-git push origin main
+# 1. Đóng số vào cây, rồi đưa thay đổi đó lên `main` bằng một PR
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
 
-# 2. Tag: GitHub Actions build ISO, SourceForge và GitHub Release
-git tag -a v1.5.2 -m "CaramOS 1.5.2"
-git push origin v1.5.2
+# 2. Đưa lên PPA thử và cài thử
+make upload-test N=1
 
-# 3. Gói caramos-ota lên PPA (cần chìa GPG của người release)
-make -C packages/caramos-ota source
-make -C packages/caramos-ota gpg-unlock upload
+# 3. Gắn tag: GitHub Actions dựng ISO, đưa lên SourceForge và tạo GitHub Release
+make tag-release VERSION=x.y.z
+
+# 4. Các gói lên PPA chính (cần chìa GPG của người release)
+make upload-release VERSION=x.y.z
 ```
 
-Từ 1.7.0, các gói `caramos-desktop` lên PPA trước caramos-ota; đủ các bước, theo đúng thứ tự, ở
-[docs/release-process.md](docs/release-process.md).
+Đây chỉ là phần chính. Đủ 12 bước, theo đúng thứ tự, ở [docs/release-process.md](docs/release-process.md). Đừng tự gắn tag
+bằng `git tag`: `make tag-release` kiểm trước xem mọi thứ đã sẵn sàng chưa.
 
 GitHub Release có `SHA256SUMS` và link tải ISO trên SourceForge (ISO lớn hơn giới hạn tệp đính kèm của
 GitHub). App Center có version và quy trình release riêng, xem

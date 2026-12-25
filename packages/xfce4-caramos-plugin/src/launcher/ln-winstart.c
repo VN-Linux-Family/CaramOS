@@ -320,6 +320,7 @@ flat_button (const char *css_class)
 
   gtk_widget_set_can_focus (button, FALSE);
   gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  ln_button_first_click (button);
   return button;
 }
 
@@ -1146,6 +1147,7 @@ open_app_menu (LnWinStart *ws, GtkWidget *tile, int x, int y)
   icon = ln_desktop_icon (app->path);
   if (icon == NULL && remove == NULL)
     return;
+  ln_entry_take_word (GTK_ENTRY (ws->entry), &ws->preedit);
   fly = fly_new ();
   if (icon != NULL)
     {
@@ -1331,7 +1333,7 @@ gboolean
 ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
 {
   guint mods = state & gtk_accelerator_get_default_mod_mask ();
-  int n = (int) ws->rows->len, move = 0;
+  int n, move = 0;
 
   /* An open menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
   if (ws->fly != NULL)
@@ -1347,6 +1349,9 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
           return FALSE;
         break;
       }
+  if (ws->search_id != 0 && ln_files_key_chooses (keyval))
+    ln_winstart_flush_search (ws);
+  n = (int) ws->rows->len;
   switch (keyval)
     {
     case GDK_KEY_Menu:

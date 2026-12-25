@@ -7,6 +7,7 @@ import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -18,6 +19,7 @@ for _entry in (DIST, ROOT):
         sys.path.insert(0, str(_entry))
 
 from caramos_ota_notifier import app, auto_update as notifier, reboot_notice  # noqa: E402
+from host_files import engine_of_this_series as setUpModule  # noqa: E402,F401
 
 RUNNING_KERNEL = "6.14.0-35-generic"
 NEW_KERNEL = "6.14.0-37-generic"
@@ -73,6 +75,7 @@ class RebootNoticeTestCase(unittest.TestCase):
         self.running = RUNNING_KERNEL
         self.enterContext(mock.patch.object(reboot_notice, "NOTICE_FILE", self.notice_file))
         self.enterContext(mock.patch.object(reboot_notice.os, "uname", side_effect=lambda: SimpleNamespace(release=self.running)))
+        self.enterContext(mock.patch.object(reboot_notice.system_update, "load_state", return_value={}))
         self.enterContext(mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state_home)}, clear=False))
 
     def write_notice(self, content: str) -> None:
@@ -130,6 +133,59 @@ class NoticeDecisionTests(RebootNoticeTestCase):
             self.assertEqual(0, reboot_notice.notify())
         show.assert_called_once()
         self.assertEqual({"notified": NEW_KERNEL}, json.loads(self.seen_path.read_text(encoding="utf-8")))
+
+
+class OldKernelTests(RebootNoticeTestCase):
+    """Months on a kernel without security fixes: said once."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.system = {"waits": "dkms-does-not-build: evdi/1.14.2, virtualbox/7.0", "kernel_since": self.ago(100)}
+        self.enterContext(mock.patch.object(reboot_notice.system_update, "load_state", side_effect=lambda: self.system))
+        self.enterContext(mock.patch.object(reboot_notice.system_update, "is_enabled", side_effect=lambda: self.on))
+        self.on = True
+
+    def ago(self, days: int) -> str:
+        return (datetime.now(timezone.utc) - timedelta(days=days)).isoformat(timespec="seconds")
+
+    def shown(self) -> list:
+        with mock.patch.object(notifier, "show_notification") as show:
+            self.assertEqual(0, reboot_notice.notify())
+        return show.call_args_list
+
+    def test_said_once_with_the_drivers(self) -> None:
+        with mock.patch.object(reboot_notice.subprocess, "Popen") as popen:
+            reboot_notice.at_login()
+            popen.assert_called_once()
+            (call,) = self.shown()
+            self.assertIn("evdi, virtualbox", call.args[1])
+            self.assertEqual([], self.shown())
+            reboot_notice.at_login()
+            popen.assert_called_once()
+
+    def test_said_again_when_it_happens_again(self) -> None:
+        self.assertEqual(1, len(self.shown()))
+        self.system["kernel_since"] = self.ago(95)
+        self.assertEqual(1, len(self.shown()))
+
+    def test_not_said(self) -> None:
+        for change in ({"kernel_since": self.ago(30)}, {"kernel_since": "x"}, {"kernel_since": None}, {"waits": ""},
+                       {"waits": "no-room-for-kernel: /boot 120"}):
+            with self.subTest(change), mock.patch.dict(self.system, change):
+                self.assertEqual([], self.shown())
+        self.on = False   # nothing would come by itself
+        self.assertEqual([], self.shown())
+
+    def test_a_restart_goes_first(self) -> None:
+        self.write_notice(f"{NEW_KERNEL}\n")
+        self.assertEqual(reboot_notice.reboot, self.shown()[0].args[3])
+        self.assertEqual(reboot_notice.ask_about_the_kernel, self.shown()[0].args[3])
+
+    def test_the_button_asks_for_help(self) -> None:
+        with mock.patch.object(reboot_notice.subprocess, "Popen") as popen:
+            reboot_notice.ask_about_the_kernel()
+        self.assertEqual("/usr/bin/caramos-help", popen.call_args.args[0][0])
+        self.assertIn("evdi, virtualbox", popen.call_args.args[0][-1])
 
 
 class NotificationAndButtonTests(RebootNoticeTestCase):

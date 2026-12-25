@@ -1,0 +1,305 @@
+# xfce4-power-manager 4.20.0 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2008-2011 Ali Abdallah, the Xfce development team (https://gitlab.xfce.org/xfce/xfce4-power-manager), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-power-manager 4.20.0\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "%"
+msgstr "%"
+
+msgid "%s (%i%%)\n%s until fully charged"
+msgstr "%s (%i%%)\nCòn %s nữa thì đầy"
+
+msgid "%s (%i%%)\nEstimated time left is %s"
+msgstr "%s (%i%%)\nDùng được khoảng %s nữa"
+
+msgid "%s is currently inhibiting power management"
+msgstr "%s đang giữ cho máy không tự ngủ"
+
+msgid "<b>%s %s</b>"
+msgstr "<b>%s %s</b>"
+
+msgid "<b>%s %s</b>\n%0.0f%%"
+msgstr "<b>%s %s</b>\n%0.0f%%"
+
+msgid "<b>%s %s</b>\n%0.0f%% - %s remaining"
+msgstr "<b>%s %s</b>\n%0.0f%% - còn dùng được %s"
+
+msgid "<b>%s %s</b>\n%0.0f%% - %s until full"
+msgstr "<b>%s %s</b>\n%0.0f%% - %s nữa thì đầy"
+
+msgid "<b>%s %s</b>\n%s"
+msgstr "<b>%s %s</b>\n%s"
+
+msgid "<b>%s %s</b>\nCurrent charge: %0.0f%%"
+msgstr "<b>%s %s</b>\nPin còn: %0.0f%%"
+
+msgid "<b>%s %s</b>\nFully charged"
+msgstr "<b>%s %s</b>\nĐã sạc đầy"
+
+msgid "<b>%s %s</b>\nFully charged - %s remaining"
+msgstr "<b>%s %s</b>\nĐã sạc đầy - dùng được %s"
+
+msgid "<b>%s %s</b>\nUnknown state"
+msgstr "<b>%s %s</b>\nKhông rõ trạng thái"
+
+msgid "<b>%s %s</b>\nWaiting to charge (%0.0f%%)"
+msgstr "<b>%s %s</b>\nChờ sạc (%0.0f%%)"
+
+msgid "<b>%s %s</b>\nWaiting to discharge (%0.0f%%)"
+msgstr "<b>%s %s</b>\nChờ dùng pin (%0.0f%%)"
+
+msgid "<b>%s %s</b>\nis empty"
+msgstr "<b>%s %s</b>\nđã hết pin"
+
+msgid "<b>Appearance</b>"
+msgstr "<b>Hiển thị</b>"
+
+msgid "<b>Brightness reduction</b>"
+msgstr "<b>Giảm độ sáng</b>"
+
+msgid "<b>Buttons</b>"
+msgstr "<b>Nút bấm</b>"
+
+msgid "<b>Critical power</b>"
+msgstr "<b>Khi pin yếu</b>"
+
+msgid "<b>Display brightness</b>"
+msgstr "<b>Độ sáng màn hình</b>"
+
+msgid "<b>Display power management</b>"
+msgstr "<b>Tắt màn hình</b>"
+
+msgid "<b>Laptop Lid</b>"
+msgstr "<b>Nắp máy</b>"
+
+msgid "<b>Power profile</b>"
+msgstr "<b>Chế độ nguồn điện</b>"
+
+msgid "<b>Security</b>"
+msgstr "<b>Bảo mật</b>"
+
+msgid "<b>System power saving</b>"
+msgstr "<b>Tiết kiệm điện</b>"
+
+msgid "An application is currently disabling the automatic sleep. Doing this action now may damage the working state of this application.\nAre you sure you want to hibernate the system?"
+msgstr "Có ứng dụng đang giữ cho máy không ngủ. Cho máy ngủ lúc này có thể làm hỏng việc ứng dụng đó đang làm.\nBạn có chắc muốn cho máy ngủ đông không?"
+
+msgid "Authentication is required to modify the laptop display brightness"
+msgstr "Cần xác thực để đổi độ sáng màn hình"
+
+msgid "Authentication is required to place the system in suspend or hibernate mode"
+msgstr "Cần xác thực để tạm ngưng hoặc ngủ đông máy"
+
+msgid "Authorized to hybrid sleep"
+msgstr "Được phép ngủ kết hợp"
+
+msgid "Brightness step count:"
+msgstr "Số nấc độ sáng:"
+
+msgid "Can hybrid sleep"
+msgstr "Ngủ kết hợp được"
+
+msgid "Critical battery power level:"
+msgstr "Coi là pin yếu khi còn:"
+
+msgid "Current charge"
+msgstr "Mức pin hiện tại"
+
+msgid "Devices"
+msgstr "Thiết bị"
+
+msgid "Display battery levels for attached devices"
+msgstr "Hiện mức pin của các thiết bị đang nối"
+
+msgid "Display the battery levels of your devices and control the brightness of your display"
+msgstr "Hiện mức pin của các thiết bị và chỉnh độ sáng màn hình"
+
+msgid "Display version information"
+msgstr "Hiện số phiên bản"
+
+msgid "Do nothing"
+msgstr "Không làm gì"
+
+msgid "Energy rate"
+msgstr "Công suất"
+
+msgid "Exponential"
+msgstr "Theo cấp số nhân"
+
+msgid "Failed to connect to power manager"
+msgstr "Không kết nối được với phần quản lý điện năng"
+
+msgid "Failed to load power manager configuration"
+msgstr "Không đọc được cài đặt quản lý điện năng"
+
+msgid "Fully charged"
+msgstr "Dung lượng khi đầy"
+
+msgid "Fully charged (design)"
+msgstr "Dung lượng khi đầy (thiết kế)"
+
+msgid "Handle display brightness _keys"
+msgstr "_Dùng phím chỉnh độ sáng màn hình"
+
+msgid "Has battery button"
+msgstr "Có nút pin"
+
+msgid "Hibernate not supported"
+msgstr "Máy không ngủ đông được"
+
+msgid "Hybrid Sleep"
+msgstr "Ngủ kết hợp"
+
+msgid "Hybrid sleep not supported"
+msgstr "Máy không ngủ kết hợp được"
+
+msgid "Hybrid sleep operation not permitted"
+msgstr "Bạn không có quyền cho máy ngủ kết hợp"
+
+msgid "Hybrid sleep operation not supported"
+msgstr "Máy không ngủ kết hợp được"
+
+msgid "Hybrid sleep the system"
+msgstr "Cho máy ngủ kết hợp"
+
+msgid "Keyboard Brightness: %.0f percent"
+msgstr "Độ sáng bàn phím: %.0f phần trăm"
+
+msgid "Let the power manager handle display power management (DPMS) instead of the display server"
+msgstr "Để phần quản lý điện năng tắt màn hình (DPMS) thay cho máy chủ hiển thị"
+
+msgid "Lock screen when system is going to sleep"
+msgstr "Khóa màn hình khi máy đi ngủ"
+
+msgid "Make sure you set a sufficiently high value here, otherwise the system will trigger its own action before xfce4-power-manager, without being able to prevent it or know exactly when it will do so. The action triggered by the system in this case will be: %s."
+msgstr "Hãy đặt mức đủ cao. Nếu đặt thấp quá, hệ thống sẽ tự xử lý trước xfce4-power-manager, và không biết trước được lúc nào. Việc hệ thống sẽ làm khi đó: %s."
+
+msgid "Manage and reduce power consumption of computer and devices"
+msgstr "Quản lý và tiết kiệm điện cho máy và thiết bị"
+
+msgid "Modify the laptop display brightness"
+msgstr "Đổi độ sáng màn hình máy tính xách tay"
+
+msgid "Nickel metal hydride"
+msgstr "Pin NiMH"
+
+msgid "None of the screen lock tools ran successfully, the screen will not be locked.\nDo you still want to continue to suspend the system?"
+msgstr "Không chạy được công cụ khóa màn hình nào, nên màn hình sẽ không khóa.\nBạn vẫn muốn cho máy ngủ chứ?"
+
+msgid "Not plugged in"
+msgstr "Không cắm điện"
+
+msgid "Notify"
+msgstr "Báo cho tôi biết"
+
+msgid "Number of brightness steps available using keys"
+msgstr "Số nấc độ sáng khi bấm phím"
+
+msgid "On battery"
+msgstr "Khi dùng pin"
+
+msgid "On critical battery power:"
+msgstr "Khi pin yếu:"
+
+msgid "On inactivity reduce to"
+msgstr "Khi không dùng, giảm xuống"
+
+msgid "Percentage"
+msgstr "Phần trăm"
+
+msgid "Percentage and remaining time"
+msgstr "Phần trăm và thời gian còn lại"
+
+msgid "Plugged in"
+msgstr "Khi cắm điện"
+
+msgid "Power Manager Plugin"
+msgstr "Quản lý điện năng trên thanh tác vụ"
+
+msgid "Power Manager Plugin Settings"
+msgstr "Cài đặt quản lý điện năng trên thanh tác vụ"
+
+msgid "Presentation _mode"
+msgstr "Chế độ _trình chiếu"
+
+msgid "Put to sleep after"
+msgstr "Cho màn hình ngủ sau"
+
+msgid "Reduce after"
+msgstr "Giảm độ sáng sau"
+
+msgid "Remaining time"
+msgstr "Thời gian còn lại"
+
+msgid "Show 'Presentation mode' indicator:"
+msgstr "Hiện biểu tượng 'Chế độ trình chiếu':"
+
+msgid "Show label:"
+msgstr "Hiện chữ:"
+
+msgid "Status notifications"
+msgstr "Thông báo trạng thái"
+
+msgid "Suspend or hibernate the system"
+msgstr "Cho máy tạm ngưng hoặc ngủ đông"
+
+msgid "Switch off after"
+msgstr "Tắt màn hình sau"
+
+msgid "Switch off display"
+msgstr "Tắt màn hình"
+
+msgid "System"
+msgstr "Hệ thống"
+
+msgid "System sleep mode:"
+msgstr "Kiểu ngủ của máy:"
+
+msgid "System tray icon"
+msgstr "Biểu tượng ở khay hệ thống"
+
+msgid "These actions only take place if no external display is connected"
+msgstr "Chỉ áp dụng khi không nối màn hình ngoài"
+
+msgid "Uninterruptible Power Supply"
+msgstr "Bộ lưu điện (UPS)"
+
+msgid "W"
+msgstr "W"
+
+msgid "When battery button is pressed:"
+msgstr "Khi bấm nút pin:"
+
+msgid "When inactive for"
+msgstr "Khi không dùng máy trong"
+
+msgid "When the screensaver is activated"
+msgstr "Khi bảo vệ màn hình bật"
+
+msgid "When the screensaver is deactivated"
+msgstr "Khi bảo vệ màn hình tắt"
+
+msgid "Xfce power manager"
+msgstr "Quản lý điện năng của Xfce"
+
+msgid "_Screensaver Management"
+msgstr "Để phần bảo vệ màn hình _quản lý"
+
+msgid "_Settings..."
+msgstr "_Cài đặt..."
+
+msgid "seconds"
+msgstr "giây"
+
+msgid "settings;preferences;buttons;sleep;hibernate;battery;suspend;shutdown;brightness;laptop lid;lock screen;plugged in;saving;critical;"
+msgstr "điện năng;pin;nguồn;tiết kiệm điện;ngủ;ngủ đông;tắt máy;độ sáng;nắp máy;khóa màn hình;cắm điện;power;battery;sleep;"

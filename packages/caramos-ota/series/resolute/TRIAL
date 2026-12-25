@@ -1,0 +1,3 @@
+While this file is here, a test build (~test<N>) for this series is the trial version that people can install: it takes its
+updates from the test PPA, says so in its name, and is counted under its own number. README.md, "The trial version".
+Delete it in the commit that gives the release its number.

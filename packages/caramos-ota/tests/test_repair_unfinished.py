@@ -32,7 +32,7 @@ class RepairUnfinishedTests(unittest.TestCase):
                                     (stopping, "log_warn", self.warnings.append),
                                     (cli, "GATE_SECONDS", 5), (cli, "REPAIR_SECONDS", 5),
                                     (cli, "REPAIR_GRACE_SECONDS", 0.1),
-                                    (auto_update, "apt_busy", lambda: self.busy)):
+                                    (auto_update, "apt_busy", lambda *_locks: self.busy)):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)

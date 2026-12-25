@@ -345,6 +345,17 @@ class RowsTest(unittest.TestCase):
             (own / "debian/changelog").write_text("fastfetch (2.71.0-0caramos1) noble; urgency=medium\n\n  * x\n")
             self.assertEqual(rebuild_alerts.base_of(own / "Makefile"), "2.71.0-0caramos1")
 
+    def test_xfce4_settings_is_watched_on_resolute_alone(self) -> None:
+        self.assertNotIn("xfce4-settings", {row.source for row in rebuild_alerts.rebuilt_rows()})
+        row = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}["xfce4-settings"]
+        self.assertEqual((row.base, row.binaries), ("4.20.1-1ubuntu2", ("xfce4-settings", "xfce4-helpers")))
+        self.assertIn(row, rebuild_alerts.rebuilt_rows("resolute"))
+
+    def test_xfce4_taskmanager_is_watched_on_resolute_alone(self) -> None:
+        self.assertNotIn("xfce4-taskmanager", {row.source for row in rebuild_alerts.rebuilt_rows()})
+        row = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}["xfce4-taskmanager"]
+        self.assertEqual((row.base, row.binaries), ("1.5.8-1build1", ("xfce4-taskmanager",)))
+
     def test_rows_read_their_base(self) -> None:
         rows = {row.source: row for row in rebuild_alerts.alert_rows()}
         self.assertEqual(list(rows)[:2], ["opensc", "xfdesktop4"])
@@ -363,12 +374,22 @@ class RowsTest(unittest.TestCase):
                 version = re.match(r"\S+ \((\S+)\)", top).group(1)
                 self.assertEqual(re.sub(r"\+caramos\d+$", "", version), rows[name].base)
 
+    def test_resolute_watches_what_sorts_just_above_ubuntu(self) -> None:
+        """Our fcitx5 and xfce4-docklike-plugin of 26.04 are Ubuntu's revision with caramos1 behind it: Ubuntu's next
+        revision replaces them on every 2.x computer, so the daily alert must look at them there."""
+
+        rows = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}
+        self.assertEqual((rows["fcitx5"].base, rows["xfce4-docklike-plugin"].base), ("5.1.19-1", "0.5.1-2"))
+        probed = [row.source for row in rebuild_alerts.rebuilt_rows("resolute")]
+        self.assertEqual(len(probed), len(set(probed)))
+
     def test_a_row_is_for_the_series_that_its_package_is_built_for(self) -> None:
-        """Ubuntu 26.04 has a newer xfce4-panel, which CaramOS 2.x uses as it is: an alert about it would never end."""
+        """In the other series computers have Ubuntu's package as it is: an alert about it would never end."""
 
         noble, resolute = ({row.source for row in rebuild_alerts.alert_rows(series)} for series in ("noble", "resolute"))
-        self.assertEqual(noble - resolute, {"xfce4-panel"})
-        self.assertEqual(resolute - noble, {"broadcom-sta", "evdi"})
+        self.assertEqual(noble - resolute, set())
+        self.assertEqual(resolute - noble, {"broadcom-sta", "evdi", "fcitx5", "xfce4-docklike-plugin", "xfce4-settings",
+                                            "xfce4-taskmanager"})
         for source, _, makefile in rebuild_alerts.ALERTED:
             with self.subTest(source):
                 alone = "\nSERIES_DEFAULT := resolute\n" in (REPO / makefile).read_text(encoding="utf-8")
@@ -401,6 +422,12 @@ class RowsTest(unittest.TestCase):
                                   (f"{row.base}ubuntu1", True)):
                 with self.subTest(name, apt=version):
                     self.assertEqual(rebuild_alerts._newer(version, ours), wins)
+
+    def test_the_panel_of_resolute_has_a_base_of_its_own(self) -> None:
+        row = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}["xfce4-panel"]
+        self.assertEqual(row.base, "4.20.7-1")
+        # An update of Ubuntu wins over ours, and the alert says so.
+        self.assertTrue(rebuild_alerts._newer("4.20.7-1ubuntu0.1", "4.20.7-1caramos1"))
 
     def test_veyon_row_follows_its_own_build(self) -> None:
         # The probe of 21/12/2026: noble carries veyon 4.7.5, below the 4.11 build CaramOS ships, so it gets a row whose

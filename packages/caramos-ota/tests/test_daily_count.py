@@ -20,7 +20,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, machine, stats
+from caramos_ota import auto_update, cli, machine, stats, trial
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 MACHINE = "0123456789abcdef0123456789abcdef"
 MAC = "52:54:00:00:00:01"
@@ -57,9 +60,9 @@ class Folder(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False,
-              mac=lambda: MAC) -> str:
+              mac=lambda: MAC, version: str = "1.5.2") -> str:
         with mock.patch.object(stats, "log_info") as self.log:
-            return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
+            return stats.daily(version, edition, now=now, sender=sender, settings=self.settings, last=self.last,
                                machine=self.machine, live=lambda: live, root=self.root,
                                update_state=self.root / "var/lib/caramos-ota/state.json",
                                rollout_file=self.root / "var/lib/caramos-ota/rollout.json", mac=mac)
@@ -82,9 +85,21 @@ class CountTests(Folder):
         address, data, timeout = sender.calls[0]
         self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/active", address)
         expected = hashlib.sha256(f"{MACHINE}:{MAC}:2026-11-25:caramos-active".encode()).hexdigest()
-        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home"}, data)
+        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home",
+                          "series": "noble"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
+
+    def test_a_trial_version_counts_under_its_own_number(self) -> None:
+        file = self.root / trial.FILE
+        file.parent.mkdir(parents=True)
+        for text, counted in (("2.0.0~test2\n", "2.0.0~test2"), ("", "2.0.0"), ("2.0.0", "2.0.0"), ("2.0.0~test2\nx", "2.0.0")):
+            with self.subTest(text):
+                file.write_text(text, encoding="utf-8")
+                self.last.unlink(missing_ok=True)
+                sender = Sender()
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW, version="2.0.0"))
+                self.assertEqual(counted, sender.calls[0][1]["version"])
 
     def test_two_clones_send_two_ids(self) -> None:
         """A lab installed from one disk image has one machine-id: the network card tells its computers apart, on every
@@ -126,7 +141,7 @@ class CountTests(Folder):
                 left += self.last.read_text(encoding="utf-8") if self.last.exists() else ""
                 for text in (MACHINE, MAC, MAC.replace(":", ""), MAC.replace(":", "-")):
                     self.assertNotIn(text, left.lower())
-                self.assertEqual({"id", "version", "edition", "setting", "wait"}, set(sender.calls[0][1]))
+                self.assertEqual({"id", "version", "edition", "setting", "wait", "series"}, set(sender.calls[0][1]))
 
     def test_a_waiting_update_says_why(self) -> None:
         """1.0.16 computers reported their old version every day (2026-12-04): the reason of the last automatic try
@@ -206,6 +221,96 @@ class CountTests(Folder):
         with mock.patch.dict("sys.modules", {"caramos_ota.rollout": None}):
             self.assertIsNone(self.held(held))
 
+    def begun(self, text: str) -> None:
+        """A handover that has begun and not ended: its record (handover.begin)."""
+
+        path = self.root / "var/lib/caramos-ota/handover-begun"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_a_handover_that_was_cut_counts_at_the_version_before(self) -> None:
+        """caramos-branding has written the new number into /etc/caramos-release, but the step has not ended (R23)."""
+
+        self.begun(json.dumps({"schema": 1, "release": "1.5.2", "from": "1.5.1"}))
+        self.last_try(outcome="failed", reason="", release="1.5.2")
+        sender = Sender()
+        self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual(("1.5.1", "failed"), (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
+
+        done = self.root / "var/lib/caramos/handover-done"
+        done.parent.mkdir(parents=True)
+        done.write_text("", encoding="utf-8")
+        self.last.unlink()
+        self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual("1.5.2", sender.calls[1][1]["version"], "the step has ended")
+
+    def test_a_handover_whose_version_before_is_unknown_is_not_counted(self) -> None:
+        for text in ("{", json.dumps({"schema": 1, "release": "1.5.2"}),
+                     *(json.dumps({"schema": 1, "from": value}) for value in ("", "x", 7, None))):
+            with self.subTest(text=text):
+                self.begun(text)
+                sender = Sender()
+                self.assertEqual(stats.HANDING_OVER, self.daily(sender, self.NOW))
+                self.assertEqual([], sender.calls)
+                self.assertFalse(self.last.exists(), "the next check counts it")
+
+    def test_a_broken_handover_module_does_not_stop_the_count(self) -> None:
+        """The record alone answers then; without what it says, the number that the computer has."""
+
+        self.last_try(outcome="failed", reason="", release="1.5.2")
+        for record, expected in (("{", ("1.5.2", None)),
+                                 (json.dumps({"schema": 1, "from": "1.5.1"}), ("1.5.1", "failed"))):
+            with self.subTest(record=record):
+                self.begun(record)
+                self.last.unlink(missing_ok=True)
+                sender = Sender()
+                with mock.patch.dict("sys.modules", {"caramos_ota.handover": None}):
+                    self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+                self.assertEqual(expected, (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
+
+    def test_the_version_and_the_reason_in_every_state_of_a_handover(self) -> None:
+        """The computer goes from 1.5.1 to 1.5.2, the release that hands over. The version (R23) and the reason (F8)
+        come from two places and have to say one thing: never the new version before the step has ended, and never the
+        reason of a try that was for the version before."""
+
+        def tried(outcome: str, reason: str = "", release: str = "1.5.2") -> dict[str, str]:
+            return {"outcome": outcome, "reason": reason, "release": release}
+
+        old_failure = tried("failed", release="1.5.1")
+        for state, installed, begun, done, last, expected in (
+                ("waits before anything began", "1.5.1", False, False, tried("skipped", "half-installed"),
+                 ("1.5.1", "half-installed")),
+                ("not tried yet, the version before had failed once", "1.5.1", False, False, old_failure,
+                 ("1.5.1", None)),
+                ("cut before caramos-branding", "1.5.1", True, False, tried("running"), ("1.5.1", None)),
+                ("cut before caramos-branding, begun by hand", "1.5.1", True, False, old_failure, ("1.5.1", None)),
+                ("cut after caramos-branding", "1.5.2", True, False, tried("running"), ("1.5.1", None)),
+                ("cut after caramos-branding, begun by hand", "1.5.2", True, False, old_failure, ("1.5.1", None)),
+                ("failed", "1.5.2", True, False, tried("failed"), ("1.5.1", "failed")),
+                ("a check repaired the packages, the last part waits for a start", "1.5.2", True, False,
+                 tried("skipped", "in-use"), ("1.5.1", "in-use")),
+                ("a check repaired the packages, the last part failed", "1.5.2", True, False,
+                 tried("skipped", "failed-before"), ("1.5.1", "failed")),
+                ("done", "1.5.2", True, True, tried("done"), ("1.5.2", None)),
+                ("done, by hand after a try that failed", "1.5.2", False, True, tried("failed"), ("1.5.2", None))):
+            with self.subTest(state=state):
+                self.last.unlink(missing_ok=True)
+                record = self.root / "var/lib/caramos-ota/handover-begun"
+                record.unlink(missing_ok=True)
+                if begun:
+                    self.begun(json.dumps({"schema": 1, "release": "1.5.2", "from": "1.5.1"}))
+                marker = self.root / "var/lib/caramos/handover-done"
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.unlink(missing_ok=True)
+                if done:
+                    marker.write_text("", encoding="utf-8")
+                self.last_try(**last)
+                sender = Sender()
+                # The automatic updates ask the computer itself (/), not this folder.
+                with mock.patch("caramos_ota.auto_update.handover_begun", return_value=begun and not done):
+                    self.assertEqual(stats.SENT, self.daily(sender, self.NOW, version=installed))
+                self.assertEqual(expected, (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
+
     def test_the_reasons_are_the_automatic_updates(self) -> None:
         from caramos_ota import auto_update
 
@@ -235,6 +340,31 @@ class CountTests(Folder):
                 self.assertEqual(stats.FAILED, self.daily(sender, self.NOW))
                 self.assertFalse(self.last.exists(), "not counted: the next check tries again")
         self.assertEqual(stats.SENT, self.daily(Sender(status=200), self.NOW))
+
+    def test_a_site_that_does_not_know_the_fields_of_the_upgrade_still_counts(self) -> None:
+        """The site refuses a whole report for one field that it does not know (400): when it is older than this
+        caramos-ota, or was put back, no computer may drop out of the count."""
+
+        class OldSite(Sender):
+            def __call__(self, address: str, data: bytes, timeout: float) -> int:
+                super().__call__(address, data, timeout)
+                known = {"id", "version", "edition", "setting", "role", "org", "wait"}
+                return 204 if set(json.loads(data)) <= known else 400
+
+        old = OldSite()
+        self.assertEqual(stats.SENT, self.daily(old, self.NOW))
+        first, second = (call[1] for call in old.calls)
+        self.assertEqual("noble", first.pop("series"))
+        self.assertEqual(first, second, "the same report without the new fields")
+        self.assertTrue(self.last.exists(), "once a day, as ever")
+
+    def test_a_refused_report_is_sent_once_more_and_only_for_a_400(self) -> None:
+        for status, times in ((400, 2), (404, 1), (413, 1), (500, 1), (503, 1)):
+            with self.subTest(status):
+                sender = Sender(status=status)
+                self.assertEqual(stats.FAILED, self.daily(sender, self.NOW))
+                self.assertEqual(times, len(sender.calls))
+                self.assertFalse(self.last.exists())
 
     def test_when_nothing_is_sent(self) -> None:
         sender = Sender()
@@ -276,7 +406,9 @@ class SettingsFileTests(Folder):
         ("24c1e8171e3bfb5ae0fdc6dbffe0370249ec508587c46d99719474aba4726f80",
          "9898ce5fd818a2923feb2b327b86289454613f6619ecc4857c1daf3662bed436"),
         ("27ca869e07e3884a9e93f5d5ac67723784fe769b7c44e135f9d9a50398dee23c",
-         "b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb"))
+         "b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb"),
+        ("123509b51a496ec1430bfb18eb1a4bf4a122979074ca2b0c0470c5102d7e00a9",
+         "f8958294bdafa8b6a3d83c718cd4daa286dd4678b56def36493d7c29c4979e3f"))
 
     def old_file(self, text: str, value: str) -> str:
         written = text.format(key="STATS", value=value)
@@ -292,19 +424,23 @@ class SettingsFileTests(Folder):
         "setting": "whether the computer is in a Computer Lab or in CaramOS Business",
         "role": "its role there",
         "org": "a group number that also changes every day",
-        "wait": "why a newer version is not installed yet"}
+        "wait": "why a newer version is not installed yet",
+        "series": "the Ubuntu release that CaramOS stands on",
+        "up": "in single words, what stands in its way",
+        "upgrade": "how it ended"}
 
     def test_the_settings_text_names_every_field(self) -> None:
-        """The fields are read from the code of stats.body, so that one sent only at times counts too, and from the
+        """The fields are read from the code of stats.body and stats.about_the_upgrade, so that one sent only at times counts too, and from the
         fullest report there is, in case body fills one in another way."""
 
         in_code = set()
-        for node in ast.walk(ast.parse(inspect.getsource(stats.body))):
+        code = inspect.getsource(stats.body) + inspect.getsource(stats.about_the_upgrade)
+        for node in ast.walk(ast.parse(code)):
             keys = node.keys if isinstance(node, ast.Dict) else [node.slice] if isinstance(node, ast.Subscript) and \
                 isinstance(node.ctx, ast.Store) else []
             in_code.update(ast.literal_eval(key) for key in keys)
         report = json.loads(stats.body(MACHINE, "2026-12-22", "1.7.0", "cinnamon", ("school", "student", "123456"),
-                                       "rollout"))
+                                       "rollout", {"series": "noble", "up": ["disk"], "upgrade": "went-back"}))
         words = " ".join(line.removeprefix("# ") for line in stats.SETTINGS_TEXT.splitlines())
         self.assertIn(" Nothing else.", words)
         self.assertIn("the address of a network card; neither can be read back from the number alone", words)
@@ -337,7 +473,7 @@ class SettingsFileTests(Folder):
             self.assertIs(enabled, stats.read_setting(self.settings))
 
     def test_an_untouched_settings_file_gets_the_new_words(self) -> None:
-        self.assertEqual(3, len(stats.OLD_SETTINGS_TEXTS))
+        self.assertEqual(4, len(stats.OLD_SETTINGS_TEXTS))
         for text, hashes in zip(stats.OLD_SETTINGS_TEXTS, self.WRITTEN_BEFORE):
             for value, expected in zip(("yes", "no"), hashes):
                 with self.subTest(sha256=expected):
@@ -415,7 +551,7 @@ class HttpTests(Folder):
         self.assertEqual("application/json", headers["content-type"])
         self.assertEqual("caramos-ota", headers["user-agent"])
         self.assertNotIn("cookie", headers)
-        self.assertEqual(["edition", "id", "setting", "version"], sorted(json.loads(data)))
+        self.assertEqual(["edition", "id", "series", "setting", "version"], sorted(json.loads(data)))
 
     def test_an_error_status_is_a_failure(self) -> None:
         server = Server(503)

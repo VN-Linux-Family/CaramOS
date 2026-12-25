@@ -5,3 +5,6 @@ captain-buttons /usr/share/captain/deb_package.ui captain
 # The search words of "Quản Trị Hệ Thống", where accounts are made. Mint has its name in Vietnamese and not these, so
 # Start did not find "người dùng" or "tài khoản".
 mintsysadm-menu /usr/share/applications/mintsysadm.desktop mintsysadm
+# The questions for the password before a disc or a drive is opened, asked by udisks. It has them in 37 languages, not in
+# Vietnamese. Only the words are added; who is asked stays as Ubuntu has it.
+vietnamese-udisks /usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy udisks2

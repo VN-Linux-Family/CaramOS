@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -IB
+"""The way back to CaramOS 1.7 (caramos_upgrade/wayback.py), for the Update Center and for the timer of the day."""
+
+import sys
+
+sys.path.insert(0, "/usr/lib/caramos-upgrade")
+
+from caramos_upgrade import wayback  # noqa: E402
+
+sys.exit(wayback.main(sys.argv[1:]))

@@ -1,0 +1,5 @@
+# CaramOS: apt does not install Linux Mint's upgrade tool. Linux Mint 22.3 offers it for Mint 27, and on CaramOS that
+# upgrade takes away the Vietnamese input method (Lotus), caramos-desktop-cinnamon or -xfce, and caramos-ky-so.
+Package: mintupgrade
+Pin: version *
+Pin-Priority: -1

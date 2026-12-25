@@ -122,14 +122,14 @@ def _mint_index(folder: Path = MINT) -> list[list[str]]:
     return [line.split("\t") for line in lines if line and not line.startswith("#")]
 
 
-# Mint 22.3's versions of the three packages, as tests/data/mint-22.3/index.tsv records them.
+# Mint 22.3's versions of the four packages, as tests/data/mint-22.3/index.tsv records them.
 VERSIONS = {row[1]: row[2] for row in _mint_index() if row[1] in cinnamon_patch_check.PACKAGES}
-# path -> patch name for every patched file of the three packages: ten, eight of them in caramos-ota's restore().
+# path -> patch name for every patched file of the four packages: twelve, eight of them in caramos-ota's restore().
 PATCHED = {row[0].lstrip("/"): row[4] for row in _mint_index() if row[4] != "-" and row[1] in VERSIONS}
 
 
 def _mint_roots(folder: Path) -> dict[str, Path]:
-    """A copy of Mint's files of the three packages, as unpacked packages: package -> root."""
+    """A copy of Mint's files of the four packages, as unpacked packages: package -> root."""
 
     roots = {}
     for package in cinnamon_patch_check.PACKAGES:
@@ -237,7 +237,7 @@ class PatchFilesTest(unittest.TestCase):
         # lunar/ gone: the two calendar files would leave the comparison, and the run would stay green.
         patches = _copy_patches(self.temp)
         shutil.rmtree(patches / "lunar")
-        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 8 + len(NOT_CHECKED))
+        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 10 + len(NOT_CHECKED))
         message = f"no patch file for caramos-ota's change of {CALENDAR_APPLET}, {CALENDAR}"
         with self.assertRaisesRegex(ValueError, f"^{re.escape(message)}$"):
             cinnamon_patch_check.patches_to_check(patches)
@@ -291,7 +291,7 @@ class PatchFilesTest(unittest.TestCase):
             cinnamon_patch_check.load_patches(patches)
 
     def test_all_apply_to_mints_files(self) -> None:
-        self.assertEqual(len(PATCHED), 10)
+        self.assertEqual(len(PATCHED), 12)
         self.assertEqual(self.check(), [])
 
     def test_a_patched_file_is_refused(self) -> None:
@@ -449,21 +449,69 @@ class Mint27Test(unittest.TestCase):
 
     def setUp(self) -> None:
         require_tools("patch")
-        self.roots = {name: MINT_27 / name for name in cinnamon_patch_check.PACKAGES}
+        self.packages = cinnamon_patch_check.packages_of("adrien")
+        self.roots = {name: MINT_27 / name for name in self.packages}
         self.versions = {row[1]: row[2] for row in _mint_index(MINT_27)}
         self.patches = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES, "resolute")
         self.callers = cinnamon_patch_check.callers_to_check(cinnamon_patch_check.PATCHES, self.patches)
 
     def problems(self, patches=None, callers=None) -> list[str]:
         return cinnamon_patch_check.compare(self.roots, self.versions, patches or self.patches,
-                                            callers or self.callers, functions=False).lines
+                                            callers or self.callers, functions=False, packages=self.packages,
+                                            gone=cinnamon_patch_check.GONE_IN_27).lines
 
     def test_all_apply_and_are_called(self) -> None:
         patched = {row[0].lstrip("/"): row[4] for row in _mint_index(MINT_27)
-                   if row[4] != "-" and row[1] in cinnamon_patch_check.PACKAGES}
+                   if row[4] != "-" and row[1] in self.packages}
+        gone = cinnamon_patch_check.GONE_IN_27
         self.assertEqual({patch.path: patch.name for patch in self.patches
-                          if patch.owner in cinnamon_patch_check.PACKAGES}, patched)
+                          if patch.owner in self.packages and patch.name not in gone}, patched)
         self.assertEqual(self.problems(), [])
+
+    def test_every_patched_program_of_mint_is_looked_at(self) -> None:
+        """Mint 27's own programs too: without its patch the account form makes accounts without a password."""
+        self.assertLessEqual({"mintsysadm", "unfold", "velocitty", "xepub", "superlight"}, set(self.packages))
+        not_mints = {patch.owner for patch in self.patches} - set(self.packages)
+        self.assertEqual({owner for owner in not_mints if not owner.startswith("xfce4-")},
+                         {"libgarcon-common", "mugshot", "pavucontrol", "thunar-volman", "udisks2", "xfdashboard"})   # Ubuntu's
+        self.assertEqual(cinnamon_patch_check.packages_of("zena"), cinnamon_patch_check.PACKAGES)
+
+    def test_a_patch_of_a_package_nobody_knows_is_refused(self) -> None:
+        """A patch for one more program must not go unchecked, with one line in a log that nobody reads."""
+        more = self.patches[0]._replace(name="new-patch", owner="new-program")
+        with self.assertRaisesRegex(ValueError, "new-patch: new-program"):
+            cinnamon_patch_check.require_known([*self.patches, more], self.packages)
+
+    def test_a_file_that_comes_back(self) -> None:
+        """Cinnamon 6.8 has no page for the account details. Should Mint bring one again, its patch counts again."""
+        [patch] = [patch for patch in self.patches if patch.name in cinnamon_patch_check.GONE_IN_27]
+        with tempfile.TemporaryDirectory() as folder:
+            self.roots["cinnamon-common"] = Path(folder, "cinnamon-common")
+            shutil.copytree(MINT_27 / "cinnamon-common", self.roots["cinnamon-common"])
+            _write(self.roots["cinnamon-common"], patch.path, "another page\n")
+            self.assertEqual(self.problems(), [f"shown-password: {patch.path}"])
+
+    def test_the_lock_screen_of_6_8_asks_with_a_password_box(self) -> None:
+        """hidden-password-fcitx knows St.PasswordEntry, also while its eye shows the text. Another box needs a look."""
+        page = "usr/share/cinnamon/js/ui/screensaver/unlockDialog.js"
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.roots["cinnamon-common"] = Path(folder, "cinnamon-common")
+            shutil.copytree(MINT_27 / "cinnamon-common", root)
+            text = (root / page).read_text(encoding="utf-8")
+            (root / page).write_text(text.replace("new St.PasswordEntry(", "new St.Entry("), encoding="utf-8")
+            self.assertEqual(self.problems(),
+                             [f"hidden-password-fcitx: {page}: St.PasswordEntry is wanted, not St.Entry"])
+
+    def test_a_new_mintsysadm_that_the_patch_does_not_fit(self) -> None:
+        [patch] = [patch for patch in self.patches if patch.name == "mintsysadm-password"]
+        with tempfile.TemporaryDirectory() as folder:
+            self.roots["mintsysadm"] = Path(folder, "mintsysadm")
+            shutil.copytree(MINT_27 / "mintsysadm", self.roots["mintsysadm"])
+            text = (self.roots["mintsysadm"] / patch.path).read_text(encoding="utf-8")
+            line = next(line[1:] for line in patch.files["1.1"].read_text(encoding="utf-8").splitlines()
+                        if line.startswith("-") and not line.startswith("---") and text.count(line[1:] + "\n") == 1)
+            _change_line(self.roots["mintsysadm"], patch.path, line + "\n")
+            self.assertEqual(self.problems(), [f"mintsysadm-password: {patch.path}"])
 
     def test_the_patches_of_noble_do_not_do(self) -> None:
         """Without series/resolute/ System Reports loses the name. The hidden password fits, and does nothing, because
@@ -576,7 +624,7 @@ class WholeRunTest(unittest.TestCase):
         return deb.read_bytes()
 
     def run_main(self, patches: Path | None = None) -> tuple[int, list[str]]:
-        debs = {name: self.deb(name) for name in cinnamon_patch_check.PACKAGES}
+        debs = {name: self.deb(name) for name in cinnamon_patch_check.packages_of(self.dist)}
         index = "\n".join(
             f"Package: {name}\nVersion: {self.versions[name]}\nFilename: pool/{name}.deb\n"
             f"SHA256: {hashlib.sha256(data).hexdigest()}\n"
@@ -606,7 +654,7 @@ class WholeRunTest(unittest.TestCase):
                 [
                     "Release signed by FINGERPRINT",
                     *NOT_CHECKED,
-                    f"10 patched files apply to {versions}; 8 equal caramos-ota's changes",
+                    f"12 patched files apply to {versions}; 8 equal caramos-ota's changes",
                 ],
             ),
         )
@@ -615,13 +663,17 @@ class WholeRunTest(unittest.TestCase):
         self.versions = {row[1]: row[2] for row in _mint_index(MINT_27)}
         self.dist = "adrien"
         shutil.rmtree(self.temp / "trees")
-        for package in cinnamon_patch_check.PACKAGES:
+        for package in cinnamon_patch_check.packages_of("adrien"):
+            self.roots[package] = self.temp / "trees" / package
             shutil.copytree(MINT_27 / package, self.roots[package])
         patches = _copy_patches(self.temp)
         shutil.copytree(DESKTOP / "series", self.temp / "series", symlinks=True)
         status, lines = self.run_main(patches)
         self.assertEqual(status, 0, lines)
-        self.assertRegex(lines[-1], "^13 patched files apply to ")
+        self.assertRegex(lines[-1], "^35 patched files apply to .*mintsysadm 1.1.4")
+        self.assertEqual([line for line in lines if line.startswith("not checked here: ")],
+                         sorted([*NOT_CHECKED, *(f"not checked here: vietnamese-{name}" for name in (
+                             "garcon", "mugshot", "pavucontrol", "thunar-volman", "udisks", "xfce4-terminal", "xfdashboard"))]))
         shutil.rmtree(patches / "taskbar-room/6.8")
         shutil.copytree(DESKTOP / "patches/taskbar-room/6.8", self.temp / "series/resolute/patches/taskbar-room/6.8")
         _fits_and_breaks(patches)
@@ -638,7 +690,7 @@ class WholeRunTest(unittest.TestCase):
         self.assertEqual(lines[0], "Release signed by FINGERPRINT")
         self.assertIn(f"taskbar-room: {PANEL}", lines)
         self.assertEqual(
-            lines[-1], f"1 of 10 patched files do not apply to {versions}; 7 of 8 equal caramos-ota's changes"
+            lines[-1], f"1 of 12 patched files do not apply to {versions}; 7 of 8 equal caramos-ota's changes"
         )
 
     def test_each_kind_of_line_exits_1(self) -> None:
@@ -665,7 +717,7 @@ class WholeRunTest(unittest.TestCase):
                 status, lines = self.run_main(patches)
                 self.assertEqual(status, 1, lines)
                 self.assertEqual(lines[1:-1], [*NOT_CHECKED, expected])
-                self.assertRegex(lines[-1], r"^0 of 10 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
+                self.assertRegex(lines[-1], r"^0 of 12 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
 
     def test_a_mirror_that_is_down_exits_2_without_an_issue(self) -> None:
         # The workflow opens an issue only for exit 1; exit 2 turns the run red.

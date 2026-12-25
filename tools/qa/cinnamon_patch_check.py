@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Check CaramOS's patches to Cinnamon's, Nemo's and mintreport's files against Mint's newest packages (CIN-01).
 
-The packages caramos-settings-cinnamon (cinnamon-common, nemo-data) and caramos-settings-common (mintreport) patch files
-of these Mint packages with the patch files in packages/caramos-desktop/patches, again after each update of them, and
-use Mint's file as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the
+The packages caramos-settings-cinnamon (cinnamon-common, cinnamon-screensaver, nemo-data) and caramos-settings-common
+(mintreport) patch files of these Mint packages with the patch files in packages/caramos-desktop/patches, again after
+each update of them, and use Mint's file as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the
 packages, caramos-ota's caramos_ota_update.cinnamon_patches makes the same changes on those machines with its own
-functions, and skips a change whose lines are no longer in Mint's new file. This check downloads the newest three
-packages of a Mint dist, unpacks them, applies every patch file to their files exactly as the packages do, and runs
+functions, and skips a change whose lines are no longer in Mint's new file. This check downloads the newest of these
+packages of a Mint dist, for Mint 27 with those of its own programs (MINT_27), unpacks them, applies every patch file
+to their files exactly as the packages do, and runs
 caramos-ota's function for each of the eight files restore() changes, so CI shows a change that no longer fits, or a
 patch and a function that no longer give the same file, before users' machines lose it.
 
@@ -34,8 +35,8 @@ It also runs as `python3 -I tools/qa/cinnamon_patch_check.py` from a checkout: i
 folder and caramos-ota from the checkout it lies in.
 
 It prints "Release signed by <fingerprint>", one line "not checked here: <name>" per patch of a package that is not
-Mint's (the Xfce plugins: Ubuntu's packages), then "10 patched files apply to cinnamon-common <v>, nemo-data <v>,
-mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints one line per problem and exits 1:
+Mint's (NOT_MINTS: Xfce's, from Ubuntu), then "12 patched files apply to cinnamon-common <v>, cinnamon-screensaver
+<v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints one line per problem and exits 1:
 
     <name>: <path>                                          the patch does not apply (each file of its group is named)
     <name>: caramos-ota's change does not apply: <path>     1.x machines would lose the change
@@ -47,7 +48,7 @@ It exits 2, with one "error: ..." line, when the packages cannot be fetched or a
 broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
 ("Release: bad signature (signer <key id>: <gpgv status>)", "Release: no signature"), or a hash that differs. Any other
 error is a bug, and it exits 2 as well, with its traceback: among them a patch folder that is missing or empty, a patch
-that no .patches line of the packages names, a file of FUNCTIONS without a patch, and a file of Mint's that is not
+that no .patches line of the packages names, one of a package that no table here has, a file of FUNCTIONS without a patch, and a file of Mint's that is not
 UTF-8. Exit 2 turns the daily run red without opening an issue; exit 1 opens one.
 """
 
@@ -98,7 +99,19 @@ from caramos_ota_update import cinnamon_patches  # noqa: E402
 from caramos_ota import series as series_table  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
-PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
+PACKAGES = ("cinnamon-common", "cinnamon-screensaver", "nemo-data", "mintreport")  # in every dist
+# The programs that only Mint 27 has and that CaramOS patches (series/resolute/). mintsysadm makes the accounts: without
+# its patch the form asks for no password.
+MINT_27 = ("captain", "cinnamon", "clockenstein-calendar", "clockenstein-clocks", "mintsysadm", "superlight", "unfold",
+           "velocitty", "xepub")
+# Of Ubuntu's archive: the packages of Xfce, and programs of the Xfce edition whose menu entries get their Vietnamese name.
+NOT_MINTS = ("libgarcon-common", "mugshot", "pavucontrol", "thunar-volman", "udisks2", "xfce4-docklike-plugin",
+             "xfce4-panel", "xfce4-terminal", "xfce4-whiskermenu-plugin", "xfdashboard")
+# Patches that came with the packages, after 1.x: caramos-ota has no function for them, so only the patch is checked.
+PACKAGES_ONLY = ("shown-password", "lock-screen-password")
+# Patches of files that Cinnamon no longer has in Mint 27; the packages for resolute still name them, for the middle of an
+# upgrade. The Account details are a program of mintsysadm's there, with a patch of their own (account-password).
+GONE_IN_27 = ("shown-password",)
 USER_AGENT = "cinnamon-patch-check/1"
 # The options the packages call patch with (B-PATCHCMD, plan-phase-2b.md Task 13), on a temporary copy. With
 # --forward a file that already has the patch is refused (exit 1); --fuzz=0: a patch applies exactly or not at all.
@@ -253,11 +266,25 @@ def apply(patch: Path, text: str) -> str | None:
         return result.read_bytes().decode("utf-8") if done.returncode == 0 else None
 
 
-def not_checked(patches: list[Patch]) -> list[str]:
-    """One line per patch name whose files belong to none of the three packages."""
+def packages_of(dist: str) -> tuple[str, ...]:
+    """The packages of a Mint dist whose files CaramOS patches."""
 
-    names = dict.fromkeys(patch.name for patch in patches if patch.owner not in PACKAGES)
+    return PACKAGES + MINT_27 if dist == "adrien" else PACKAGES
+
+
+def not_checked(patches: list[Patch], packages: tuple[str, ...] = PACKAGES) -> list[str]:
+    """One line per patch name whose files belong to none of the packages."""
+
+    names = dict.fromkeys(patch.name for patch in patches if patch.owner not in packages)
     return [f"not checked here: {name}" for name in names]
+
+
+def require_known(patches: list[Patch], packages: tuple[str, ...]) -> None:
+    """Refuse a patch of a package that is neither checked nor in NOT_MINTS: nobody would hear when it stops to fit."""
+
+    unknown = sorted({f"{patch.name}: {patch.owner}" for patch in patches if patch.owner not in packages + NOT_MINTS})
+    if unknown:
+        raise ValueError(f"neither one of Mint's packages that are checked nor in NOT_MINTS: {', '.join(unknown)}")
 
 
 def _migration(name: str) -> ModuleType:
@@ -357,7 +384,7 @@ def _text(file: Path | None) -> str | None:
 
 class Result(NamedTuple):
     lines: list[str]  # one per problem, as check() returns them
-    files: int  # patched files of the three packages
+    files: int  # patched files of the packages
     applied: int  # of them, the ones whose group of patches applies
     compared: int  # files that caramos-ota changes too (FUNCTIONS)
     equal: int  # of them, the ones where the patch gives the function's bytes
@@ -380,16 +407,17 @@ def _apply_group(group: list[Patch], texts: dict[str, str | None], version: str)
 
 
 def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch],
-            callers: list[patch_callers.Caller] | None = None, *, functions: bool = True) -> Result:
-    """Every patch of the three packages on their unpacked files (package -> root), with the owner's version
+            callers: list[patch_callers.Caller] | None = None, *, functions: bool = True,
+            packages: tuple[str, ...] = PACKAGES, gone: tuple[str, ...] = ()) -> Result:
+    """Every patch of the packages on their unpacked files (package -> root), with the owner's version
     (package -> version) choosing the series; what calls it (patch_callers.py), and, unless functions is false,
-    caramos-ota's function on the same file."""
+    caramos-ota's function on the same file. A patch in gone counts only while one of its files is there."""
 
     lines: list[str] = []
     files = applied = compared = equal = 0
     groups: dict[str, list[Patch]] = {}
     for patch in patches:
-        if patch.owner in PACKAGES:
+        if patch.owner in packages:
             groups.setdefault(patch.name, []).append(patch)
     for name, group in groups.items():
         package = group[0].owner
@@ -399,6 +427,8 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
                 raise ValueError(f"{name}: one group, files of two packages")
             file = _packaged_file(roots[package], patch.path) if package in roots else None
             texts[patch.path] = _text(file)
+        if name in gone and all(text is None for text in texts.values()):
+            continue
         patched = _apply_group(group, texts, versions.get(package, ""))
         files += len(group)
         if patched is None:
@@ -519,13 +549,15 @@ def main(
     series = next(series for series in series_table.ALL if series.mint == args.dist)
 
     # A broken, missing or empty patch folder is a bug of the checkout: a traceback naming it, exit 2, no download.
+    packages = packages_of(args.dist)
     patches = patches_to_check(PATCHES, series.ubuntu)
+    require_known(patches, packages)
     callers = callers_to_check(PATCHES, patches)
     older = {row.ubuntu: load_patches(PATCHES, row.ubuntu) for row in series_table.ALL[:series_table.ALL.index(series)]}
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
             signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)
-            stanzas = {package: _latest_stanza(packages_files, package) for package in PACKAGES}
+            stanzas = {package: _latest_stanza(packages_files, package) for package in packages}
             roots = {}
             for package, stanza in stanzas.items():
                 download = Path(tempfile.mkdtemp(prefix="download-", dir=temp))
@@ -535,14 +567,15 @@ def main(
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
         found = {package: stanza["Version"] for package, stanza in stanzas.items()}
-        result = compare(roots, found, patches, callers, functions=series.migrations)
+        result = compare(roots, found, patches, callers, functions=series.migrations, packages=packages,
+                         gone=GONE_IN_27 if args.dist == "adrien" else ())
         for name, theirs in older.items():
             result.lines.extend(f"with {name}'s packages: {line}" for line in halfway(roots, found, theirs, callers))
     if result.files == 0:  # a check of nothing would pass every day
-        raise RuntimeError(f"no patch of {', '.join(PACKAGES)} in {PATCHES}")
+        raise RuntimeError(f"no patch of {', '.join(packages)} in {PATCHES}")
 
     print(f"Release signed by {signer}")
-    for line in not_checked(patches):
+    for line in not_checked(patches, packages):
         print(line)
 
     versions = ", ".join(f"{package} {stanza['Version']}" for package, stanza in stanzas.items())

@@ -280,6 +280,7 @@ item_new (LnPad *p, const char *name, GtkWidget *icon)
   gtk_box_pack_start (GTK_BOX (box), label, FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (button), box);
   atk_object_set_name (gtk_widget_get_accessible (button), name);
+  ln_button_first_click (button);
   g_signal_connect (button, "clicked", G_CALLBACK (on_item_clicked), p);
   return button;
 }
@@ -412,6 +413,7 @@ build_dots (LnPad *p)
       gtk_widget_set_valign (dot, GTK_ALIGN_CENTER);
       atk_object_set_name (gtk_widget_get_accessible (dot), name);
       g_object_set_data (G_OBJECT (dot), "ln-page", GINT_TO_POINTER (i));
+      ln_button_first_click (dot);
       g_signal_connect (dot, "clicked", G_CALLBACK (on_dot_clicked), p);
       gtk_box_pack_start (GTK_BOX (p->dots), dot, FALSE, FALSE, 0);
     }
@@ -1021,6 +1023,7 @@ menu_add (LnPad *p, GtkWidget *box, const char *text, const char *path, GCallbac
   gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
   gtk_widget_set_can_focus (button, FALSE);
   g_object_set_data_full (G_OBJECT (button), "ln-path", g_strdup (path), g_free);
+  ln_button_first_click (button);
   g_signal_connect (button, "clicked", clicked, p);
   gtk_box_pack_start (GTK_BOX (box), button, FALSE, FALSE, 0);
   g_ptr_array_add (p->menu_items, button);
@@ -1069,6 +1072,7 @@ open_app_menu (LnPad *p, GtkWidget *item, int x, int y)
   icon = ln_desktop_icon (app->path);
   if (icon == NULL && remove == NULL)
     return;
+  ln_entry_take_word (GTK_ENTRY (p->entry), &p->preedit);
   /* A window of its own, or a press between the entries would be on the item below. */
   p->menu = gtk_event_box_new ();
   gtk_event_box_set_visible_window (GTK_EVENT_BOX (p->menu), FALSE);
@@ -1200,7 +1204,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 {
   LnPad *p = user_data;
   guint mods = event->state & gtk_accelerator_get_default_mod_mask ();
-  int n = p->view != NULL ? (int) p->view->items->len : 0, move = 0;
+  int n, move = 0;
 
   /* An app's menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
   if (p->menu != NULL)
@@ -1216,6 +1220,9 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
           return FALSE;
         break;
       }
+  if (p->search_id != 0 && ln_files_key_chooses (event->keyval))
+    ln_pad_flush_search (p);
+  n = p->view != NULL ? (int) p->view->items->len : 0;
   switch (event->keyval)
     {
     case GDK_KEY_Menu:

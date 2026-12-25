@@ -1,0 +1,17 @@
+--- a/usr/share/applications/org.pulseaudio.pavucontrol.desktop
++++ b/usr/share/applications/org.pulseaudio.pavucontrol.desktop
+@@ -52,2 +52,3 @@
+ Name=Volume Control
++Name[vi]=Âm thanh
+ GenericName[as]=শব্দৰ মাত্ৰা নিয়ন্ত্ৰণকাৰী
+@@ -102,2 +103,3 @@
+ GenericName=Volume Control
++GenericName[vi]=Âm thanh
+ Comment[as]=শব্দৰ মাত্ৰা ঠিক কৰক
+@@ -152,2 +154,3 @@
+ Comment=Adjust the volume level
++Comment[vi]=Chỉnh âm lượng, chọn loa và mic
+ Exec=pavucontrol
+@@ -158 +161,2 @@
+ Keywords=pavucontrol;PulseAudio;Microphone;Volume;Fade;Balance;Headset;Speakers;Headphones;Audio;Mixer;Output;Input;Devices;Playback;Recording;System Sounds;Sound Card;Settings;Preferences;
++Keywords[vi]=pavucontrol;PulseAudio;Microphone;Volume;Fade;Balance;Headset;Speakers;Headphones;Audio;Mixer;Output;Input;Devices;Playback;Recording;System Sounds;Sound Card;Settings;Preferences;âm thanh;âm lượng;loa;mic;tai nghe;am thanh;am luong;

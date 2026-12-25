@@ -4,7 +4,7 @@
 #
 # Then the boot menu and the initrd, which holds the boot screen's files: only when these are not the ones this
 # machine's initrd was built with. No version number tells that; the state file does, and the removal deletes it. The
-# six are named one by one, because a 1.x machine has old pictures and a dangling link in the same folder.
+# six are named one by one, with the hook for the words of the passphrase's question, because a 1.x machine has old pictures and a dangling link in the same folder.
 # A new picture in caramos-khe alone does not come here: caramos-ota's scripts do not call this one, so a caramos-ota that
 # changes it needs a new caramos-branding in the same release, or the old picture stays until the next kernel.
 # The state file knows nothing of the menu. Whoever changes 60_caramos.cfg, 60_caramos-theme.cfg or the menu's theme in
@@ -30,7 +30,7 @@ if ! update-alternatives --install /usr/share/plymouth/themes/default.plymouth d
 fi
 [ "$1" = configure ] || exit 0
 if ! cd "$theme" 2>/dev/null ||
-    ! now=$(sha256sum caramos.plymouth animation-0001.png throbber-0001.png bullet.png entry.png lock.png) ||
+    ! now=$(sha256sum caramos.plymouth animation-0001.png throbber-0001.png bullet.png entry.png lock.png ../../../initramfs-tools/hooks/caramos-passphrase) ||
     { [ -f "$moving/caramos-khe.plymouth" ] && ! now="$now
 $(sha256sum ../caramos-khe/*)"; }; then
     caramos_log "boot: the boot screen is not complete, the old one stays"

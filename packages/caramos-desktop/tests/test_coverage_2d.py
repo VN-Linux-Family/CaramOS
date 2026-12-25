@@ -209,6 +209,19 @@ class TableTests(unittest.TestCase):
                     self.assertEqual(golden_rule_fault(pattern, kinds, kept), "")
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in both lists")
 
+    def test_every_patch_of_cinnamon_has_its_golden_rule(self) -> None:
+        """A patched file is diverted, and qa-golden shows every diversion: without a rule the comparison of a 1.x
+        computer before and after the handover, or of two ISOs, stops at a change that is meant."""
+        rules = set(golden_patterns(GOLDEN_ALLOW))
+        for fragment in ("caramos-settings-cinnamon.d/20-code.patches",
+                         "caramos-settings-common.d/60-mintreport.patches"):
+            lines = (PACKAGE_DIR / "debian" / fragment).read_text(encoding="utf-8").splitlines()
+            targets = [line.split()[1] for line in lines if line and not line.startswith("#")]
+            self.assertTrue(targets)
+            for target in targets:
+                with self.subTest(target=target):
+                    self.assertIn(f"diversions:{target}", rules)
+
     def test_a_wide_golden_rule_is_seen(self) -> None:
         for pattern in ("files:/*", "files:*:*", "files:*:~/.config/*", "diversions:*", "dconf:*:/org/nemo/*",
                         "xfconf:*:/xfce4-desktop/*", "files:/etc/xdg/caramos-xfce*", "files:/etc/xdg/caramos-xfce/*",
@@ -240,8 +253,10 @@ class BuiltPackagesTests(unittest.TestCase):
         return [name for name, deb in self.debs.items() if deb.has(f"/usr/share/caramos/originals/22.3{path}")]
 
     def override(self) -> dict[str, set[str]]:
-        """Section -> keys of the joined gschema override of caramos-settings-common."""
-        text = self.debs["caramos-settings-common"].read("/usr/share/glib-2.0/schemas/zz_caramos.gschema.override")
+        """Section -> keys of the two joined gschema overrides."""
+        folder = "/usr/share/glib-2.0/schemas"
+        text = (self.debs["caramos-settings-common"].read(f"{folder}/zz_caramos.gschema.override")
+                + self.debs["caramos-settings-cinnamon"].read(f"{folder}/zz_caramos_cinnamon.gschema.override"))
         sections: dict[str, set[str]] = {}
         section = ""
         for line in text.splitlines():

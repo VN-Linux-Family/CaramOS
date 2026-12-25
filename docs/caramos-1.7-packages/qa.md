@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau rà soát vòng 5 và các quyết định của anh ngày 21/12. Cập nhật ngày 22/12, theo kế hoạch bộ máy của giai đoạn 4a (`plan-phase-4a-engine.md`): các chỗ sửa ghi 22/12/2026. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n (chốt 24/12: 1.7.0.2, vì 1.7.0.1 là bản vá đầu tiên); mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau rà soát vòng 5 và các quyết định của anh ngày 21/12. Cập nhật ngày 22/12, theo kế hoạch bộ máy của giai đoạn 4a (`plan-phase-4a-engine.md`): các chỗ sửa ghi 22/12/2026. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -255,7 +255,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 1. Mọi VM ở 2.1 và 2.2 sau bàn giao: khởi động được, đăng nhập được, desktop hiện lên trong thời gian quy định ở A7.
 2. `qa-golden diff` trước và sau bàn giao: không có khác biệt nào ngoài danh sách cho phép.
 3. Các tính năng hồi quy REG-01 tới REG-17 đều qua.
-4. mintupgrade (tới bước kiểm kho, không nâng thật), Software Sources và Driver Manager mở được và chạy.
+4. Software Sources và Driver Manager mở được và chạy. `mintupgrade` không cài được bằng apt; máy đã có sẵn thì lệnh chỉ hiện lời nhắn (TC-ID-04).
 5. Máy dual-boot: mục khởi động của Windows và CaramOS giữ nguyên tên và thứ tự.
 
 **M3 – Cập nhật bình thường**
@@ -272,7 +272,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 2. Sau khi chuyển và khởi động lại: `qa-golden diff` so với một máy cài từ ISO CaramOS cùng nền và cùng bản **không có khác biệt** ngoài danh sách cho phép. Danh sách này có các app người dùng đã cài và dữ liệu riêng.
 3. Mọi tài khoản đã có trên máy mang giao diện CaramOS.
 4. Mỗi tài khoản có bản sao cài đặt Mint trong `~/.local/share/caramos/before-caramos/`, và trả lại được giao diện cũ từ bản sao này.
-5. `caramos-ota --check` thành công. mintupgrade, Software Sources và Driver Manager chạy.
+5. `caramos-ota --check` thành công. Software Sources và Driver Manager chạy. mintupgrade chỉ hiện lời nhắn (TC-ID-04).
 6. Mint MATE, LMDE, Mint 21 và Mint 27: bị từ chối với thông báo rõ (với Mint 27: CaramOS 2.0 sẽ hỗ trợ), máy không bị thay đổi gì (`qa-golden diff` rỗng).
 
 **M5 – Dựng ISO thành công**
@@ -499,9 +499,11 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-ID-03** (P0 · VM · GĐ2) caramos-ota không ghi xuyên qua symlink (máy đã có chuyển hướng; máy 1.x chưa bàn giao được kiểm ở OTA-11).
   - Bước: chạy một lần ghi phiên bản.
   - Mong đợi: các file trong `/etc/caramos/identity/` được thay bằng cách ghi file tạm rồi đổi tên (kiểm inode đổi). Symlink giữ nguyên.
-- **TC-ID-04** (P0 · VM · GĐ2) mintupgrade nhận máy.
-  - Bước: chạy phần kiểm phiên bản của mintupgrade (`VersionCheck`, chỉ đọc).
-  - Mong đợi: qua, không báo "unknown version" hay "edition".
+- **TC-ID-04** (P0 · VM · GĐ2) mintupgrade bị khóa (sửa 24/12/2026, từ 1.7.0.2: công cụ này nâng máy lên Mint 27 và gỡ mất Lotus, `caramos-desktop-<bản>` cùng `caramos-ky-so`).
+  - Bước: `sudo apt install mintupgrade`. Rồi cài tay file `.deb` của nó, chạy `sudo mintupgrade` khi máy để tiếng Việt, và lần nữa khi để tiếng Anh.
+  - Mong đợi: apt báo không có bản nào để cài. Lệnh hiện lời nhắn đúng ngôn ngữ, nhắc tới Trung tâm cập nhật, và không đổi gì trên máy. Kiểm tự động: `packages/caramos-desktop/tests/test_mintupgrade.py`.
+- **TC-ID-04b** (P1 · tự động · GĐ4b) Máy đã lỡ lên Mint 27 bằng mintupgrade.
+  - Mong đợi: `caramos-ota --check` gửi lượt đếm với mã `up-byhand`, nói máy cần bản sửa của CaramOS 2.0 rồi dừng, không cài gì. `--upgrade` cũng dừng, kết thúc bằng mã lỗi 1. Tên hệ điều hành giữ nguyên. Trung tâm cập nhật chỉ hiện trang nói về việc này. Kiểm ở `packages/caramos-ota/tests/test_moved_by_mint.py`.
 - **TC-ID-05** (P0 · VM · GĐ4b) Bản gốc được trả lại trên máy 1.x.
   - Môi trường: QA-C-154 và QA-X-154 sau bàn giao (trên máy 1.x các file này đã bị CaramOS sửa từ lúc dựng ISO).
   - Mong đợi: `dpkg --verify base-files mint-info-<bản> ubuntu-system-adjustments` không báo file nào trong 6 file nhận diện và `50_linuxmint.cfg`. Với file đang bị chuyển hướng, dpkg 1.22.6 chỉ báo khi file mất, không so nội dung (23/12/2026), nên phải so thêm md5: từng file `.distrib`, trong đó có `/etc/default/grub.d/50_linuxmint.cfg.distrib`, khớp với md5 trong `dpkg-query -W -f '${Conffiles}\n' <gói>` hoặc trong file `md5sums` của gói. Chạy tay `apt install --reinstall base-files mint-info-<bản>` trong Terminal: không có câu hỏi nào, tên máy vẫn là CaramOS.
@@ -668,7 +670,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Môi trường: QA-PPA-OFF.
   - Mong đợi: cập nhật hệ thống chạy nền vẫn nâng được gói Ubuntu/Mint.
 - **TC-HO-23** (P0 · VM · GĐ4b) Công cụ Mint sau bàn giao.
-  - Mong đợi: phần kiểm của mintupgrade tới bước kiểm kho, Software Sources, Driver Manager đều mở và chạy.
+  - Mong đợi: Software Sources, Driver Manager đều mở và chạy. mintupgrade chỉ hiện lời nhắn (TC-ID-04).
 - **TC-HO-24** (P0 · VM · GĐ4b) Bàn giao chạy lúc khởi động.
   - Bước: lần cập nhật tự động diễn ra khi có người đang đăng nhập.
   - Mong đợi: bàn giao không chạy trong phiên; lý do chờ `in-use`. Trong lần kiểm đó, các gói của bàn giao đã được tải sẵn (`/var/cache/apt/archives`). Ở lần khởi động sau, bàn giao chạy trước màn đăng nhập (màn Plymouth) và chỉ cài từ gói đã tải (log apt không có dòng tải nào), rồi máy vào màn đăng nhập bình thường. Chạy tay từ Update Center thì bàn giao chạy ngay và đề nghị khởi động lại.
@@ -822,7 +824,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Mong đợi: LibreOffice, Thunderbird và các app người dùng đã cài vẫn còn. Các app CaramOS khuyên cài được thêm vào.
 - **TC-CONV-06** (P1 · VM · GĐ3) Có PPA khác và Flatpak. Mong đợi: vẫn chạy, nguồn của người dùng không bị đụng.
 - **TC-CONV-07** (P0 · VM · GĐ3) Công cụ của Mint.
-  - Mong đợi: Update Manager của Mint bị ẩn theo cách CaramOS đang làm, Software Sources, Driver Manager và kiểm phiên bản của mintupgrade đều chạy.
+  - Mong đợi: Update Manager của Mint bị ẩn theo cách CaramOS đang làm, Software Sources và Driver Manager đều chạy. mintupgrade chỉ hiện lời nhắn (TC-ID-04).
 - **TC-CONV-08** (P1 · VM · GĐ3) Chạy lại `caramos-convert` lần hai. Mong đợi: báo đã là CaramOS, không làm gì.
 - **TC-CONV-09** (P1 · VM · GĐ3) Mất mạng giữa chừng.
   - Mong đợi: báo lỗi rõ. Chạy lại khi có mạng thì xong. Không để máy nửa Mint nửa CaramOS mà không chạy được. Mất điện lúc đang cài: lần bật sau máy tự làm nốt, không cần mạng, tự khởi động lại đúng một lần rồi mới vào màn đăng nhập (23/12/2026).

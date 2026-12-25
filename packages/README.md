@@ -446,13 +446,32 @@ Tài liệu chi tiết:
 
 Thanh tác vụ của bản Xfce: xfce4-panel 4.18.4 của Ubuntu 24.04 (gói nguồn 4.18.4-1ubuntu0.1, SHA-256 ghim trong
 `Makefile`) thêm một bản vá của chính Xfce (có từ 4.20.4), để biểu tượng khay kiểu cũ (XEmbed: chương trình chạy bằng
-Wine như LINE, IBus, ứng dụng đời cũ) hiện ra khi khay chạy trong thanh tác vụ như trên CaramOS. Dựng ISO, phát hành và
-tới máy như `xfdesktop4/`. Khi Ubuntu ra bản xfce4-panel mới hơn, phải dựng lại gói trên bản đó; khi CaramOS dùng nền có
-xfce4-panel từ 4.20.4 thì bỏ gói. Test: `make deb`, rồi `make test` (cần Docker).
+Wine như LINE, IBus, ứng dụng đời cũ) hiện ra khi khay chạy trong thanh tác vụ như trên CaramOS, và một bản vá
+của CaramOS để thanh tác vụ không mất khi khởi động lại. Dựng ISO, phát hành và tới máy như `xfdesktop4/`. Khi Ubuntu ra bản xfce4-panel mới hơn, phải dựng lại gói trên bản đó; bản cho
+Ubuntu 26.04 (4.20.7) chỉ có bản vá thứ hai, trong `series/resolute/`. Test: `make deb`, rồi `make test` (cần Docker).
 
 Tài liệu chi tiết:
 
 - [xfce4-panel/README.md](./xfce4-panel/README.md)
+
+### `xfce4-settings/`
+
+Bộ cài đặt của Xfce cho CaramOS 2.x (xfce4-settings 4.20.1 của Ubuntu 26.04), thêm ba bản vá: tên tiếng Việt trong menu, ô "Tỷ lệ" của trang Hiển thị
+gõ được số thập phân bằng tiếng Việt, và ảnh chụp màn hình không còn mất khỏi bảng nhớ tạm. Không dựng cho 1.x, vì bản 4.18
+của Mint 22.3 không có hai lỗi đó. Test: `make deb`, rồi `make test` (cần Docker).
+
+Tài liệu chi tiết:
+
+- [xfce4-settings/README.md](./xfce4-settings/README.md)
+
+### `xfce4-taskmanager/`
+
+Quản lý tác vụ của Xfce cho CaramOS 2.x (xfce4-taskmanager 1.5.8 của Ubuntu 26.04), thêm hai bản vá: danh sách không còn đầy
+"bwrap", và chữ tiếng Việt đủ cả cửa sổ. Không dựng cho 1.x. Test: `make deb`, rồi `make test` (cần Docker).
+
+Tài liệu chi tiết:
+
+- [xfce4-taskmanager/README.md](./xfce4-taskmanager/README.md)
 
 ### `xfdesktop4/`
 
@@ -487,6 +506,7 @@ Một PPA chỉ nhận một số phiên bản của một nguồn một lần, 
 | Nguồn của mình, dựng lại riêng cho resolute | `2.21.0` | `2.21.0+26.04.2` | `SERIES_BUILD=2` |
 | Nguồn của Ubuntu cộng bản vá | `5.1.7-1build3+caramos2` | `5.1.19-1caramos1` | Cao hơn `5.1.19-1` và `5.1.19-1build1`; thấp hơn `5.1.19-1ubuntu0.1`, nên bản vá bảo mật của Ubuntu vẫn tới máy |
 | Nguồn của Mint cộng bản vá | `4.18.1-1build3+caramos1` | `4.20.1-1ubuntu3+mint27+caramos1` | Cao hơn bản của Mint |
+| Nguồn của Ubuntu cộng bản vá, chỉ cho resolute (`xfce4-settings`, `xfce4-taskmanager`) | không có | `4.20.1-1ubuntu2+caramos1` | Changelog trong git ghi thẳng `resolute` |
 | Lotus | của Lotus: `7.1.2-1` | `7.1.2-1+26.04.1` | [fcitx5-lotus/README.md](fcitx5-lotus/README.md) |
 | Nguồn của Debian, chỉ cho resolute | không có | `6.30.223.271-33caramos1` | Cao hơn `-33` và `-33build1`; thấp hơn `-33ubuntu1` và `-34`, nên bản sửa của Ubuntu vẫn tới máy ([broadcom-sta/README.md](broadcom-sta/README.md)) |
 | Gói của mình, chỉ cho resolute | không có | `1.0` | Changelog ghi thẳng `resolute`, không có bản noble để xếp trên ([caramos-canon-capt-libs/README.md](caramos-canon-capt-libs/README.md)) |

@@ -107,7 +107,8 @@
   {"version": "1.6.0.1-0caramos2", "commit": "6293388df081321c7efd108d22ee1f2cbdfce9dd"},
   {"version": "1.6.0.1-0caramos2", "commit": "c446a1c21f115266fda27fbdb12e581c28f9024a"},
   {"version": "1.7.0", "commit": "762649a01b423de82cf0e17858980e9a62ae4990"},
-  {"version": "1.7.0.1", "commit": "ca36e05ebe0270b77d60e3a3483655a82ca7bf81"}],
+  {"version": "1.7.0.1", "commit": "ca36e05ebe0270b77d60e3a3483655a82ca7bf81"},
+  {"version": "1.7.0.2", "commit": "c1ac19274f309001bb791a4a9513e6f13480a22e"}],
  "migrations": {
   "20260715090258_install_control_center": "35759562dbdc9a750a1c6f63b560fe7aca838c5fad9f4f4f451fbb9ed8430222",
   "20260803120000_apply_three_dock_taskbar": "b733ebb23884ed9659349931597586e0943775e4fbd87ccda171f1d7a4e50301",

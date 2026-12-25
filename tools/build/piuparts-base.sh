@@ -48,13 +48,15 @@ lotus_list="${desktop}/series/${series}/${lotus}/sources.list.d/fcitx5-lotus.lis
 [ -f "${lotus_list}" ] || lotus_list="${desktop}/${lotus}/sources.list.d/fcitx5-lotus.list"
 
 root="$(mktemp -d "${TMPDIR:-/tmp}/piuparts-base.XXXXXX")"
+# gpg's own home, outside the base: three bases built side by side raced for /root/.gnupg ("File exists").
+gnupg="$(mktemp -d "${TMPDIR:-/tmp}/piuparts-gnupg.XXXXXX")"
 mounted=()
 cleanup() {
   local i
   for ((i = ${#mounted[@]} - 1; i >= 0; i--)); do
     umount -l "${mounted[i]}" 2>/dev/null || true
   done
-  rm -rf --one-file-system "${root}"
+  rm -rf --one-file-system "${root}" "${gnupg}"
 }
 trap cleanup EXIT
 
@@ -77,7 +79,7 @@ in_root apt-get -q install -y --no-install-recommends ca-certificates
 mkdir -p "${root}/etc/apt/keyrings" "${root}/etc/apt/sources.list.d" "${root}/etc/apt/preferences.d"
 install -m 0644 "${mint_key}" "${root}/etc/apt/keyrings/linuxmint-archive.gpg"
 install -m 0644 "${lotus_key}" "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
-gpg --show-keys --with-colons "${root}/etc/apt/keyrings/fcitx5-lotus.gpg" | awk -F: '$1 == "fpr" { print "Lotus key: " $10; exit }'
+gpg --homedir "${gnupg}" --show-keys --with-colons "${root}/etc/apt/keyrings/fcitx5-lotus.gpg" | awk -F: '$1 == "fpr" { print "Lotus key: " $10; exit }'
 printf '%s\n' "${mint_line}" > "${root}/etc/apt/sources.list.d/linuxmint.list"
 install -m 0644 "${lotus_list}" "${root}/etc/apt/sources.list.d/fcitx5-lotus.list"
 install -m 0644 "${mint_pref}" "${root}/etc/apt/preferences.d/official-package-repositories.pref"

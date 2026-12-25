@@ -1,4 +1,4 @@
-"""Password boxes of Cinnamon whose text a person can show stay password boxes for the input method (1.7.0.3).
+"""Password boxes of Cinnamon whose text a person can show stay password boxes for the input method (1.7.0.2).
 
 Fcitx5 keeps Lotus out of a GTK box only while its text is hidden, or while the box says that its purpose is PASSWORD.
 Two of Cinnamon's boxes lose both when the person shows the text:

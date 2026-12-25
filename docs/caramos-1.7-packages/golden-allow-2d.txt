@@ -81,10 +81,13 @@ diversions:/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # 11: pa
 diversions:/usr/share/cinnamon/js/misc/inputMethod.js  # 11: patch hidden-password
 diversions:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # 11: patch tray-order
 diversions:/usr/share/cinnamon/js/ui/panel.js  # 11: patch taskbar-room
+diversions:/usr/share/cinnamon/cinnamon-settings/modules/cs_user.py  # 1.7.0.2: patch shown-password
+diversions:/usr/share/cinnamon-screensaver/passwordEntry.py  # 1.7.0.2: patch lock-screen-password
 diversions:/usr/share/nemo/actions/change-background.nemo_action  # 11: patch nemo-menu-spaces
 diversions:/usr/share/cinnamon-background-properties/linuxmint.xml  # 11: hidden, Mint's collection after CaramOS's
 diversions:/usr/lib/linuxmint/mintreport/app.py  # 11: patch mintreport-look
 diversions:/usr/share/linuxmint/mintreport/mintreport.ui  # 11: patch mintreport-look
+files:/usr/share/cinnamon/cinnamon-settings/modules/cs_user.py  # 1.7.0.2: patch shown-password, which 1.x never had
 files:/usr/share/cinnamon/*.real  # 11: Mint's files of the Cinnamon patches, where dpkg puts them
 files:/usr/share/nemo/actions/change-background.nemo_action.real  # 11: Mint's file of the Nemo patch
 files:/usr/share/cinnamon-background-properties/linuxmint.xml.distrib  # 11: Mint's hidden collection

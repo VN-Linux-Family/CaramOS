@@ -211,6 +211,9 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
   * A drive that was full to the end costs nobody CaramOS's look or Vietnamese
     typing any more: CaramOS Looks makes its applet copies again only with
     room, and an empty profile of Fcitx counts as a missing one.
+  * One software source that answers with an error no longer stops a computer
+    older than 1.0.18 for good.
+  * A style sheet that CaramOS 1.x wrote is not set aside as a person's work.
   * caramos-settings-common: Linux Mint's upgrade tool to Mint 27 stays shut.
   * Release notes (vi): CaramOS đổi cách cập nhật, màn hình vẫn như cũ
     - Bản này gần như không có gì mới để nhìn thấy. Giao diện, bộ gõ và những
@@ -226,6 +229,13 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
     - Ổ đĩa không đủ chỗ để cập nhật thì Trung tâm cập nhật nói rõ cần xóa bớt
       khoảng bao nhiêu MB. Lỡ để ổ đầy hẳn thì giao diện và gõ tiếng Việt cũng
       không còn mất theo.
+    - Đổi mật khẩu mà chọn hiện mật khẩu, hay bấm con mắt ở màn hình khóa, thì
+      bộ gõ không còn tự bỏ dấu vào mật khẩu. Trước đây có người vì vậy mà
+      không đăng nhập được.
+    - Mật khẩu của bạn đang có chữ tiếng Việt, như "đương"? Bạn đổi sang mật
+      khẩu không dấu trước khi khóa màn hình nhé. Tắt bộ gõ, mở Terminal, gõ
+      passwd rồi nhấn Enter. Bật bộ gõ để gõ mật khẩu cũ, xong tắt đi rồi mới
+      gõ mật khẩu mới hai lần.
     - Linux Mint có công cụ riêng để lên Mint 27. Chạy công cụ đó trên CaramOS
       thì máy mất bộ gõ Lotus và nhiều phần của CaramOS, nên từ bản này nó bị
       khóa.
@@ -243,6 +253,27 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
     - When the drive is too full for an update, the Update Center says about
       how many MB to free. A drive that did fill up no longer costs you your
       desktop look or Vietnamese typing.
+    - Vietnamese typing no longer changes a password while it is shown, neither
+      when you set a new one nor on the lock screen. That could leave people
+      unable to log in.
+    - Does your password contain Vietnamese letters, such as "đương"? Change
+      it before you lock the screen. Turn Vietnamese typing off, open a
+      terminal, type passwd and press Enter. Turn typing on for the old
+      password, then off again for the new one, which it asks for twice.
     - Linux Mint has its own tool for moving to Mint 27. On CaramOS it would
       remove the Lotus input method and many other parts, so it is now locked.
+```
+
+Mục mới của `packages/caramos-desktop/debian/changelog` cũng do `prepare-release` tạo ra. Các dòng cho mục đó:
+
+```
+  * Cinnamon: a new password typed in Account details with "Show password"
+    ticked is set as typed; Vietnamese typing no longer changes it, which
+    could leave a person unable to log in.
+  * Cinnamon: the lock screen takes the password as typed also while its eye
+    shows it.
+  * Cinnamon: an account whose bar still has the height of CaramOS 1.0.12
+    gets the height that the islands need.
+  * The desktop packages recommend fcitx5-frontend-gtk2 instead of depending
+    on it: computers from the oldest ISOs get them at the handover too.
 ```

@@ -1,6 +1,6 @@
 # CaramOS's changes to Cinnamon and Nemo (design 4.4). Migrations of 1.x made them in the files themselves, so there is
 # no old diversion to take over. The same eight files as caramos_ota_update.cinnamon_patches.TARGETS of caramos-ota,
-# which stops changing them as soon as this package diverts one, and two that only this package changes (1.7.0.3:
+# which stops changing them as soon as this package diverts one, and two that only this package changes (1.7.0.2:
 # shown-password, lock-screen-password).
 running-dot /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js cinnamon-common
 wallpaper-collection /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py cinnamon-common

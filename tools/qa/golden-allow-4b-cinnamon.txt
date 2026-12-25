@@ -8,3 +8,6 @@ files:/etc/xdg/xdg-cinnamon2d/autostart/org.gnome.Evolution-alarm-notify.desktop
 files:/etc/xdg/xdg-cinnamon2d/autostart/print-applet.desktop  # 2d line 5 (bold): as in the normal session
 files:/usr/share/cinnamon/applets/weather@mockturtl/*  # 2d line 6 (bold): Weather's texts, windows and arrows
 files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # 2d line 7 (bold): the magnifier beside the web search
+files:/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # 1.7: the cure of a Cinnamon crash (UPowerGlib.Client.new)
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js  # 1.7: taskbar icons are whole at 200 %
+files:/usr/share/linuxmint/mintreport/mintreport.ui  # 11: patch mintreport-look, the CaramOS logo

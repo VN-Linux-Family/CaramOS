@@ -63,3 +63,4 @@ not-captured:boot:efibootmgr*  # a computer that starts by BIOS has none
 files:/etc/profile.d/caramos-fcitx5.sh.dpkg-dist  # dpkg keeps the edited file and puts the package's beside it
 files:/etc/systemd/zram-generator.conf.d  # 40-system.postinst: an edited zram-generator.conf stays the one that counts
 files:/etc/systemd/zram-generator.conf.d/00-caramos.conf  # the same: a link to /dev/null over CaramOS's drop-in
+files:/usr/lib/caramos  # 17: the folder of the user steps

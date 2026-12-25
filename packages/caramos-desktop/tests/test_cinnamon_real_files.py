@@ -49,7 +49,7 @@ CARAMOS_XML = "/usr/share/cinnamon-background-properties/caramos.xml"
 # The names in the order of the lines of 20-code.patches, which is the order of the log.
 NAMES = ["running-dot", "wallpaper-collection", "lunar", "hidden-password", "tray-order", "taskbar-room",
          "shown-password", "lock-screen-password", "nemo-menu-spaces"]
-# The names that came after 1.x (1.7.0.3): caramos-ota never changed their files.
+# The names that came after 1.x (1.7.0.2): caramos-ota never changed their files.
 ONLY_HERE = ("shown-password", "lock-screen-password")
 # The window list's settings as the overlay of the 1.5.4 ISO wrote them, a diff from Mint's file.
 OVERLAY_SCHEMA = REPOSITORY / "tools/build/adoption/forms" / f"{SCHEMA.strip('/').replace('/', '__')}/2c0ca9ce.patch"

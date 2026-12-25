@@ -177,6 +177,10 @@ class ListTests(unittest.TestCase):
         self.assertEqual({"opensc": "0.27.0-1caramos1", "opensc-pkcs11": "0.27.0-1caramos1",
                           "fcitx5-lotus": "7.1.2-1+26.04.1"},
                          tool.list_of_a_test_build("1.7.0", listed, self.top, RESOLUTE))
+        # The other way round: a tree of 2.x built for noble. Its list in git is resolute's, and no list has noble's.
+        resolute = {"opensc": "0.27.0-1caramos1", "opensc-pkcs11": "0.27.0-1caramos1"}
+        self.assertEqual({"opensc": "0.25.0-1+caramos2", "opensc-pkcs11": "0.25.0-1+caramos2"},
+                         tool.list_of_a_test_build("2.0.0", resolute, self.top, NOBLE))
 
     def test_whose_index_is_read(self) -> None:
         self.assertIn("/dists/noble/main/", tool.index_url("1.7.0.1"))

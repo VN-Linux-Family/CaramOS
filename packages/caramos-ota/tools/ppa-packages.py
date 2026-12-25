@@ -567,10 +567,13 @@ def _unreleased(folders: list[Folder], sources: Mapping[str, str]) -> list[str]:
 
 def list_of_a_test_build(release: str, packages: Mapping[str, str], top: Path, series: Series) -> dict:
     """The list that a test build of the tree `top` for `series` carries. release, packages: the list in git. One of
-    another series says nothing here: its versions are not on this suite."""
+    another series says nothing here: its versions are not on this suite. Then the folders without debian/ name their
+    binaries themselves (BINARIES), for the first series too: no list in git has them for it. A noble build of a tree
+    of 2.x would go without fcitx5 and opensc otherwise."""
 
-    kept = packages if release_series(release) == series else {}
-    return raised(dict(kept), repository_versions(top, {}, series))
+    if release_series(release) == series:
+        return raised(dict(packages), repository_versions(top, {}, series))
+    return raised({}, _versions(package_folders(top, makefiles=True, series=series), {}))
 
 
 def raised(packages: dict, versions: Mapping[str, str]) -> dict:

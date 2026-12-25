@@ -1519,7 +1519,7 @@
 /usr/share/ubiquity-slideshow/slides/en/apps.html	d9ad1951c69705338d2739a8daf0a9a1ae297f6b2bab88f53d08d34cbd9d03d4	ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slides/en/community.html	b586eb49c16c3fffaf0b5c9415555bba432f63b551ad6539634f83301fcca5d6	ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slides/en/updates.html	93c9229faeff698c44cbcc9b31877cb10d12697ad5c61dacb2cda2ee67b145ac	ota:1.7.0.1+
-/usr/share/ubiquity-slideshow/slides/en/welcome.html	592e524c49c3cfed443f539bed067ec08fd4f9f612198793b362d661a1b02232	ota:1.7.0.1+
+/usr/share/ubiquity-slideshow/slides/en/welcome.html	192dd997deeedcaadcbef79b2f56195158e880578a4f6b2992f5d97e11b8a1e0	ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slides/en/windows_apps.html	f96c32abc2652536c60c30ac799bd17a73b5cfcb37710fa0604ec18f6abfa9db	ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slides/icons-app/Facebook_Logo_(2019).png	9ed0e22ddeed34cde19c3ecf71fcfb9a5563ca18b63177e7542dc476c86cc2ab	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/icons-app/Icon_of_Zalo.svg.png	7674521f2fc7a93b33e898ed01b6a99391ac7db1bbd3810d679d8ea1ef62312d	ota:1.0.10
@@ -1541,7 +1541,8 @@
 /usr/share/ubiquity-slideshow/slides/updates.html	ff6eee4509ad02bccf964fce3f3b9d092901760e6794963cb4d7a5bd974aa9ef	ota:1.0.10,ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slides/vietnamese.html	51d07d5a44b6fc42a20077c3f57788312244554f089f3df0ae28fd4cb9a5d9fb	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/vietnamese.html	c0c861a56c6ccead2ff98bedf4a2037ccfbe1dedcbde11c57e4ecf414d3d765f	ota:1.7.0.1+
-/usr/share/ubiquity-slideshow/slides/welcome.html	e438f3205a6fd66e25879aa2bcd1bf7afb0952d8e15b03530c201ff7a7f3cf60	ota:1.0.10,ota:1.7.0.1+
+/usr/share/ubiquity-slideshow/slides/welcome.html	8a293c1d131a7fbc92770cf96b3704fcb44dcd11877d44f9686b82665d2c1c57	ota:1.7.0.1+
+/usr/share/ubiquity-slideshow/slides/welcome.html	e438f3205a6fd66e25879aa2bcd1bf7afb0952d8e15b03530c201ff7a7f3cf60	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/windows_apps.html	b60400ce0b8c2264f505b10c2cf3b772d093f9ec35c9f4fdf9c81fc96ba7522d	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/windows_apps.html	bcec3f051f78f38fd768771b248ccf09ac80c4f571e6370db11b8ff89a49d73d	ota:1.7.0.1+
 /usr/share/ubiquity-slideshow/slideshow.conf	82e134e4738d4d4382b42a4c6bf60fc4f998e887fe42c89c296466a0e428d22b	ota:1.0.10,ota:1.7.0.1+

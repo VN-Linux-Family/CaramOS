@@ -115,7 +115,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 
 - Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION (kèm MINT_ISO_SHA256 của cả hai phiên bản), CARAMOS_VERSION, MIRROR
 - Nén mặc định: lz4 (dev nhanh), xz cho release
-- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
+- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và thường không dựng ISO (tag `ota-x.y.z.n`). Khi ISO đã ra có lỗi mà bản cập nhật không chữa được, hay khi thay một bản có ISO vừa ra đã lỗi nặng, bản sửa nóng có ISO riêng: `make tag-release VERSION=x.y.z.n ISO=1` gắn tag `vx.y.z.n`, như 1.7.0.1. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
   - Mọi bản, sửa nóng hay có ISO, đi theo 12 bước trong [docs/release-process.md](docs/release-process.md): đóng số bằng `prepare-release`, rồi ba lệnh ở thư mục gốc `make upload-test N=<n>` (PPA thử), `make tag-release VERSION=x` (gắn tag) và `make upload-release VERSION=x` (PPA chính). Lần dựng lại gói mà trên máy không đổi gì: `make -C packages/caramos-ota prepare-rebuild`. Bản vừa ra có lỗi nặng: mục "Dừng khẩn" của cùng tài liệu.
 
 ### Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng

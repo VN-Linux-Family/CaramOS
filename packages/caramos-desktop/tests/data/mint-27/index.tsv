@@ -26,7 +26,7 @@
 /usr/share/xfce4/panel/plugins/systray.desktop	xfce4-panel	4.20.7-1	1343c5e2e15d71aa7643021320f14835	systray-in-panel	e9e9a3d16540cea6aa82179eb638cc61159d9ec0980f093f86c1a8b4c29f036f
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	cinnamon-common	6.8.7+mint27	360b53788c3618ab15566303ede98eab	-	-
 /usr/share/cinnamon/applets/sound@cinnamon.org/settings-schema.json	cinnamon-common	6.8.7+mint27	ceea7709f6c96376c9f83b9b8ddce0b5	-	-
-/usr/share/cinnamon/js/ui/main.js	cinnamon-common	6.8.7+mint27	da17401af69af4204df789916edd2231	driver-notice	184e42d0662d20c5bbebf6e3fb0b7f354fc7752ffb6ea9e0c21b4f0091d56111
+/usr/share/cinnamon/js/ui/main.js	cinnamon-common	6.8.7+mint27	da17401af69af4204df789916edd2231	driver-notice	ad88f3f2668db2e077e20d4b2a09b058be468708b2b5c998e9bf56ee35b172ce
 /usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork	2.0.1	bff26f2e0981af54adaa4050f38cb153	-	-
 /usr/share/gvfs/remote-volume-monitors/goa.monitor	gvfs-backends	1.60.0-1ubuntu0.2	f878e74becb7f55a923cf09b58108019	-	-
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/workspace.js	cinnamon-common	6.8.7+mint27	b9e11be29f450870576d7a4bbcf1e33c	-	-

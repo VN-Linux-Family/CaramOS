@@ -264,6 +264,7 @@ class ProgramTests(unittest.TestCase):
             ("not UTF-8", b'{"policies": {"X": "\xff"}}'),
             ("empty", ""),
             ("deeply nested", '{"policies": {"X": ' + "[" * 100000 + "]" * 100000 + "}}"),
+            ("deeper than any policy", '{"policies": {"X": ' + "[" * 200 + "]" * 200 + "}}"),
             ("policies not an object", '{"policies": []}'),
             ("our key not a list", '{"policies": {"%s": {}}}' % KEY),
         ):

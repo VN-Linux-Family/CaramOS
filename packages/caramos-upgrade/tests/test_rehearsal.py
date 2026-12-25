@@ -109,6 +109,41 @@ class LookTests(unittest.TestCase):
         self.assertEqual(found, ["rewritten /etc/mine.conf", "kept /etc/app.conf"])
         self.assertEqual(rehearse.Result(found).stops, ["rewritten /etc/mine.conf"])
 
+    def test_what_the_installer_wrote_for_the_login(self) -> None:
+        """Whoever chose to log in without a password got this file from the installer. Nobody has changed anything in it."""
+        login = "/etc/lightdm/lightdm.conf"
+        self.scripted(f": > $DPKG_ROOT{login}.dpkg-dist")
+        self.machine.write(login, "[Seat:*]\nautologin-guest=false\nautologin-user=lan\nautologin-user-timeout=0\n")
+        self.assertEqual(self.look(), [])
+        shutil.rmtree(self.tmp / "two")
+        self.machine.write(login, "[Seat:*]\nautologin-user=lan\ngreeter-setup-script=/root/x\n")
+        self.assertEqual(self.look(), [f"kept {login}"])
+
+    def test_the_list_of_printers(self) -> None:
+        """cups-bsd takes the link to cups' list away with each of its versions, and cups-daemon makes it only while cups runs. A
+        list that somebody wrote is another thing."""
+        self.scripted("rm $DPKG_ROOT/etc/printcap")
+        (self.machine.root / "etc/printcap").symlink_to("/run/cups/printcap")
+        self.assertEqual(self.look(), [])
+        shutil.rmtree(self.tmp / "two")
+        (self.machine.root / "etc/printcap").unlink()
+        self.machine.write("/etc/printcap", "office|laser:\n")
+        self.assertEqual(self.look(), ["system /etc/printcap"])
+
+    def test_the_tile_of_the_calendar(self) -> None:
+        """The Start menu of Xfce shows it to everybody. Once that menu knows the new calendar, nobody loses anything."""
+        person = rehearse.Person(LAN, "lan", Path("/home/lan"), "/home/lan")
+        before = {"settings": {}, "there": {"app org.gnome.Calendar.desktop": True, "app a.desktop": True}}
+        after = {"settings": {}, "there": {}}
+        lost = ["lost-app lan a.desktop", "lost-app lan org.gnome.Calendar.desktop"]
+        self.assertEqual(list(map(str, rehearse._compared(person, before, after, self.tmp))), lost)
+        plugin = self.tmp / "usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-launcher.so"
+        plugin.parent.mkdir(parents=True)
+        plugin.write_bytes(b"\0org.gnome.Calendar.desktop,\0")
+        self.assertEqual(list(map(str, rehearse._compared(person, before, after, self.tmp))), lost)
+        plugin.write_bytes(b"\0org.gnome.Calendar.desktop|org.x.clockenstein.Calendar.desktop,\0")
+        self.assertEqual(list(map(str, rehearse._compared(person, before, after, self.tmp))), lost[:1])
+
     def test_a_file_that_goes_meanwhile(self) -> None:
         """From the computer itself, while the rehearsal looks at the copy."""
         self.assertTrue(rehearse._as_it_came(self.tmp, Path("/etc/gone"), {"/etc/gone": "0"}))
@@ -193,12 +228,12 @@ class ProcessTests(unittest.TestCase):
 
     def test_the_reader_of_an_account_dies(self) -> None:
         said = rehearse._account(self.copy("echo no >&2; exit 3"), self.person, "cinnamon")
-        self.assertEqual([*map(str, rehearse._compared(self.person, said, said))], ["account lan no"])
+        self.assertEqual([*map(str, rehearse._compared(self.person, said, said, Path("/")))], ["account lan no"])
 
     def test_the_reader_of_an_account_hangs(self) -> None:
         with mock.patch.object(rehearse, "LOGIN_SECONDS", 0.2):
             said = rehearse._account(self.copy("exec sleep 5"), self.person, "cinnamon")
-        self.assertEqual([*map(str, rehearse._compared(self.person, said, said))], ["account lan it took longer than 0.2 seconds"])
+        self.assertEqual([*map(str, rehearse._compared(self.person, said, said, Path("/")))], ["account lan it took longer than 0.2 seconds"])
 
     def test_a_home_is_not_as_it_was(self) -> None:
         locked = mock.Mock(user="lan", code=rehearse.HOMES[0])

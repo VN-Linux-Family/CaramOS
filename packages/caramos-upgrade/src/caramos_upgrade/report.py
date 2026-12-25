@@ -5,51 +5,52 @@ from __future__ import annotations
 
 import time
 
-from caramos_convert.texts import joined, printable, size
+from caramos_convert.texts import printable, size
 
 from . import texts
 from .finding import LOST_BY, Finding
-from .rehearse import LOST
 from .stages import FETCH, LOOK, REHEARSE, Report
 
-# The names in these are for the sentence. The words of every other one are a program's own.
-NAMED = ("package", "removed", "missing", "unwanted", "identity", "source", "module", "system", "rewritten", "kept",
-         "place", "untried")
+
+def words_of(report: Report) -> list[str]:
+    """Every word of a report that may have a name in the menu, for names.known()."""
+    details = [word for _, detail, _ in report.problems for word in detail.split()]
+    return [*report.removals, *details, *(Finding.read(line).words for line in report.lines)]
 
 
-def lines(lang: str, report: Report) -> list[str]:
+def lines(lang: str, report: Report, names: texts.Names | None = None) -> list[str]:
     found = ["", texts.word(lang, "title"), ""]
     if report.upgrades:
         found += texts.plan(lang, report.installs, report.upgrades, tuple(report.removals), report.download, report.growth,
-                            report.timeshift)
+                            report.timeshift, names)
         found.append("")
     for heading, stops in (("problems", True), ("notes", False)):
         # After a rehearsal `untried` is among what it has found.
         items = [(code, detail) for code, detail, one in report.problems
                  if bool(one) == stops and (code != "untried" or report.stage != REHEARSE)]
-        found += [*listed(lang, heading, items), ""] if items else []
+        found += [*listed(lang, heading, items, names), ""] if items else []
     if report.stage == LOOK or not report.looked_well:
         return found + [texts.word(lang, "can" if report.looked_well and not report.untried else "cannot"), texts.word(lang, "unchanged")]
     if report.end:
         code, detail = report.end
-        found += [texts.ENDS[lang][code], *_words(lang, [detail] if code == "fetch-failed" else []), ""]
+        found += [texts.end(lang, code), *_words(lang, [detail] if code == "fetch-failed" else []), ""]
         return found + [texts.word(lang, "not-downloaded"), texts.word(lang, "kept")]
     if report.stage == FETCH:
         return found + [texts.word(lang, "downloaded"), texts.word(lang, "kept")]
-    return found + _trial(lang, report)
+    return found + _trial(lang, report, names)
 
 
-def headed(lang: str, report: Report, same: bool = True) -> list[str]:
+def headed(lang: str, report: Report, same: bool = True, names: texts.Names | None = None) -> list[str]:
     """A report of an earlier time, with its time. `same`: whether the computer is still the one that was rehearsed."""
     when = time.strftime("%H:%M %d/%m/%Y" if lang == "vi" else "%Y-%m-%d %H:%M", time.localtime(report.time))
     late = [] if same or report.stage != REHEARSE or report.end or report.failed else ["", texts.word(lang, "outdated")]
-    return [texts.word(lang, "when", time=when), *lines(lang, report), *late]
+    return [texts.word(lang, "when", time=when), *lines(lang, report, names), *late]
 
 
-def listed(lang: str, heading: str, items: list[tuple[str, str]]) -> list[str]:
+def listed(lang: str, heading: str, items: list[tuple[str, str]], names: texts.Names | None = None) -> list[str]:
     found = [texts.word(lang, heading)]
     for code, detail in items:
-        sentence, command, words = texts.problem(lang, code, detail)
+        sentence, command, words = texts.problem(lang, code, detail, names=names)
         found += f"- {sentence}".replace("\n", "\n    ").split("\n")
         if command:
             found.append(f"    {command}")
@@ -62,15 +63,15 @@ def _words(lang: str, words: list[str]) -> list[str]:
     return [f"    {texts.word(lang, 'details')}", *(f"    {line}" for line in given)] if given else []
 
 
-def _trial(lang: str, report: Report) -> list[str]:
+def _trial(lang: str, report: Report, names: texts.Names | None) -> list[str]:
     kinds: dict[str, list[Finding]] = {}
-    losses: dict[str, dict[str, list[str]]] = {}
+    lost = []
     unseen = []
     for one in map(Finding.read, report.lines):
         if one.code in ("closed", "away"):
             unseen.append(one)
         elif one.code.startswith(LOST_BY):
-            losses.setdefault(one.account, {}).setdefault(one.code.removeprefix(LOST_BY), []).append(one.words)
+            lost.append(one)
         else:
             kinds.setdefault(one.code, []).append(one)
     found = []
@@ -82,11 +83,9 @@ def _trial(lang: str, report: Report) -> list[str]:
     for heading, wanted in (("found", True), ("notes", False)):
         codes = [code for code in kinds if (code in failed) == wanted]
         if codes:
-            found += [texts.word(lang, heading), *(line for code in codes for line in _kind(lang, code, kinds[code])), ""]
+            found += [texts.word(lang, heading), *(line for code in codes for line in _kind(lang, code, kinds[code], names)), ""]
     people = [texts.word(lang, one.code, name=printable(one.account)) for one in unseen]
-    for name, lost in losses.items():
-        things = [texts.LOSSES[lang][kind].format(names=joined(lang, lost[kind]), count=len(lost[kind])) for kind in LOST if kind in lost]
-        people.append(texts.word(lang, "losing", name=printable(name), things="; ".join(things)))
+    people += texts.losses(lang, lost, names)
     if people:
         found += [texts.word(lang, "accounts"), *(f"- {line}" for line in people), ""]
     if failed:
@@ -94,9 +93,7 @@ def _trial(lang: str, report: Report) -> list[str]:
     return [*found, texts.word(lang, "ready"), texts.word(lang, "kept"), texts.word(lang, "later")]
 
 
-def _kind(lang: str, code: str, given: list[Finding]) -> list[str]:
-    words = [one.words for one in given if one.words]
-    sentence = texts.FOUND[lang][code].format(names=", ".join(words))
-    if code == "account":
-        return [f"- {sentence}", *(f"    {one.account}: {one.words}" for one in given)]
-    return [f"- {sentence}", *(_words(lang, words) if code not in NAMED else [])]
+def _kind(lang: str, code: str, given: list[Finding], names: texts.Names | None) -> list[str]:
+    sentence, words = texts.found(lang, code, given, names=names)
+    ours = code in ("account", "place", "kept", "rewritten", "system")
+    return [f"- {sentence}", *([f"    {line}" for line in words] if ours else _words(lang, words))]

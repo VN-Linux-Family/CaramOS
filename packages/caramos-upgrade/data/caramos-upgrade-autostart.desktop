@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Upgrade to CaramOS 2: how it went
+Name[vi]=Lên CaramOS 2: kết quả
+Comment=Says once how the upgrade went, and what is left to do
+Comment[vi]=Báo một lần việc nâng cấp ra sao và còn gì phải làm
+Exec=caramos-upgrade --reminder
+Icon=system-software-update
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

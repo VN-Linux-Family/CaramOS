@@ -1,0 +1,14 @@
+[Unit]
+Description=Look each day whether the copy of CaramOS 1.7 can go
+
+[Timer]
+# Soon after every start as well: the first start after the way back has the entry "Quay về CaramOS 1.7" of the
+# copy in its menu, and the way back has nothing to do any more. The random delay counts for both; it is all work on
+# this computer, there is no server to spare.
+OnBootSec=2min
+OnCalendar=daily
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

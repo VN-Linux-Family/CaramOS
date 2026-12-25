@@ -1,0 +1,25 @@
+# The upgrade to CaramOS 2 at a start with /system-update (systemd.offline-updates(7)): the file systems are there, and no
+# network, no login and no desktop. The package ships the link in system-update.target.wants. at-start leaves another
+# program's update alone, takes the link away before anything else, and always ends with a restart. What did not come to
+# its end is gone on with by caramos-upgrade-resume.service.
+[Unit]
+Description=Upgrade this computer to CaramOS 2
+Documentation=https://caramos.vietnamlinuxfamily.net
+DefaultDependencies=no
+Requires=sysinit.target dbus.socket
+After=sysinit.target dbus.socket systemd-journald.socket system-update-pre.target
+Before=shutdown.target system-update.target
+# However it ends: nobody could log in here.
+FailureAction=reboot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-upgrade/at-start offline
+# The line for the screen, also where there is no Plymouth. The log goes to the journal, and into a file of its own.
+StandardOutput=journal+console
+StandardError=journal
+# A shutdown meanwhile: only the program gets the signal, and lets a running dpkg end.
+KillMode=mixed
+# A slow disk needs an hour or two. A script of a package that waits for ever must not keep the computer for ever.
+TimeoutStartSec=8h
+TimeoutStopSec=15min

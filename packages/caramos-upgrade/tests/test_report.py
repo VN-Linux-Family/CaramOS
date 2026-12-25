@@ -24,7 +24,7 @@ class ReportTests(unittest.TestCase):
         said = text("vi", stage="rehearse", numbers=NUMBERS)
         self.assert_readable(said)
         self.assertIn("mất 16 phút, dùng tạm khoảng 9,0 GB", said)
-        self.assertTrue(said.endswith("Phần nâng thật chưa có trong bản này."), said)
+        self.assertTrue(said.endswith("Để nâng thật: sudo caramos-upgrade --upgrade"), said)
         self.assertNotIn("Từng tài khoản", said)
         # The one step that the copy cannot show.
         self.assertRegex(said, r"chưa thử được .*\(GRUB\)")
@@ -54,9 +54,9 @@ class ReportTests(unittest.TestCase):
 
     def test_the_words_of_a_program(self) -> None:
         said = text("en", stage="rehearse", lines=["apt E: it broke", "package vlc", "package mpv", "account lan dconf: damaged"])
-        self.assertIn("- The new packages stopped installing halfway.\n    In the words of the program:\n    E: it broke\n", said)
-        self.assertIn("- The new version of vlc, mpv does not install.\n", said)
-        self.assertIn("    lan: dconf: damaged\n", said)
+        self.assertIn("- The new software stopped installing halfway. Open Feedback & Help and send us the details.\n    In the words of the program:\n    E: it broke\n", said)
+        self.assertIn("- The new version of some software does not install: vlc, mpv. Open Feedback & Help and write to us.\n", said)
+        self.assertIn("    lan: the settings could not be read (dconf: damaged).\n", said)
         self.assertNotIn("The whole upgrade was tried out", said)
 
     def test_how_long_the_real_one_takes(self) -> None:
@@ -66,10 +66,10 @@ class ReportTests(unittest.TestCase):
 
     def test_the_download(self) -> None:
         for lang in ("vi", "en"):
-            for code, sentence in texts.ENDS[lang].items():
+            for code in texts.ENDS[lang]:
                 said = text(lang, stage="fetch", end=[code, "apt says no"])
                 self.assert_readable(said)
-                self.assertIn(sentence, said)
+                self.assertIn(texts.end(lang, code), said)
                 self.assertEqual("apt says no" in said, code == "fetch-failed")
                 self.assertTrue(said.endswith(texts.word(lang, "kept")))
             self.assertIn(texts.word(lang, "downloaded"), text(lang, stage="fetch"))
@@ -93,6 +93,16 @@ class ReportTests(unittest.TestCase):
             said = text(lang, stage="rehearse", problems=[["untried", "Xfce", False]], lines=["untried Xfce"])
             self.assertEqual(said.count("Xfce"), 1, said)
             self.assertNotIn(texts.word(lang, "ready"), said)
+
+    def test_names_of_the_menu(self) -> None:
+        """What a person reads is what the menu says, before the upgrade as after a trial run."""
+        given = Report(stage="rehearse", upgrades=1, removals=["gnome-calendar"], problems=[["stays", "vlc", False]],
+                       lines=["lost-app lan a.desktop", "kept /etc/b"])
+        self.assertEqual(report.words_of(given), ["gnome-calendar", "vlc", "a.desktop", "/etc/b"])
+        names = {word: {"vi": f"Tên {word}", "en": word, "new": False} for word in ("gnome-calendar", "vlc", "a.desktop")}
+        said = "\n".join(report.headed("vi", given, names=names))
+        for word in names:
+            self.assertIn(f"Tên {word}", said)
 
     def test_an_earlier_one(self) -> None:
         given = Report(stage="fetch", time=1_800_000_000)

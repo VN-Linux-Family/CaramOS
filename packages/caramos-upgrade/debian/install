@@ -3,3 +3,14 @@ data/mint-27.json usr/share/caramos-upgrade/
 src/caramos_convert usr/lib/caramos-upgrade/
 src/caramos_upgrade usr/lib/caramos-upgrade/
 src/caramos-upgrade usr/bin/
+data/*.service usr/lib/systemd/system/
+data/*.timer usr/lib/systemd/system/
+src/at-start usr/lib/caramos-upgrade/
+src/run usr/lib/caramos-upgrade/
+src/way-back usr/lib/caramos-upgrade/
+data/way-back.sh usr/share/caramos-upgrade/
+data/42_caramos_before usr/share/caramos-upgrade/
+src/window usr/lib/caramos-upgrade/
+data/caramos-upgrade.desktop usr/share/applications/
+data/caramos-upgrade-autostart.desktop etc/xdg/autostart/
+data/com.caramos.upgrade.policy usr/share/polkit-1/actions/

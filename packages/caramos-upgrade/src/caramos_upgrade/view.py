@@ -8,14 +8,14 @@ import logging
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from caramos_convert import view as convert_view
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
-from . import computer, mint, sources, support
+from . import computer, drivers, kernel, mint, sources, support
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -108,12 +108,14 @@ class UpgradeView(View):
     work: Path = WORK
     # The addresses that are left out, because they have nothing for the new release.
     off: Collection[str] = field(default=(), init=False)
+    # Old address -> new one, for the sources of this computer that are in sources.MOVED and answer there.
+    moved: Mapping[str, str] = field(default=sources.NOWHERE, init=False)
     # apt's words when the last update() failed for a reason that no source explains: nothing is known then.
     trouble: str = field(default="", init=False)
 
-    def point_at_target(self, off: Collection[str] = ()) -> None:
-        """Make the sources of the view anew, without the addresses in `off`."""
-        self.off = off
+    def point_at_target(self, off: Collection[str] = (), moved: Mapping[str, str] = sources.MOVED) -> None:
+        """Make the sources of the view anew, without the addresses in `off`, and with those in `moved` at their new place."""
+        self.off, used = off, set()
         self._configure()
         for old in self.sources.iterdir():
             old.unlink()
@@ -122,7 +124,10 @@ class UpgradeView(View):
             if path.is_file():
                 modern = path.suffix == ".sources"
                 text = convert_view._without_ours(convert_view._read(path), modern, self._left_out)
-                self._add("00-sources.list" if path == main else path.name, sources.mapped(text, modern))
+                used |= {address for entry in convert_view._entries(text, modern)
+                         if (address := without_credentials(entry.uri).rstrip("/")) in moved}
+                self._add("00-sources.list" if path == main else path.name, sources.mapped(text, modern, moved))
+        self.moved = {old: new for old, new in moved.items() if old in used}
         for name in OUR_FILES:
             text = convert_view._read(self.root / SHARE / name)
             for key in KEYS:
@@ -169,7 +174,9 @@ class UpgradeView(View):
                 if path.is_file() and (path.suffix == ".pref" or place != SHARE) and path.name != computer.VEYON_PIN.name:
                     shutil.copyfile(path, folder / path.name)
         with (self.work / "apt.conf").open("a", encoding="utf-8") as config:
-            config.write(f'Dir::Etc::PreferencesParts "{folder}";\n')
+            # A program that goes keeps its settings, whatever the computer's own apt is told: the way back wants them, and
+            # the script of Dropbox stops in a purge on 26.04.
+            config.write(f'Dir::Etc::PreferencesParts "{folder}";\nAPT::Get::Purge "false";\n')
 
     def _left_out(self, uri: str) -> bool:
         return bool(whose(uri)) or without_credentials(uri).rstrip("/") in self.off
@@ -180,10 +187,10 @@ class UpgradeView(View):
         states = self.states()
         here = [name for name, (_, state) in states.items() if state == "installed"]
         table = mint.table()
-        needed = [f"caramos-desktop-{edition}", f"mint-meta-{edition}", *table["kernel"], *table["must_be_present"]]
+        needed = [f"caramos-desktop-{edition}", f"mint-meta-{edition}", *kernel.comes(here), *table["must_be_present"]]
         # Nothing on a computer needs Veyon but the person, and apt would rather take it away than bring the libraries of a
         # new version. By its name it stays.
-        extras = ["mint-meta-codecs", *mint.additions(edition), *(name for name in here if VEYON.fullmatch(name))]
+        extras = ["mint-meta-codecs", *mint.additions(edition), *drivers.comes(here), *(name for name in here if VEYON.fullmatch(name))]
         # Not candidates(): that knows a package too that only this computer has.
         known = {name for name, one in self.known([*needed, *extras, "base-files", support.COMMON]).items() if one.offered()}
         if absent := [name for name in extras if name not in known]:
@@ -191,10 +198,14 @@ class UpgradeView(View):
         # Mint takes programs away that CaramOS 2 still brings (baobab): those stay.
         ours = self.candidates([f"caramos-desktop-{edition}"]).get(f"caramos-desktop-{edition}", {}).get("Recommends", "")
         kept = {part.split()[0] for part in re.split("[,|]", ours) if part.strip()}
-        gone = [*(name for name in mint.removals(edition) if name not in kept), *table["must_be_absent"]]
+        gone = [*(name for name in mint.removals(edition) if name not in kept), *table["must_be_absent"], *kernel.goes(here),
+                *self.replaced_drivers(here, known)]
         goes = [f"{name}-" for name in gone if name in here]
         return ([name for name in [*needed, *extras] if name in known] + self._for_both(here) + goes,
                 [name for name in needed if name not in known] + self._too_old(edition))
+
+    def replaced_drivers(self, here: Collection[str], offered: Collection[str]) -> list[str]:
+        return drivers.goes(here, offered, self._query("${Depends}")) if drivers.comes(here) else []
 
     def _for_both(self, here: list[str]) -> list[str]:
         """Mint has a GTK 3 of its own, for amd64 alone. A computer with programs for i386 too, such as Wine or Steam, needs
@@ -282,6 +293,14 @@ class UpgradeView(View):
     def repair_command(self) -> list[str]:
         """What is half there after a failed upgrade is made whole, from the same files."""
         return ["apt-get", "-c", str(self.work / "apt.conf"), "-f", "install", "--no-download", "-y"]
+
+    def add_command(self, names: Sequence[str]) -> list[str]:
+        """These as well, from the same files, and nothing goes for them."""
+        return ["apt-get", "-c", str(self.work / "apt.conf"), "install", "--no-download", "--no-remove", "-y", *names]
+
+    def auto_command(self, names: Sequence[str]) -> list[str]:
+        """Nobody has asked for these by name: they may go with what needs them."""
+        return ["apt-mark", "-c", str(self.work / "apt.conf"), "auto", *names]
 
     def repair_takes(self) -> tuple[str, ...]:
         """The packages that this repair would take away."""

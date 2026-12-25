@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Upgrade to CaramOS 2
+Name[vi]=Lên CaramOS 2
+Comment=Take this computer to the new release; documents and apps stay
+Comment[vi]=Đưa máy này lên bản mới, tài liệu và ứng dụng vẫn giữ nguyên
+Exec=caramos-upgrade --window
+Icon=system-software-update
+Terminal=false
+# The Update Center has the way in, for those who are invited (upgrade_offer.py). A pupil's computer in a lab never is.
+NoDisplay=true
+Categories=System;
+Keywords=CaramOS;upgrade;release;
+Keywords[vi]=CaramOS;nâng cấp;bản mới;nang cap;
+StartupWMClass=caramos-upgrade
+StartupNotify=false

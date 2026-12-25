@@ -13,6 +13,8 @@ UID_GID := $(shell id -u):$(shell id -g)
 CONVERT := $(abspath $(CURDIR)/../caramos-convert)
 DESKTOP := $(abspath $(CURDIR)/../caramos-desktop)
 TEST_FILE_TIMEOUT ?= 600
+# More options of run_tests.py: `make test TEST_OPTIONS='--jobs 8 --part 1/2'`.
+TEST_OPTIONS ?=
 
 .PHONY: help tree source test-deb test deb check-mint-data clean
 
@@ -43,7 +45,7 @@ test-deb: tree
 # The tests take the small apt repositories and the made-up computer of caramos-convert's.
 test: test-deb
 	CARAMOS_UPGRADE_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)/src:$(CONVERT)/tests:$(DESKTOP)/tests' \
-	  python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT)
+	  python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT) $(TEST_OPTIONS)
 
 deb: tree
 	docker run --rm --memory 2g -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) bash -euo pipefail -c '\

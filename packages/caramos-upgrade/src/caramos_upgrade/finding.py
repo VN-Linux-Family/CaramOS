@@ -8,7 +8,7 @@ from caramos_convert.checks import Problem
 from caramos_convert.view import Simulation
 
 # With one of these the person may go on. Every other code stops.
-NOTES = ("untried", "foreign-src", "old-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
+NOTES = ("untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
          "metered-unknown")
 # What is about one account. Its name comes before the other words.
 OF_AN_ACCOUNT = ("place", "account", "closed", "away")
@@ -43,11 +43,12 @@ class Found:
 
     dpkg-broken, held, removes, missing, behind, local-pkg, stays, dropped   names of packages, one space between them
     foreign-pkg      <address> <names>, one problem for each source
-    source, foreign-src, old-address, mixed   the address, without user name and password, one problem for each
+    source, foreign-src, old-address, new-address, mixed   the address, without user name and password, one problem for each
     disk             <folder> <bytes needed> <bytes free>, one for each file system
     boot             <bytes needed> <bytes free>
     efi              <bytes needed> <bytes free>, `missing` when nothing is mounted there, or `read-only`
     unmeasured       empty: nobody knows how much room a copy of the system takes
+    no-way           <why> <bytes needed> <bytes free>: no way back can be made (wayback.choose); stages.py finds it
     file-system      <folder> <kind>
     nvidia470        the series of the driver
     cgroup1          the word on the kernel's command line, or empty when only its effect is seen
@@ -57,6 +58,7 @@ class Found:
     veyon-old        empty: Veyon 4.7, held by App Center's pin
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
                      that somebody has put there by hand has no version
+    dkms-kernel      packages of drivers that the new release has, and that do not build for its kernel yet (dkms.TOO_OLD)
     home             what homes.py found, as texts.home_detail of caramos-convert writes it
     encrypted-home, unseen-home   accounts, one space between them
     battery          percent
@@ -69,6 +71,8 @@ class Found:
     simulation: Simulation = field(default_factory=Simulation)
     # The addresses of the sources that have nothing for the new release, and are left out.
     off: list[str] = field(default_factory=list)
+    # Old address -> new one, of the sources that the vendor keeps elsewhere for the new release (sources.MOVED).
+    moved: dict[str, str] = field(default_factory=dict)
     timeshift: str = ""
 
     def add(self, code: str, detail: str = "") -> None:

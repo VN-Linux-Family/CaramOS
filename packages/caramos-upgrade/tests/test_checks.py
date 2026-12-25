@@ -18,7 +18,7 @@ from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import Simulation, ViewError
-from caramos_upgrade import checks, computer, finding, packages, rehearse, room
+from caramos_upgrade import checks, computer, finding, kernel, packages, rehearse, room, sources
 
 GIB = 1024 * MIB
 
@@ -56,7 +56,8 @@ class PlainTests(CheckCase):
         self.assertEqual(result.problems, [])
         self.assertIn("mint-meta-cinnamon", result.simulation.upgrades)
         self.assertIn("caramos-desktop-cinnamon", result.simulation.upgrades)
-        self.assertIn("linux-generic", result.simulation.installs)
+        self.assertIn(kernel.META, result.simulation.installs)
+        self.assertNotIn("linux-generic", result.simulation.installs)
         self.assertEqual(result.simulation.removals, ())
         self.assertGreater(result.simulation.download_bytes, 0)
 
@@ -172,8 +173,16 @@ class ComputerTests(CheckCase):
         self.machine.write("/var/lib/dkms/card/1.0/6.8.0-90-generic/x86_64/module/card.ko.zst", "x")
         (self.machine.root / "var/lib/dkms/card/1.0/source").symlink_to("/usr/src/card-1.0")
         self.assertEqual(self.found(), [("dkms", "card/1.0")])
-        self.machine.write("/var/lib/dkms/card/1.0/7.0.0-3-generic/x86_64/module/card.ko.zst", "x")
+        self.machine.write("/var/lib/dkms/card/1.0/7.3.0-3-generic/x86_64/module/card.ko.zst", "x")
         self.machine.write("/usr/src/card-1.0/dkms.conf", "")
+        self.assertEqual(self.found(), [])
+
+    def test_a_driver_that_the_new_kernel_is_too_new_for(self) -> None:
+        """Broadcom's: the package is there in the new release, and its installation would end with an error."""
+        self.machine.installed("broadcom-sta-dkms", "6.30.223.271-23")
+        self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-29ubuntu1")
+        self.assertEqual(self.found(), [("dkms-kernel", "broadcom-sta-dkms")])
+        self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-33")
         self.assertEqual(self.found(), [])
 
     def test_encrypted_home(self) -> None:
@@ -363,6 +372,45 @@ class SourceTests(CheckCase):
         self.foreign(new=False)
         self.assertEqual(self.found(), [("foreign-src", FOREIGN), ("foreign-pkg", f"{FOREIGN} tool")])
 
+    def test_broadcom_under_another_name(self) -> None:
+        """Ubuntu 26.04 has Broadcom's driver in another package. With it the computer goes up, without a reason to stop. In a
+        version that does not build, or in no source, it stops as before."""
+        self.machine.installed("bcmwl-kernel-source", "6.30.223.271+bdcom-0ubuntu11")
+        self.machine.write("/var/lib/dpkg/info/bcmwl-kernel-source.list", "/usr/src/bcmwl-6.30.223.271+bdcom/dkms.conf\n")
+        folder = self.machine.root / "var/lib/dkms/bcmwl/6.30.223.271+bdcom"
+        self.machine.write("/var/lib/dkms/bcmwl/6.30.223.271+bdcom/6.8.0-1-generic/x86_64/module/wl.ko.zst", "")
+        (folder / "source").symlink_to("/usr/src/bcmwl-6.30.223.271+bdcom")
+        self.assertIn("dkms", [code for code, _ in self.found()])
+        self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-29ubuntu1")
+        self.machine.publish()
+        self.assertEqual(self.found(), [("dkms-kernel", "broadcom-sta-dkms")])
+        self.machine.new[PPA].add("broadcom-sta-dkms", "6.30.223.271-33caramos1")
+        self.machine.publish()
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertIn("broadcom-sta-dkms", result.simulation.installs)
+        self.assertEqual(list(result.simulation.removals), ["bcmwl-kernel-source"])
+
+    def test_a_vendor_with_the_release_in_the_address(self) -> None:
+        """pgAdmin's new address answers and has the program: it comes. When it does not answer, the old one stays as it is,
+        and the person is told."""
+        old = "https://ftp.postgresql.org/pub/pgadmin/pgadmin4/apt/noble"
+        new = sources.MOVED[old]
+        self.machine.source("pgadmin4.list", f"deb [trusted=yes] {old} pgadmin4 main\n")
+        self.machine.repository(old, "pgadmin4").add("pgadmin4", "9.0")
+        self.machine.installed("pgadmin4", "9.0")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        result = self.examine()
+        self.assertEqual(([(one.code, one.detail) for one in result.problems], result.moved, result.off), ([("old-address", old)], {}, []))
+        self.assertFalse(result.stops)
+        self.machine.repositories["pgadmin new"] = Repository(self.machine.net, new, "pgadmin4")
+        self.machine.repositories["pgadmin new"].add("pgadmin4", "9.1")
+        self.machine.publish()
+        result = self.examine()
+        self.assertEqual(([(one.code, one.detail) for one in result.problems], result.moved, result.off), ([("new-address", old)], {old: new}, []))
+        self.assertIn("pgadmin4", result.simulation.upgrades)
+
     def test_foreign_package_with_a_new_version(self) -> None:
         self.foreign(new=True)
         result = self.examine()
@@ -376,6 +424,17 @@ class PackageTests(CheckCase):
         self.assertEqual(self.found(), [], "without lists of its own nobody can tell")
         self.machine.publish()
         self.machine.read_own_lists()
+        self.assertEqual(self.found(), [("local-pkg", "from-a-file")])
+
+    def test_canons_driver_is_no_file_of_the_persons(self) -> None:
+        """Driver Check installed it, and what it needs of the new release comes with it: no other one is to be looked for."""
+        for name in ("cndrvcups-common", "cndrvcups-capt", "from-a-file"):
+            self.machine.installed(name)
+        self.machine.publish()
+        self.machine.read_own_lists()
+        [(code, names)] = self.found()
+        self.assertEqual((code, set(names.split())), ("local-pkg", {"cndrvcups-common", "cndrvcups-capt", "from-a-file"}), "no source has its libraries")
+        self.machine.new[UBUNTU].add("caramos-canon-capt-libs", "1.0")
         self.assertEqual(self.found(), [("local-pkg", "from-a-file")])
 
     def test_dropped_by_ubuntu(self) -> None:
@@ -400,8 +459,22 @@ class PackageTests(CheckCase):
         self.assertEqual(self.found(), [])
 
     def test_missing(self) -> None:
-        self.machine.new[UBUNTU].stanzas.pop(("linux-generic", "7.0"))
-        self.assertEqual(self.found(), [("missing", "linux-generic")])
+        self.machine.new[UBUNTU].stanzas.pop((kernel.META, "7.3"))
+        self.assertEqual(self.found(), [("missing", kernel.META)])
+
+    def test_the_kernel_of_1x(self) -> None:
+        """Its list goes, and NVIDIA's modules come for the new one: also when the person has asked for them by name."""
+        old = ("linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04", "linux-modules-nvidia-580-open-generic-hwe-24.04")
+        for name in old:
+            self.machine.installed(name, "6.17")
+            self.machine.new[UBUNTU].add(name, "7.0")
+        new = f"linux-modules-nvidia-580-open-{kernel.LIST}"
+        self.assertEqual(self.found(), [("missing", new)])
+        self.machine.new[UBUNTU].add(new, "7.3")
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertEqual(sorted(result.simulation.removals), sorted(old))
+        self.assertLessEqual({kernel.META, new}, set(result.simulation.installs))
 
     def test_the_ppa_is_empty(self) -> None:
         """The first package that is uploaded for resolute makes the suite. dpkg knows our 1.7 packages, and that is no
@@ -753,9 +826,10 @@ class RoomTests(CheckCase):
 
     def test_timeshift_on_the_disk_of_the_system(self) -> None:
         self.disks(40 * GIB)
-        with mock.patch.object(room, "system_bytes", return_value=50 * GIB):
+        with mock.patch.object(room, "system_bytes", return_value=50 * GIB), \
+                mock.patch.object(room, "_used", return_value=50 * GIB):
             for uuid, more, codes in (("cccc", {}, ["disk"]), ("bbbb", {}, ["disk"]), ("not-here", {}, ["disk"]), ("aaaa", {}, []),
-                                      ("cccc", {"btrfs_mode": "true"}, []), ("cccc", {"btrfs_mode": "false"}, ["disk"])):
+                                      ("cccc", {"btrfs_mode": "true"}, ["disk"]), ("cccc", {"btrfs_mode": "false"}, ["disk"])):
                 with self.subTest(uuid=uuid, more=more):
                     self.timeshift(uuid, **more)
                     self.assertEqual([code for code, _ in self.found()], codes)
@@ -763,6 +837,16 @@ class RoomTests(CheckCase):
             self.assertEqual([code for code, _ in self.found()], ["disk"])
             self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
             self.assertEqual(self.found(), [])
+
+    def test_a_copy_that_was_cut(self) -> None:
+        """The next one goes on with it, so what it has is not asked for once more."""
+        root = self.machine.root
+        self.machine.write("/usr/share/big", "")
+        (root / "usr/share/big").write_bytes(b"x" * 2 * MIB)
+        whole = room.copy_bytes(root, False, Simulation())
+        self.machine.write("/var/lib/caramos-upgrade/before-2.0.new/root/usr/share/big", "")
+        (root / "var/lib/caramos-upgrade/before-2.0.new/root/usr/share/big").write_bytes(b"x" * 2 * MIB)
+        self.assertLess(room.copy_bytes(root, False, Simulation()), whole - 2 * MIB + 2**16)
 
     def test_the_first_copy_of_timeshift(self) -> None:
         """It takes more than ours: Flatpak and snap programs, and all that the upgrade has downloaded."""
@@ -780,8 +864,9 @@ class RoomTests(CheckCase):
         """It takes only what is new, and the files that were downloaded are that each time."""
         root, plan = self.machine.root, Simulation(download_bytes=5 * MIB)
         self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
-        for uuid, more, size in (("cccc", {}, 5 * MIB), ("aaaa", {}, 0), ("cccc", {"btrfs_mode": "true"}, 0)):
-            with self.subTest(uuid=uuid, more=more):
+        # A snapshot of btrfs keeps the old files that the upgrade replaces: they need their room beside the new ones.
+        for uuid, more, size in (("cccc", {}, 5 * MIB), ("aaaa", {}, 0), ("cccc", {"btrfs_mode": "true"}, 7 * MIB)):
+            with self.subTest(uuid=uuid, more=more), mock.patch.object(room, "system_bytes", return_value=7 * MIB):
                 self.timeshift(uuid, **more)
                 self.assertEqual(room.copy_bytes(root, True, plan), size)
 
@@ -792,7 +877,8 @@ class RoomTests(CheckCase):
 
     def test_what_needs_room(self) -> None:
         plan = Simulation(download_bytes=3 * GIB, disk_bytes=2 * GIB)
-        boot = (30 + 2 * 175 * 12 // 10) * MIB
+        # The last two are the kernel and the initrd of the way back.
+        boot = (30 + 2 * 175 * 12 // 10 + 30 + 175) * MIB
         every = {"root": 1, "usr": 2, "var": 3, "boot": 4}
         for rehearsal, copy, var in ((5 * GIB, 0, 8 * GIB), (GIB, 7 * GIB, 10 * GIB)):
             for free, expected in ((0, [("/", room.SPARE, 0), ("/usr", 2 * GIB, 0), ("/var", var, 0), ("/boot", boot, 0)]),
@@ -805,6 +891,15 @@ class RoomTests(CheckCase):
         self.assertEqual(room.too_full(self.machine.root, plan, 20 * GIB, 0), [("/", room.SPARE + 23 * GIB, 0)])
         self.assertEqual(room.too_full(self.machine.root, plan, GIB, 7 * GIB), [("/", room.SPARE + 12 * GIB + boot, 0)])
 
+    def test_boot_when_the_way_back_is_made(self) -> None:
+        """The room is looked at once more after that. Its kernel and initrd are there by then."""
+        plan, big = Simulation(), {"root": 1, "usr": 1, "var": 1, "boot": 4}
+        with mock.patch.object(checks.convert_checks, "_file_system", lambda path: (big[path.name], 10**12 if big[path.name] == 1 else 0)):
+            [(_, before, _)] = room.too_full(self.machine.root, plan, 0, 0)
+            self.machine.write("/boot/caramos-before/initrd.img", "")
+            [(_, after, _)] = room.too_full(self.machine.root, plan, 0, 0)
+        self.assertEqual(before - after, (30 + 175) * MIB)
+
     def test_more_than_the_packages_say(self) -> None:
         """A whole upgrade took 8.4 GB on a real computer where its packages say 7.6 GB."""
         with mock.patch.object(room.rehearse, "room", return_value=7587792813), \
@@ -814,14 +909,14 @@ class RoomTests(CheckCase):
 
     def test_boot(self) -> None:
         self.disks(10**12, boot=210 * MIB)
-        self.assertEqual(self.found(), [("boot", f"{450 * MIB} {210 * MIB}")])
+        self.assertEqual(self.found(), [("boot", f"{655 * MIB} {210 * MIB}")])
         # That of the virtual machine: at the worst moment its /boot had 216 MB more than before.
         with open(self.machine.write("/boot/initrd.img-6.14.0-1-generic", b""), "wb") as file:
             file.truncate(82546605)
         [(code, detail)] = self.found()
         self.assertEqual(code, "boot")
         self.assertGreater(int(detail.split()[0]), 216_000_000)
-        self.disks(10**12, boot=240 * MIB)
+        self.disks(10**12, boot=350 * MIB)
         self.assertEqual(self.found(), [])
 
     def test_the_copy_leaves_out(self) -> None:

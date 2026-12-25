@@ -1,0 +1,14 @@
+# Opened by the menu entry and by the Update Center (caramos-upgrade --window), never at a start of the computer. It looks,
+# asks, downloads and tries the upgrade out on a copy, and changes nothing: the upgrade itself is the next start's.
+[Unit]
+Description=Prepare the upgrade of this computer to CaramOS 2
+Documentation=https://caramos.vietnamlinuxfamily.net
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-upgrade/run engine
+# "Để sau", a computer that cannot go, a second start: the exit codes of caramos-upgrade, and no failure of the unit.
+SuccessExitStatus=3 4 5 6 130
+KillMode=mixed
+TimeoutStartSec=infinity
+TimeoutStopSec=5min

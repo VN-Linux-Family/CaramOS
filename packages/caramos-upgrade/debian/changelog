@@ -7,5 +7,9 @@ caramos-upgrade (0.1.0) UNRELEASED; urgency=medium
     a lost network or a power cut. `--rehearse` tries the whole upgrade out on
     a copy of the computer, looks at the copy as at an upgraded computer, and
     names what each account would lose. `--report` says it once more.
+  * `--upgrade`, or the window, goes on from there: a way back, and then the
+    upgrade at the next start of the computer, before the login. It goes on
+    after a power cut, and after three starts it asks whether to go back.
+    `--disarm` calls it off before the restart.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

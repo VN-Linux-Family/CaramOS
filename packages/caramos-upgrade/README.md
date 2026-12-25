@@ -3,17 +3,29 @@
 Gói đưa máy đang chạy CaramOS 1.7 (Linux Mint 22.3, Ubuntu 24.04) lên CaramOS 2 (Linux Mint 27, Ubuntu 26.04), không cần
 cài lại máy. Gói lên PPA như các gói khác của CaramOS.
 
-**Chưa phát hành.** Gói đã xem máy, tải về và chạy thử được. Nâng thật, đường quay về và cửa sổ cho người dùng chưa có, nên
-không lệnh nào dưới đây đổi gì trên máy.
+**Chưa phát hành.** Gói đã xem máy, tải về, chạy thử, cất đường quay về CaramOS 1.7 rồi nâng thật được, bằng cửa sổ hay
+bằng lệnh.
 
 ```bash
 sudo caramos-upgrade --check      # máy có lên được không, gói nào tới, gói nào đi, điều gì đang cản
 sudo caramos-upgrade --download   # xem như trên, rồi tải đủ phần mềm của bản mới
 sudo caramos-upgrade --rehearse   # như trên, rồi chạy thử trọn việc nâng cấp trên một bản sao của máy
 sudo caramos-upgrade --report     # đọc lại kết quả lần gần nhất
+sudo caramos-upgrade --upgrade    # như trên, hỏi, tạo đường quay về, rồi nâng thật ở lần khởi động sau
+sudo caramos-upgrade --disarm     # chưa khởi động lại mà đổi ý: bỏ, máy vẫn như cũ
+sudo caramos-upgrade --go-on      # đang nâng dở: khởi động lại để làm nốt
+sudo caramos-upgrade --go-back    # đang ở CaramOS 2: khởi động lại và quay về CaramOS 1.7
 ```
 
-Thêm `--even-metered` để vẫn tải khi mạng tính tiền theo dung lượng, `--verbose` để xem từng lệnh đã chạy.
+Người dùng không cần gõ lệnh nào ở trên. Ba lệnh dưới đây chạy bằng tài khoản thường, cần quyền thì tự hỏi mật khẩu:
+
+| Lệnh | Ai gọi |
+| --- | --- |
+| `--window` | Trung tâm cập nhật của CaramOS 1.7; mở lại khi cửa sổ đã đóng thì thấy tiếp chỗ đang làm |
+| `--way-back` | dòng "Quay về CaramOS 1.7" trong Trung tâm cập nhật của CaramOS 2; hỏi trước, không có gì xảy ra khi chưa bấm |
+| `--reminder` | mỗi lần đăng nhập (`/etc/xdg/autostart`); chỉ hiện khi việc nâng còn dở hay vừa có kết quả mà tài khoản này chưa xem |
+
+Thêm `--yes` để không hỏi gì (vẫn tự khởi động lại bằng tay), `--even-metered` để vẫn tải khi mạng tính tiền theo dung lượng, `--verbose` để xem từng lệnh đã chạy.
 
 | Mã thoát | Nghĩa |
 | --- | --- |
@@ -42,6 +54,32 @@ Thêm `--even-metered` để vẫn tải khi mạng tính tiền theo dung lư�
    thay bằng bản giả như các chương trình GRUB khác; và chỗ trống phải có tính cả gói 32-bit.
 9. Vài hàm dùng chung còn tên có dấu `_` ở đầu. Bản 1.7.0 ra rồi thì đổi tên chúng.
 10. Sửa một module của `caramos-convert` thì chạy test của cả hai gói. PR nào cũng chạy cả hai.
+
+## Cửa sổ và câu chữ
+
+| File | Việc |
+| --- | --- |
+| `window.py` | cửa sổ: lớp con của cửa sổ `caramos-convert` (GTK 3), chỉ khác các trang và nút |
+| `pages.py` | chữ của từng trang, không cần GTK |
+| `messages.py` | chương trình gửi gì cho cửa sổ; `stages.py` và `cli.py` gọi các hàm ở đây |
+| `texts.py` | mỗi điều tìm thấy có một câu nói là gì và một câu nói phải làm gì, dùng chung cho cửa sổ và dòng lệnh |
+| `names.py` | tên ứng dụng như trong menu, thay cho tên gói; đọc trước khi nâng |
+
+- Tiếng Việt viết trước, tiếng Anh viết riêng.
+- Trang nào cũng dùng được chỉ bằng bàn phím, và bắt đầu ở tiêu đề chứ không ở một nút.
+- Xem hình mọi trang: `python3 tests/render_window.py --out THU_MUC` (cần Xvfb, `PYTHONPATH` như trong `Makefile`).
+
+`only_one.py` giữ cho cả máy chỉ có một việc nâng cấp một lúc. `reminder.py` nhớ tài khoản nào đã xem kết quả nào.
+Chương trình phía sau chết giữa chừng thì cửa sổ nói ra, chứ không đứng im. Máy học sinh của phòng máy không được mời, và mở
+bằng lệnh thì được trả lời là giáo viên nâng cho cả phòng, trước khi hỏi mật khẩu.
+
+Điều người dùng đã đồng ý được so nguyên vẹn (`Report.agreed_to`): gói sẽ bị gỡ, kho sẽ tắt, kho sẽ đổi địa chỉ và cách quay
+về. Khác một điều thì cửa sổ hỏi lại (`other-offer`).
+
+Trang của CaramOS mở việc nâng cho từng máy và đóng lại được bất cứ lúc nào. `stages.is_open` hỏi bằng
+`caramos-ota --upgrade-offer ask` (có từ CaramOS 1.7.0.3) ba lần: trước khi xem máy, trước khi cất đường quay về và ngay trước
+khi đặt lệnh nâng. Trang đóng, hay không có câu trả lời, thì máy dừng ở mã `closed` và vẫn như cũ. `--check`, `--download` và
+`--rehearse` không hỏi, vì chúng không đổi gì trên máy.
 
 ## Máy nào lên được
 
@@ -92,6 +130,7 @@ trong `texts.py`.
 | `efi` | máy khởi động bằng UEFI mà `/boot/efi` không có mặt, chỉ cho đọc, hoặc còn dưới 20 MB trống | dừng |
 | `unmeasured` | không đo được hệ thống chiếm bao nhiêu chỗ, nên không biết ổ đĩa có đủ chỗ cho Timeshift không | dừng |
 | `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |
+| `dkms-kernel` | gói driver có trong 26.04 mà không dựng được cho nhân của CaramOS 2 (bảng `TOO_OLD` của `dkms.py`: `broadcom-sta-dkms`, `virtualbox-dkms`, `evdi-dkms`) | dừng |
 | `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |
 | `old-address` | địa chỉ kho có ghi tên bản cũ, nên không tự đổi được | báo |
@@ -106,8 +145,16 @@ trong `texts.py`.
 Veyon có trên máy thì được gọi tên khi tính, để apt nâng chứ không gỡ. File ghim “Veyon 4.7 (bản cũ)” của App Center không
 được chép vào chỗ xem trước: máy đã dừng vì `veyon-old`, còn những điều khác được tính như khi người dùng đã sang bản mới.
 
+Máy lên cùng một nhân với ISO của CaramOS 2: `kernel.py` ghi tên danh sách nhân đó ở một chỗ duy nhất
+(`generic-hwe-26.04-edge`, tức Linux 7.3), và driver NVIDIA dựng sẵn, phép kiểm DKMS đều theo nó. Danh sách nhân cũ của máy
+được gỡ, để máy không tải thêm Linux 7.0 mà không bao giờ dùng. Bản nhân đang chạy thì ở lại. Khi `generic-hwe-26.04` đã có
+7.3 thì đổi tên ở đó và ở `caramos_ota/series.py`; `tests/test_kernel.py` báo khi hai nơi khác nhau.
+
 Máy có phần mềm 32-bit (Wine, Steam) thì mỗi thư viện phải cùng số phiên bản ở cả hai loại. Mint 27 tự dựng GTK 3 chỉ cho
 64-bit, nên trên máy như vậy, `view.py` chọn bản GTK 3 của Ubuntu, bản có đủ cả hai. Không làm vậy thì cả bộ GTK 3 ở lại bản cũ.
+
+Driver có tên khác trong 26.04 nằm ở một bảng (`SUCCESSORS` của `drivers.py`): `bcmwl-kernel-source` thành
+`broadcom-sta-dkms`. Máy dùng máy in Canon CAPT được thêm `caramos-canon-capt-libs`, thay cho hai thư viện 32-bit cũ.
 
 Tên và địa chỉ kho của người dùng hiện trên màn hình, và nằm trong `report.json`, `order.json` ở
 `/var/cache/caramos-upgrade`. Chỉ root đọc được hai file đó. Mật khẩu trong địa chỉ kho không hiện.
@@ -120,6 +167,12 @@ khi lệnh chạy xong. Kho của
 CaramOS và Lotus lấy từ `apt/`. Ở đó còn có `caramos-xfdesktop4.pref`, cùng nội dung với file của `caramos-settings-xfce` 2.0: thiếu nó
 thì apt lấy bản `xfdesktop4` của Mint, vì file của gói chỉ có mặt khi việc nâng đã xong. Máy thử dùng PPA thử thì đặt thêm file `.sources` vào `/etc/caramos-upgrade.d`, thư mục mà
 chỉ root ghi được.
+
+Ba nơi phát hành để mỗi bản Ubuntu ở một địa chỉ riêng: pgAdmin 4, MEGA, OneDrive. Địa chỉ cũ và mới nằm trong một bảng duy nhất
+(`MOVED` của `sources.py`). Địa chỉ mới chỉ được dùng khi nó trả lời lúc xem máy; không trả lời thì kho đó tắt và được báo như
+mọi kho khác. Thêm một dòng vào bảng thì phải mở thử địa chỉ mới trước.
+
+Gói bị gỡ luôn được giữ lại cài đặt (không `purge`), kể cả khi apt của máy được đặt khác: script của Dropbox lỗi khi bị gỡ sạch trên 26.04.
 
 ## Tải về
 
@@ -167,9 +220,11 @@ của panel.
 | `typing` | Lotus vẫn là bản dựng cho Ubuntu 24.04; hai bản cùng số nên phải so cả phần phụ thuộc | dừng |
 | `login` | thiếu chương trình đăng nhập hoặc phiên của giao diện | dừng |
 | `identity` | file tên hệ thống còn ghi bản cũ | dừng |
+| `setting` | ngôn ngữ, múi giờ, bàn phím hay tên máy khác với trước khi nâng | dừng |
 | `source` | còn kho của bản cũ, thiếu kho của CaramOS, hoặc apt của chính máy đó báo lỗi về các kho | dừng |
 | `initrd`, `grub` | nhân mới chưa có phần khởi động, hoặc chưa ghi được menu | dừng |
 | `module` | driver DKMS không dựng được cho nhân mới | dừng |
+| `picture`, `network` | nhân mới không có driver cho card màn hình, card Wi-Fi hay card mạng đang chạy; hoặc module và thư viện của NVIDIA khác phiên bản (`devices.py`) | dừng |
 | `system` | mất một file không thuộc gói nào | dừng |
 | `place` | việc nâng ghi vào thư mục riêng của một tài khoản | dừng |
 | `account` | cài đặt của một tài khoản không đọc được, hoặc bị đổi | dừng |
@@ -181,10 +236,143 @@ của panel.
 | `lost-app`, `lost-program`, `lost-look`, `lost-applet`, `lost-plugin`, `lost-setting`, `lost-session` | thứ một tài khoản đang dùng mà bản mới không còn | báo |
 | `kept` | file cài đặt được giữ như người dùng đã sửa | báo |
 
-`stages.py` nối ba phần. Chạy thử ổn thì nó ghi `order.json`. Máy thay đổi trong lúc chạy thử thì chương trình dừng ngay và
-xem lại từ đầu, quá ba lần mới báo. Phần nâng thật sau này bắt đầu từ `stages.rehearsed()`: hàm này chỉ trả lời khi gói,
-tài khoản, kho và cài đặt apt của máy vẫn đúng như lúc chạy thử, và mọi file đã tải vẫn còn đủ, không sai. `--report` chỉ
-so máy, không đọc lại các file đã tải; máy đã khác thì nó nói kết quả này đã cũ.
+`stages.run()` nối ba phần. Chạy thử ổn thì nó ghi `order.json`. Máy thay đổi trong lúc chạy thử thì chương trình dừng ngay
+và xem lại từ đầu, quá ba lần mới báo. `stages.rehearsed()` chỉ trả lời khi gói, tài khoản, kho và cài đặt apt của máy vẫn
+đúng như lúc chạy thử, và mọi file đã tải vẫn còn đủ, không sai. `--report` chỉ so máy, không đọc lại các file đã tải; máy
+đã khác thì nó nói kết quả này đã cũ.
+
+## Nâng thật
+
+Từ đây tới lúc khởi động lại, máy vẫn chưa đổi gì. `stages.upgrade()` làm lần lượt:
+
+1. Xem lại máy từ đầu. Có điều gì cản, hoặc kho đã khác lúc chạy thử, thì dừng hay chạy thử lại.
+2. Tạo đường quay về (`wayback.py`). Không tạo được thì dừng.
+3. Giữ khóa của apt, so máy và các file đã tải thêm một lần, rồi ghi nhật ký `/var/lib/caramos/upgrading` và liên kết
+   `/system-update` (`arm.py`). Nhật ký có trước, liên kết có sau; bỏ thì làm ngược lại. Mất điện ở giữa thì lần khởi động
+   sau tự bỏ nốt.
+
+Lần khởi động sau, systemd thấy `/system-update` nên vào `system-update.target`: không mạng, không màn hình đăng nhập.
+
+| Dịch vụ | Chạy khi | Làm gì |
+| --- | --- | --- |
+| `caramos-upgrade-offline.service` | có `/system-update` của gói này | nâng, rồi khởi động lại |
+| `caramos-upgrade-resume.service` | có nhật ký | làm tiếp lần dở, xem lần khởi động đầu tiên của CaramOS 2; màn hình đăng nhập phải chờ |
+| `caramos-upgrade-finish.timer` | có `/var/lib/caramos/after-upgrade` | phần cần mạng, thử lại mỗi nửa tiếng |
+| `caramos-upgrade.service` | người dùng mở cửa sổ | `engine.py`, tới lúc khởi động lại |
+
+Hai dịch vụ đầu chạy `at-start`, một script sh. Nó không viết bằng Python vì chính Python cũng được thay trong lúc nâng: mất
+điện đúng lúc đó thì `python3` có thể không chạy được, khi ấy script tìm bản Python khác trên máy, hoặc để dpkg và apt sửa từ
+các file đã tải. Script xóa `/system-update` trước mọi việc khác, nên máy không bao giờ vào `system-update.target` mãi.
+
+`offline.py` làm theo nhật ký:
+
+- **Trước gói đầu tiên**: pin còn dưới 20% mà không cắm sạc, máy đã đổi, một file tải về bị hỏng, hoặc ổ đĩa không còn đủ
+  chỗ thì bỏ, ghi kết quả, khởi động lại vào CaramOS 1.7.
+- **Trong lúc nâng**: không dịch vụ nào được khởi động (`policy-rc.d`), giữ khóa của caramos-ota, màn hình ghi số phần trăm.
+- **Sau khi mất điện**: `dpkg --configure -a` và `apt -f install` trước, rồi làm tiếp.
+- **Script của gói không đợi ghi xuống đĩa** như dpkg. File chúng ghi trong nửa phút trước lúc mất điện có thể toàn số 0, mà dpkg vẫn ghi là
+  gói đã cài xong. Vì vậy `again.py` chạy lại script của các gói vừa xong trong phút cuối trước đó,
+  đúng như dpkg chạy. Không dùng `dpkg-reconfigure`: nó hỏi lại câu hỏi của gói, và với `locales` thì xóa mất `LANG` của máy.
+- **Ba lần khởi động mà chưa xong**: hỏi trên màn hình khởi động, phím 1 làm tiếp, phím 2 quay về. Không ai bấm trong hai
+  phút thì vào màn hình đăng nhập, kèm mấy dòng giải thích ở tty. Vì vậy máy không bao giờ khởi động lại mãi.
+
+`after.py` xem lần khởi động đầu tiên của CaramOS 2 bằng `finish.look()`. Chỗ nặng (`STOPS` trong `offline.py`) thì làm lại
+các gói; chỗ nhẹ thì ghi vào kết quả. Ổn thì xóa nhật ký. Khi có mạng, nó xóa các file đã tải, chạy `apt-get update`, cài bản
+mới hơn của gói CaramOS nếu không kéo theo gì khác, đếm các gói khác đang chờ, và chạy `caramos-ota --check`.
+
+Kết quả nằm ở `/var/lib/caramos/upgraded.json`, mọi tài khoản đọc được. Mã, câu chữ và các ghi chú ở `endings.py`. Tin nhắn
+giữa chương trình và cửa sổ ở đầu `engine.py`. Nhật ký chi tiết: `/var/log/caramos-upgrade.log`.
+
+Gói không gỡ được khi đang nâng dở. Đang chờ khởi động lại mà gỡ thì việc nâng được bỏ trước.
+
+## Đường quay về
+
+Trước khi nâng thật, `wayback.py` cất lại hệ thống đang chạy để trong 30 ngày máy quay về CaramOS 1.7 được. Không cất được thì
+không nâng.
+
+| Hàm | Việc |
+| --- | --- |
+| `choose(computer)` | máy này dùng cách nào, cần bao nhiêu chỗ, vì sao |
+| `make(way, tell)` | cất; lỗi thì `WayBackFailed` và không để lại gì. Tự giữ khóa của `caramos-ota` và của dpkg |
+| `exists(root)` | bản đã cất, hoặc `None` |
+| `restore_at_next_start(root)` | lần khởi động sau sẽ quay về |
+| `forget(root)` | bỏ bản đã cất, trả lại chỗ trống |
+
+Có ba cách, lấy cách đầu tiên dùng được:
+
+1. **Timeshift**, khi người dùng đã cài đặt nó và ổ còn chỗ. Timeshift không cất quyền riêng của chương trình (capability, như của `ping`), nên
+   `way.json` ghi lại để lúc về đặt lại.
+2. **Bản sao của chính mình** trong `/var/lib/caramos-upgrade/before-2.0`; trên btrfs là một bản chụp. Ổ riêng của `/boot`, `/usr`,
+   `/var` và phân vùng UEFI cũng được cất.
+3. **Không có**, kèm lý do. Máy không được nâng.
+
+Bản sao được chép hai lượt. Lượt đầu lâu, máy vẫn dùng bình thường; lượt sau ngắn, lấy những gì vừa đổi, và máy chủ cơ sở dữ liệu
+đứng yên trong lúc đó. Sau đó `rsync` so lại từng tên, cỡ, ngày, quyền, và chương trình đọc lại 400 file để so nội dung.
+File một chương trình đang ghi đúng lúc ấy có thể là bản cũ hoặc bản mới, như khi mất điện. `way.json` được ghi sau cùng, rồi thư mục mới
+nhận tên thật: thiếu một trong hai thì không có đường quay về. Mất điện giữa chừng thì lần sau chép tiếp phần còn thiếu.
+
+Hai điều chỉ thấy được trên máy thật, đừng bỏ đi khi sửa:
+
+- **Cỡ và ngày của file không nói lên điều gì.** Mất điện để lại những file đúng cỡ, đúng ngày mà bên trong toàn số 0 (2308 file ở lần thử
+  đầu), và hai bản phát hành có những file cùng cỡ cùng ngày mà nội dung khác nhau. Vì vậy lúc quay về mọi file được ghi lại từ đầu, và
+  lần cất sau một lần bị cắt so nội dung từng file.
+- **`mkinitramfs` lặng lẽ bỏ qua script nằm ở nơi không được chạy chương trình,** như `/run`. `make()` mở initrd vừa tạo ra xem script có trong
+  danh sách chạy không.
+
+### Cái gì về như cũ, cái gì giữ như bây giờ
+
+`system.py` là nơi duy nhất ghi quy tắc này. `room.py` đo chỗ trống theo đúng quy tắc đó.
+
+| | |
+| --- | --- |
+| Về như trước khi nâng | `/usr`, `/etc`, `/var`, `/boot`, phần khởi động, máy in, ứng dụng đã cài, file của gói trong `/opt` và `/usr/local` |
+| Giữ như bây giờ | `/home`, `/root`, `/srv`, thư mục lạ ở gốc, thứ người dùng tự đặt vào `/opt` và `/usr/local`, `/var/opt`, `/var/local`, nhật ký `/var/log`, thư, crontab, `/var/www`, thiết bị Bluetooth, vân tay |
+| Giữ như bây giờ, dù nằm giữa thư mục của hệ thống | thư mục riêng của tài khoản ở bất cứ đâu, nơi thật của `/home` khi nó là liên kết hay `bind` (như `/var/home`), thư mục lạ ngay trong `/var` và `/usr`. `back.py` tìm lại một lần nữa lúc quay về, vì có thứ chỉ có sau khi nâng |
+| Giữ như bây giờ, lấy từ `/etc` hiện tại | tài khoản, mật khẩu, nhóm, mạng Wi-Fi và VPN, các ổ đĩa khác trong `fstab` và `crypttab`. Ổ mà bản cũ chưa mở bao giờ được thêm `nofail`, để ổ hỏng không chặn máy khởi động |
+| Không cất, không đụng tới | Docker, Podman, LXD, máy ảo của libvirt, Flatpak, snap, file swap, các file tải về |
+
+`/etc` lúc đang dùng CaramOS 2 và dữ liệu trong `/var/lib` lúc đó (cơ sở dữ liệu, dịch vụ có sẵn hay cài thêm sau khi nâng) được để vào
+`/var/lib/caramos-upgrade/after-2.0`, cũng 30 ngày, kèm `DOC-TRUOC.txt`. Ổ không đủ chỗ cho cả dữ liệu cũ lẫn mới thì máy không quay về, và nói
+vì sao: không ai mất dữ liệu mà không biết.
+
+### Quay về chạy ở đâu
+
+Không chạy trong hệ thống đang bị thay: mất điện lúc `/usr` mới xong một nửa thì systemd không lên nổi nữa. Vì vậy
+`/boot/caramos-before` có một nhân và một initrd riêng, và menu khởi động có mục "Quay về CaramOS 1.7"
+(`/etc/grub.d/42_caramos_before`). Initrd chạy `data/way-back.sh`, nó mở các ổ đĩa rồi chạy `back.py` bằng Python và rsync của chính bản sao.
+
+- File `/boot/caramos-before/go` làm mục đó tự được chọn, cho tới khi quay về xong. Mất điện lúc nào thì lần bật sau làm tiếp lúc ấy.
+- Khi file đầu tiên sắp bị thay, `go` có thêm chữ `restoring`. Trước lúc đó, có lỗi gì thì máy vẫn nguyên và khởi động lại vào CaramOS 2. Sau lúc
+  đó thì lần khởi động nào cũng vào đây cho tới khi xong, kể cả khi thiếu một ổ đĩa: máy đang dở, không được nói là "chưa có gì thay đổi".
+- CaramOS 2 không lên thì chọn mục đó trong menu. Máy hỏi lại, gõ `co` rồi Enter. Sau một lần khởi động hỏng, GRUB tự hiện menu 30 giây.
+  Máy BIOS dùng btrfs, hoặc LVM mà `/boot` không có ổ riêng, thì GRUB không ghi lại được lần hỏng đó, nên khi còn đường quay về, menu hiện 5 giây
+  mỗi lần bật máy.
+- Ổ đĩa có mã hóa: initrd hỏi mật khẩu bằng tiếng Anh, nên có thêm một câu tiếng Việt ở trên, kèm phông chữ của nó.
+- Menu cũng không lên thì khởi động từ USB CaramOS hay Linux Mint, mở ổ đĩa của máy trong trình quản lý file, rồi chạy:
+
+  ```bash
+  sudo sh /media/*/*/var/lib/caramos-upgrade/quay-ve.sh
+  ```
+
+- UEFI: chỉ các thư mục của bộ khởi động mình được đưa về, không đụng tới của Windows. Secure Boot đã nâng mức tối thiểu trong lúc dùng
+  CaramOS 2 thì bộ khởi động mới ở lại, vì máy không nhận bộ cũ nữa. Không đọc được mức đó thì cũng vậy.
+  Tệp nào của bộ mới bị mất thì lấy tệp của bộ cũ bù vào.
+- BIOS: `grub-install` của bản cũ ghi lại phần đầu ổ đĩa. Không ghi được thì phần của bản mới ở lại, nó vẫn đọc được menu cũ.
+
+### Cho Trung tâm cập nhật
+
+`/usr/lib/caramos-upgrade/way-back` nhận đúng một trong năm lệnh. Tài khoản thường gọi được `--state`:
+
+| Lệnh | Việc |
+| --- | --- |
+| `--state` | JSON: `kind`, `days_left`, `bytes`, `armed`, và ba câu `title`, `question`, `until` theo ngôn ngữ của máy |
+| `--go-back` | lần khởi động sau quay về; nơi gọi tự khởi động lại máy |
+| `--restart` | như `--go-back`, rồi khởi động lại máy; cửa sổ gọi lệnh này sau khi hỏi mật khẩu |
+| `--forget` | bỏ bản đã cất |
+| `--tidy` | việc hằng ngày của `caramos-upgrade-tidy.timer`: quá 30 ngày thì bỏ (hai lần xem liền nhau đều thấy quá hạn, phòng khi đồng hồ sai; đã bấm quay về thì không bỏ), bản cất dở thì bỏ sau 3 ngày |
+
+Mã thoát: 0 xong, 3 không có đường quay về, 5 việc nâng cấp đang chạy. Gỡ hẳn gói (`purge`) thì mất cả bản đã cất, nên bước `finish` không
+được làm việc đó khi còn trong 30 ngày.
 
 ## Dữ liệu của Mint
 

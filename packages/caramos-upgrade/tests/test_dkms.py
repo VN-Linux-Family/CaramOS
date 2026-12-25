@@ -66,6 +66,23 @@ class DkmsTests(unittest.TestCase):
         self.assertEqual([(one.name, one.version, one.files) for one in dkms.look(self.root, [], "7.0.0-56.56")],
                          [("card_x", "", frozenset({"card_x"}))])
 
+    def test_put_between_the_files_of_the_kernel(self) -> None:
+        """As NVIDIA's own installer does it, VirtualBox's, and the Makefile of many a Wi-Fi driver. The ready-made modules of
+        NVIDIA are put together by their package, and no package has the files."""
+        self.write("proc/sys/kernel/osrelease", f"{OLD}\n")
+        self.write("var/lib/dpkg/info/linux-modules.list", f"/lib/modules/{OLD}/kernel/net/wifi.ko.zst\n")
+        for path in ("kernel/net/wifi.ko.zst", "kernel/drivers/video/nvidia.ko", "misc/vboxdrv.ko", "kernel/nvidia-580/nvidia.ko",
+                     "kernel/drivers/net/wireless/88x2bu.ko"):
+            self.write(f"usr/lib/modules/{OLD}/{path}")
+        self.assertEqual(sorted(one.name for one in dkms.look(self.root, [], "7.3.0-23")), ["88x2bu", "nvidia", "vboxdrv"])
+
+    def test_the_new_one_does_not_build(self) -> None:
+        """Ubuntu 26.04 has broadcom-sta-dkms for its own kernel 7.0. The PPA of CaramOS, or Ubuntu, may bring a newer one."""
+        self.assertEqual(dkms.too_old({"broadcom-sta-dkms": "6.30.223.271-29ubuntu1", "r8168-dkms": "8.055.00-1"}, "7.3.0-23.23"), {"broadcom-sta-dkms"})
+        self.assertEqual(dkms.too_old({"broadcom-sta-dkms": "6.30.223.271-33~caramos1"}, "7.3.0-23.23"), set())
+        for kernel in ("7.0.0-56.56", ""):
+            self.assertEqual(dkms.too_old({"broadcom-sta-dkms": "6.30.223.271-29ubuntu1"}, kernel), set())
+
     def test_built_for_a_kernel_of_the_same_series(self) -> None:
         """A computer with the newer kernels of 24.04 (HWE) runs 7.0 already."""
         self.module("card", OLD, "7.0.0-40-generic")

@@ -1,0 +1,20 @@
+# Goes on with an upgrade to CaramOS 2 that was cut, looks at the first start of CaramOS 2, and asks what to do after three
+# starts that did not do it. The package ships the link in multi-user.target.wants, so there is nothing to enable, and the
+# condition keeps every other start as it was. Nobody can log in before it ends, and it always ends.
+[Unit]
+Description=Finish the upgrade of this computer to CaramOS 2
+Documentation=https://caramos.vietnamlinuxfamily.net
+ConditionPathExists=/var/lib/caramos/upgrading
+After=local-fs.target dbus.service console-setup.service
+Before=display-manager.service systemd-user-sessions.service caramos-ota-boot-update.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-upgrade/at-start resume
+# The timer was passed over at this start: what its condition asks for has only been written now. Without it nothing happens.
+ExecStartPost=-/usr/bin/systemctl --no-block start caramos-upgrade-finish.timer
+StandardOutput=journal+console
+StandardError=journal
+KillMode=mixed
+TimeoutStartSec=8h
+TimeoutStopSec=15min

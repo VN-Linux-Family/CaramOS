@@ -22,6 +22,7 @@ from caramos_ota_notifier import upgrade_offer as window
 from computer_1x import on_noble as setUpModule  # noqa: F401 - the notices and the invitation of CaramOS 1.x
 from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, PENDING
 from fake_landing import MODES, FakeLanding
+from gtk4_alone import gtk4
 
 OPEN = {"percent": 100}
 
@@ -290,6 +291,7 @@ class WindowTests(Site):
             self.assertEqual("", window.invited())
 
     @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
+    @gtk4
     def test_the_row(self) -> None:
         pressed: list = []
 

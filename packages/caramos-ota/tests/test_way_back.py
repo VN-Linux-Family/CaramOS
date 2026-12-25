@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_ota_notifier import app, ui, way_back
+from gtk4_alone import gtk4
 from test_notifier_controller import FakeStack, FakeWindow
 
 
@@ -78,6 +79,7 @@ class PageTests(unittest.TestCase):
                 self.assertEqual(shown and shown[:2], wanted)
 
     @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "needs a display")
+    @gtk4
     def test_the_row(self) -> None:
         pressed = []
 

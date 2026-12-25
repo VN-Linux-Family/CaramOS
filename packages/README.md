@@ -408,6 +408,17 @@ Tài liệu chi tiết:
 
 Lotus dựng lại cho CaramOS 2.x, số cao hơn bản noble; không dựng cho 1.x. Chi tiết: [fcitx5-lotus/README.md](fcitx5-lotus/README.md).
 
+### `broadcom-sta/`, `evdi/` và `caramos-canon-capt-libs/`
+
+Ba gói chỉ cho CaramOS 2.x (Ubuntu 26.04), không dựng cho 1.x:
+
+- `broadcom-sta/`: driver Wi-Fi `wl` của Broadcom, bản `-33` của Debian (bản của Ubuntu 26.04 không dựng được cho nhân
+  7.3), thêm lại trường `Modaliases` để Kiểm tra driver tự đề nghị cài. Phần nhị phân là của Broadcom: không có tệp nào
+  của nó trong kho mã. [broadcom-sta/README.md](./broadcom-sta/README.md)
+- `evdi/`: module của màn hình DisplayLink, bản 1.15.1 của Debian dựng lại không vá. [evdi/README.md](./evdi/README.md)
+- `caramos-canon-capt-libs/`: `libxml2` và ICU của Ubuntu 24.04 (i386) trong một thư mục riêng, cho driver CAPT 2.71 của
+  Canon mà Kiểm tra driver tải từ Canon. [caramos-canon-capt-libs/README.md](./caramos-canon-capt-libs/README.md)
+
 ### `opensc/`
 
 OpenSC 0.25 của Ubuntu 24.04 cộng năm bản vá lấy từ dự án OpenSC. Có các bản vá này thì OpenSC đọc được token Feitian ePass2003 mà phần lớn nhà cung cấp chữ ký số ở Việt Nam phát (kiểu dữ liệu ENTERSAFE-ESPK, PR #3835 chưa được nhận vào mã chính thức), báo được số lần thử mã PIN, và nối lại kết nối bảo mật với token khi bị lỗi. Repo chỉ giữ bản vá và công thức: `make source` tải đúng gói nguồn của Ubuntu theo SHA-256 rồi thêm bản vá. Khi OpenSC phát hành bản có đủ các sửa lỗi này thì bỏ gói. Khi Ubuntu ra bản opensc mới hơn, phải dựng lại công thức trên bản đó, vì bản của Ubuntu sẽ thay bản của CaramOS trên máy người dùng.
@@ -477,6 +488,8 @@ Một PPA chỉ nhận một số phiên bản của một nguồn một lần, 
 | Nguồn của Ubuntu cộng bản vá | `5.1.7-1build3+caramos2` | `5.1.19-1caramos1` | Cao hơn `5.1.19-1` và `5.1.19-1build1`; thấp hơn `5.1.19-1ubuntu0.1`, nên bản vá bảo mật của Ubuntu vẫn tới máy |
 | Nguồn của Mint cộng bản vá | `4.18.1-1build3+caramos1` | `4.20.1-1ubuntu3+mint27+caramos1` | Cao hơn bản của Mint |
 | Lotus | của Lotus: `7.1.2-1` | `7.1.2-1+26.04.1` | [fcitx5-lotus/README.md](fcitx5-lotus/README.md) |
+| Nguồn của Debian, chỉ cho resolute | không có | `6.30.223.271-33caramos1` | Cao hơn `-33` và `-33build1`; thấp hơn `-33ubuntu1` và `-34`, nên bản sửa của Ubuntu vẫn tới máy ([broadcom-sta/README.md](broadcom-sta/README.md)) |
+| Gói của mình, chỉ cho resolute | không có | `1.0` | Changelog ghi thẳng `resolute`, không có bản noble để xếp trên ([caramos-canon-capt-libs/README.md](caramos-canon-capt-libs/README.md)) |
 
 Đuôi `~...` thì sai: nó xếp thấp hơn bản noble, và máy nâng cấp giữ bản cũ. Hai bản của cùng một changelog đi lên PPA
 cùng một đợt: để noble đi trước một số thì máy nâng cấp lại có số cao hơn bản resolute. Máy 1.x không bao giờ nhận bản

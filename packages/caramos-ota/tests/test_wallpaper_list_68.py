@@ -1,6 +1,7 @@
-"""Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program writes into picture-uri-list and
-empties picture-uri. Every reader of the shown wallpaper reads that list then (tester of m20-use-c, nos 3 and 4: the
-blurred ground of Start and the Launchpad was gone, the daily photo stood still). Cinnamon 6.6 has no such key."""
+"""Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) shows picture-uri-list. A picture-uri that a program writes is carried into
+it and emptied (tester of m20-use-c, nos 3 and 4: the blurred ground of Start and the Launchpad was gone, the daily photo
+stood still). Its own Backgrounds page writes the list alone: picture-uri then keeps an older picture, or the default, so
+every reader of the shown wallpaper reads the list first. Cinnamon 6.6 has no such key."""
 
 from __future__ import annotations
 
@@ -47,10 +48,27 @@ class ShownWallpaperTests(unittest.TestCase):
             with self.subTest(path.name):
                 self.assertEqual(self.shown(path, "", [{"connector": "Virtual-1", "picture-uri": "file:///a.jpg"}]),
                                  "file:///a.jpg")
-                self.assertEqual(self.shown(path, "file:///b.jpg", [{"picture-uri": "file:///a.jpg"}]), "file:///b.jpg")
+                self.assertEqual(self.shown(path, "file:///b.jpg", [{"picture-uri": "file:///a.jpg"}]), "file:///a.jpg",
+                                 "chosen in Backgrounds, picture-uri is the one before")
                 self.assertEqual(self.shown(path, "file:///b.jpg", None), "file:///b.jpg", "Cinnamon 6.6 as before")
                 self.assertEqual(self.shown(path, "", None), "")
                 self.assertEqual(self.shown(path, "", []), "")
+                self.assertEqual(self.shown(path, "file:///b.jpg", []), "file:///b.jpg", "before the first start")
+
+    def test_light_and_dark_leave_monitors_of_their_own_and_a_slideshow(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        source = next(iter(READERS)).read_text(encoding="utf-8")
+        helper = re.search(r"^function listedWallpaperState\(.*?^\}\n", source, re.S | re.M).group(0)
+        a, b = {"picture-uri": "file:///a.jpg", "slideshow": False}, {"picture-uri": "file:///b.jpg"}
+        for listed, wanted in ((None, None), ([], None), ([a], [False, False]), ([a, a], [False, False]),
+                               ([a, b], [False, True]), ([{**a, "slideshow": True}], [True, False])):
+            script = (GLIB + helper + f"const s = listedWallpaperState({settings('', listed)});"
+                      "process.stdout.write(JSON.stringify(s && [s.slideshow, s.several]));")
+            with self.subTest(listed=listed):
+                self.assertEqual(json.loads(subprocess.run([node, "-e", script], check=True, capture_output=True,
+                                                           text=True).stdout), wanted)
 
     def test_no_reader_reads_picture_uri_alone(self) -> None:
         for path, count in READERS.items():
@@ -60,7 +78,8 @@ class ShownWallpaperTests(unittest.TestCase):
             with self.subTest(path.name):
                 self.assertEqual(len(re.findall(r"shownWallpaperUri\(", rest)), count)
                 reads = [line for line in rest.splitlines() if "get_string('picture-uri')" in line
-                         and "_gnomeBackgroundSettings" not in line]
+                         and "_gnomeBackgroundSettings" not in line
+                         and "=== plan.uri" not in line]  # what the key holds, not what is shown
                 self.assertEqual(reads, [])
 
 
@@ -91,8 +110,28 @@ class LooksTests(unittest.TestCase):
         self.assertEqual(self.shown({"picture-uri": "''", "picture-uri-list":
                                      "[{'picture-uri': <'file:///home/an/x.jpg'>, 'picture-options': <'zoom'>}]"}),
                          "'file:///home/an/x.jpg'")
+        self.assertEqual(self.shown({"picture-uri": "'file:///usr/share/backgrounds/caramos/default.png'",
+                                     "picture-uri-list": "[{'picture-uri': <\"file:///home/an/it's mine.jpg\">}]"}),
+                         "'file:///home/an/it%27s mine.jpg'", "chosen in Backgrounds: picture-uri is still the default")
+        self.assertEqual(self.shown({"picture-uri": "'file:///b.jpg'", "picture-uri-list": "@aa{sv} []"}), "'file:///b.jpg'")
         self.assertEqual(self.shown({"picture-uri": "'file:///b.jpg'"}), "'file:///b.jpg'")
         self.assertEqual(self.shown({"picture-uri": "''"}), "''", "Cinnamon 6.6 has no list: as before")
+
+    def writes(self, values: dict[str, str], value: str) -> list[str]:
+        """What before_wallpaper() writes into picture-uri."""
+        done = []
+        with mock.patch.object(self.apply, "run", lambda *args, **kw: values.get(args[-1], "")), \
+                mock.patch.object(self.apply.subprocess, "run", lambda cmd, **kw: done.append(cmd[-1])):
+            self.apply.before_wallpaper(value)
+        return done
+
+    def test_the_picture_that_the_key_still_holds_is_shown_again(self) -> None:
+        """The same value again is no change for Cinnamon 6.8: the desktop kept the other picture."""
+        stale = {"picture-uri": "'file:///a.jpg'", "picture-uri-list": "[{'picture-uri': <'file:///b.jpg'>}]"}
+        self.assertEqual(self.writes(stale, "file:///a.jpg"), ["''"])
+        self.assertEqual(self.writes(stale, "'file:///a.jpg'"), ["''"])
+        self.assertEqual(self.writes(stale, "file:///c.jpg"), [])
+        self.assertEqual(self.writes({"picture-uri": "'file:///a.jpg'"}, "file:///a.jpg"), [], "Cinnamon 6.6")
 
 
 if __name__ == "__main__":

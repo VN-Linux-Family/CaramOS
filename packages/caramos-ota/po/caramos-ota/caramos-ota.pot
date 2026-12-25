@@ -3078,6 +3078,23 @@ msgstr ""
 msgid "Open Epoptes"
 msgstr ""
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:273
+msgid ""
+"This version of CaramOS no longer has Epoptes, so your lab needs Veyon. "
+"Change this computer first, then open Computer Lab on each student's "
+"computer and choose “Pair again”."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:291
+msgid "Change to Veyon"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:307
+msgid ""
+"This version of CaramOS no longer has Epoptes, so your lab needs Veyon. Once"
+" the teacher's computer has Veyon, choose “Pair again” here."
+msgstr ""
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:279
 #, python-brace-format
 msgid ""
@@ -3174,6 +3191,16 @@ msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:400
 msgid "Cancelled"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:434
+msgid "Epoptes cannot be installed"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:435
+msgid ""
+"This version of CaramOS no longer has it. Set up the teacher's computer with"
+" Veyon, then pair the students' computers."
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:401
@@ -3315,6 +3342,17 @@ msgstr ""
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:637
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:297
 msgid "Connect"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:683
+msgid "This lab still uses Epoptes"
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:684
+msgid ""
+"Your computer can only join a lab with Veyon. On the teacher's computer open"
+" Computer Lab, choose “Stop being the teacher's computer”, then set it up "
+"again with Veyon. After that, search again here."
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:638

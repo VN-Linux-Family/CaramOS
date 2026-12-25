@@ -141,8 +141,9 @@ class RunTests(unittest.TestCase):
                          ("org.cinnamon.desktop.background.slideshow", "slideshow-enabled"): "false",
                          ("org.cinnamon.desktop.background.slideshow", "image-source"): ""}
         self.metered = False
-        for name, replacement in (("gsettings_get", lambda schema, key: self.settings[(schema, key)]),
+        for name, replacement in (("gsettings_get", lambda schema, key: self.settings.get((schema, key), "")),
                                   ("gsettings_set_string", self.set_setting),
+                                  ("gsettings_set", self.set_setting),
                                   ("pictures_dir", lambda home: home / "Pictures"),
                                   ("metered", lambda: self.metered),
                                   ("edition", lambda: "cinnamon")):
@@ -188,27 +189,60 @@ class RunTests(unittest.TestCase):
         self.assertEqual("file:///home/caram/Pictures/mine.jpg", self.settings[key])
         self.assertEqual(3, len(list(self.folder.glob("2026-*"))), "the photos keep arriving in the folder")
 
+    LISTED = ("org.cinnamon.desktop.background", "picture-uri-list")
+
     def test_cinnamon_6_8_keeps_the_photo_in_its_list(self) -> None:
         """Cinnamon 6.8 (CaramOS 2.x) moves a picture-uri into picture-uri-list and empties picture-uri: the photo
         stood still there (tester of m20-use-c, 24/12)."""
         self.run_day(DAY)
         first = next(self.folder.glob("2026-*"))
-        key = ("org.cinnamon.desktop.background", "picture-uri")
-        listed = ("org.cinnamon.desktop.background", "picture-uri-list")
-        self.settings[key] = ""
-        self.settings[listed] = f"[{{'picture-uri': <'{core.file_uri(first)}'>, 'picture-options': <'zoom'>}}]"
+        self.settings[("org.cinnamon.desktop.background", "picture-uri")] = ""
+        self.settings[self.LISTED] = f"[{{'picture-uri': <'{core.file_uri(first)}'>, 'picture-options': <'zoom'>}}]"
         self.run_day(DAY + dt.timedelta(days=1))
         newest = sorted(self.folder.glob("2026-*"))[-1]
         self.assertNotEqual(first, newest)
-        self.assertEqual(core.file_uri(newest), self.settings[key])
+        self.assertEqual(f"[{{'picture-uri': <'{core.file_uri(newest)}'>, 'picture-options': <'zoom'>}}]",
+                         self.settings[self.LISTED])
 
-    def test_the_first_picture_of_the_list(self) -> None:
-        self.assertEqual("file:///home/an/a%20b.jpg", core.first_listed_uri(
-            "[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///home/an/a%20b.jpg'>}, "
+    def test_cinnamon_6_8_leaves_a_picture_of_ones_own(self) -> None:
+        """A computer from 1.7 that showed the daily photo: picture-uri still names it when the person chooses a picture
+        of their own in Backgrounds, which writes the list alone."""
+        self.run_day(DAY)
+        key = ("org.cinnamon.desktop.background", "picture-uri")
+        self.settings[key] = core.file_uri(next(self.folder.glob("2026-*")))
+        self.settings[self.LISTED] = "[{'picture-uri': <\"file:///home/an/it's mine.jpg\">, 'slideshow': <false>}]"
+        before = dict(self.settings)
+        self.run_day(DAY + dt.timedelta(days=1))
+        self.assertEqual(before, self.settings)
+
+    def test_cinnamon_6_8_leaves_the_other_monitor_and_a_slideshow(self) -> None:
+        self.run_day(DAY)
+        first = core.file_uri(next(self.folder.glob("2026-*")))
+        self.settings[self.LISTED] = (f"[{{'connector': <'A'>, 'picture-uri': <'{first}'>, 'slideshow': <false>}}, "
+                                      "{'connector': <'B'>, 'picture-uri': <'file:///own.jpg'>, 'slideshow': <false>}, "
+                                      f"{{'connector': <'C'>, 'picture-uri': <'{first}'>, 'slideshow': <true>}}]")
+        before = self.settings[self.LISTED]
+        self.run_day(DAY + dt.timedelta(days=1))
+        newest = core.file_uri(sorted(self.folder.glob("2026-*"))[-1])
+        self.assertEqual(before.replace(first, newest, 1), self.settings[self.LISTED])
+
+    def test_cinnamon_6_8_keeps_the_file_of_every_monitor(self) -> None:
+        self.run_day(DAY)
+        first = next(self.folder.glob("2026-*"))
+        self.settings[self.LISTED] = ("[{'picture-uri': <'file:///own.jpg'>}, "
+                                      f"{{'picture-uri': <'{core.file_uri(first)}'>, 'slideshow': <true>}}]")
+        with mock.patch.object(core, "KEEP", 1):
+            self.run_day(DAY + dt.timedelta(days=1))
+            self.run_day(DAY + dt.timedelta(days=2))
+        self.assertTrue(first.exists())
+
+    def test_the_pictures_of_the_list(self) -> None:
+        self.assertEqual(["file:///home/an/a%20b.jpg", "", "file:///other.png"], core.listed_uris(
+            "[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///home/an/a%20b.jpg'>}, {'connector': <'}'>}, "
             "{'picture-uri': <'file:///other.png'>}]"))
-        self.assertEqual("file:///it's.png", core.first_listed_uri("[{'picture-uri': <'file:///it\\'s.png'>}]"))
-        self.assertEqual("", core.first_listed_uri("@aa{sv} []"))
-        self.assertEqual("", core.first_listed_uri(""))
+        self.assertEqual(["file:///it's.png"], core.listed_uris("[{'picture-uri': <\"file:///it's.png\">}]"))
+        self.assertEqual([], core.listed_uris("@aa{sv} []"))
+        self.assertEqual([], core.listed_uris(""))
 
     def test_caramos_looks_hears_of_each_new_photo_on_screen(self) -> None:
         """CaramOS Looks colours the see-through top bar's text by the picture: told when the day's photo comes, it

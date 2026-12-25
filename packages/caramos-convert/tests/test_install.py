@@ -1121,7 +1121,9 @@ exit 3
             with self.subTest(bar=bar is not None):
                 with self.assertLogs("caramos_convert") as log:
                     why = install.why_not(self.view, ["vlc"], bar=bar)
-                self.assertEqual(why, "installed vlc package post-installation script subprocess returned error exit status 3")
+                # dpkg of Ubuntu 24.04, and of 26.04.
+                self.assertIn(why, ("installed vlc package post-installation script subprocess returned error exit status 3",
+                                    "old vlc package postinst maintainer script subprocess failed with exit status 3"))
                 said = [line.strip() for line in "\n".join(log.output).splitlines()]
                 order = ["Setting up vlc (2) ...",
                          *(f"a line of the script that is fifty letters long, {number}" for number in range(70)),

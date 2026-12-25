@@ -18,8 +18,8 @@ bản 2.0 ngày 24/12/2026 gặp hai lần).
 
 - ô "Scale" không còn là kiểu "numeric": GTK đọc chữ bằng `g_strtod`, nhận cả "1,25" lẫn "1.25";
 - mức cao nhất là 3 thay vì 10: đủ cho mọi màn hình, và gõ nhầm vẫn còn dùng được máy;
-- khi mở Hiển thị mà máy chưa có hồ sơ "Default", cách hiển thị đang chạy được lưu thành "Default", để đếm ngược trả
-  lại được;
+- khi bấm "Apply", cách hiển thị đang chạy được lưu thành "Default" trước khi thử cái mới, nên hết giờ đếm ngược là
+  máy trở lại đúng như trước, kể cả khi "Default" cũ là của màn hình khác hay từ lâu rồi;
 - `display-dialog_ui.h` sinh lại từ `display-dialog.glade` bằng `xdt-csource`, như chế độ maintainer của Xfce làm.
 
 ## Nguồn
@@ -34,7 +34,7 @@ bản 2.0 ngày 24/12/2026 gặp hai lần).
 
 ```bash
 make deb     # dựng .deb trong container Ubuntu 26.04 (build/*.deb)
-make test    # ô "Scale" bằng tiếng Việt: sai với bản của Ubuntu, đúng với build/*.deb (cần Docker)
+make test    # ô "Scale" bằng tiếng Việt và đếm ngược: sai với bản của Ubuntu, đúng với build/*.deb (cần Docker)
 make source  # gói nguồn
 ```
 

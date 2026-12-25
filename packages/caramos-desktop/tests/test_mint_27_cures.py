@@ -12,7 +12,8 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from fakepkg import PACKAGE_DIR
+from fakepkg import PACKAGE_DIR, composed_deb, make_deb
+from harness import FakeRoot
 from realfiles import PRISTINE_27, apply_patch
 
 sys.path.insert(0, str(PACKAGE_DIR / "tools"))
@@ -90,6 +91,46 @@ class ArchivesTests(unittest.TestCase):
         self.assertNotIn("nemo-fileroller", lines("caramos-desktop-xfce", "recommends"))
 
 
+class HiddenWhileTests(unittest.TestCase):
+    """A program that CaramOS hides for another one is back when that one goes: else a person who removes Unfold, or a
+    computer without polkit-gnome (it is only recommended), has no program for it at all."""
+
+    CASES = (("caramos-settings-common", "70-archives.hide", "/usr/share/applications/org.gnome.FileRoller.desktop",
+              "file-roller", "/usr/bin/unfold"),
+             ("caramos-settings-common", "70-archives.hide",
+              "/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so", "nemo-fileroller", "/usr/bin/unfold"),
+             ("caramos-settings-xfce", "30-password.hide", "/etc/xdg/autostart/xfce-polkit.desktop", "xfce-polkit",
+              "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"))
+
+    def test_hidden_only_while_the_other_one_is_there(self) -> None:
+        for binary, area, path, owner, instead in self.CASES:
+            with self.subTest(path), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                text = (PACKAGE_DIR / f"series/resolute/debian/{binary}.d/{area}").read_text(encoding="utf-8")
+                ours = composed_deb(folder, "ours", areas={area: text})
+                control = {"conffiles": f"{path}\n"} if path.startswith("/etc/") else {}
+                hidden_one = make_deb(folder, owner, {path: "one\n"}, **control)
+                newer = make_deb(folder, owner, {path: "two\n"}, version="2", **control)
+                other = make_deb(folder, "other", {instead: "x\n"})
+                root = FakeRoot(folder / "root")
+                self.addCleanup(root.close)
+                root.mint()
+                there, away = root.base / path.lstrip("/"), root.base / f"{path.lstrip('/')}.distrib"
+                root.install(hidden_one, ours)
+                self.assertTrue(there.exists(), "nothing does its work: it stays")
+                root.install(other)
+                self.assertEqual((there.exists(), away.exists()), (False, True))
+                root.install(newer)
+                self.assertFalse(there.exists(), "after an update of its package")
+                root.dpkg("--remove", "other")
+                self.assertEqual((there.read_text(), away.exists()), ("two\n", False))
+                root.install(other)
+                self.assertFalse(there.exists())
+                root.purge("ours")
+                self.assertEqual((there.read_text(), away.exists()), ("two\n", False))
+                self.assertEqual(root.diversions(), {})
+
+
 class TerminalTests(unittest.TestCase):
     def test_xfce_calls_the_terminal_as_cinnamon_does(self) -> None:
         """xfce4-terminal has no Vietnamese name of its own, so the Start menu took "Dòng lệnh" from xfce4-caramos-plugin,
@@ -133,10 +174,6 @@ class PasswordWindowTests(unittest.TestCase):
 
     def test_cinnamon_keeps_its_own(self) -> None:
         self.assertNotIn("policykit-1-gnome", lines("caramos-desktop-cinnamon", "recommends"))
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class VideoRendererTests(unittest.TestCase):
@@ -201,6 +238,8 @@ class NewAccountTests(unittest.TestCase):
             UserPasswordMode=modes, UserAccountType=types.SimpleNamespace(ADMINISTRATOR="admin", STANDARD="standard"),
             UserManager=types.SimpleNamespace(get_default=lambda: None))
         stubs["gi.repository"].Gtk, stubs["gi.repository"].Gdk = _Stub("Gtk"), _Stub("Gdk")
+        stubs["gi.repository"].GLib = types.SimpleNamespace(
+            get_language_names=lambda: [*os.environ.get("LANGUAGE", "").split(":"), "C"])
         stubs["gi.repository"].Gtk.ResponseType = types.SimpleNamespace(OK="ok", CANCEL="cancel", NONE="none")
         module = types.ModuleType("page_users")
         saved = {name: sys.modules.get(name) for name in stubs}
@@ -272,3 +311,30 @@ class NewAccountTests(unittest.TestCase):
                                    "who will use it; they can change it later.").startswith("Tài khoản mới đăng nhập"))
         with unittest.mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
             self.assertEqual(page._("Password"), "Password")
+
+
+class MovedLinesTests(unittest.TestCase):
+    """An update of Mint's program moves its lines. A patch then fits where its lines went, or not at all and Mint's
+    file stays. An added block without a line around it lands on the old line number: with ten more lines above it, the
+    password was asked for in the form and never set, or the page did not start."""
+
+    PATHS = ("/usr/lib/linuxmint/mintsysadm/page_users.py", "/usr/lib/linuxmint/mintreport/app.py")
+
+    def test_the_patch_follows_or_stays_away(self) -> None:
+        for path in self.PATHS:
+            item = next(item for item in PRISTINE_27 if item.path == path)
+            old = item.file.read_text(encoding="utf-8").splitlines(keepends=True)
+            wanted = [line for line in in_use(path).splitlines(keepends=True)]
+            # Between two top-level lines, where a comment changes nothing.
+            places = [number for number, line in enumerate(old) if line.startswith(("import ", "class ", "def ", "_ = "))]
+            for number in places:
+                moved = "".join(old[:number] + ["# moved\n"] * 10 + old[number:])
+                with self.subTest(path=path, line=number + 1):
+                    result = apply_patch(item.patch_file, moved.encode())
+                    if result is not None:
+                        self.assertEqual([line for line in result.decode().splitlines(keepends=True) if line != "# moved\n"],
+                                         wanted)
+
+
+if __name__ == "__main__":
+    unittest.main()

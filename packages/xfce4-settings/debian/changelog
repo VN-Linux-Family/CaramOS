@@ -3,8 +3,8 @@ xfce4-settings (4.20.1-1ubuntu2+caramos1) resolute; urgency=medium
   * Display settings: "1.25" typed as the scale is 1.25 again in languages
     whose decimal sign is a comma, such as Vietnamese; it became 125, was cut
     to 10 and made the screen ten times larger. The upper end of the scale is
-    3. The countdown after "Apply" puts the old setup back on a computer that
-    had never saved a profile "Default".
+    3. The countdown after "Apply" puts back what ran before it, also on a
+    computer that never saved a profile "Default" or whose "Default" is old.
     (debian/patches/caramos-display-scale.patch)
   * debian/copyright names the LGPL of scrollarea.c "LGPL-2.0+", the name
     CaramOS's copyright check knows; the licence is the same.

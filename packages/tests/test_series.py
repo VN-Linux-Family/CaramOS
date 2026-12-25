@@ -9,6 +9,7 @@ keeps the next one away. dpkg itself compares here, and make says the numbers.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -26,6 +27,13 @@ REBUILT = {
     "opensc": ("0.25.0~rc1-1ubuntu0.2", "0.27.0~rc1-1", "0.27.0~rc1-1ubuntu0.1"),
     "xfce4-docklike-plugin": (None, "0.5.1-2", "0.5.1-2ubuntu0.1"),
     "xfdesktop4": ("4.18.1-1build3", "4.20.1-1ubuntu3+mint27", "4.20.1-1ubuntu3.1"),
+}
+
+# Debian's source built again for resolute alone, because resolute's own does not build for Linux 7.3: what resolute has
+# itself, and Debian's version the build is made of.
+RESOLUTE_ONLY = {
+    "broadcom-sta": ("6.30.223.271-29ubuntu1", "6.30.223.271-33"),
+    "evdi": ("1.14.15+dfsg-0ubuntu1", "1.15.1+dfsg-1"),
 }
 
 
@@ -82,6 +90,46 @@ class Numbers(unittest.TestCase):
                 with self.subTest(folder, patch=patch):
                     self.assertIn(f"/{patch}", recipe)
                     self.assertTrue((PACKAGES / folder / "series/resolute/patches" / patch).is_file())
+
+    def test_debian_sources_for_resolute_alone(self):
+        """Above resolute's own and an Ubuntu sync of Debian's (build1), below an Ubuntu change of it (ubuntu0.1,
+        ubuntu1) and Debian's next revision: with "+caramos1" an Ubuntu change would never arrive."""
+
+        for folder, (resolute_ubuntu, debian) in RESOLUTE_ONLY.items():
+            with self.subTest(folder):
+                ours = self.version(folder)
+                self.assertEqual(ours, self.version(folder, "SERIES=resolute"))
+                self.assertEqual(ours, f"{debian}caramos1")
+                head, revision = debian.rsplit("-", 1)
+                self.assert_rising(resolute_ubuntu, debian, f"{debian}build1", ours, f"{debian}ubuntu0.1",
+                                   f"{debian}ubuntu1", f"{head}-{int(revision) + 1}")
+                self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
+
+    def test_canon_libraries_for_resolute_alone(self):
+        folder = "caramos-canon-capt-libs"
+        first = (PACKAGES / folder / "debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        self.assertRegex(first, r"^caramos-canon-capt-libs \([^)+~]+\) resolute;")
+        self.assertEqual(self.version(folder), first.split("(")[1].split(")")[0])
+        self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
+
+    def test_canon_libraries_only_come_with_canon_s_driver(self):
+        """The package answers for libxml2, which Ubuntu 26.04 no longer has. Without this dependency apt would bring it
+        for any old .deb that asks for libxml2: the program would install and then not start."""
+
+        control = (PACKAGES / "caramos-canon-capt-libs/debian/control").read_text(encoding="utf-8")
+        binary = control.partition("\nPackage: ")[2]
+        fields = dict(re.findall(r"^([A-Za-z-]+): (.*)$", binary, re.MULTILINE))
+        self.assertIn("libxml2 (=", fields["Provides"])
+        self.assertIn("cndrvcups-common", [name.strip() for name in fields["Depends"].split(",")])
+
+    def test_canon_libraries_bring_icu_s_whole_licence(self):
+        """Ubuntu's copyright file of ICU 74 leaves out the notices of the code that ICU took from others."""
+
+        debian = PACKAGES / "caramos-canon-capt-libs/debian"
+        licence = (debian / "icu-LICENSE").read_text(encoding="utf-8")
+        for owner in ("2016-2023 Unicode, Inc.", "Google Inc.", "Nara Institute of Science"):
+            self.assertIn(owner, licence)
+        self.assertIn("debian/icu-LICENSE $(DOCDIR)/", (debian / "rules").read_text(encoding="utf-8"))
 
     def test_lotus(self):
         lotus = self.version("fcitx5-lotus")

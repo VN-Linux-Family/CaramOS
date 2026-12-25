@@ -255,7 +255,7 @@ def printer_log(root: Path = Path("/"), runner: Runner = run) -> str:
     lines = ["== Printing packages =="]
     canon = canon_capt.installed(root)
     lines += _lines(runner(["dpkg-query", "-W", "-f", "${binary:Package} ${Version} ${db:Status-Abbrev}\n",
-                            *PACKAGES, *(canon_capt.I386_LIBRARIES if canon else ())]))
+                            *PACKAGES, *(canon_capt.libraries(root) if canon else ())]))
     lines.append("Canon CAPT drivers installed: " + (", ".join(SystemReader(root).capt_drivers()) or "none"))
 
     lines += ["", "== USB printers =="]

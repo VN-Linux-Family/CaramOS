@@ -315,16 +315,42 @@ def run(*args, **kw):
 BACKGROUND = "org.cinnamon.desktop.background"
 
 
+def listed_wallpapers():
+    """The pictures of Cinnamon 6.8's picture-uri-list (Linux Mint 27, CaramOS 2.x), one per entry; [] on Cinnamon 6.6
+    (CaramOS 1.x), which has no such key, and before Cinnamon 6.8 has started once. The list says what is on screen:
+    Cinnamon's Backgrounds page writes it alone, and picture-uri keeps an older picture, or the default. Only a
+    program's "set as wallpaper" writes picture-uri; Cinnamon carries it into the list and empties it."""
+    text = run("gsettings", "get", BACKGROUND, "picture-uri-list")
+    # A text with an apostrophe is printed in double quotes.
+    found = re.findall(r"""'picture-uri': <('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")>""", text)
+    return [re.sub(r"\\(.)", r"\1", uri[1:-1]) for uri in found]
+
+
 def gs_shown(schema, key):
-    """`gsettings get`, as the desktop shows it. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that
-    a program writes into picture-uri-list and empties picture-uri: the picture shown is then the first one of that
-    list. Cinnamon 6.6 (CaramOS 1.x) has no such key, and picture-uri reads as before."""
-    value = run("gsettings", "get", schema, key)
-    if (schema, key) == (BACKGROUND, "picture-uri") and value in ("", "''"):
-        listed = re.search(r"'picture-uri': <('(?:[^'\\]|\\.)*')>", run("gsettings", "get", schema, "picture-uri-list"))
-        if listed and listed.group(1) != "''":
-            return listed.group(1)
-    return value
+    """`gsettings get`, but for the wallpaper what the desktop shows: on Cinnamon 6.8 the first picture of its list."""
+    if (schema, key) == (BACKGROUND, "picture-uri"):
+        shown = next((uri for uri in listed_wallpapers() if uri), None)
+        if shown:
+            return "'" + shown.replace("'", "%27") + "'"  # the same URI, and every reader strips the quotes
+    return run("gsettings", "get", schema, key)
+
+
+def before_wallpaper(value):
+    """Before a write of picture-uri: on Cinnamon 6.8 the key can still hold this very value while the desktop shows
+    another picture (listed_wallpapers), and writing the same value again tells Cinnamon nothing. '' tells it nothing
+    either, and makes the write that follows a change."""
+    if listed_wallpapers() and run("gsettings", "get", BACKGROUND, "picture-uri").strip("'\"") == value.strip("'\""):
+        subprocess.run(["gsettings", "set", BACKGROUND, "picture-uri", "''"], check=False)
+
+
+def wallpaper_taken(seconds=3.0):
+    """After a write of picture-uri: until Cinnamon 6.8 has carried it into its list (it empties the key then), so that
+    gs_shown() says the new picture. Nothing to wait for on Cinnamon 6.6."""
+    if not LIVE or not listed_wallpapers():
+        return
+    end = time.monotonic() + seconds
+    while run("gsettings", "get", BACKGROUND, "picture-uri") not in ("", "''") and time.monotonic() < end:
+        time.sleep(0.05)
 
 
 WM = "org.cinnamon.desktop.wm.preferences"
@@ -3104,6 +3130,8 @@ def apply(look):
             if k in CLOCK_GS:
                 continue  # only if a look changed them (set_clock_gs)
             cmd = ["gsettings", "reset", s, k] if v == "RESET" else ["gsettings", "set", s, k, v]
+            if (s, k) == (BACKGROUND, "picture-uri"):
+                before_wallpaper(v)
             subprocess.run(cmd, check=False)
         set_clock_gs({})
     else:
@@ -3114,12 +3142,15 @@ def apply(look):
         if look.get("keep-bg"):  # changed by hand (engine.by_hand)
             pass
         elif look.get("bg"):
+            before_wallpaper((wallpapers() / look["bg"]).as_uri())
             gset("org.cinnamon.desktop.background", "picture-uri", (wallpapers() / look["bg"]).as_uri())
         elif look.get("own-bg"):  # CaramOS's own wallpaper in the look's half (engine.own_half_uri)
+            before_wallpaper(look["own-bg"])
             gset("org.cinnamon.desktop.background", "picture-uri", look["own-bg"])
         else:  # the user's own wallpaper
-            subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri",
-                            save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]], check=False)
+            own = save_orig()["gs"]["org.cinnamon.desktop.background picture-uri"]
+            before_wallpaper(own)
+            subprocess.run(["gsettings", "set", "org.cinnamon.desktop.background", "picture-uri", own], check=False)
         walls_folder(True)
         for (sch, key), val in look.get("nemo", {}).items():
             gset(sch, key, val)
@@ -3130,6 +3161,8 @@ def apply(look):
             for sch, key in MAC_NEMO:
                 orig_v = save_orig()["gs"][f"{sch} {key}"]
                 subprocess.run(["gsettings", "set", sch, key, orig_v], check=False)
+    if not look.get("keep-bg"):
+        wallpaper_taken()
     trace("fonts, desktop, follow settings")
     set_font(look.get("font"))
     set_mono_font(look.get("mono-font"))

@@ -479,7 +479,7 @@ msgid "The screensaver is inactive"
 msgstr "Màn hình khóa đang tắt"
 
 msgid "The screensaver is not currently active."
-msgstr "Màn hình khóa đang không bật."
+msgstr "Màn hình khóa chưa bật."
 
 msgid "The slideshow is off"
 msgstr "Trình chiếu đang tắt"

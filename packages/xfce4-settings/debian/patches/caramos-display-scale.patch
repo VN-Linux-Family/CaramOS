@@ -4,11 +4,12 @@ Description: Display settings: a scale typed with a dot is read as such, and the
  made the screen ten times larger. A spin button that is not numeric reads its text with g_strtod, which takes both
  "1,25" and "1.25". The upper end is 3, which is enough for every screen and keeps a slip usable.
  The countdown after "Apply" applies the profile "Default"; a computer that had never saved one got nothing back and
- kept the wrong scale. The dialog now keeps what runs as "Default" when it opens and there is none.
+ kept the wrong scale, and one whose "Default" is old or belongs to other displays got something else. "Apply" now
+ saves what runs as "Default" before it tries the change.
  display-dialog_ui.h is generated from display-dialog.glade with xdt-csource, as upstream's maintainer mode does.
 Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Forwarded: no
-Last-Update: 2026-12-24
+Last-Update: 2026-12-25
 ---
 --- a/dialogs/display-settings/display-dialog.glade
 +++ b/dialogs/display-settings/display-dialog.glade
@@ -76,20 +77,39 @@ Last-Update: 2026-12-24
    "ng></child><child><object class=\"GtkGrid\"><property name=\"visible\">"
 --- a/dialogs/display-settings/main.c
 +++ b/dialogs/display-settings/main.c
-@@ -3077,6 +3077,16 @@
-         gtk_container_add (GTK_CONTAINER (gui_container), scroll_area);
-         gtk_widget_show_all (gui_container);
+@@ -1389,6 +1389,26 @@
+     return FALSE;
+ }
  
-+        /* The countdown after "Apply" puts the profile "Default" back; a computer that never saved one got nothing back
-+         * and kept a wrong scale. Keep what runs now as "Default" when there is none. */
-+        {
-+            GHashTable *defaults = xfconf_channel_get_properties (channel, "/Default");
-+            if (defaults == NULL || g_hash_table_size (defaults) == 0)
-+                xfce_display_settings_save (settings, "Default");
-+            if (defaults != NULL)
-+                g_hash_table_destroy (defaults);
-+        }
++/* The countdown after "Apply" puts the profile "Default" back. A computer may never have saved one, or have one that is
++ * older than what it runs now or that belongs to other displays. So what runs now, read from the display and not from
++ * the fields of the dialog, becomes "Default" before the change is tried. */
++static void
++save_running_as_default (void)
++{
++    GError *error = NULL;
++    XfceDisplaySettings *running = xfce_display_settings_new (FALSE, &error);
 +
-         /* Keep track of the profile that was active when the dialog was launched */
-         initial_active_profile = xfconf_channel_get_string (channel, "/ActiveProfile", "Default");
++    if (running == NULL)
++    {
++        g_warning ("Failed to read the running display settings: %s", error->message);
++        g_error_free (error);
++        return;
++    }
++
++    xfce_display_settings_save (running, "Default");
++    g_object_unref (running);
++}
++
+ static void
+ display_setting_apply (GtkWidget *widget,
+                        XfceDisplaySettings *settings)
+@@ -1425,6 +1445,8 @@
+     initialize_connected_outputs_at_zero (settings);
+     foo_scroll_area_invalidate (FOO_SCROLL_AREA (xfce_display_settings_get_scroll_area (settings)));
  
++    save_running_as_default ();
++
+     /* Apply changes via a temporary profile */
+     xfce_display_settings_save (settings, "Temp");
+     xfconf_channel_set_string (xfce_display_settings_get_channel (settings), "/Schemes/Apply", "Temp");

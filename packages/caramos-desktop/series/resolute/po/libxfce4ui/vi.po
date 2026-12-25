@@ -37,7 +37,7 @@ msgid "Active contributors"
 msgstr "Đang đóng góp"
 
 msgid "Add adjacent workspace"
-msgstr "Thêm vùng làm việc ngay cạnh"
+msgstr "Thêm không gian làm việc ngay cạnh"
 
 msgid "CPU"
 msgstr "CPU"
@@ -80,10 +80,10 @@ msgid "Cycle windows (Reverse)"
 msgstr "Chuyển cửa sổ (chiều ngược)"
 
 msgid "Delete active workspace"
-msgstr "Xóa vùng làm việc đang dùng"
+msgstr "Xóa không gian làm việc đang dùng"
 
 msgid "Delete last workspace"
-msgstr "Xóa vùng làm việc cuối"
+msgstr "Xóa không gian làm việc cuối"
 
 msgid "Desktop Manager"
 msgstr "Trình quản lý màn hình nền"
@@ -177,40 +177,40 @@ msgid "Move window to upper monitor"
 msgstr "Chuyển cửa sổ sang màn hình phía trên"
 
 msgid "Move window to workspace 1"
-msgstr "Chuyển cửa sổ sang vùng làm việc 1"
+msgstr "Chuyển cửa sổ sang không gian làm việc 1"
 
 msgid "Move window to workspace 10"
-msgstr "Chuyển cửa sổ sang vùng làm việc 10"
+msgstr "Chuyển cửa sổ sang không gian làm việc 10"
 
 msgid "Move window to workspace 11"
-msgstr "Chuyển cửa sổ sang vùng làm việc 11"
+msgstr "Chuyển cửa sổ sang không gian làm việc 11"
 
 msgid "Move window to workspace 12"
-msgstr "Chuyển cửa sổ sang vùng làm việc 12"
+msgstr "Chuyển cửa sổ sang không gian làm việc 12"
 
 msgid "Move window to workspace 2"
-msgstr "Chuyển cửa sổ sang vùng làm việc 2"
+msgstr "Chuyển cửa sổ sang không gian làm việc 2"
 
 msgid "Move window to workspace 3"
-msgstr "Chuyển cửa sổ sang vùng làm việc 3"
+msgstr "Chuyển cửa sổ sang không gian làm việc 3"
 
 msgid "Move window to workspace 4"
-msgstr "Chuyển cửa sổ sang vùng làm việc 4"
+msgstr "Chuyển cửa sổ sang không gian làm việc 4"
 
 msgid "Move window to workspace 5"
-msgstr "Chuyển cửa sổ sang vùng làm việc 5"
+msgstr "Chuyển cửa sổ sang không gian làm việc 5"
 
 msgid "Move window to workspace 6"
-msgstr "Chuyển cửa sổ sang vùng làm việc 6"
+msgstr "Chuyển cửa sổ sang không gian làm việc 6"
 
 msgid "Move window to workspace 7"
-msgstr "Chuyển cửa sổ sang vùng làm việc 7"
+msgstr "Chuyển cửa sổ sang không gian làm việc 7"
 
 msgid "Move window to workspace 8"
-msgstr "Chuyển cửa sổ sang vùng làm việc 8"
+msgstr "Chuyển cửa sổ sang không gian làm việc 8"
 
 msgid "Move window to workspace 9"
-msgstr "Chuyển cửa sổ sang vùng làm việc 9"
+msgstr "Chuyển cửa sổ sang không gian làm việc 9"
 
 msgid "No"
 msgstr "Không"
@@ -388,40 +388,40 @@ msgid "Windowing System"
 msgstr "Hệ thống cửa sổ"
 
 msgid "Workspace 1"
-msgstr "Vùng làm việc 1"
+msgstr "Không gian làm việc 1"
 
 msgid "Workspace 10"
-msgstr "Vùng làm việc 10"
+msgstr "Không gian làm việc 10"
 
 msgid "Workspace 11"
-msgstr "Vùng làm việc 11"
+msgstr "Không gian làm việc 11"
 
 msgid "Workspace 12"
-msgstr "Vùng làm việc 12"
+msgstr "Không gian làm việc 12"
 
 msgid "Workspace 2"
-msgstr "Vùng làm việc 2"
+msgstr "Không gian làm việc 2"
 
 msgid "Workspace 3"
-msgstr "Vùng làm việc 3"
+msgstr "Không gian làm việc 3"
 
 msgid "Workspace 4"
-msgstr "Vùng làm việc 4"
+msgstr "Không gian làm việc 4"
 
 msgid "Workspace 5"
-msgstr "Vùng làm việc 5"
+msgstr "Không gian làm việc 5"
 
 msgid "Workspace 6"
-msgstr "Vùng làm việc 6"
+msgstr "Không gian làm việc 6"
 
 msgid "Workspace 7"
-msgstr "Vùng làm việc 7"
+msgstr "Không gian làm việc 7"
 
 msgid "Workspace 8"
-msgstr "Vùng làm việc 8"
+msgstr "Không gian làm việc 8"
 
 msgid "Workspace 9"
-msgstr "Vùng làm việc 9"
+msgstr "Không gian làm việc 9"
 
 msgid "Xfce Version"
 msgstr "Phiên bản Xfce"

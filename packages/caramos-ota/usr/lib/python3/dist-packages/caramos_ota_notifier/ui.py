@@ -23,6 +23,7 @@ from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota import ppa_source, system_update, system_update_plan
+from caramos_ota.diskspace import megabytes_to_free
 from caramos_ota.i18n import _, localized, ngettext
 from caramos_ota.release import upgrade_unfinished
 
@@ -307,14 +308,6 @@ def unhold_command(detail: str) -> str:
 
     names = held_packages(detail)
     return "sudo apt-mark unhold " + " ".join(names) if names else ""
-
-
-def megabytes_to_free(short: int) -> int:
-    """The MB that a person is asked to free for a shortage of so many: a round number with some to spare. The shortage
-    is measured right after apt's cache was emptied, and apt writes some 60 MB of it again: somebody who freed exactly
-    404 MB was asked for 49 more (TC-HO-07a, 25/12/2026)."""
-
-    return -(-(short + 100) // 50) * 50
 
 
 def disk_shortage(detail: str) -> tuple[str, int] | None:

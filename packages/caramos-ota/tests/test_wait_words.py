@@ -75,7 +75,7 @@ class SentenceTests(unittest.TestCase):
             self.assertNotIn("--fix-broken", no_names)
         self.assertIn("sudo apt-mark unhold caramos-artwork caramos-settings-common", two)
         self.assertNotIn("reboot", no_names)
-        self.assertIn("900 MB", space)
+        self.assertIn("1000 MB", space, "the number that the Update Center names (ui._disk_text)")
         self.assertIn("/boot", boot)
         self.assertIn("read-only", read_only)
         self.assertEqual("", unknown)

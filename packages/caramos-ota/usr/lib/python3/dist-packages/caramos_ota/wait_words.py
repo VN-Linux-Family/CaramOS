@@ -6,6 +6,7 @@ the command. The engine loads this only when it has such a sentence to say (cli.
 from __future__ import annotations
 
 from . import auto_update
+from .diskspace import megabytes_to_free
 from .i18n import _, ngettext
 
 
@@ -32,7 +33,7 @@ def _disk(detail: str) -> str:
     if not (needed.isascii() and needed.isdigit()):
         return _("The disk is too full for this update.")
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
-             "update then installs by itself after the next check.") % int(needed)
+             "update then installs by itself after the next check.") % megabytes_to_free(int(needed))
 
 
 def _half_installed(detail: str) -> str:

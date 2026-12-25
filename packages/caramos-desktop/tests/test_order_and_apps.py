@@ -21,7 +21,6 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 EDITION_OF = {"caramos-desktop-cinnamon": "Cinnamon", "caramos-desktop-xfce": "Xfce"}
 # Hook 0150's list: fcitx5-frontend-all would bring the Chinese dictionaries.
 FRONTENDS = (
-    "fcitx5-frontend-gtk2",
     "fcitx5-frontend-gtk3",
     "fcitx5-frontend-gtk4",
     "fcitx5-frontend-qt5",
@@ -29,6 +28,9 @@ FRONTENDS = (
     "fcitx5-config-qt",
     "im-config",
 )
+# Not in the ISOs before 10/10/2026 (51d7c7ce2). In Depends, a computer from one of those would never get the metapackage at
+# the handover: caramos-ota takes a missing package for one that somebody removed (seen at 1.0.12).
+GTK2 = "fcitx5-frontend-gtk2"
 # The apps that the 1.x ISO installed by name: config/packages.txt (both editions) and config/packages-xfce.txt of
 # CaramOS 1.6.0, which 1.7.0 no longer has. The metas recommend them now.
 APPS = ("flameshot", "copyq", "ddcutil", "fonts-crosextra-carlito", "pst-utils")
@@ -127,6 +129,8 @@ class AppTests(unittest.TestCase):
             depends = names_in(field(found[package], "Depends"))
             with self.subTest(package=package):
                 self.assertEqual(set(FRONTENDS) - depends, set())
+                self.assertNotIn(GTK2, depends)
+                self.assertIn(GTK2, names_in(field(found[package], "Recommends")))
 
     def test_a_unit_with_install_is_enabled_by_the_package_that_ships_it(self) -> None:
         self.assertEqual({deb.name: units for deb in debs() if (units := units_not_enabled(deb))}, {})

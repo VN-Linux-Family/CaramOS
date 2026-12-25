@@ -207,7 +207,7 @@ class UpdateSourceTests(unittest.TestCase):
             (tree / "debian/changelog").write_text(
                 f"caramos-ota (1.0) {distribution}; urgency=medium\n\n  * Entry.\n\n"
                 " -- Someone <someone@example.invalid>  Sun, 20 Dec 2026 10:00:00 +0700\n", encoding="utf-8")
-            return subprocess.run(["make", "-s", "-f", "debian/rules", "--eval", "show:;@echo '$(SUITE)'", "show"],
+            return subprocess.run(["make", "-s", "--no-print-directory", "-f", "debian/rules", "--eval", "show:;@echo '$(SUITE)'", "show"],
                                   cwd=tree, capture_output=True, text=True, check=True).stdout.strip()
 
     def test_the_package_names_the_suite_of_its_series(self) -> None:

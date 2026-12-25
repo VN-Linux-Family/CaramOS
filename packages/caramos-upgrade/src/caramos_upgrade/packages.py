@@ -1,0 +1,195 @@
+"""The packages, for checks.py: which ones come, stay and go, and what the sources of the new release do not have."""
+
+from __future__ import annotations
+
+import gzip
+import re
+import zlib
+from collections.abc import Iterable
+from pathlib import Path
+
+from caramos_convert import checks as convert_checks
+from caramos_convert.view import Simulation, _read, _source_files, whose
+
+from . import dkms, mint, sources
+from .finding import Found
+from .view import Known, UpgradeView
+
+# What has to stay whatever apt thinks of it, beside Mint's own list.
+OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
+# No source has it: caramos-ota brings it from its own releases, the same for both CaramOS, and goes on doing so.
+APP_CENTER = "caramos-app-center"
+# These two are for the way itself: no CaramOS 2 has them.
+FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
+# What was on the computer when it was installed, as dpkg's status then.
+MEDIUM = Path("var/log/installer/initial-status.gz")
+# What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
+BOOT = re.compile(r"grub-pc|grub-efi-amd64(?:-signed)?|grub2-common|shim-signed")
+
+
+def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], found: Found) -> None:
+    for address in _new_already(view.root):
+        found.add("mixed", address)
+    result = view.update()
+    if result.offline:
+        found.add("offline", "clock" if result.clock else "")
+        return
+    if view.trouble:
+        found.add("lists", view.trouble)
+        return
+    known = view.addresses()
+    for address in result.failed:
+        if convert_checks._needed(address, known[address]):
+            found.add("source", address)
+        else:
+            found.off.append(address)
+            found.add("foreign-src", address)
+    for address in known:
+        if not whose(address) and sources.names_the_old_release(address):
+            found.add("old-address", address)
+    if found.has("source"):
+        # Everything that comes from there would seem to be missing, and nothing below would be true.
+        return
+    if found.off:
+        view.point_at_target(found.off)
+    here = [name for name, (_, state) in states.items() if state == "installed"]
+    then = view.known(here)
+    held = [name for name in here if states[name][0] == "hold" and name in then
+            and then[name].candidate not in ("(none)", then[name].installed)]
+    if held:
+        found.add("held", " ".join(held))
+    left, dropped = _without_target(view, here, then, found)
+    _modules(view, then, found)
+    names, missing = view.wanted(edition)
+    if missing:
+        found.add("missing", " ".join(missing))
+        return
+    found.simulation = view.plan(names)
+    if found.simulation.error:
+        # A package that is held or half there is the reason, and is named already.
+        if not found.has("held", "dpkg-broken"):
+            found.add("solver", found.simulation.error)
+        return
+    if not found.simulation.upgrades:
+        found.add("solver")
+        return
+    important = {*mint.table()["important"], f"mint-meta-{edition}"}
+    used = _chosen(view.root, found.simulation.removals) | _in_the_menu(view.root, found.simulation.removals)
+    used -= _replaced(view, found.simulation)
+    unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}
+    lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
+            or BOOT.fullmatch(name) or name in left or name in used)]
+    if lost:
+        found.add("removes", " ".join(lost))
+    # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
+    # version from a source that is gone.
+    stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
+            and name not in found.simulation.upgrades and name not in found.simulation.removals]
+    old = [name for name in stay if then[name].left_behind()
+           or OURS.fullmatch(name) and name != APP_CENTER and not then[name].addresses]
+    behind = [name for name in old if OURS.fullmatch(name) or name in important]
+    behind += [name for name in here if name in then and name not in behind and name not in held and then[name].passed_over()]
+    if behind:
+        found.add("behind", " ".join(behind))
+    if stays := [name for name in old if name not in behind]:
+        found.add("stays", " ".join(stays))
+    if gone := [name for name in dropped if name in stay]:
+        found.add("dropped", " ".join(gone))
+
+
+def _new_already(root: Path) -> list[str]:
+    """Mint's and Ubuntu's servers where the computer's own sources give the new release: somebody has begun by hand, and what
+    this computer is nobody can tell from its packages any more."""
+    found = []
+    for path in (root / "etc/apt/sources.list", *_source_files(root / "etc/apt/sources.list.d")):
+        if path.is_file():
+            found += [address for address in sources.of_the_new_release(_read(path), path.suffix == ".sources")
+                      if convert_checks.OFFICIAL_HOST.match(address)]
+    return list(dict.fromkeys(found))
+
+
+def _chosen(root: Path, names: Iterable[str]) -> set[str]:
+    """Those that somebody has asked for: no other package has brought them, and they did not come with the system. The
+    installer gives no package of the medium apt's mark, so its own list of them counts too. Not a library, whose name
+    changes with its version: what needed the old one is among the others."""
+    with_the_system = _of_the_medium(root)
+    marks = convert_checks._word(root / "var/lib/apt/extended_states")
+    brought = set()
+    for stanza in marks.split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in stanza.splitlines() if ": " in line)
+        if fields.get("Auto-Installed") == "1":
+            name, architecture = fields.get("Package", ""), fields.get("Architecture", "")
+            brought.add(name if architecture in ("", "all", "amd64") else f"{name}:{architecture}")
+    return {name for name in names if name not in brought | with_the_system and not name.startswith("lib")}
+
+
+def _in_the_menu(root: Path, names: Iterable[str]) -> set[str]:
+    """Those that have a program in the menu. Firefox and LibreOffice came with the system, and people work with them."""
+    found = set()
+    for name in names:
+        for form in (name, f"{name}:amd64"):
+            files = convert_checks._word(root / f"var/lib/dpkg/info/{form}.list")
+            if re.search(r"^/usr/share/applications/.+\.desktop$", files, re.MULTILINE):
+                found.add(name)
+    return found
+
+
+def _of_the_medium(root: Path) -> set[str]:
+    try:
+        with gzip.open(root / MEDIUM, "rt", encoding="utf-8", errors="replace") as text:
+            return {line.split()[1] for line in text if line.startswith("Package: ")}
+    except (OSError, EOFError, zlib.error):
+        return set()
+
+
+def _replaced(view: UpgradeView, simulation: Simulation) -> set[str]:
+    """What goes because a package that comes is the same thing under another name."""
+    if not simulation.removals:
+        return set()
+    coming = view.candidates([*simulation.installs, *simulation.upgrades])
+    return {word for fields in coming.values() for part in fields.get("Replaces", "").split(",") if (word := part.split(" (")[0].strip())
+            and word in fields.get("Provides", "")}
+
+
+def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> tuple[set[str], set[str]]:
+    """The packages of the person that no source of the new release has. One that came from a source stops, because its
+    next version would never come, or only for the old release. One that somebody installed from a file stays as it is:
+    these are the first names that come back. The others are what Mint or Ubuntu had and dropped, and the person has asked
+    for."""
+    alone = [name for name in here if name in then and not then[name].addresses
+             and not OURS.fullmatch(name) and not name.startswith("linux-")]
+    if not alone:
+        return set(), set()
+    now = view.known(here, here=True)
+    files, official, foreign = [], [], {}
+    for name in alone:
+        addresses = now[name].addresses if name in now else frozenset()
+        if not addresses:
+            files.append(name)
+        elif any(whose(address) or convert_checks.OFFICIAL_HOST.match(address) or address in _official(view) for address in addresses):
+            official.append(name)
+        else:
+            foreign.setdefault(min(addresses), []).append(name)
+    for address, names in sorted(foreign.items()):
+        found.add("foreign-pkg", f"{address} {' '.join(names)}")
+    # A computer whose own lists were never read, or were cleared, has no source for anything: that says nothing.
+    if files and any(one.addresses for one in now.values()):
+        found.add("local-pkg", " ".join(files))
+    return set(files), _chosen(view.root, official)
+
+
+def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
+    """The kernel modules that would not be there on the new kernel. Not those of a package that is named already."""
+    named = " ".join(problem.detail for problem in found.problems if problem.code == "foreign-pkg").split()
+    coming = {name for name, one in then.items() if one.addresses} | set(named)
+    kernel = view.candidates(list(mint.table()["kernel"]))
+    version = min((fields.get("Version", "") for fields in kernel.values()), default="")
+    alone = dkms.look(view.root, coming, version)
+    if alone:
+        found.add("dkms", " ".join(f"{module.name}/{module.version}".rstrip("/") for module in alone))
+
+
+def _official(view: UpgradeView) -> set[str]:
+    """The mirrors that the person chose for Mint and Ubuntu."""
+    return {address for address, files in view.addresses().items()
+            if any(name.startswith(convert_checks.OFFICIAL_FILE) for name in files)}

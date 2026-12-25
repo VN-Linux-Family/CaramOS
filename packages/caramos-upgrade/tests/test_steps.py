@@ -1,0 +1,296 @@
+"""steps.py and finish.py: the upgrade itself with the real apt and dpkg, on a computer in a folder, and what is looked at
+afterwards. One computer is upgraded for all tests; each test has a copy of it."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from aptrepo import workshop
+from caramos17 import FOREIGN, KERNEL, PPA, UBUNTU, Caramos17
+from fakepkg import make_deb
+
+from caramos_upgrade import finish, steps
+from caramos_upgrade.view import OUR_FILES
+
+
+class StepsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-steps-")))
+        self.machine = Caramos17(self.tmp / "one").whole()
+
+    def scripted(self, postinst: str) -> None:
+        """An app of the person's comes in a version whose script does this."""
+        deb = make_deb(self.tmp, "app", version="2", postinst=f"#!/bin/sh\n{postinst}\n")
+        self.machine.installed("app")
+        self.machine.new[UBUNTU].add("app", "2", deb=deb)
+        self.machine.publish()
+
+    def test_everything(self) -> None:
+        self.machine.source("mine.list", f"deb [trusted=yes] https://who:secret@{FOREIGN.partition('://')[2]} noble main\n")
+        task = self.machine.task()
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertEqual(self.machine.view().versions()["caramos-ota"], "2.0.0")
+        self.assertEqual(finish_look(self.machine, task), [])
+        folder = self.machine.root / "etc/apt/sources.list.d"
+        self.assertIn("resolute", (folder / "mine.list").read_text(encoding="utf-8"))
+        self.assertNotIn("secret", said["log"])
+        for name in OUR_FILES:
+            self.assertEqual((folder / name).read_text(encoding="utf-8"),
+                             (self.machine.root / "usr/share/caramos-upgrade/apt" / name).read_text(encoding="utf-8"))
+        self.assertEqual(list(folder.glob("*.caramos-new")), [])
+        # Once more, as after a cut: nothing is left to do, and nothing goes wrong.
+        self.assertEqual(self.machine.upgrade(task)["code"], "")
+        self.assertEqual(finish_look(self.machine, task), [])
+
+    def test_a_source_on_a_disk_of_this_computer(self) -> None:
+        self.machine.on_a_disk("tool")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertEqual(self.machine.view().versions()["tool"], "2")
+
+    def test_a_script_that_works_the_second_time(self) -> None:
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertIn("repair number 1", said["log"])
+
+    def test_a_script_that_never_works(self) -> None:
+        """The sources stay those of the packages that are there: they are switched after the packages, and not before."""
+        mine = self.machine.source("mine.list", f"deb [trusted=yes] {FOREIGN} noble main\n")
+        self.scripted("echo it says no >&2; exit 3")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "apt")
+        self.assertIn("noble", mine.read_text(encoding="utf-8"))
+        self.assertIn("noble", (self.machine.root / "etc/apt/sources.list.d/fcitx5-lotus.list").read_text(encoding="utf-8"))
+        self.assertIn("app", said["detail"])
+        self.assertIn("it says no", said["log"])
+
+    def test_a_repair_takes_nothing_else_away(self) -> None:
+        """apt would put things right by removing a program that the person has read nothing about."""
+        task = self.machine.task()
+        self.machine.installed("tool", depends="nowhere")
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "apt")
+        self.assertIn("it would take away tool", said["log"])
+        self.assertIn("tool", self.machine.view().versions())
+        task.before.removals = ["tool"]
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("tool", self.machine.view().versions())
+
+    def test_full(self) -> None:
+        self.scripted("echo 'cannot write: No space left on device' >&2; exit 3")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "room")
+        self.assertNotIn("repair", said["log"])
+
+    def test_the_boot(self) -> None:
+        """What Mint's tool lets pass."""
+        task = self.machine.task()
+        for fails, code in (("update-initramfs", "initrd"), ("update-grub", "grub"), ("full", "room"), ("", "")):
+            with self.subTest(fails=fails):
+                said = self.machine.upgrade(task, BOOT_FAILS=fails)
+                self.assertEqual(said["code"], code, said["log"])
+                if code in ("initrd", "grub"):
+                    self.assertEqual(said["detail"], f"{fails} says no")
+
+    def test_the_disk_is_another_one(self) -> None:
+        """grub-multi-install and grub-pc end with 1 when the disk that they have written down is not there. Those that are
+        there stay."""
+        for path in ("dev/vda", "dev/disk/by-id/ata-new-part1"):
+            self.machine.write(f"/{path}", "")
+        for name, there, afterwards in (("grub-efi", "/dev/disk/by-id/ata-old-part1", ""),
+                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1, /dev/disk/by-id/ata-old-part1",
+                                         "/dev/disk/by-id/ata-new-part1\n"),
+                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1", None), ("grub-pc", "/dev/sda", ""),
+                                        ("grub-pc", "/dev/vda", None), ("grub-pc", "", None)):
+            with self.subTest(name=name, there=there):
+                file = self.machine.write(f"/var/cache/debconf/{name}", there)
+                with mock.patch.dict("os.environ", self.machine.environment()):
+                    steps.forget_lost_disks(self.machine.root)
+                self.assertEqual(file.read_text(encoding="utf-8"), there if afterwards is None else afterwards)
+
+    def test_the_disk_is_looked_at_first(self) -> None:
+        file = self.machine.write("/var/cache/debconf/grub-pc", "/dev/sda")
+        self.scripted("[ ! -s $DPKG_ROOT/var/cache/debconf/grub-pc ]")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual((said["code"], file.read_text(encoding="utf-8")), ("", ""), said["log"])
+        self.assertNotIn("repair", said["log"])
+
+    def test_a_disk_that_takes_no_loader(self) -> None:
+        """It is there, and grub-install fails on it: the package ends with 1 each time while it has the name of the disk."""
+        self.machine.write("/dev/vda", "")
+        self.machine.write("/var/cache/debconf/grub-pc", "/dev/vda")
+        deb = make_deb(self.tmp, "grub-pc", version="2", postinst="#!/bin/sh\n[ ! -s $DPKG_ROOT/var/cache/debconf/grub-pc ]\n")
+        self.machine.installed("grub-pc")
+        self.machine.new[UBUNTU].add("grub-pc", "2", deb=deb)
+        self.machine.publish()
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+
+    def test_a_disk_that_only_waits(self) -> None:
+        """grub-pc is not at fault when the script of a package fails that it needs: GRUB on the disk has to go on being
+        updated."""
+        self.machine.write("/dev/vda", "")
+        disk = self.machine.write("/var/cache/debconf/grub-pc", "/dev/vda")
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        self.machine.installed("grub-pc")
+        self.machine.new[UBUNTU].add("grub-pc", "2", deb=make_deb(self.tmp, "grub-pc", version="2", depends="app (>= 2)"))
+        self.machine.publish()
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertIn("repair number 1", said["log"])
+        self.assertEqual(self.machine.view().versions()["grub-pc"], "2")
+        self.assertEqual(disk.read_text(encoding="utf-8"), "/dev/vda")
+        self.assertNotIn("GRUB cannot be written", said["log"])
+
+    def test_our_repository_in_another_file(self) -> None:
+        """Nothing in it but the suite would be mapped, and the computer's own `apt update` would fail for ever."""
+        mine = self.machine.source("mine.list", "deb [trusted=yes] https://fcitx5-lotus.pages.dev/apt/noble noble main\n")
+        steps.switch_sources(self.machine.root, [])
+        self.assertRegex(mine.read_text(encoding="utf-8"), "^# deb ")
+
+    def test_no_kernel(self) -> None:
+        self.assertEqual(steps.new_kernel(self.machine.root), "")
+        self.assertEqual(steps.boot(self.machine.root).code, "initrd")
+
+    def test_the_newest_kernel_of_all_lists(self) -> None:
+        def answer(command, **_):
+            self.assertIn("linux-image-generic*", command)
+            return subprocess.CompletedProcess(command, 0, "linux-image-7.0.0-56-generic, linux-firmware\n\n"
+                                               "linux-image-7.10.0-3-generic, linux-firmware\nlinux-image-7.3.0-23-generic\n")
+
+        with mock.patch.object(steps.subprocess, "run", answer):
+            self.assertEqual(steps.new_kernel(self.machine.root), "7.10.0-3-generic")
+
+    def test_sources(self) -> None:
+        folder = self.machine.root / "etc/apt/sources.list.d"
+        private = self.machine.source("mine.list", "deb https://who:secret@a.example.org noble main\ndeb https://b.example.org noble main\n")
+        private.chmod(0o600)
+        (folder / "caramos-ppa.sources").write_text(
+            (folder / "caramos-ppa.sources").read_text(encoding="utf-8") + "# mine\n", encoding="utf-8")
+        (folder / "fcitx5-lotus.list").unlink()
+        steps.switch_sources(self.machine.root, ["https://b.example.org"])
+        self.assertEqual(private.read_text(encoding="utf-8"),
+                         "deb https://who:secret@a.example.org resolute main\n# deb https://b.example.org resolute main\n")
+        self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(finish._sources(self.machine.root), [])
+        before = {path: path.stat().st_mtime_ns for path in folder.iterdir()}
+        steps.switch_sources(self.machine.root, ["https://b.example.org"])
+        self.assertEqual({path: path.stat().st_mtime_ns for path in folder.iterdir()}, before)
+
+
+def finish_look(machine: Caramos17, task) -> list[str]:
+    with mock.patch.dict("os.environ", machine.environment()):
+        return finish.look(machine.view(), task.before)
+
+
+class FinishTests(unittest.TestCase):
+    """Each thing that can be wrong, on a computer where all is well otherwise."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.first = Caramos17(workshop() / "finish").whole()
+        cls.first.installed("app")
+        cls.first.new[UBUNTU].add("app", "2")
+        cls.first.publish()
+        cls.task = cls.first.task()
+        said = cls.first.upgrade(cls.task)
+        assert not said["code"], said
+
+    def setUp(self) -> None:
+        tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-finish-")))
+        self.machine = self.first.twin(tmp / "one")
+        self.root = self.machine.root
+
+    def look(self) -> list[str]:
+        return finish_look(self.machine, self.task)
+
+    def test_well(self) -> None:
+        self.assertEqual(self.look(), [])
+
+    def test_a_package_is_half_there(self) -> None:
+        self.machine.installed("app", "2", status="install ok half-configured")
+        self.assertIn("package app", self.look())
+
+    def test_a_package_is_gone(self) -> None:
+        self.machine.installed("app", "2", status="deinstall ok config-files")
+        self.assertEqual(self.look(), ["removed app"])
+
+    def test_a_part_of_the_desktop_is_missing(self) -> None:
+        self.machine.installed("cinnamon", "27", status="deinstall ok config-files")
+        found = self.look()
+        self.assertIn("missing cinnamon", found)
+        self.assertTrue([line for line in found if line.startswith("depends ")], found)
+
+    def test_what_mint_wants(self) -> None:
+        self.machine.installed("os-prober", "2", status="deinstall ok config-files")
+        self.machine.installed("ippusbxd")
+        self.assertEqual([line for line in self.look() if "removed" not in line], ["missing os-prober", "unwanted ippusbxd"])
+
+    def test_caramos_is_the_old_one(self) -> None:
+        self.machine.installed("caramos-settings-common", "1.7.0")
+        self.assertTrue([line for line in self.look() if line.startswith("caramos ")])
+
+    def test_lotus_of_the_old_release(self) -> None:
+        """Decision D10: the same number for both. Only what it depends on is another."""
+        self.machine.installed("fcitx5-lotus", "7.2", depends="fcitx5 (>= 5.1.7)")
+        self.assertEqual(self.look(), ["typing 7.2 instead of 7.2"])
+
+    def test_login(self) -> None:
+        (self.root / "usr/sbin/lightdm").unlink()
+        (self.root / "usr/bin/cinnamon-session-cinnamon").unlink()
+        self.assertEqual(self.look(), ["login /usr/sbin/lightdm", "login cinnamon.desktop"])
+
+    def test_identity(self) -> None:
+        self.machine.write("/etc/os-release", 'NAME="Linux Mint"\nVERSION_CODENAME=adrien\nUBUNTU_CODENAME=noble\n')
+        (self.root / "etc/linuxmint/info").unlink()
+        self.assertEqual(self.look(), ["identity /etc/os-release", "identity /etc/linuxmint/info"])
+
+    def test_sources(self) -> None:
+        self.machine.source("mine.list", "deb [trusted=yes] file:/nowhere noble main\n")
+        (self.root / "etc/apt/sources.list.d/caramos-ppa.sources").unlink()
+        self.assertEqual([line for line in self.look() if line.startswith("source ")], ["source file:/nowhere", f"source {PPA}"])
+
+    def test_the_computers_own_apt(self) -> None:
+        """The view has sources of its own, so its apt has nothing to say about these."""
+        self.machine.source("mine.list", f"deb [trusted=yes signed-by=/a.gpg] {UBUNTU} resolute main\n"
+                                         f"deb [trusted=yes signed-by=/b.gpg] {UBUNTU} resolute main\n")
+        found = self.look()
+        self.assertTrue(found)
+        self.assertEqual({" ".join(line.split()[:2]) for line in found}, {"source E:"}, found)
+        self.assertIn("Conflicting values", found[0] + found[-1])
+        address = "https://fcitx5-lotus.pages.dev/apt/noble"
+        self.machine.source("mine.list", f"deb [trusted=yes] {address} resolute main\n")
+        self.assertEqual(self.look(), [f"source {address}"])
+
+    def test_kernel(self) -> None:
+        (self.root / f"boot/initrd.img-{KERNEL}").write_text("nothing of use", encoding="utf-8")
+        self.assertEqual([line.split(":")[0] for line in self.look()], [f"initrd /boot/initrd.img-{KERNEL}"])
+        (self.root / f"boot/vmlinuz-{KERNEL}").unlink()
+        self.assertEqual(self.look(), [f"initrd /boot/vmlinuz-{KERNEL} is not there"])
+
+    def test_module(self) -> None:
+        self.task.before.modules = {"card": ["card"], "wifi": ["wifi"]}
+        self.addCleanup(setattr, self.task.before, "modules", {})
+        self.assertEqual(self.look(), ["module card"])
+        shutil.copy(self.root / f"usr/lib/modules/{KERNEL}/modules.dep", self.root / f"usr/lib/modules/{KERNEL}/card.ko")
+        self.assertEqual(self.look(), [])
+
+    def test_dpkg(self) -> None:
+        with mock.patch.object(finish.convert_rehearse, "_audit", return_value=["old", "new"]):
+            self.task.before.audit = ["old"]
+            self.addCleanup(setattr, self.task.before, "audit", [])
+            self.assertEqual(self.look(), ["dpkg new"])
+        self.machine.write("/var/lib/dpkg/status", "nothing")
+        self.assertEqual([line.split()[0] for line in self.look()], ["dpkg"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -48,6 +48,8 @@ jobs:
               python3 -B -m unittest discover -s tools/release/tests -t tools/release &&
               python3 -B -m unittest discover -s tools/lunar/tests &&
               python3 -B -m unittest discover -s tools/build/tests -t tools/build &&
+              python3 -B -m unittest discover -s tools/session/tests -t tools/session &&
+              python3 -B -m unittest discover -s packages/tests &&
               PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages
               python3 -m unittest discover -s tools/qa/tests -t tools/qa
           - suite: caramos-desktop 1/2

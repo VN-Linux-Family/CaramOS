@@ -1,0 +1,5 @@
+apt/* usr/share/caramos-upgrade/apt/
+data/mint-27.json usr/share/caramos-upgrade/
+src/caramos_convert usr/lib/caramos-upgrade/
+src/caramos_upgrade usr/lib/caramos-upgrade/
+src/caramos-upgrade usr/bin/

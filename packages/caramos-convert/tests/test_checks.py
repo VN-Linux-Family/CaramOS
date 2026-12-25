@@ -258,6 +258,18 @@ class DiskTests(CheckCase):
                          (2048 + 10240) * 1024 + MIB + rehearse.STATE_BYTES)
         self.assertEqual(rehearse.room(view, Simulation()), 0)
 
+    def test_what_programs_for_i386_take(self) -> None:
+        """Wine and Steam: apt names them `wine32:i386`."""
+        ubuntu = self.machine.repositories[UBUNTU]
+        ubuntu.add("wine32", kib=2048)
+        ubuntu.stanzas["wine32", "1"] = ubuntu.stanzas["wine32", "1"].replace("Architecture: all", "Architecture: i386")
+        self.machine.write("/etc/apt/apt.conf.d/98i386", 'APT::Architectures { "amd64"; "i386"; };\n')
+        self.machine.publish()
+        view = self.machine.view()
+        view.prepare(release="22.3")
+        view.update()
+        self.assertEqual(rehearse.room(view, Simulation(installs=("wine32:i386",))), 2048 * 1024 + rehearse.STATE_BYTES)
+
 
 class ComputerTests(unittest.TestCase):
     """The checks that look at nothing but files."""
@@ -400,9 +412,10 @@ class ComputerTests(unittest.TestCase):
             # No bus in this folder: the one of the computer that runs the test is never asked.
             self.assertFalse(checks._metered(self.root))
             self.write("run/dbus/system_bus_socket", "")
-            for answer, metered in (("u 1", True), ("u 3", True), ("u 0", False), ("u 2", False), ("u 4", False), ("", False)):
+            for answer, metered in (("u 1", True), ("u 3", True), ("u 0", None), ("u 2", False), ("u 4", False), ("", None)):
                 self.write("bin/busctl", f"#!/bin/sh\necho \"$*\" > '{self.root}/asked'\necho '{answer}'\n")
-                self.assertEqual(checks._metered(self.root), metered, answer)
+                # caramos-upgrade tells the person when nobody knows.
+                self.assertEqual((checks.metered(self.root), checks._metered(self.root)), (metered, bool(metered)), answer)
             self.assertEqual((self.root / "asked").read_text(encoding="utf-8"),
                              f"--address=unix:path={self.root}/run/dbus/system_bus_socket --timeout=5 get-property"
                              " org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager"

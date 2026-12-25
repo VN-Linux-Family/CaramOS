@@ -51,7 +51,6 @@ typedef enum
 } Power;
 
 /* "Uninstall" of a right click: Mint's program, which CaramOS guards (caramos-ota: the input method stays). */
-#define REMOVE_APPLICATION "mint-remove-application"
 #define MENU_EDGE 8   /* the small menu keeps this far from the bubble's sides (as launcher.js, _openMenu) */
 #define MENU_ARROW 12 /* the height GTK 3 keeps for a popover's arrow (gtkpopover.c, TAIL_HEIGHT) */
 
@@ -135,6 +134,7 @@ struct _LnWindow
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   guint warm_id;
   GPtrArray *warm; /* GtkIconInfo: the home view's icons, read before the first opening (warm_up) */
@@ -964,6 +964,8 @@ set_view_search (LnWindow *w, const char *query)
   g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
   g_autoptr (GPtrArray) suggest_tiles = g_ptr_array_new ();
 
+  g_free (w->searched);
+  w->searched = g_strdup (query);
   if (strong)
     ln_appcenter_drop_weak (found, query);
   for (guint i = 0; i < found->len; i++)
@@ -1050,10 +1052,14 @@ ln_window_flush_search (LnWindow *w)
   g_autofree char *query = NULL;
 
   g_clear_handle_id (&w->search_id, g_source_remove);
+  query = query_now (w);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the app the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (w->view == LN_VIEW_SEARCH && g_strcmp0 (query, w->searched) == 0)
+    return;
   w->picked = FALSE;
   if (w->model == NULL)
     return;
-  query = query_now (w);
   if (query[0] != '\0')
     set_view_search (w, query);
   else
@@ -1400,7 +1406,7 @@ static void
 on_remove_clicked (GtkButton *button, gpointer user_data)
 {
   g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
-  const char *argv[] = { REMOVE_APPLICATION, path, NULL };
+  const char *argv[] = { LN_REMOVE_APPLICATION, path, NULL };
 
   run_command (user_data, argv);
 }
@@ -1411,7 +1417,7 @@ static void
 open_app_menu (LnWindow *w, GtkWidget *tile, int x, int y)
 {
   LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
-  g_autofree char *icon = NULL, *remove = g_find_program_in_path (REMOVE_APPLICATION);
+  g_autofree char *icon = NULL, *remove = g_find_program_in_path (LN_REMOVE_APPLICATION);
   gboolean pins = w->settings.pins[0] != '\0';
   GtkWidget *menu, *item;
 
@@ -2518,6 +2524,7 @@ ln_window_free (LnWindow *w)
   ln_model_unref (w->model);
   g_free (w->recent_key);
   g_free (w->preedit);
+  g_free (w->searched);
   g_clear_pointer (&w->recent, g_ptr_array_unref);
   g_clear_pointer (&w->seed, g_ptr_array_unref);
   g_strfreev (w->defaults);
@@ -2972,6 +2979,7 @@ ln_window_set_command_hook (LnWindow *w, gboolean (*hook) (const char *const *ar
   w->command_hook = hook;
   w->command_hook_data = data;
   ln_winstart_set_command_hook (w->ws, hook, data);
+  ln_pad_set_command_hook (w->pad, hook, data);
 }
 
 LnWinStart *

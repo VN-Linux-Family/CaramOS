@@ -31,6 +31,8 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
+from . import person
+
 if TYPE_CHECKING:
     from .mint_upgrade import MintUpgrade
 
@@ -101,6 +103,7 @@ DPkg::Use-Pty "false";
 LOOK = """\
 #clear APT::Install::Pre-Invoke;
 #clear AptCli::Hooks::Install;
+#clear AptCli::Hooks::Upgrade;
 """
 INSTALL = ("install", "--no-install-recommends")
 # A slow disk needs a minute for a whole download.
@@ -185,6 +188,8 @@ class View:
     allowed_removals: tuple[str, ...] = field(default=(), init=False)
     # What came of the last update().
     updated: UpdateResult = field(default_factory=lambda: UpdateResult([], False), init=False)
+    # apt's own answer to the last update().
+    answer: subprocess.CompletedProcess[str] | None = field(default=None, init=False, repr=False)
 
     @property
     def sources(self) -> Path:
@@ -238,7 +243,7 @@ class View:
 
     def update(self) -> UpdateResult:
         """Read every source of the view anew. One that does not answer keeps the list it had."""
-        result = self._apt("update")
+        self.answer = result = self._apt("update")
         known = self.addresses()
         lines = without_credentials(result.stdout + result.stderr).splitlines()
         # A repository without a Release file is asked for its index in one form of compression after the other, all under
@@ -274,14 +279,7 @@ class View:
         result = self._apt("-s", *command, *names)
         if result.returncode != 0:
             return Simulation(error=_words(result))
-        installs, upgrades, removals = [], [], []
-        for line in result.stdout.splitlines():
-            action, name, *rest = [*line.split(), "", ""][:3]
-            if action == "Inst":
-                (upgrades if rest[0].startswith("[") else installs).append(name)
-            elif action in ("Remv", "Purg") and name not in removals:
-                removals.append(name)
-        simulation = Simulation(tuple(installs), tuple(upgrades), tuple(removals))
+        simulation = _changes(result.stdout)
         return self.with_sizes(simulation, names, command) if sizes else simulation
 
     def with_sizes(self, simulation: Simulation, names: list[str], command: Sequence[str] = INSTALL) -> Simulation:
@@ -310,8 +308,12 @@ class View:
         progress(0, total)
         if not (planned.installs or planned.upgrades):
             return
+        self._download((*INSTALL, *names), total, progress)
+
+    def _download(self, what: Sequence[str], total: int, progress: Callable[[int, int], None]) -> None:
+        """Bring the files that this command of apt-get needs, `total` bytes. ViewError when one does not come."""
         reader, writer = os.pipe()
-        command = self._look(*INSTALL, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}", *names)
+        command = self._look(*what, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}")
         with tempfile.TemporaryFile("w+", errors="replace") as output:
             # When `progress` fails, the pipe is closed first: that ends apt, and only then is it waited for.
             with (subprocess.Popen(command, env=self.environment(), stdin=subprocess.DEVNULL, stdout=output, stderr=output,
@@ -447,9 +449,8 @@ class View:
         return "" if result.returncode == 0 else _words(result)
 
     def environment(self) -> dict[str, str]:
-        """For every program here: in English, whose words this module reads."""
-        env = {name: value for name, value in os.environ.items() if name not in ("LANG", "LANGUAGE")}
-        env = {name: value for name, value in env.items() if not name.startswith("LC_")} | {"LC_ALL": "C.UTF-8"}
+        """For every program here."""
+        env = package_environment(self.root)
         if self.root != Path("/"):
             env["APT_CONFIG"] = str(self.work / "root.conf")
         return env
@@ -527,9 +528,30 @@ def whose(uri: str) -> str | None:
     return OWN if host == LOTUS_HOST and path.startswith("apt") else None
 
 
+def package_environment(root: Path) -> dict[str, str]:
+    """For apt, dpkg and what they start. LC_ALL: they speak English, whose words this package reads. LANG: that of the
+    computer, as systemd or sudo gives it. No program looks at it for its own words then, but GRUB's scripts take the
+    language of the boot menu from it, and the menu that an install writes is the one that stays."""
+    env = {name: value for name, value in os.environ.items() if name not in ("LANG", "LANGUAGE") and not name.startswith("LC_")}
+    lang = person.system_lang(root)
+    return env | ({"LANG": lang} if lang else {}) | {"LC_ALL": "C.UTF-8"}
+
+
 def without_credentials(text: str) -> str:
     """The text without the user name and the password of any address in it."""
     return CREDENTIALS.sub("", text)
+
+
+def _changes(output: str) -> Simulation:
+    """What the lines of `apt-get -s` say, without the sizes."""
+    installs, upgrades, removals = [], [], []
+    for line in output.splitlines():
+        action, name, *rest = [*line.split(), "", ""][:3]
+        if action == "Inst":
+            (upgrades if rest[0].startswith("[") else installs).append(name)
+        elif action in ("Remv", "Purg") and name not in removals:
+            removals.append(name)
+    return Simulation(tuple(installs), tuple(upgrades), tuple(removals))
 
 
 def _note(result: subprocess.CompletedProcess[str]) -> None:
@@ -601,17 +623,18 @@ def _uris(stanza: Stanza) -> list[Entry]:
     return [Entry(number, word) for number, value in stanza.get("uris", []) for word in value.split()]
 
 
-def _without_ours(text: str, modern: bool) -> str:
-    """The same sources without CaramOS's PPA and Lotus: apt refuses to read one repository twice with two keys."""
+def _without_ours(text: str, modern: bool, drop: Callable[[str], object] = whose) -> str:
+    """The same sources without CaramOS's PPA and Lotus: apt refuses to read one repository twice with two keys. `drop`:
+    caramos-upgrade leaves out more addresses."""
     lines = text.split("\n")
     if not modern:
         for entry in _entries(text, modern):
-            if whose(entry.uri):
+            if drop(entry.uri):
                 lines[entry.line - 1] = ""
         return "\n".join(lines)
     for stanza in _stanzas(text):
         entries = _uris(stanza)
-        kept = [entry.uri for entry in entries if not whose(entry.uri)]
+        kept = [entry.uri for entry in entries if not drop(entry.uri)]
         if len(kept) == len(entries):
             continue
         # A comment and not an empty line, which would end the stanza.

@@ -300,7 +300,10 @@ class ScreenshotTests(Folder):
             Path(command[-1]).write_bytes(b"\x89PNG")
             return subprocess.CompletedProcess(command, 0)
 
-        self.assertTrue(media.take_screenshot(target, "gnome-screenshot", run=run))
+        for tool in ("gnome-screenshot", "cinnamon-screenshot"):  # Linux Mint 22, Linux Mint 27
+            target.unlink(missing_ok=True)
+            self.assertTrue(media.take_screenshot(target, tool, run=run))
+        self.assertEqual("cinnamon-screenshot", media.screenshot_tool(lambda name: name == "cinnamon-screenshot" or None))
         self.assertFalse(media.take_screenshot(self.root / "none.png", ""))
         self.assertEqual("gnome-screenshot", media.screenshot_tool(lambda name: name == "gnome-screenshot" or None))
         self.assertEqual("flameshot", media.screenshot_tool(lambda name: name))

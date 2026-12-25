@@ -12,6 +12,12 @@ neofetch 7.1.0 vẫn có sẵn trên CaramOS (từ ảnh gốc của Linux Mint,
 `/usr/local/bin/neofetch` vẽ logo CaramOS (hook `0200-caramos-debrand`); từ 1.7.0 ISO mới không còn wrapper này, máy
 đang dùng thì giữ. Upstream neofetch đã lưu trữ repo từ tháng 4/2024.
 
+Từ Ubuntu 26.04 (CaramOS 2.x) không còn gói neofetch. Bản dựng cho resolute của gói này có thêm lệnh `/usr/bin/neofetch`
+(`debian/caramos/neofetch`): gõ `neofetch` thì fastfetch hiện ra, tùy chọn nào fastfetch không hiểu thì bỏ qua. Gói đó
+khai `Provides`, `Conflicts`, `Replaces: neofetch`, nên máy nâng cấp từ 1.x tự đổi sang. Wrapper cũ
+`/usr/local/bin/neofetch` vẫn chạy được, vì nó gọi `/usr/bin/neofetch --stdout`. Bản dựng cho noble không có gì trong số
+này (`debian/rules` xem số phiên bản; `packages/tests/test_neofetch.py`).
+
 ## Nguồn
 
 - **Upstream:** archive của tag `2.71.0` trên GitHub (upstream không phát hành tarball nguồn riêng). `Makefile` ghim
@@ -61,5 +67,5 @@ image đó với `--network none`. Bộ test của upstream (20 test, `BUILD_TES
   đợi bản noble amd64 có trong Packages.xz của PPA.
 - Máy 1.x nhận `fastfetch` qua migration `20261124130000_install_fastfetch` của caramos-ota (như
   `20261122100000_carlito_font`: cài không được thì ghi log rồi đi tiếp).
-- neofetch giữ nguyên. Không có wrapper `/usr/local/bin/fastfetch`: `--logo` của nó sẽ thay logo trong cấu hình của
+- neofetch giữ nguyên trên 1.x. Không có wrapper `/usr/local/bin/fastfetch`: `--logo` của nó sẽ thay logo trong cấu hình của
   gói.

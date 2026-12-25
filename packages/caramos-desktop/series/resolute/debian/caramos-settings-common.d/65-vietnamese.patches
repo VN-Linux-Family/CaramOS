@@ -1,0 +1,9 @@
+# The names of Mint 27's own programs in the menu and in the right-click menu of Files: Mint has them in 40 languages and more, not in Vietnamese. What the
+# windows say is in series/resolute/po/.
+vietnamese-calendar /usr/share/applications/org.x.clockenstein.Calendar.desktop clockenstein-calendar
+vietnamese-clocks /usr/share/applications/org.x.clockenstein.Clocks.desktop clockenstein-clocks
+vietnamese-unfold /usr/share/applications/org.x.unfold.desktop unfold
+vietnamese-unfold /usr/share/nemo/actions/unfold-compress.nemo_action unfold
+vietnamese-unfold /usr/share/nemo/actions/unfold-extract-here.nemo_action unfold
+vietnamese-unfold /usr/share/nemo/actions/unfold-extract-to.nemo_action unfold
+vietnamese-xepub /usr/share/applications/org.x.Xepub.desktop xepub

@@ -1,0 +1,8 @@
+--- a/usr/share/applications/org.x.clockenstein.Clocks.desktop
++++ b/usr/share/applications/org.x.clockenstein.Clocks.desktop
+@@ -95,2 +95,5 @@
+ Exec=clockenstein-clocks
++Name[vi]=Báo thức
++Comment[vi]=Đặt báo thức
++Keywords[vi]=clock;alarm;wake;báo thức;đồng hồ;hẹn giờ;bao thuc;dong ho;hen gio;
+ Icon=clockenstein-clocks

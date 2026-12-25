@@ -23,7 +23,7 @@ from pathlib import Path
 
 import cuts
 from aptrepo import PPA, Machine
-from computer import ACCOUNT, INSTALLED
+from computer import ACCOUNT, INSTALLED, LOCALE, MENU
 from engines import DESKTOP, START, EngineComputer
 from fakepkg import make_deb
 from harness import PATH
@@ -432,6 +432,15 @@ class LookTests(LookCase):
         done = [message["done"] for message in self.told if "done" in message]
         self.assertEqual((sorted(done), 100), (done, done[-1]))
         self.assertTrue(any(rehearse.COPY_STANDS < number < rehearse.PACKAGES_THERE for number in done), done)
+
+    def test_the_language_of_the_computer(self) -> None:
+        """The scripts of the packages have it in the copy too, or the rehearsal would try something else."""
+        menus = []
+        self.does_too = lambda root: menus.append((root / MENU[1:]).read_text(encoding="utf-8"))
+        for locale in ('LANG="vi_VN"\n', "LANG=en_US.UTF-8\n"):
+            self.computer.write(LOCALE, locale)
+            self.assertEqual([], self.look())
+        self.assertEqual(["set lang=vi_VN\n", "set lang=en_US\n"], menus)
 
     def test_a_failing_package_is_named(self) -> None:
         self.computer.plan(fail=5, leaves={"caramos-branding": "install ok half-configured"}, stuck=True)

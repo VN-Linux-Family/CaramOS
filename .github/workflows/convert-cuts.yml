@@ -7,7 +7,7 @@ name: caramos-convert, every cut
 
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/convert-cuts.yml
       - packages/caramos-convert/**
@@ -36,7 +36,7 @@ on:
       - '!**/debian/copyright.d/**'
       - '!**/*.lintian-overrides'
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/convert-cuts.yml
       - packages/caramos-convert/**

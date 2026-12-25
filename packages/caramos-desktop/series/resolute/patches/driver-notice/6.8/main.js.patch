@@ -1,0 +1,65 @@
+--- a/usr/share/cinnamon/js/ui/main.js
++++ b/usr/share/cinnamon/js/ui/main.js
+@@ -638,7 +638,9 @@
+         let seatless = !GLib.getenv("XDG_SEAT");
+ 
+         if (software_rendering && !cinnamon_2d && !live && !seatless) {
+-            notifyCinnamon2d();
++            caramosTellSoftwareRendering();  // CaramOS: Mint calls notifyCinnamon2d() here
++        } else if (!software_rendering) {
++            GLib.unlink(CARAMOS_TOLD);  // CaramOS: the graphics card is in use, so it is told again when that ends
+         }
+ 
+         if (xlet_startup_error)
+@@ -727,6 +729,51 @@
+     notification.source.notify(notification);
+ }
+ 
++// CARAMOS_DRIVER_NOTICE_START
++// The processor draws the screen: a person is told once, not at every login, and never in a virtual machine, which has no
++// driver to look for. The button opens CaramOS's Driver Check. The file is what says that it was told.
++const CARAMOS_TOLD = GLib.build_filenamev([GLib.get_user_state_dir(), 'caramos', 'graphics-card-not-in-use']);
++
++function caramosTellSoftwareRendering() {
++    if (GLib.file_test(CARAMOS_TOLD, GLib.FileTest.EXISTS)) return;
++    try {
++        let proc = Gio.Subprocess.new(['systemd-detect-virt', '--vm', '--quiet'], Gio.SubprocessFlags.NONE);
++        proc.wait_async(null, () => {
++            if (!proc.get_successful()) caramosNotifySoftwareRendering();
++        });
++    } catch (e) {
++        global.logError('CaramOS: systemd-detect-virt did not start', e);
++        caramosNotifySoftwareRendering();
++    }
++}
++
++function caramosNotifySoftwareRendering() {
++    if (!GLib.file_test('/usr/bin/caramos-driver-check', GLib.FileTest.EXISTS)) {
++        notifyCinnamon2d();
++        return;
++    }
++    let vi = String(GLib.get_language_names()[0]).startsWith('vi');
++    let icon = new St.Icon({ icon_name: 'caramos-driver-check',
++                             icon_type: St.IconType.FULLCOLOR,
++                             icon_size: 36 });
++    let notification = createSystemNotification(
++        vi ? 'Máy chưa dùng được card đồ họa' : 'Your graphics card is not in use',
++        vi ? 'CPU đang phải vẽ hình thay, nên máy có thể chậm và nóng hơn. Kiểm tra driver sẽ cho biết máy còn thiếu gì.'
++           : 'The processor draws the screen instead, so this computer may be slow and run warm. ' +
++             'Driver Check shows what is missing.',
++        icon, MessageTray.Urgency.CRITICAL);
++    notification.addButton('driver-check', vi ? 'Mở Kiểm tra driver' : 'Open Driver Check');
++    notification.connect('action-invoked', () => Util.spawnCommandLineAsync('caramos-driver-check', null, null));
++    notification.source.notify(notification);
++    try {
++        GLib.mkdir_with_parents(GLib.path_get_dirname(CARAMOS_TOLD), 0o755);
++        GLib.file_set_contents(CARAMOS_TOLD, '');
++    } catch (e) {
++        global.logError('CaramOS: ' + CARAMOS_TOLD, e);
++    }
++}
++// CARAMOS_DRIVER_NOTICE_END
++
+ function notifyXletStartupError() {
+     let icon = new St.Icon({ icon_name: 'dialog-warning',
+                              icon_type: St.IconType.FULLCOLOR,

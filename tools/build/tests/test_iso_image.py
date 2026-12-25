@@ -77,6 +77,7 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
         stanza("fcitx5-modules", "5.1.7-1build3+caramos2"),
         stanza("fastfetch", "2.9.0-1caramos1"),
         stanza("thunderbird-locale-vi"),
+        stanza("linux-generic-hwe-24.04"), stanza("linux-image-6.14.0-37-generic"),
     ]
     if edition == "xfce":
         stanzas += [
@@ -230,6 +231,17 @@ class CheckRootTests(Tmp):
         self.assertEqual(len(lines), 2)
         self.assertIn("fcitx5-modules", lines[0])
         self.assertIn("fastfetch", lines[1])
+
+    def test_the_kernel_is_the_one_that_updates_follow_and_the_only_one(self) -> None:
+        root = good_root(self.dir)
+        text = (root / "var/lib/dpkg/status").read_text()
+        write(root, "var/lib/dpkg/status", text.replace("Package: linux-generic-hwe-24.04", "Package: linux-generic")
+              + "\n" + stanza("linux-image-6.8.0-31-generic"))
+        self.assertEqual(only(check(root), "kernel"), [
+            "FAIL kernel: linux-generic-hwe-24.04 is not installed",
+            "FAIL kernel: more than one: linux-image-6.14.0-37-generic, linux-image-6.8.0-31-generic"])
+        write(root, "etc/os-release", "UBUNTU_CODENAME=resolute\n")
+        self.assertRegex(only(check(root), "kernel")[0], r"linux-generic-hwe-26\.04\S* is not installed")
 
     def test_half_configured_is_named(self) -> None:
         root = good_root(self.dir)
@@ -444,6 +456,20 @@ class CheckMediumTests(Tmp):
     def test_a_good_medium_passes(self) -> None:
         medium, root = self.medium()
         self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+
+    def test_the_kernel_of_the_medium_is_the_one_of_its_initrd(self) -> None:
+        import hashlib
+        medium, root = self.medium()
+        write(root, "boot/vmlinuz-6.8.0-9-generic", b"")
+        write(root, "boot/vmlinuz-6.8.0-10-generic", b"")
+        write(medium, "casper/vmlinuz", b"")
+        with (medium / "md5sum.txt").open("a") as sums:
+            sums.write(f"{hashlib.md5(b'').hexdigest()}  ./casper/vmlinuz\n")
+        self.assertEqual(iso_image.check_medium(medium, root, "cinnamon"), [])
+        write(medium, "casper/vmlinuz", b"of Mint's own ISO")
+        self.assertIn("FAIL medium: casper/vmlinuz is not vmlinuz-6.8.0-10-generic", iso_image.check_medium(medium, root, "cinnamon"))
+        (medium / "casper/vmlinuz").unlink()
+        self.assertIn("FAIL medium: casper/vmlinuz is not there", iso_image.check_medium(medium, root, "cinnamon"))
 
     def test_medium_block_size(self) -> None:
         medium, root = self.medium(1048576)

@@ -1,3 +1,10 @@
+caramos-business (0.4.4) UNRELEASED; urgency=medium
+
+  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
+    Mint 27 (Ubuntu 26.04). On CaramOS 1.x nothing changes.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 17:45:00 +0700
+
 caramos-business (0.4.3) noble; urgency=medium
 
   * Firefox: the agent changes only the settings the company manages in

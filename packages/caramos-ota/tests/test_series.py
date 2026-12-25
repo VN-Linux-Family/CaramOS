@@ -30,9 +30,9 @@ class TableTests(unittest.TestCase):
             self.assertEqual(len(series.ALL), len({getattr(row, field) for row in series.ALL}), field)
 
     def test_the_kernel_that_an_update_follows(self) -> None:
-        """Read on an installed Mint 22.3 and Mint 27: linux-generic-hwe-24.04, linux-generic."""
+        """Mint 22.3 comes with linux-generic-hwe-24.04. Mint 27 comes with linux-generic (7.0): the ISO changes it."""
 
-        self.assertEqual(["generic-hwe-24.04", "generic"], [row.kernel for row in series.ALL])
+        self.assertEqual(["generic-hwe-24.04", "generic-hwe-26.04-edge"], [row.kernel for row in series.ALL])
 
     def test_the_first_series_is_the_one_that_is_meant_without_a_word(self) -> None:
         self.assertEqual([True, False], [series.is_first(row) for row in series.ALL])

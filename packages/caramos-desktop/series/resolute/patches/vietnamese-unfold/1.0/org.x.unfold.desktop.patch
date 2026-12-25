@@ -1,0 +1,8 @@
+--- a/usr/share/applications/org.x.unfold.desktop
++++ b/usr/share/applications/org.x.unfold.desktop
+@@ -88,2 +88,5 @@
+ Exec=unfold %F
++Name[vi]=Nén và giải nén
++Comment[vi]=Tạo, xem và giải nén tệp nén
++Keywords[vi]=unfold;archive;zip;tar;7z;rar;compress;extract;unzip;nén;giải nén;tệp nén;nen;giai nen;
+ Icon=unfold

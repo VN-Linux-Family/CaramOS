@@ -14,14 +14,14 @@ packages/*.tar.*
 packages/*.buildinfo
 packages/*.changes
 packages/*.upload
+/packages/*/debian/.debhelper/
+/packages/*/debian/debhelper-build-stamp
+/packages/*/debian/files
+/packages/*/debian/*.substvars
 packages/caramos-ota/dist-testkit/
 packages/caramos-artwork/dist/
 packages/caramos-ota/vm.local.env
-packages/caramos-ota/debian/.debhelper/
 packages/caramos-ota/debian/caramos-ota/
-packages/caramos-ota/debian/debhelper-build-stamp
-packages/caramos-ota/debian/files
-packages/caramos-ota/debian/*.substvars
 packages/caramos-ota/debian/*.debhelper
 packages/caramos-ota/debian/*.debhelper.log
 # Compiled from packages/caramos-ota/po/ at build time

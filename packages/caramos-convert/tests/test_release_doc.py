@@ -16,6 +16,7 @@ DOC = TOP / "docs/release-process.md"
 HEADING = "## caramos-convert: file `.deb` cho máy Linux Mint"
 ANCHOR = "#caramos-convert-file-deb-cho-máy-linux-mint"
 VERSION = "<số phiên bản>"
+SCRIPT = "install-caramos-mint.sh"
 
 
 class ReleaseDocTest(unittest.TestCase):
@@ -40,7 +41,18 @@ class ReleaseDocTest(unittest.TestCase):
         name = f"caramos-convert_{VERSION}_all.deb"
         start = self.commands.index("wget <địa chỉ của file>")
         self.assertEqual(self.commands[start + 1:start + 3], [f"sha256sum {name}", f"sudo apt install ./{name}"])
-        self.assertFalse([line for line in self.commands if re.search(r"\|\s*(sudo\s+)?(ba)?sh\b", line)])
+
+    def test_the_one_line(self) -> None:
+        """The only line piped into a shell is the one of the website, and it fetches the script that `make web` fills."""
+        piped = [line for line in self.commands if re.search(r"\|\s*(sudo\s+)?(ba)?sh\b", line)]
+        self.assertEqual(piped, [f"curl -fsSL https://caramos.vietnamlinuxfamily.net/{SCRIPT} | sudo bash"])
+        self.assertIn("make -C packages/caramos-convert web URL='<địa chỉ của file>'", self.commands)
+        result = subprocess.run(["make", "-n", "-C", PACKAGE, "web", "URL=x"], capture_output=True, text=True,
+                                check=True)
+        self.assertIn(f"build/{SCRIPT}", result.stdout)
+        self.assertIn(f"packages/caramos-convert/build/{SCRIPT}", self.section)
+        self.assertIn(f"public/{SCRIPT}", self.section)
+        self.assertIn(SCRIPT, (PACKAGE / "README.md").read_text(encoding="utf-8"))
 
     def test_the_text_for_the_page(self) -> None:
         """The command is run as it stands there: it prints the whole text, without the marks of the template."""

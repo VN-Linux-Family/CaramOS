@@ -146,6 +146,33 @@ step_installer() {
         sort -u -o "$remove" "$remove" || error "Không ghi được $remove"
 }
 
+# Nhân Linux của Mint 27 là 7.0. CaramOS 2.x dùng nhân mới hơn trong kho của Ubuntu; tên danh sách gói của nó ghi ở một chỗ
+# duy nhất, caramos_ota/series.py, để máy đã cài cập nhật đúng nhân mà ISO mang theo. Nhân cũ ra khỏi ảnh: còn hai nhân thì
+# ISO nặng thêm và phiên chạy thử có thể nhận nhầm initrd. Mint 22.3 giữ nguyên nhân của nó.
+step_kernel() {
+    local kernel release name old=""
+    [ "${UBUNTU_SERIES:-noble}" != noble ] || return 0
+    kernel="$(PYTHONPATH="$SCRIPT_DIR/packages/caramos-ota/usr/lib/python3/dist-packages" python3 -s -B -c \
+        'import sys; from caramos_ota import series; print(series.BY_UBUNTU[sys.argv[1]].kernel)' "$UBUNTU_SERIES")" &&
+        [ -n "$kernel" ] || error "Không đọc được tên nhân Linux trong caramos_ota/series.py"
+    info "  → Đổi nhân Linux sang linux-$kernel..."
+    chroot_apt apt-get install -y --no-install-recommends "linux-$kernel" || error "Không cài được linux-$kernel vào ảnh"
+    release="$(dpkg-query --admindir="$WORK_DIR/squashfs/var/lib/dpkg" -W -f '${Depends}' "linux-image-$kernel" |
+        grep -oE 'linux-image-[0-9][^ ,]*' | head -1)" && release="${release#linux-image-}" && [ -n "$release" ] ||
+        error "Không đọc được phiên bản nhân của linux-image-$kernel"
+    for name in $(installed_packages); do
+        case "$name" in
+            "linux-$kernel"|"linux-image-$kernel"|"linux-headers-$kernel") ;;
+            linux-generic*|linux-image-generic*|linux-headers-generic*) old+=" $name" ;;
+            linux-*-"${release%-generic}"|linux-*-"$release") ;;
+            linux-*-[0-9]*.[0-9]*.[0-9]*-[0-9]*) old+=" $name" ;;
+        esac
+    done
+    # shellcheck disable=SC2086 # tên các gói, cách nhau một dấu cách
+    [ -z "$old" ] || chroot_apt apt-get purge -y $old || error "Không gỡ được nhân cũ của Mint:$old"
+    ok "Nhân của ảnh: $release"
+}
+
 step_install_packages() {
     local edition="$MINT_EDITION" others before manual
     local -a ours=("caramos-desktop-$edition" "caramos-settings-$edition" caramos-settings-common caramos-branding

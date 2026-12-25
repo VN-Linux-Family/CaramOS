@@ -306,7 +306,7 @@ class BuiltPackagesTests(unittest.TestCase):
             ["/x", "ship", "/etc/xdg/xfce4/panel/docklike-9.rc", "7"],
             ["/x", "moved", "/usr/share/caramos/xfce", "6"],
             ["/x", "dconf", "/etc/dconf/db/local.d/02-caramos-screenshot-keys", "6"],
-            ["/usr/share/cinnamon/js/ui/main.js", "patch", "same path", "3"],
+            ["/usr/share/cinnamon/js/ui/appletManager.js", "patch", "same path", "3"],
             ["/usr/share/xfce4/panel/plugins/whiskermenu.desktop", "patch", "same path", "3"],
             ["/x", "ship", "/etc/xdg/xfce4/panel/whiskermenu-1.rc", "6"],
             ["/usr/share/cinnamon-background-properties/linuxmint.xml.distrib", "hide",

@@ -1,0 +1,28 @@
+# Every day: has Mint changed what its upgrade tool (mintupgrade) brings, takes away or does on the way to Linux Mint 27?
+# caramos-upgrade follows a table made from it (packages/caramos-upgrade/data/mint-27.json). A red run names each
+# difference. Then somebody reads what is new in Mint's checks.py, and makes the table anew with
+# `python3 -I packages/caramos-upgrade/tools/mint_data.py write`. Exit status 2: Mint's repository could not be read.
+name: Mint's upgrade data
+
+on:
+  schedule:
+    - cron: "10 1 * * *"   # every day, 08:10 in Vietnam
+  pull_request:
+    paths:
+      - .github/workflows/mint-upgrade-data.yml
+      - packages/caramos-upgrade/data/mint-27.json
+      - packages/caramos-upgrade/tools/mint_data.py
+      - tools/qa/mint_archive.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the table with the mintupgrade that Mint offers today
+        run: python3 -I packages/caramos-upgrade/tools/mint_data.py check

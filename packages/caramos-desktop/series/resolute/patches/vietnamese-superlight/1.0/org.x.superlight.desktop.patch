@@ -1,0 +1,19 @@
+--- a/usr/share/applications/org.x.superlight.desktop
++++ b/usr/share/applications/org.x.superlight.desktop
+@@ -88,2 +88,5 @@
+ Exec=superlight
++Name[vi]=Theo dõi hệ thống
++Comment[vi]=Xem máy đang chạy gì, còn bao nhiêu bộ nhớ
++Keywords[vi]=system;monitor;resources;processes;cpu;memory;task manager;quản lý tác vụ;bộ nhớ;theo dõi;quan ly tac vu;bo nho;theo doi;
+ Icon=superlight
+@@ -183,2 +186,3 @@
+ Exec=superlight --page=resources
++Name[vi]=Tài nguyên
+ 
+@@ -229,2 +233,3 @@
+ Exec=superlight --page=processes
++Name[vi]=Tiến trình
+ 
+@@ -275,1 +280,2 @@
+ Exec=superlight --page=storage
++Name[vi]=Dung lượng

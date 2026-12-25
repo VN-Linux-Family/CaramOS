@@ -6,13 +6,13 @@ name: caramos-artwork
 # requests that change it. The version names the content and is never stamped ~test (design 4.8).
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - 'packages/caramos-artwork/**'
       - '.github/workflows/artwork.yml'
       - '.github/scripts/launchpad-like-build.sh'
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - 'packages/caramos-artwork/**'
       - '.github/workflows/artwork.yml'

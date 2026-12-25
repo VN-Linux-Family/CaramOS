@@ -359,6 +359,15 @@ test_preedit (Fixture *f, gconstpointer data)
   gtk_entry_set_text (GTK_ENTRY (entry), "tệp");
   ln_window_flush_search (f->window);
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  /* The same word committed by the arrow key that chose the next app: that app stays chosen. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "");
+  g_signal_emit_by_name (entry, "preedit-changed", "tệ");
+  ln_window_flush_search (f->window);
+  key (f, GDK_KEY_Right, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  gtk_entry_set_text (GTK_ENTRY (entry), "tệ");
+  ln_window_flush_search (f->window);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
   /* Text and preedit together: "bảng" then "tí" being typed. */
   gtk_entry_set_text (GTK_ENTRY (entry), "bảng ");
   g_signal_emit_by_name (entry, "preedit-changed", "tí");
@@ -903,6 +912,17 @@ check_menu (Fixture *f, const char *want)
   g_assert_cmpstr (text, ==, want);
 }
 
+/* GTK gives the menu its place with the next frame. */
+static void
+wait_for_menu (GtkWidget *menu)
+{
+  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
+    {
+      g_usleep (5000);
+      flush ();
+    }
+}
+
 /* The menu is on screen, inside the bubble and 8 px from its sides at least, as launcher.js keeps it. */
 static void
 check_menu_inside (Fixture *f)
@@ -910,12 +930,7 @@ check_menu_inside (Fixture *f)
   GtkWidget *menu = ln_window_get_menu (f->window), *bubble = ln_window_get_card (f->window);
   int x, y;
 
-  /* GTK gives it its place with the next frame. */
-  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
-    {
-      g_usleep (5000);
-      flush ();
-    }
+  wait_for_menu (menu);
   g_assert_true (gtk_widget_get_mapped (menu));
   g_assert_true (gtk_widget_get_child_visible (gtk_widget_get_parent (menu)));
   gtk_widget_translate_coordinates (menu, bubble, 0, 0, &x, &y);
@@ -1079,6 +1094,7 @@ test_power_menu (Fixture *f, gconstpointer data)
     GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
     int x, y, bx, by;
 
+    wait_for_menu (menu);
     /* Its right side on the button's, 4 px under it, as on Cinnamon. */
     gtk_widget_translate_coordinates (menu, top, gtk_widget_get_allocated_width (menu), 0, &x, &y);
     gtk_widget_translate_coordinates (GTK_WIDGET (power), top, gtk_widget_get_allocated_width (GTK_WIDGET (power)),
@@ -1674,11 +1690,11 @@ test_start (Fixture *f, gconstpointer data)
   g_autofree char *said = g_build_filename (dir, "parent", NULL);
   g_autofree char *entry = g_strdup_printf ("[Desktop Entry]\nType=Application\nName=Start\nExec=sh %s\n", script);
   /* A little later, so that a program in between has ended if there is one. */
-  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f4 /proc/$$/stat > %s.new; mv %s.new %s\n",
+  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f1,4 /proc/$$/stat > %s.new; mv %s.new %s\n",
                                             said, said, said);
   g_autofree char *parent = NULL;
   LnApp *app;
-  int left = -1;
+  int pid = 0, ppid = 0, left = -1;
 
   g_assert_true (g_file_set_contents (desktop, entry, -1, NULL));
   g_assert_true (g_file_set_contents (script, lines, -1, NULL));
@@ -1696,14 +1712,16 @@ test_start (Fixture *f, gconstpointer data)
       g_usleep (10000);
     }
   g_assert_nonnull (parent);
-  g_assert_cmpint (atoi (parent), ==, getpid ());
+  g_assert_cmpint (sscanf (parent, "%d %d", &pid, &ppid), ==, 2);
+  g_assert_cmpint (ppid, ==, getpid ());
+  /* This one only: GTK of Ubuntu 26.04 has a child of its own that stays, the program that reads pictures. */
   for (int i = 0; i < 300 && left != 0; i++)
     {
       siginfo_t info = { 0 };
 
       flush ();
       g_usleep (10000);
-      left = waitid (P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
+      left = waitid (P_PID, pid, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
     }
   g_assert_cmpint (left, ==, 0);
   g_remove (said);

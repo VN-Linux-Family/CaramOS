@@ -1,3 +1,26 @@
+xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
+
+  * Windows 11 Start and Launchpad: a right click on an app (or the Menu
+    key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
+    does since 2.22.0 and the old menu did. The menu stays open after the
+    first, for the next app. A press beside the small menu only closes it.
+  * A search that still looks through the home folder waits while that small
+    menu is open, or the app under it would be drawn again and the menu gone.
+  * All three menus: after a word typed with Vietnamese typing on, the first
+    press of an arrow key moves the choice, and the first press of the Menu
+    key opens its menu. That press also hands the word to the search box,
+    which searched for it again and forgot the press.
+  * Windows 11 Start: the shadow of the account and power menus no longer
+    stays on the card after they close.
+  * Windows 11 Start: its shadow is as wide as on Cinnamon and fades out;
+    it ended in a faint straight edge. GTK 3 blurs twice as wide as CSS.
+  * Control Center: a sound key pressed in the very moment when the
+    Control Center takes the place of an older one shows its bar too.
+  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
+    Mint 27 (Xfce 4.20). On CaramOS 1.x this changes nothing.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 16:30:00 +0700
+
 xfce4-caramos-plugin (2.22.0) noble; urgency=medium
 
   * Launcher: a right click on an app (or the Menu key) offers "Add to the

@@ -1,6 +1,9 @@
 #!/usr/bin/make -f
 
 export DEB_BUILD_MAINT_OPTIONS=hardening=+all
+include /usr/share/dpkg/pkg-info.mk
+# Ubuntu 26.04 has no neofetch: the build for it (packages/series.mk) has the command and takes the old package's place.
+NEOFETCH := $(if $(findstring +26.04.,$(DEB_VERSION)),neofetch)
 
 %:
 	dh $@ --buildsystem=cmake
@@ -37,3 +40,7 @@ override_dh_auto_configure:
 execute_after_dh_auto_install:
 	install -D -m 0644 debian/caramos/config.jsonc debian/fastfetch/etc/xdg/fastfetch/config.jsonc
 	install -D -m 0644 debian/caramos/caramos.txt debian/fastfetch/usr/share/fastfetch/logos/caramos.txt
+	$(if $(NEOFETCH),install -D -m 0755 debian/caramos/neofetch debian/fastfetch/usr/bin/neofetch)
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vcaramos:Neofetch=$(NEOFETCH)

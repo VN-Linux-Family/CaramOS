@@ -4,3 +4,6 @@
     steps of the Tin học textbooks. The labels are new messages with a
     Vietnamese translation in po/vi.po.
   * The built-in wallpaper is CaramOS's.
+  * The bin on the desktop is called "Thùng rác" in a Vietnamese session.
+  * The Vietnamese words of the patches are compiled: Mint's source has a
+    compiled file, which the build took as it was.

@@ -1,0 +1,25 @@
+Description: Compile po/vi.po, which CaramOS's patches change
+ Mint's source has po/vi.gmo already, and the build installs that file: the
+ words of our patches never came to the computer ("New", "Folder", "Trash").
+ The build stops now when they are not in what it installs.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/debian/rules
++++ b/debian/rules
+@@ -11,6 +11,14 @@
+ 		--docdir=\$${prefix}/share/doc/xfdesktop4-data \
+ 		--with-default-backdrop-filename=/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg
+ 
++# The source has compiled translations, and make takes them as they are: CaramOS's words in po/vi.po need a new one.
++execute_before_dh_auto_build:
++	msgfmt -c -o po/vi.gmo po/vi.po
++
++execute_after_dh_auto_install:
++	msgunfmt debian/tmp/usr/share/locale/vi/LC_MESSAGES/xfdesktop.mo | grep -q 'msgstr "Thùng rác"'
++	msgunfmt debian/tmp/usr/share/locale/vi/LC_MESSAGES/xfdesktop.mo | grep -q 'msgstr "_Thư mục"'
++
+ override_dh_install:
+ 	dh_install
+ 	# why oh why is this necessary?

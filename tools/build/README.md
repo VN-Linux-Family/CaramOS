@@ -302,6 +302,33 @@ The caramos-artwork `.deb` (6 MB) comes from the composite action `.github/actio
 `desktop-piuparts.yml` and `build.yml`: from the cache when a `.deb` of exactly the same inputs is there, else built. Its
 output `dir` is a folder with that one `.deb`.
 
+## same_deb.py: are two builds of a package the same
+
+The proof for a change of the source tree that no computer may notice: build the package before and after it, with the
+same changelog, and compare.
+
+```bash
+python3 -I tools/build/same_deb.py OLD.deb NEW.deb [--allow PATH]... [--added PATH]...
+python3 -I tools/build/same_deb.py --union OLD.deb NEW1.deb NEW2.deb ... [--allow PATH]... [--added PATH]...
+```
+
+- **Compared:** each path with its type, mode, owner, link target and the sha256 of its content; the control fields;
+  `conffiles`, `triggers` and every other control file, the maintainer scripts among them. Not compared: times, the
+  compression, and `md5sums`, which repeats the files.
+- `--allow PATH` excuses the content of exactly that file, for example one whose comment names a moved file. When the
+  file is gone, or has another type, mode, owner or link target, that is still a difference.
+- `--added PATH` excuses a path that only the new packages have. Nothing excuses a path that is gone.
+- A slip of the pen is seen: a path for `--allow` that no package has, or one for `--added` that is not new, is an error.
+  `Installed-Size` may differ when one of them excuses something: `dpkg-deb` counts it from the files.
+- `--union` is for a package that was split: the files, `conffiles` and `triggers` of the new packages count together. A
+  file in two of them is a difference; a folder may be in several, with the same mode and owner. The fields and the
+  scripts of each package are printed for the reader and do not count. The documents of a new package
+  (`usr/share/doc/<package>`) are new files like any other: name each path, folders too, with `--added`.
+- One line for each difference. Exit 0 the same, 1 different, 2 a package that cannot be read or a bad argument.
+- For Python: `compare(old, new, allow, added)` takes lists of paths on both sides and returns those lines.
+
+When nothing at all may differ, `sha256sum` of both files says it already.
+
 ## iso_image.py: read an image, compare two ISOs
 
 One tool for everything that is looked at in an image before a VM is started (design 4.7; TC-ISO-04, 06, 08). Python
@@ -315,6 +342,7 @@ python3 -I tools/build/iso_image.py manual ROOT --edition cinnamon    # what has
 python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
 python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
 python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon
+python3 -I tools/build/iso_image.py lost NEW.manifest --edition xfce   # what 1.x had, 2.x lacks, and no row explains
 python3 -I tools/build/iso_image.py changes OLD.manifest NEW.manifest --edition xfce [--rules]
 python3 -I tools/build/iso_image.py files OLD.iso NEW.iso --edition cinnamon
 ```
@@ -327,6 +355,12 @@ and says nothing about the packages that the build added (up to 1.6.x, the hooks
 
 - **`check-root`** takes the versions that an image must have from `image-versions.tsv`, the rows of the series that the
   image's `etc/os-release` names. A new build of a package that every image needs is one new number there.
+- **`lost`**, which `check-root` also runs on every image of Mint 27: each package of the last 1.x image (`last-1.x.tsv`) that
+  is not in the new one needs a row in `dropped-packages.tsv`, `<both|cinnamon|xfce> TAB <package or pattern> TAB <where it
+  went, or why nobody misses it>`. Without one it fails. A program that people used and that has nothing in its place gets
+  no row: it goes into `packages/caramos-desktop/series/resolute/debian/caramos-desktop-<edition>.d/`. On 24/12/2026 the first
+  preview of 2.0 lacked `neofetch`, `baobab`, `mugshot` and the icons of three choices in CaramOS Looks, and nothing said so.
+  After a new 1.x image: `iso_image.py last-1x CINNAMON.manifest XFCE.manifest`, below the lines at the top of the file.
 - **An image of Mint 27** has no reference yet: `expected-packages.tsv` and `expected-files.tsv` compare two ISOs of
   CaramOS on Mint 22.3. `changes` and `files` need lists of their own for 2.x (`--expected`), made from the first image of
   2.0 that a person has accepted.

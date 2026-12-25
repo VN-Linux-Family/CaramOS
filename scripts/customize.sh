@@ -51,6 +51,7 @@ step_customize() {
     # Gói trước, tệp chỉ dùng cho ISO sau: không gói nào ghi đè được lên chúng. Hook chạy khi mọi thứ đã nằm đúng chỗ.
     step_install_packages
     step_installer
+    step_kernel
     step_overlay
     run_hooks
     step_image_finish

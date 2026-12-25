@@ -4,7 +4,7 @@ name: PR checks
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the
 # caramos-desktop packages built that way too and checked with lintian, then installed and purged in a fake root
 # without root (in two halves), the App Center tests as root, the .debs of the small packages that the pull request
-# changes, caramos-convert's tests in a fake root and its .deb, the tools/qa, tools/build, tools/lunar and tools/release
+# changes, caramos-convert's tests in a fake root and its .deb, caramos-upgrade's .deb and tests, the tools/qa, tools/build, tools/lunar and tools/release
 # tests, and a syntax check of the build scripts. A push and a run started by hand build every small package.
 # The check of every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from
 # main's cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
@@ -16,9 +16,9 @@ name: PR checks
 # (tools/build/README.md), never the committed changelog.
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths-ignore:
       - '**.md'
   workflow_dispatch:
@@ -289,6 +289,48 @@ jobs:
           sudo env CARAMOS_CONVERT_TRIAL=1 CI=true PYTHONPATH=src:../caramos-desktop/tests \
             CARAMOS_DESKTOP_DEBS="$debs" CARAMOS_OTA_DEB="$(printf '%s\n' "$debs"/ota/caramos-ota_*_all.deb)" \
             python3 -B -m unittest discover -s tests -p 'test_trial*.py' -v
+
+  upgrade:
+    name: caramos-upgrade .deb, and its tests against a made-up computer
+    runs-on: ubuntu-24.04
+    # About a minute of tests. An apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the .deb, then the tests with small apt repositories (make test)
+        # As the runner user: `caramos-upgrade --check` changes nothing, and the tests compare the whole computer.
+        # It takes modules, and the repositories of the tests, from caramos-convert and caramos-desktop beside it.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg
+          make -C packages/caramos-upgrade test
+      - name: The .deb from the source package, as Launchpad builds it, and whether the program starts
+        # The source has nothing beside it there, and git has only a link to caramos-convert's modules.
+        if: ${{ !cancelled() }}
+        run: |
+          make -C packages/caramos-upgrade tree
+          d=$(mktemp -d)
+          mkdir -p "$d/packages"
+          cp -a packages/caramos-upgrade/build/caramos-upgrade-*/ "$d/packages/caramos-upgrade"
+          LINTIAN=1 .github/scripts/launchpad-like-build.sh "$d" caramos-upgrade "$d/out"
+          dpkg-deb --extract "$d"/out/caramos-upgrade_*_all.deb "$d/root"
+          python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from caramos_upgrade import cli; cli.main(["--help"])' \
+            "$d/root/usr/lib/caramos-upgrade"
+      - name: The rehearsal with real mounts and namespaces, as root
+        # Whole rehearsals of the upgrade in a small CaramOS of their own, as caramos-convert's job does it. With
+        # CARAMOS_CONVERT_TRIAL=1 no test is skipped. They take less than a minute; a mount that hangs must not hold the job.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        working-directory: packages/caramos-upgrade
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends dconf-cli efibootmgr grub2-common
+          sudo env CARAMOS_CONVERT_TRIAL=1 CI=true PYTHONPATH=src:../caramos-convert/tests:../caramos-desktop/tests \
+            python3 -B -m unittest discover -s tests -p 'test_rehearsal_whole.py' -v
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-upgrade-deb
+          path: packages/caramos-upgrade/build/caramos-upgrade_*.deb
+          retention-days: 7
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
   # stamped tree against this checkout, so a new top-level folder cannot be left out of it.

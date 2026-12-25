@@ -138,6 +138,7 @@ PR_CHECKS = (
     "xfce4-caramos-plugin tests",
     "xfce4-panel tests",
     "caramos-convert .deb, and in a fake root without root",
+    "caramos-upgrade .deb, and its tests against a made-up computer",
     "tools/qa tests",
     "Build scripts syntax, and which small packages to build",
 )

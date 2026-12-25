@@ -50,6 +50,18 @@ add_english_entry() {
     rm -f "$cfg.english"
 }
 
+# Tên các mục của menu UEFI bằng tiếng Việt, cho ISO 2.x bản Cinnamon. Bản Xfce mặc định tiếng Anh nên giữ nguyên. Menu BIOS
+# (isolinux) cũng giữ nguyên, vì phông của nó không có dấu tiếng Việt. Mục OEM để như của Mint (chủ dự án chốt 2026-12-15).
+vietnamese_entries() {
+    local cfg="$1"
+    [ "${UBUNTU_SERIES:-noble}" != noble ] && [ "${MINT_EDITION:-cinnamon}" = cinnamon ] || return 0
+    sed -i -E \
+        -e "/^menuentry \"Start /{s/ \(compatibility mode\)\"/ (khi màn hình bị lỗi)\"/;s/\"Start ([^\"(]*) 64-bit/\"Dùng thử hoặc cài đặt \1/}" \
+        -e "s/^menuentry 'Boot from next volume'/menuentry 'Khởi động từ ổ đĩa khác'/" \
+        -e "s/^menuentry 'UEFI Firmware Settings'/menuentry 'Mở cài đặt UEFI (BIOS)'/" \
+        -e "s/^menuentry 'Memory test'/menuentry 'Kiểm tra RAM'/" "$cfg"
+}
+
 step_boot_config() {
     local ISO_DIR="$WORK_DIR/custom"
 
@@ -225,7 +237,10 @@ step_boot_config() {
                 sed -i '/^[[:space:]]*linux/s/\bquiet\b//g; /^[[:space:]]*linux/s/\bsplash\b//g' "$cfg"
             fi
 
-            if [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then add_english_entry "$cfg" grub; fi
+            if [ "$cfg" = "$ISO_DIR/boot/grub/grub.cfg" ]; then
+                add_english_entry "$cfg" grub
+                vietnamese_entries "$cfg"
+            fi
 
             ok "    Đã sửa: $(basename "$cfg")"
         done

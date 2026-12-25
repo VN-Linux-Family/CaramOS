@@ -82,9 +82,11 @@ STAYS = {
 LIVE_SESSION = {"/etc/systemd/system/multi-user.target.wants/caramos-live-english.service",
                 "/usr/lib/caramos/live-english", "/usr/lib/caramos/typing-off.sh",
                 "/usr/lib/systemd/system/caramos-live-english.service"}
-# Files of the three packages that need no row: what every package has, and the tools of 2b's Tasks 7, 8 and 11.
+# Files of the three packages that need no row: what every package has, and the tools of 2b's Tasks 7, 8 and 11;
+# the Vietnamese of Mint 27's programs, which test_vietnamese.py knows file by file.
 EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**",
-             "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps")
+             "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps",
+             "/usr/share/locale-langpack/vi/LC_MESSAGES/*.mo")
 
 # Records of the golden comparison (`kind:key`, tools/qa/README.md, section 5) that are the same on the old and the new
 # ISO, or that a person sees: a rule that matches one of them can hide a loss. The second kind are the bold lines of

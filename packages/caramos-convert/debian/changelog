@@ -1,12 +1,5 @@
-caramos-convert (1.0.2) UNRELEASED; urgency=medium
+caramos-convert (1.0.3) noble; urgency=medium
 
-  * Converted over ssh and the connection dropped: the next login says that
-    the computer is CaramOS now, and that a restart is due.
-  * When the question comes a second time because an account can now be tried
-    first, it says so.
-  * A single account that cannot be tried first is no longer spoken of as
-    several.
-  * The one line for the terminal, run with sh, says to run it with bash.
   * Prepared for the upgrade to CaramOS 2.0: caramos-upgrade uses parts of this
     package, which now also understand the apt and the Python of Ubuntu 26.04.
     Nothing changes there when you turn a Linux Mint 22 into CaramOS.
@@ -17,8 +10,21 @@ caramos-convert (1.0.2) UNRELEASED; urgency=medium
     written could be lost.
   * Xfce: the taskbar and the desktop come in the version that CaramOS has
     mended, as on a computer installed from the ISO.
-  * Prepared for Linux Mint 27, which will become CaramOS 2. Until CaramOS 2
-    is out such a computer is still refused, and left as it is.
+  * A software source that stops answering after you said yes ends the
+    download with "Try again", instead of asking the same question again for
+    as long as its server is away.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 11:00:00 +0700
+
+caramos-convert (1.0.2) noble; urgency=medium
+
+  * Converted over ssh and the connection dropped: the next login says that
+    the computer is CaramOS now, and that a restart is due.
+  * When the question comes a second time because an account can now be tried
+    first, it says so.
+  * A single account that cannot be tried first is no longer spoken of as
+    several.
+  * The one line for the terminal, run with sh, says to run it with bash.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 10:00:00 +0700
 

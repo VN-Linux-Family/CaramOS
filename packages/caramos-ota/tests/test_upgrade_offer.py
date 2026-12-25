@@ -116,11 +116,11 @@ class WhoTests(Site):
     def test_a_lab_only_through_the_teacher_who_asked_for_it(self) -> None:
         self.landing.offer = {**OPEN, "volunteers": True}
         self.write(upgrade_offer.LAB_STATE, '{"role": "teacher", "backend": "veyon"}')
-        self.stops = ["veyon-lab"]
+        self.stops = []
         self.assertEqual("", self.invited(), "the percentage invites no lab")
         upgrade_offer.set_volunteer(True)
         self.assertEqual("lab", self.invited())
-        self.stops = ["veyon-lab", "disk"]
+        self.stops = ["disk"]
         self.assertEqual("", self.invited())
         self.stops = ["epoptes-lab"]
         self.assertEqual("", self.invited(), "CaramOS 2 has no Epoptes")
@@ -317,6 +317,8 @@ class WindowTests(Site):
         for lab in (False, True):
             page = ui.build_no_update_page({}, lambda: None, on_upgrade=lambda: pressed.append(True), lab=lab)
             self.assertEqual(lab, any("lab" in one for one in about(page)))
+            # A lab goes one computer at a time: nothing moves the whole room.
+            self.assertFalse(any("all at once" in one for one in about(page)))
             next(one for one in texts(page) if not isinstance(one, str) and one.get_label() == "View").emit("clicked")
         self.assertEqual([True, True], pressed)
 

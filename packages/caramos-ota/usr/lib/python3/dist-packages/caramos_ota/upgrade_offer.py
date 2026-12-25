@@ -8,8 +8,9 @@ and no earlier answer is kept: the upgrade is an offer, never an update that som
 Who is invited:
 - a computer whose owner asked for it (`sudo caramos-ota --upgrade-offer on`), while the site takes volunteers;
 - any other one whose number of the rollout, 0 to 99 (rollout.bucket), is below the percentage of the site;
-- never a pupil's computer in a Computer Lab. A lab goes as a whole, by its teacher's computer, and only when somebody
-  has asked for it there: the percentage alone never invites a lab.
+- never a pupil's computer in a Computer Lab. The teacher's computer of a lab with Veyon 4.11 may go by itself, for
+  computers on 2.0 and on 1.7 work together in one room, but only when somebody has asked for it there: the percentage
+  alone never invites a lab.
 The site hears nothing about the computer: the question is the same from every one.
 
 The invitation changes nothing. Only when a person clicks it does get_program() install caramos-upgrade from the CaramOS
@@ -198,7 +199,7 @@ def invitation(*, root: Path = Path("/"), opener: Callable | None = None, settin
 
     stops = set(look(root))
     if lab_role(root) == TEACHER:
-        return NOBODY if stops - {"veyon-lab"} else THE_LAB
+        return NOBODY if stops else THE_LAB
     return NOBODY if stops else THIS_COMPUTER
 
 

@@ -13,7 +13,9 @@ The codes are those of caramos-upgrade, only the ones that stop it. Never a name
     live          it runs from a USB stick, or its drive is frozen
     file-system   a part of the system is on a file system that cannot be copied for the trial run (/boot on FAT)
     cgroup1       the kernel is told to use version 1 of the control groups: the new systemd does not start with it
-    veyon-lab, epoptes-lab   it belongs to a Computer Lab
+    veyon-pupil   it is a pupil's computer of a Computer Lab with Veyon. The teacher's computer of such a lab sends nothing:
+                  a lab goes one computer at a time, for computers on 2.0 and on 1.7 work together in one room
+    epoptes-lab   it belongs to a Computer Lab with Epoptes, which the new release does not have
     home          the home of an account belongs to somebody else, is no folder, or cannot be written
     efi           the partition that UEFI starts from is not there, cannot be written, or is full
     dpkg-broken   a package is only half installed
@@ -69,7 +71,7 @@ def look(root: Path = Path("/")) -> list[str]:
     found = []
     for code, asks in (("handover", lambda: _handover(root, states)), ("edition", lambda: not _edition(states)),
                        ("live", lambda: _live(root)), ("file-system", lambda: _file_system(root)),
-                       ("cgroup1", lambda: _cgroup1(root)), ("veyon-lab", lambda: _lab(root, "veyon")),
+                       ("cgroup1", lambda: _cgroup1(root)), ("veyon-pupil", lambda: _pupil(root)),
                        ("epoptes-lab", lambda: _lab(root, "epoptes")), ("home", lambda: _home(root)),
                        ("efi", lambda: _efi(root)), ("dpkg-broken", lambda: _broken(root, states)),
                        ("nvidia470", lambda: _nvidia(root, states)), ("dkms", lambda: _dkms(root)),
@@ -173,6 +175,10 @@ def _cgroup1(root: Path) -> bool:
             if not line.lstrip().startswith("#") and CGROUP.search(re.sub("[\"']", " ", line)):
                 return True
     return _mounts(root).get("/sys/fs/cgroup", ("cgroup2",))[0] != "cgroup2"
+
+
+def _pupil(root: Path) -> bool:
+    return _lab(root, "veyon") and upgrade_offer.lab_role(root) == upgrade_offer.STUDENT
 
 
 def _lab(root: Path, software: str) -> bool:

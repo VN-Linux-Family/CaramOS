@@ -1206,8 +1206,8 @@ def _upgrade_row(Gtk, Adw, on_upgrade, lab: bool):
     """The invitation to CaramOS 2 (upgrade_offer.py): a row like the others, whose button leads to the upgrade."""
 
     title = _("CaramOS 2 is here")
-    words = (_("This lab moves to CaramOS 2 all at once, starting from the teacher's computer. Have a look first: nothing "
-               "changes until you agree.") if lab else
+    words = (_("The lab keeps working once the teacher's computer runs CaramOS 2, with the students' computers on CaramOS "
+               "1.7. Have a look first: nothing changes until you agree.") if lab else
              _("Updates until April 2031. Have a look first: nothing changes until you agree."))
     row = Adw.ActionRow(title=_escape(title), subtitle=_escape(words), subtitle_lines=0)
     button = _button(Gtk, _("View"), on_upgrade)

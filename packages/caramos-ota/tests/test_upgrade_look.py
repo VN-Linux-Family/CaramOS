@@ -99,15 +99,21 @@ class LookTests(Computer):
         self.assertEqual(["live"], self.look())
 
     def test_labs(self) -> None:
-        for state, code in (({"role": "student", "backend": "veyon"}, "veyon-lab"),
-                            ({"role": "teacher", "backend": "epoptes"}, "epoptes-lab")):
-            with self.subTest(code):
+        """A lab with Veyon goes one computer at a time (caramos-upgrade's veyon-lab is a note): its teacher's computer
+        sends nothing. Its pupils' computers are never invited, and Epoptes is not in the new release."""
+        for state, codes in (({"role": "student", "backend": "veyon"}, ["veyon-pupil"]), ({"role": "teacher", "backend": "veyon"}, []),
+                             ({"role": "teacher", "backend": "epoptes"}, ["epoptes-lab"]),
+                             ({"role": "student", "backend": "epoptes"}, ["epoptes-lab"])):
+            with self.subTest(state=state):
                 self.write("var/lib/caramos-ota/lab/state.json", json.dumps(state))
-                self.assertEqual([code], self.look())
+                self.assertEqual(codes, self.look())
 
     def test_a_lab_that_was_set_up_by_hand(self) -> None:
-        self.write("etc/veyon/keys/public/room/key")
-        self.assertEqual(["veyon-lab"], self.look())
+        key = self.write("etc/veyon/keys/public/room/key")
+        self.assertEqual(["veyon-pupil"], self.look())
+        key.unlink()
+        self.write("etc/veyon/keys/private/room/key")
+        self.assertEqual([], self.look(), "the teacher's computer")
 
     def test_a_home_of_somebody_else(self) -> None:
         self.write("etc/passwd", "root:x:0:0::/root:/bin/bash\nan:x:1000:1000::/home/an:/bin/bash\n"
@@ -187,7 +193,7 @@ class LookTests(Computer):
     def test_only_codes_the_site_takes(self) -> None:
         """No name, path or number of the computer: each is a word of the table in the module's docstring."""
 
-        for code in ("handover", "veyon-lab", "nvidia470", "mixed", "epoptes-lab"):
+        for code in ("handover", "veyon-pupil", "nvidia470", "mixed", "epoptes-lab"):
             self.assertIn(f"\n    {code}", (upgrade_look.__doc__ or "").replace(", epoptes-lab", "\n    epoptes-lab"))
 
 

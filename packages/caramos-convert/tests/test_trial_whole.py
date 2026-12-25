@@ -62,11 +62,13 @@ class WholeTests(unittest.TestCase):
 
     def test_caramos_s_own_packages(self) -> None:
         """The .deb files of this checkout with their real scripts, caramos-ota's too: no false alarm."""
-        for variable in (whole.DESKTOP_DEBS, whole.OTA_DEB):
-            whole.given(variable)
+        # Their own numbers, which no stand-in of small_mint.py has: 2.0.0~test0 in a noble build of a tree of 2.x.
+        debs = {name: next(whole.given(whole.DESKTOP_DEBS).glob(f"{name}_*_all.deb"))
+                for name in ("caramos-branding", "caramos-settings-common")}
+        debs["caramos-ota"] = whole.given(whole.OTA_DEB)
         log = self.assert_well(self.rehearse(real=True))
-        for name in ("caramos-branding", "caramos-ota", "caramos-settings-common"):
-            self.assertRegex(log, rf"Setting up {name} \(1\.7")
+        for name, deb in debs.items():
+            self.assertIn(f"Setting up {name} ({whole.control(deb, 'Version')}) ...", log)
 
     def test_a_package_that_fails(self) -> None:
         said = self.rehearse("echo it says no >&2\nexit 3")

@@ -1,12 +1,12 @@
 # Kết quả QA giai đoạn 4b, bàn giao thành 1.7.0.2 trên nền 1.7.0.1
 
-Đêm 24 sang 25/12/2026, giờ Việt Nam, từ 22:22. Lúc 04:36 phòng thử tự tắt, 04:49 chạy lại; những việc đang chạy lúc đó được làm lại từ đầu. Đây là lần chạy đầu tiên của bản bàn giao mang số 1.7.0.2, dựng trên 1.7.0.1 đã đóng số: nhảy thẳng từ 1.6.0.1 và từ 1.7.0, đi qua 1.7.0.1 với những thứ người dùng tự chỉnh, chạy lại TC-HO-07b với lần khởi động thứ hai khi ổ vẫn đầy, và RAM cùng thời gian khởi động của máy 2 GB. Tất cả chạy trên máy ảo của phòng thử, mỗi lúc một máy.
+Đêm 24 sang 25/12/2026, giờ Việt Nam, từ 22:22. Lúc 04:36 phòng thử tự tắt, 04:49 chạy lại; từ 07:52 tới 08:05 nó treo; những việc đang chạy lúc đó được làm lại từ đầu. Đây là lần chạy đầu tiên của bản bàn giao mang số 1.7.0.2, dựng trên 1.7.0.1 đã đóng số: nhảy thẳng từ 1.6.0.1 và từ 1.7.0, đi qua 1.7.0.1 với những thứ người dùng tự chỉnh, chạy lại TC-HO-07b với lần khởi động thứ hai khi ổ vẫn đầy, và RAM cùng thời gian khởi động của máy 2 GB. Tất cả chạy trên máy ảo của phòng thử, mỗi lúc một máy.
 
 ## Máy, gói, kho
 
 - Máy Cinnamon và máy Xfce là bản sao của máy cài từ ISO 1.6.0. Tài khoản `caram` tự đăng nhập. Các bảng của lần mở máy đầu tiên đã được trả lời: "Xong" ở bảng chọn giao diện và ở App Center.
 - Mỗi máy lên 1.6.0.1, rồi lên `caramos-ota` 1.7.0 bằng một lần kiểm hằng ngày và một lần khởi động lại. `caramos-ota` 1.7.0 dựng từ tag v1.7.0. Mỗi mốc có một bản chụp để quay lại.
-- Gói thử: 1.7.0.1 từ 066ce9c9, và 1.7.0.2 từ nhánh bàn giao cộng bước bàn giao cộng việc đóng số. `~test185` là aff90992. `~test187` là ee2cbbce, có thêm ba bản sửa ở mục "Lỗi thấy trong lúc chạy". Không gói nào được tải lên đâu.
+- Gói thử: 1.7.0.1 từ 066ce9c9, và 1.7.0.2 từ nhánh bàn giao cộng bước bàn giao cộng việc đóng số. `~test185` là aff90992. `~test187` là ee2cbbce, có thêm ba bản sửa ở mục "Lỗi thấy trong lúc chạy". `~test190` có cả bốn bản sửa. `~test192` là 3d9a8fcb, có thêm main tới 463b99fc và bốn bản sửa của lần xem lại độc lập. `~test193` là c599991d, mã cuối, có thêm main tới ca36e05e. Không gói nào được tải lên đâu.
 - Kho PPA và trang CaramOS là bản giả lập trong phòng thử, dưới đúng tên thật. Nguồn của Ubuntu và Mint là nguồn thật.
 
 ## Kết quả
@@ -25,6 +25,8 @@
 | 03:10 tới 03:16 | **1.7.0 lên thẳng 1.7.0.2** (TC-HO-01, TC-OTA-03) | Xfce, `~test190` | Như máy Cinnamon | **Đạt.** Đủ gói, `dpkg --audit` trống, gõ "tiếng việt" đúng, desktop như nhau |
 | 03:17 tới 04:07 | **TC-PERF-02** | Xfce, máy 2 GB, `~test190` | Ba lần khởi động ở 1.7.0, bàn giao, ba lần khởi động nữa. Rồi mười lần khởi động ở mỗi bên với 4 GB, vì ba lần đầu bị ổ của phòng thử làm nhiễu | **Đạt.** RAM 90 giây sau khi vào desktop, máy 2 GB: 581, 583, 576 MiB trước, 550, 547, 553 MiB sau. Desktop bắt đầu lên, trung vị của mười lần: 7,5 giây trước, 5,5 giây sau. Ba lần của máy 2 GB dao động từ 7 tới 41 giây nên không dùng để kết luận |
 | 05:25 tới 05:37 | **1.5.2 chưa cập nhật lần nào lên thẳng 1.7.0.2** (TC-OTA-03, TC-HO-21) | Xfce, máy cài từ ISO 1.5.2, `~test190` | Một lần kiểm hằng ngày, một lần khởi động lại, gõ thử | **Đạt.** Một lần kiểm và một lần khởi động là xong: màn đăng nhập của lần đó lên ở giây 105. Đủ gói, 14 chỗ dời file, `dpkg --audit` trống, không file nào bị coi nhầm là người dùng sửa. Thanh, hình nền và giao diện cũ giữ nguyên, có bảng mời chọn giao diện mới. Gõ "tiếng việt" đúng. Icon App Center từ tròn thành vuông bo góc, do App Center mới có icon khác, không phải do bàn giao |
+| 07:18 tới 07:35, 08:26 tới 08:30 | **TC-HO-07a, chạy lại với số mà cửa sổ nói** | Cinnamon, 1.7.0, `~test192`, rồi `~test193` | Còn trống 700 MiB, kiểm, đọc số trong Trung tâm cập nhật, xóa đúng số đó, kiểm lại, khởi động lại | **Đạt cả hai lần, lần sau là chạy lại trên mã cuối.** Máy thiếu 404 MiB, cửa sổ nói 550. Xóa 550 xong thì lần kiểm sau tải ngay và lần khởi động sau bàn giao xong, desktop lên ở giây 30: `dpkg --audit` trống, có `handover-done`, 19 chỗ dời file. Lần đầu không gõ thử được: ô gõ của bộ thử không mở ra, chưa rõ vì sao, chữ rơi vào ô tìm trên desktop. Lần sau ô mở ngay và gõ "tiếng việt" đúng |
+| 07:38 tới 07:49 | **Chạy lại trên mã cuối: 1.6.0.1 lên thẳng 1.7.0.2** (TC-HO-01, TC-HO-21) | Xfce, `~test193` | Máy mới từ ISO 1.6.0. Một lần kiểm, khởi động lại, gõ thử, thêm một lần kiểm và một lần khởi động | **Đạt.** Desktop lên ở giây 53. Đủ gói, 14 chỗ dời file, `dpkg --audit` trống, không file nào bị coi nhầm là người dùng sửa. Desktop trước và sau như nhau. Gõ "tiếng việt" đúng ngay lần đầu |
 | 04:15 tới 04:28, 06:45 tới 06:51 | **TC-HO-21, TC-HO-29**, từ 1.6.0.1 | Xfce và Cinnamon, `~test190` | Bàn giao thêm một lần từ 1.6.0.1, ghi lại toàn bộ trạng thái máy để so | **Đạt.** Không file nào bị coi nhầm là người dùng sửa. Trên Cinnamon, `/etc/xdg/xdg-cinnamon/autostart` và `/etc/xdg/xdg-cinnamon2d/autostart` vẫn là thư mục, cả mười file trong đó nay thuộc `caramos-settings-cinnamon`, và những gì tự chạy trong phiên y như trước. Gõ "tiếng việt" đúng |
 | 06:15 | TC-HO-20, so hai máy đã bàn giao | Xfce, máy từ 1.5.2 với máy từ 1.6.0 | So toàn bộ trạng thái, bỏ các khác biệt đã có trong danh sách cho phép | **Đạt phần này.** Phần hệ thống chỉ khác những gì [phase-4b.md](phase-4b.md) đã ghi cho máy 1.5.4: bản cập nhật Ubuntu, gói tiếng Việt và slide của bộ cài, thư mục `.git` còn sót trong hai theme, tên máy. Phần tài khoản khác vì mỗi máy giữ một giao diện. Chưa so với máy cài từ ISO 1.7.0 |
 
@@ -42,3 +44,14 @@ Ba lỗi đầu chỉ gặp khi ổ không còn byte nào, lỗi 4 gặp khi ổ
 Lúc 03:08, ở lần khởi động cuối của máy Xfce có hai tài khoản, hơn một phút sau khi vào desktop vẫn chưa thấy chữ V trên thanh, nên gõ ra "tieengs vieetj". Lần đó ổ của phòng thử nghẽn: nhật ký của máy đứng yên tới giây 59, dịch vụ của Lotus tới giây 71 mới nhận bàn phím. Bước đăng nhập của CaramOS đã ghi trước chuyện hiếm này (khoảng một trong 26 lần khi ổ quá tải) và có lần xem lại sau 20 giây; lần này chưa kịp thấy nó làm lại hay chưa.
 
 Để biết có phải do bàn giao không, máy Xfce được khởi động thêm mười lần sau bàn giao và mười lần ở 1.7.0. Cả 20 lần Fcitx đều chạy và gõ "tiếng việt" đúng. Vậy chưa thấy dấu hiệu nào là do bàn giao.
+
+## Bốn lỗi do lần xem lại độc lập tìm ra
+
+Một phiên khác đọc lại cả nhánh và thấy bốn chỗ. Cả bốn đã sửa trong 3d9a8fcb, mỗi chỗ có một test đỏ trước khi sửa.
+
+1. Khi máy tự dọn chỗ cho bàn giao, nó có thể gỡ mất nhân Linux đang được giữ lại vì driver chưa dựng xong cho nhân mới. Nay nhân đó được giữ. Đây là lỗi nặng nhất trong bốn lỗi.
+2. Sau lần dọn dẹp hằng tuần bên cạnh một nhân được giữ, máy không ghi là đã dọn. Lỗi này do lúc nhập main vào nhánh.
+3. Lệnh trong terminal nói số chỗ cần xóa khác với Trung tâm cập nhật.
+4. Máy có thể làm lại menu khởi động lúc một nhân Linux còn cài dở.
+
+Không máy nào trong bản ghi này có nhân được giữ vì driver. Phiên field-1702 chạy máy đó.

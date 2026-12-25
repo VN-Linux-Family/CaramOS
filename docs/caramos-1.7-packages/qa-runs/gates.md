@@ -31,7 +31,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 | GĐ2 | 88 | 83 | 1 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
-| GĐ4b | 91 | 78 | 78 | 10 | 0 | 3 | 9 trên 79 |
+| GĐ4b | 91 | 79 | 78 | 9 | 0 | 3 | 8 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì chưa có biên bản nào cho thấy cả bộ gói đã lên PPA thử, và không tính vào số ở hàng GĐ4a.
 
@@ -375,14 +375,14 @@ Các biên bản khác nhau:
 | RUN-08 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | thanh Xfce thiếu nút Start trên máy Cinnamon cài thêm Xfce (H1, có từ 1.6.0): đã sửa ở `4e779c41` và `4f785953`, mới thử trong container, chưa xem lại trên máy |
 | RUN-13 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | RUN-14 | P1 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
-| HO-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động", "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
+| HO-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động", "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test185` tới `~test193` | – |
 | HO-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | log của một bản dựng ISO có bước bàn giao; phần máy cài từ ISO đã đạt |
+| HO-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | log của một bản dựng ISO có bước bàn giao: bản dựng đầu tiên của main sau khi bước này được nhập; phần máy cài từ ISO đã đạt |
 | HO-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-05 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-06 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | làm lại với PPA thật |
-| HO-07a | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | lỗi S3 đã sửa ngày 24/12 (dọn xong mà ổ còn trống từ 1170 tới 1568 MiB thì cập nhật tự động vẫn chờ); có test, chưa thấy lại trên máy: chạy lại lúc ổ còn trống khoảng 1200 MiB |
-| HO-07b | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; `test_handover_apt.py`; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | từ 24/12, ổ đầy hẳn thì Trung tâm cập nhật nói ổ sắp đầy và cần xóa bớt bao nhiêu; có test, xem lại câu này trên máy |
+| HO-07a | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test193` | – |
+| HO-07b | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; `test_handover_apt.py`; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test187` | – |
 | HO-08 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-08b | P1 | đạt một phần | [phase-4b-rest.md](phase-4b-rest.md), mục c | bản thử của kho cục bộ | trang hướng dẫn thật chưa mở, vì máy thử không ra tới trang CaramOS |
 | HO-09 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |

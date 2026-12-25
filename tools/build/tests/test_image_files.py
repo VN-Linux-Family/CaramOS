@@ -16,6 +16,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import types
 import unittest
 from pathlib import Path
@@ -84,7 +85,7 @@ class HookTests(unittest.TestCase):
     def test_hooks_only_do_image_work(self) -> None:
         # What CaramOS is comes from its packages, also on a computer that is updated or converted. A hook is for the live
         # medium and the installer only.
-        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0900"])
+        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0260", "0900"])
         for path in sorted(HOOKS.iterdir()):
             text = path.read_text(encoding="utf-8")
             for word in ("wget", "curl", "apt-get", "dpkg ", "os-release", "lsb-release", "linuxmint/info",
@@ -114,6 +115,7 @@ class HookTests(unittest.TestCase):
 class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
+    EMPTY_KEY = "# CaramOS: the empty password of a disk without encryption"
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
               "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
@@ -162,7 +164,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
                              ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
-                             ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN)):
+                             ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
+                             ("ubi-partman.py", self.EMPTY_KEY)):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -359,7 +362,7 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         "dduongw" into "đương" in both boxes, which the computer's start and its login screen, without Vietnamese typing,
         cannot repeat. Every box whose text an eye shows is marked as a password box, once the page has its boxes."""
         self.assertEqual(self.run_hook().returncode, 0)
-        for name, extra in (("ubi-usersetup.py", {"domain_passwd"}), ("ubi-partman.py", set())):
+        for name, extra in (("ubi-usersetup.py", {"domain_passwd", "username", "hostname"}), ("ubi-partman.py", set())):
             with self.subTest(name=name):
                 tree = ast.parse(self.files()[name])
                 shown = {node.func.value.attr for node in ast.walk(tree) if isinstance(node, ast.Call)
@@ -379,6 +382,19 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                           if getattr(page_self, box).set_input_purpose.call_args == mock.call(gtk.InputPurpose.PASSWORD)}
                 self.assertGreaterEqual(len(shown), 2)
                 self.assertEqual(marked, shown | extra)
+                if name == "ubi-partman.py":  # "/boot" became "/bôt" there, and the installer took it
+                    page_self.partition_mount_combo.get_child().set_input_purpose.assert_called_once_with(gtk.InputPurpose.PASSWORD)
+
+    def test_going_back_from_the_last_question_can_go_on_again(self) -> None:
+        """"Go back" in the box about the disk left "Continue" grey for good, 25 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["ubi-partman.py"]
+        call = "            keystore_key = self.ui.get_crypto_keys()\n"
+        self.assertEqual(source.count(call), 1)
+        said: list[bool] = []
+        exec(textwrap.dedent("\n".join(source.partition(call)[2].splitlines()[:3])),
+             {"self": types.SimpleNamespace(frontend=types.SimpleNamespace(allow_go_forward=said.append))})
+        self.assertEqual(said, [True])
 
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
@@ -392,7 +408,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("i18n.py", "    question = map_widget_name(prefix, name)"),
                            ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')"),
                            ("ubi-usersetup.py", "self.domain_passwd = builder.get_object('domain_passwd')", self.SHOWN),
-                           ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN)):
+                           ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
+                           ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY)):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

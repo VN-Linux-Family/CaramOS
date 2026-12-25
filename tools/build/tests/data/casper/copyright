@@ -1,0 +1,5 @@
+casper-stop is the file /usr/sbin/casper-stop of the package casper 1.498 of Ubuntu 24.04 (https://launchpad.net/ubuntu/+source/casper), unchanged;
+casper 26.04.2 has the same one.
+
+Authors, as the file names them: Mathieu Trudel-Lapierre, Tollef Fog Heen, Marco Amadori. The licence of casper is the GNU General Public
+License, see /usr/share/doc/casper/copyright on a system that has the package.

@@ -6,8 +6,8 @@ Every line of caramos-ota is the real one, from `caramos-ota --check` down to th
 self-update, auto_update.run() and boot_run(), `caramos-ota --upgrade` (with --offline at a start), caramos-ota-update
 and its runner, handover.check(), the download, the install, the old files, accounts.json and the marker. Made up are
 apt and dpkg (ChainApt below, on top of engine_world.Apt), the clock, the network, the battery, who is logged in, and
-the migrations: the step is a migration folder that these tests write into a registry of their own, beside made-up
-migrations that only note that they ran. The real registry stays without the step (Task 14 adds it).
+the migrations: a registry of its own has the step's real folder, with the number that a test gives it, beside made-up
+migrations that only note that they ran.
 
 What each part does by itself is tested next to it (test_handover.py, test_handover_download.py, test_boot_update.py,
 test_auto_update.py, test_handover_step.py); the real apt and dpkg are packages/caramos-desktop/tests/test_handover_apt.py
@@ -21,6 +21,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import tarfile
 import unittest
 from collections.abc import Iterator
@@ -42,7 +43,9 @@ R1, R2, R3, R4, R5 = "1.7.0.1", "1.7.0.2", "1.7.0.3", "1.7.0.4", "1.7.0.5"
 ARTWORK, ARTWORK_VERSION = "caramos-artwork", "0.1"
 BRANDING, COMMON, SETTINGS, META = DESKTOP
 MINT_INFO = "mint-info-cinnamon"
-STEP_TIME = "20270105100000"
+REAL_STEP, = registry.migration_root().glob(f"*{handover.STEP}")
+STEP = REAL_STEP.name
+STEP_TIME = STEP[:14]
 # A migration that every computer here has run, so that the registry is never empty.
 BEFORE = "20261201100000_made_up_before"
 
@@ -268,6 +271,8 @@ class ChainWorld(World):
         (self.root / "home/lan").mkdir(parents=True)
         (self.root / "run").mkdir(exist_ok=True)
         data = ledger.load_ledger() or {"schema": 1, "applied_migrations": []}
+        # World's computer has run every real migration; this one has not run the step.
+        data["applied_migrations"] = [item for item in data["applied_migrations"] if item["id"] != STEP]
         data["applied_migrations"].append({"id": BEFORE, "applied_at": None, "source": "engine_world"})
         ledger.save_ledger(data)
 
@@ -412,8 +417,10 @@ def faulty(handover_release: str) -> Migration:
     """The step of a test build with a fault: it ends with an error before it installs anything."""
 
     good = step(handover_release)
-    return good._replace(body=good.body.replace("    handover_step.run(context, HANDOVER_RELEASE)\n",
-                                                "    raise RuntimeError('a made-up fault of the step')\n"))
+    body = good.body.replace("    handover_step.run(context, HANDOVER_RELEASE)\n",
+                             "    raise RuntimeError('a made-up fault of the step')\n")
+    assert body != good.body
+    return good._replace(body=body)
 
 
 OLD_MARK = 946684800    # 1/1/2000
@@ -440,19 +447,13 @@ def made_up(migration_id: str, **manifest: Any) -> Migration:
     return Migration(migration_id, "", f'DESCRIPTION = "{migration_id}"\n\n\n' + note(migration_id), manifest)
 
 
-def step(handover_release: str, migration_id: str = f"{STEP_TIME}_hand_over_to_packages") -> Migration:
-    """The handover's migration as Task 14 writes it."""
+def step(handover_release: str) -> Migration:
+    """The handover's migration, as it is in the real registry but for its number."""
 
-    return Migration(migration_id, "", (
-        "from caramos_ota_update import handover_step\n\n"
-        'DESCRIPTION = "CaramOS moves to packages"\n'
-        f'HANDOVER_RELEASE = "{handover_release}"\n\n\n'
-        "def run(context):\n"
-        "    handover_step.run(context, HANDOVER_RELEASE)\n"),
-        {"superseded_by_package": "caramos-settings-common", "size": "Khoảng 10 MB", "size_en": "About 10 MB",
-         "title": "CaramOS chuyển sang dạng gói", "title_en": "CaramOS moves to packages",
-         "summary": "Giao diện và các cài đặt CaramOS giữ như bạn đang dùng.",
-         "summary_en": "Your desktop and settings stay as they are."})
+    body, numbers = re.subn('^HANDOVER_RELEASE = ".*"$', f'HANDOVER_RELEASE = "{handover_release}"',
+                            (REAL_STEP / "migration.py").read_text(encoding="utf-8"), flags=re.MULTILINE)
+    assert numbers == 1, "migration.py has no HANDOVER_RELEASE"
+    return Migration(STEP, "", body, json.loads((REAL_STEP / "manifest.json").read_text(encoding="utf-8")))
 
 
 class HandoverChain(unittest.TestCase):
@@ -665,7 +666,7 @@ class HandoverChain(unittest.TestCase):
                 world.days(1)
                 self.assertEqual((EXIT_OK, EXIT_OK), world.day())
                 added = [item.migration_id for item in beside]
-                self.assertEqual(f"{R3}:" + ",".join([f"{STEP_TIME}_hand_over_to_packages", *added]),
+                self.assertEqual(f"{R3}:" + ",".join([STEP, *added]),
                                  world.result()["update_key"])
                 self.assertEqual(added, world.ran())
                 self.assertEqual(added, world.ran_on_packages)
@@ -837,7 +838,7 @@ class HandoverChain(unittest.TestCase):
                 code = world.update_center()
                 if percent == 0:
                     self.assertEqual((EXIT_PENDING, False, R1), (code, world.done, world.caramos()), world.output)
-                    self.assertIn("Part of this update waits: rollout.", world.output)
+                    self.assertIn("Part of this update waits. This version goes out to groups", world.output)
                     self.assertFalse(auto_update.REBOOT_REQUIRED.exists())
                     continue
                 self.assertEqual(EXIT_OK, code, world.output)

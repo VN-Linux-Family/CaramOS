@@ -29,8 +29,8 @@ import harness
 import workflow_paths
 from apt_root import OTA, OTA_SOURCE, Engine, Repo, version
 from handover_root import (ARCHIVES, ARTWORK, BEGUN, BRANDING, CINNAMON, CINNAMON_NEWER, COMMON, DISTRIB, EDITIONS,
-                           FROM, LATER, PLUGIN, RECORD, STATE, STEP, STEP_CUTS, TYPING, Cut, Day, HandoverRoot, Ran,
-                           World, day_run, differences, meta, parts, places, prepare, record, settings, start, system,
+                           FROM, LATER, PLUGIN, RECORD, STATE, STEP, STEP_CUTS, TRIM, TYPING, Cut, Day, HandoverRoot,
+                           Ran, World, day_run, differences, meta, parts, places, prepare, record, settings, start, system,
                            update, version_of)
 
 ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
@@ -46,6 +46,7 @@ CONFFILE_QUESTION = "What would you like to do about it"
 KEPT = "adopt: kept user file"
 MENU = "xfce4-whiskermenu-plugin"      # the Start menu's plugin of Xfce, Ubuntu's own package
 
+DIST = ".dpkg-dist"
 WORLD: World | None = None
 
 
@@ -307,7 +308,7 @@ class CutTests(Case):
                     seen = {after.get(name, "") for after in states.values()}
                     self.assertIn("iHR", seen, name)
                     self.assertIn("iU", seen, name)
-                    if name not in (ARTWORK, PLUGIN):      # they have no scripts
+                    if name not in (ARTWORK, PLUGIN, TRIM):      # they have no scripts
                         self.assertIn("iF", seen, name)
                 self.assertIn(("ii", "ii", "ii", "iU"), {tuple(after.get(name) for name in (
                     COMMON, BRANDING, settings(edition), meta(edition))) for after in states.values()})
@@ -427,6 +428,25 @@ class CutTests(Case):
                     # The note of that repair goes with the handover's record.
                     self.assertEqual("", differences(WANTED["at a start"], system(root)), ran.end)
         self.assertIn(True, seen)
+
+    def test_a_second_cut_before_dpkg_notes_a_file(self) -> None:
+        """The power goes right after dpkg has laid the package's version of a configuration file next to the old one, and
+        before it has noted that. The package's file takes the old one's place all the same (lib/adopt.sh). The sweep
+        above meets this instant only when the number of renames happens to lead there."""
+
+        cut, _after_common = self.cut_after_common()
+        root = self.cut_computer(cut)
+        self.assert_handed_over(root, root.run(start, NIGHT, cut=RECORD))
+        renames = record(root).calls[0][1]
+        at, beside = next((number + 1, to) for number, (_from, to) in enumerate(renames, 1) if to.endswith(DIST))
+        root = self.cut_computer(cut)
+        self.assertEqual(-9, root.run(start, NIGHT, cut=Cut.dpkg("", 1, at)).code)
+        self.assertTrue(root.there(beside))
+        ran = root.run(start, NIGHT)
+        self.assert_handed_over(root, ran)
+        self.assertEqual([], root.missing_at_login, ran.end)
+        self.assertFalse(root.there(beside), ran.end)
+        self.assertEqual("", differences(WANTED["at a start"], system(root)), ran.end)
 
     def test_a_file_that_the_repair_needs(self) -> None:
         """The power goes in the unpack of caramos-settings-common, and the file of a package is damaged on the disk
@@ -800,6 +820,23 @@ class PersonTests(Case):
                 root, _ran = self.handed_over(edition, lambda root: root.apt_get("remove", "gnome-calendar"))
                 self.assertNotIn("gnome-calendar", root.states())
 
+    def test_a_module_that_the_oldest_isos_never_had(self) -> None:
+        """The ISOs before 10/10/2026 had no fcitx5-frontend-gtk2 (TC-HO-21). Such a computer gets the metapackage all
+        the same, and the module does not come. Where it is, it stays, also through `apt autoremove`."""
+
+        module = "fcitx5-frontend-gtk2"
+        for edition in EDITIONS:
+            with self.subTest(edition=edition):
+                root, ran = self.handed_over(edition, lambda root: root.apt_get("remove", module))
+                self.assertNotIn(module, root.states())
+                self.assertNotIn("would bring back", ran.text)
+
+                root, _ran = self.handed_over(edition, lambda _root: None)
+                root.command("apt-mark", "auto", module)
+                root.apt_get("autoremove")
+                self.assertIn(module, root.states())
+                self.assertIn(meta(edition), root.states())
+
     def test_a_file_that_somebody_diverted(self) -> None:
         """A path of CaramOS 1.x to which somebody diverted another file stays, and the log names both, on a computer
         whose commands answer in Vietnamese."""
@@ -991,7 +1028,7 @@ class WorkflowTests(unittest.TestCase):
         found |= {name for name in workflow_paths.tracked("packages/caramos-desktop")
                   if not name.startswith("packages/caramos-desktop/tests/test_")}
         found |= {".github/workflows/handover.yml", "tools/build/adoption/iso-seeds.tar.xz",
-                  f"packages/{PLUGIN}/debian/changelog",
+                  f"packages/{PLUGIN}/debian/changelog", f"packages/{TRIM}/data/91caramos-trim",
                   # `make test-debs`: the stamp of the packages, and the list of the PPA that it writes.
                   "tools/build/stamp_test_build.py", f"{ota}/tools/ppa-packages.py"}
         return {name for name in found if not workflow_paths.NOT_READ.fullmatch(name)}

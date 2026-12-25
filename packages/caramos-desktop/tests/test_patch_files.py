@@ -76,7 +76,7 @@ class MintFilesTest(unittest.TestCase):
 
 class PatchFilesTest(unittest.TestCase):
     def test_each_patch_gives_the_known_result(self) -> None:
-        self.assertEqual(len(PATCHED), 10)
+        self.assertEqual(len(PATCHED), 12)
         for item in PATCHED:
             with self.subTest(patch=item.patch, path=item.path):
                 self.assertEqual(sha256(patched(item)), item.patched_sha256)
@@ -115,7 +115,7 @@ class PatchFilesTest(unittest.TestCase):
 
     def test_python_targets_still_parse(self) -> None:
         targets = [item for item in PATCHED if item.path.endswith(".py")]
-        self.assertEqual({Path(item.path).name for item in targets}, {"cs_backgrounds.py", "app.py"})
+        self.assertEqual({Path(item.path).name for item in targets}, {"cs_backgrounds.py", "app.py", "cs_user.py", "passwordEntry.py"})
         for item in targets:
             with self.subTest(path=item.path):
                 ast.parse(patched(item), item.path)

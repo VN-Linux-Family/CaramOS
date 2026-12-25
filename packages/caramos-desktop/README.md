@@ -49,6 +49,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | | `45-firefox` | CaramOS's entries in Firefox's policies, next to those of others |
 | | `50-menu` | entries hidden from the menu, the default apps, the actions of Files, the question before "Uninstall" |
 | | `60-mintreport` | the patch of Mint's System Reports |
+| | `70-mintupgrade` | Mint's upgrade tool to Mint 27 stays shut: a pin for apt, and a message in place of the command |
 | `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `10-apps`, `10-input-method` | the apps of each edition, as `Recommends`, and the input method |
 
 ## Xfce's defaults and what an administrator changed
@@ -77,7 +78,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | To do this | Write this | What happens |
 | --- | --- | --- |
 | Ship a file | `payload/<binary>/<target path>` | Installed as it is, with its mode. |
-| Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. Open, before the first version that changes such a file: after a power cut dpkg may have no record of it (`newconffile`) and then keeps the old content, so `caramos_adopt_preinst` has to know the content of the version before (the installed postinst names its checksum: `dpkg-query --control-show PACKAGE postinst`). |
+| Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. A later version may change the file, also where a power cut kept dpkg from recording it (`newconffile`): the preinst reads in the installed version's postinst what that version shipped, so an untouched file gives way, and one that a person edited stays so. Four gaps are left, all for a cut at the same instant. A file that a person deleted afterwards comes back once, with the next version: dpkg's record is the same for a file that was never laid down, and that one has to come. In an *upgrade* that changed the file, dpkg keeps the checksum of the version before instead; the version after that then takes the file for edited and lays its own beside it (`.dpkg-dist`). And after a removal without a purge the installed postinst is gone, so an install of another version keeps the old content. A file without a record that moves from one of these packages to another keeps the old content too, because the preinst asks only the postinst of its own package. |
 | Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
 | Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found; or `<file name>.1x-blocks`, one line `<sha256>  <where it is found>` for each form whose changes are all lines from a `CARAMOS_<WORD>_START` to a `CARAMOS_<WORD>_END`, the checksum being that of those lines | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
 | Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. A person's own change of it stays, and does not count until the package is removed. |
@@ -180,9 +181,10 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 
 ### What a package needs from caramos-ota or caramos-artwork
 
-A package that uses something new of caramos-ota or `caramos-artwork` raises its floor to the version that brings it,
-for example `caramos-ota (>= 1.7.0.1~)`. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
-with `apt` then gets it first; with the floor the six packages wait for caramos-ota.
+The floor on caramos-ota is the release of the package itself, `caramos-ota (>= ${source:Upstream-Version}~)` in
+`debian/control`, so nobody has to raise it. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
+with `apt` would get it first; with the floor the six packages wait for their caramos-ota. A package that uses something
+new of `caramos-artwork` raises that floor by hand, to the version that brings it.
 
 **The same floor goes into `caramos-settings-common`**, which all the others need at their own version. With the floor
 in `caramos-branding` alone, `apt-get dist-upgrade` takes the new `caramos-settings-common` and removes
@@ -256,7 +258,7 @@ strace the traced tests are skipped, except in CI (`CI` set), where they fail. T
 on every pull request.
 
 `caramos-settings-common`'s postinst seeds the migration ledger with caramos-ota's `caramos-package-helper`
-(design 4.1.2), so the packages depend on `caramos-ota (>= 1.7.0~)`, and `test` unpacks a caramos-ota `.deb` into
+(design 4.1.2), so the packages depend on caramos-ota, of their own release or newer, and `test` unpacks a caramos-ota `.deb` into
 the fake root first (`dpkg-deb -x`: caramos-ota's own maintainer scripts never run there). `test` builds that `.deb`
 in the same stamped copy, without its tests, into `dist/ota/`, so it needs caramos-ota's build dependencies too
 (`gettext`, `python3`). To use another one, set `CARAMOS_OTA_DEB` to its absolute path, outside `dist/`. The tests

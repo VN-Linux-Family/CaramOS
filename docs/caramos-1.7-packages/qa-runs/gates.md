@@ -2,7 +2,7 @@
 
 **Từ 24/12/2026, 13:45, cổng của GĐ4a đọc ở [phase-4a.md](phase-4a.md#cổng-gđ4a), không đọc ở đây.** Ở đó mọi case của cổng đều có dòng "đạt" kèm biên bản; chỗ chưa xem hết nằm trong mục "Lỗi nhỏ và chỗ chưa xem" của từng biên bản. Trang này là lần đọc lúc 05:30 cùng ngày: những dòng GĐ4a ghi "chưa chạy" hay "đạt một phần" bên dưới đã được làm sau đó.
 
-Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ. Các dòng GĐ2 cập nhật lúc 11:10 ngày 24/12/2026, theo hai máy cài từ ISO dựng ở `e4613306`. BOOT-04, BOOT-01 và BOOT-05 cập nhật chiều cùng ngày, theo máy cài cạnh Windows thật.
+Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ. Các dòng GĐ2 cập nhật lúc 11:10 ngày 24/12/2026, theo hai máy cài từ ISO dựng ở `e4613306`. Riêng các dòng dẫn [phase-4b-last.md](phase-4b-last.md) được cập nhật chiều 24/12/2026, sau lần chạy trên máy với gói dựng từ `6b527d9e`; BOOT-04, BOOT-01 và BOOT-05 cũng cập nhật chiều hôm đó, theo máy cài cạnh Windows thật.
 
 **Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Không còn case nào ở mức trượt. Các dòng GĐ2 đã theo hai máy cài từ ISO dựng ở `e4613306` (gói `~test14`), chạy sáng 24/12/2026, biên bản ở [phase-2.md](phase-2.md); ID-06 đã cài lại cạnh Ubuntu và đạt. Mọi giai đoạn còn P0 đạt một phần. GĐ4a đã chạy trên máy cài từ ISO N = 13; còn máy 1.x lên 1.7.0, máy thật và vài P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
 
@@ -13,6 +13,7 @@
 - **Trượt:** lần chạy gần nhất bị lỗi, và chưa ai thấy bản sửa chạy đúng.
 - **Chưa chạy:** không có biên bản nào, hoặc đã thử mà chưa có kết quả dùng được.
 - **Chạy lại:** kết quả có trước một lần đổi code liên quan, hoặc mới chạy trên bản thử, nên phải làm lại trên bản cuối.
+- **Số của bản bàn giao:** từ 24/12/2026 là 1.7.0.2, còn 1.7.0.1 là bản vá đầu tiên sau 1.7.0. Biên bản có trước đó gọi bản bàn giao, và các bản thử dựng từ nhánh của nó, là 1.7.0.1.
 
 Bằng chứng còn nằm ngoài repo:
 
@@ -27,10 +28,10 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 83 | 0 | 5 | 0 | 0 | 4 trên 78 |
+| GĐ2 | 88 | 83 | 1 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
-| GĐ4b | 91 | 64 | 64 | 24 | 0 | 3 | 22 trên 79 |
+| GĐ4b | 91 | 85 | 84 | 5 | 0 | 1 | 2 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì chưa có biên bản nào cho thấy cả bộ gói đã lên PPA thử, và không tính vào số ở hàng GĐ4a.
 
@@ -51,6 +52,8 @@ Thời gian là ước chừng công của một người trên một máy, khô
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
 | REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
+
+Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.2 `mintupgrade` bị khóa (24/12). Kết quả "đạt" là của 1.7.0; lần chạy lại thuộc bản bàn giao, không thuộc cổng của 1.7.0.
 
 ### GĐ3
 
@@ -75,16 +78,7 @@ Thời gian là ước chừng công của một người trên một máy, khô
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| DEF-03, ID-05, MINT-01 | Bản sao của máy 1.5.4 đã bàn giao: đọc các giá trị, so md5, xem lại các điểm của CIN-02. Phần `dconf update` phải xem trong lúc bàn giao | 2 giờ | Không |
-| HO-07a, HO-12, ROL-11 | Bản sao của máy đang chờ, mỗi case một điều kiện | 2 giờ | Không |
-| HO-07b (ổ đầy lúc cài lại `cinnamon-common`) | Dựng kho Mint thử còn đúng bản Cinnamon đang cài; hoặc chủ dự án chấp nhận CI | 2 giờ | Không |
-| HO-28, HO-32 | Máy Xfce 1.5.4: nâng Lotus sau bàn giao; cắt điện rồi khởi động khi mất mạng; `autoremove` ở ba lúc | 3 giờ | Không |
-| HO-17 | Máy 1.5.4 tắt lâu ngày rồi bật lại | 1 giờ | Không |
-| HO-31, REG-10 | Máy Xfce 1.6.0 đã bàn giao: đồng hồ ở màn đăng nhập, tài khoản mới, để yên 30 phút | 1 giờ | Không |
-| HO-01 | So `wrapper-2.0` và các chuyển hướng giữa máy Xfce 1.6.0 và 1.5.4 đã bàn giao | 30 phút | Không |
-| HO-20, 21, 29, OTA-01, 02, 03 | Máy ảo cài từ các ISO cũ (1.0.12, 1.3.3, 1.4.0, 1.5.2), đi hết chuỗi tới bản bàn giao. Làm chung một lượt | Một ngày | Có |
-| HO-03 | Đọc log của bản dựng ISO có bước bàn giao | 15 phút | Có |
-| PERF-02 | Máy ảo Xfce 2 GB, ba lần trước và ba lần sau bàn giao | 2 giờ | Có |
+| HO-03 | Đọc log của bản dựng ISO đầu tiên của main sau khi bước bàn giao được nhập | 15 phút | Có |
 | REL-02 | Khi tải bản bàn giao lên PPA thử | Làm cùng lần tải | Có |
 
 ## P1 chưa đủ bằng chứng
@@ -98,7 +92,6 @@ P1 được bỏ qua nếu chủ dự án đồng ý. GĐ3 không còn P1 nào �
 | REP-06 | GĐ4a | Làm cùng REP-07 | | Không |
 | PERF-03 | GĐ4a | Máy thật, làm cùng REG | 1 giờ | Có |
 | HO-08b | GĐ4b | Máy ảo ra được trang CaramOS thật, bấm link trong thông báo | 30 phút | Không |
-| BOOT-03 | GĐ4b | Chụp màn hình lúc khởi động và lúc tắt máy đã bàn giao | 15 phút | Không |
 | MINT-06 | GĐ4b | Đợi `caramos-ota` có phần đổi nguồn apt của Mint, và sửa H4 | Chưa ước được | Không |
 | APP-04, 05 | GĐ4b | Gửi thử một góp ý (cần chủ dự án đồng ý vì tới trang thật); xem danh sách cập nhật và phần dọn dẹp | 30 phút | Không |
 
@@ -160,8 +153,8 @@ Ba chỗ biên bản khác với qa.md, đã sửa trong qa.md ngày 24/12/2026:
 Các biên bản khác nhau:
 
 - **RUN-08:** [phase-4b.md](phase-4b.md) ghi đổi desktop "không hỏng gì". [phase-4b-p1.md](phase-4b-p1.md) thấy thanh Xfce thiếu nút Start (H1). Lỗi này có từ 1.6.0. Biên bản đó còn ghi "Chưa sửa", nay đã sửa ở `4e779c41` và `4f785953`.
-- **REG-10 trên Xfce:** [phase-4b-accounts.md](phase-4b-accounts.md) thấy màn đăng nhập ở phút 31, nhưng không ai xem lúc giữa. GĐ2 đo từng nửa phút thì màn hình tối ở phút 10 và khóa ở phút 25. `72a91f03` sửa chỗ này, và máy cài từ ISO `~test14` tối ở phút 15, khóa ở phút 30, đúng như qa.md.
-- **BOOT-03, APP-05:** [phase-4b.md](phase-4b.md) ghi đạt mà không nói đã thấy gì ở phần qa.md đòi, nên ở đây ghi đạt một phần.
+- **REG-10 trên Xfce:** [phase-4b-accounts.md](phase-4b-accounts.md) thấy màn đăng nhập ở phút 31, nhưng không ai xem lúc giữa. GĐ2 đo từng nửa phút thì màn hình tối ở phút 10 và khóa ở phút 25. `72a91f03` sửa chỗ này, và máy cài từ ISO `~test14` tối ở phút 15, khóa ở phút 30, đúng như qa.md. Đo lại trên máy 1.6.0 đã bàn giao: tối ở phút 15, khóa ở phút 29:30 ([phase-4b-last.md](phase-4b-last.md)).
+- **APP-05:** [phase-4b.md](phase-4b.md) ghi đạt mà không nói đã thấy gì ở phần qa.md đòi, nên ở đây ghi đạt một phần. BOOT-03 trước cũng vậy, nay [phase-4b-last.md](phase-4b-last.md) đã ghi đủ.
 - **HO-15:** nhật ký phòng thử từng ghi gói tổng vẫn vào khi đã gỡ `mugshot` hay `mintbackup`. [phase-4b.md](phase-4b.md) đã chữa: gói tổng không vào, đúng như qa.md.
 
 ## GĐ2: ISO dựng từ gói
@@ -211,7 +204,7 @@ Các biên bản khác nhau:
 | ID-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | máy có 6 chuyển hướng, thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
-| ID-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
+| ID-04 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | lần chạy đó xem Mint Upgrade vẫn chạy. Từ 1.7.0.2 apt không cài được `mintupgrade`, máy đã có thì lệnh chỉ hiện lời nhắn (TC-ID-04 mới), nên phải chạy lại |
 | ID-06 | P0 | đạt | [phase-2.md](phase-2.md), "Cài cạnh Ubuntu, và Xfce cạnh Cinnamon" | `~test13` (`3a4588e81`) | – |
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
@@ -240,7 +233,7 @@ Các biên bản khác nhau:
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | một lần đăng nhập trên máy Xfce không có bộ gõ, lúc ổ đĩa máy chủ quá tải; chưa rõ vì sao (S3), khoảng 25 lần khác đều có |
-| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
+| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -347,7 +340,7 @@ Các biên bản khác nhau:
 | REL-02 | P0 | đạt một phần | nhật ký tải lên PPA thử, 20:58 tới 21:08; `test_half_release.py` | `c861c4db` | mới thấy lệnh từ chối; chưa có cả chuỗi lên xong |
 | REL-04 | P0 | đạt một phần | nhật ký tải lên PPA thử, 21:14 tới 22:14 | `c861c4db` | N=12 dừng giữa chừng; còn cả chuỗi N=13, cắt ngang rồi chạy lại, ISO cùng số, dừng khẩn |
 | REG-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
-| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
+| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
 | REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
@@ -368,9 +361,9 @@ Các biên bản khác nhau:
 
 | Case | Mức | Kết quả | Bằng chứng | Bản dựng, commit | Còn thiếu |
 |---|---|---|---|---|---|
-| DEF-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | biên bản chưa ghi: phím clipboard ở tài khoản mới, giá trị của `zz_caramos.gschema.override` ở tài khoản mới, và `dconf update` không chạy trong phiên lúc bàn giao |
+| DEF-03 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | DEF-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| ID-05 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | biên bản chưa ghi: so md5 từng file `.distrib`, `dpkg --verify` của `mint-artwork`, `bash`, `systemd-zram-generator`, và file `99_linuxmint.conf` đã sửa tay |
+| ID-05 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | RUN-02 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | RUN-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | RUN-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
@@ -380,50 +373,50 @@ Các biên bản khác nhau:
 | RUN-08 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | thanh Xfce thiếu nút Start trên máy Cinnamon cài thêm Xfce (H1, có từ 1.6.0): đã sửa ở `4e779c41` và `4f785953`, mới thử trong container, chưa xem lại trên máy |
 | RUN-13 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | RUN-14 | P1 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
-| HO-01 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động", "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | `wrapper-2.0` và các chuyển hướng của Xfce, trên máy 1.6.0 so với máy 1.5.4: mới có CI (`test_xfce_plugins_in_panel.py`, `test_xfce_plugins.py`) |
+| HO-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động", "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test185` tới `~test193` | – |
 | HO-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | log của một bản dựng ISO có bước bàn giao; phần máy cài từ ISO đã đạt |
+| HO-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | log của một bản dựng ISO có bước bàn giao: bản dựng đầu tiên của main sau khi bước này được nhập; phần máy cài từ ISO đã đạt |
 | HO-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-05 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-06 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | làm lại với PPA thật |
-| HO-07a | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | tự dọn kernel cũ mới có CI (`test_handover_download.py`); dọn cache apt đã đạt |
-| HO-07b | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; `test_handover_apt.py` | kho phòng thử, `~test1` tới `~test17` | ổ đầy đúng lúc cài lại `cinnamon-common`: không dựng được trên máy vì kho không còn bản đang cài, mới có CI |
+| HO-07a | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test193` | – |
+| HO-07b | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; `test_handover_apt.py`; [phase-4b-last.md](phase-4b-last.md); [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e`; `~test187` | – |
 | HO-08 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-08b | P1 | đạt một phần | [phase-4b-rest.md](phase-4b-rest.md), mục c | bản thử của kho cục bộ | trang hướng dẫn thật chưa mở, vì máy thử không ra tới trang CaramOS |
 | HO-09 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-10 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md) | kho phòng thử, `~test17` | – |
 | HO-11 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | – |
-| HO-12 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | bấm "Cập nhật" lúc thiếu chỗ hay lúc PPA bị tắt: biên bản chưa ghi |
+| HO-12 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | HO-13 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-14 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-15 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-16 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-17 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | trên máy 1.5.4 như qa.md đòi; mới xem trên 1.6.0 |
+| HO-17 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | HO-18 | P1 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-19 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-20 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.5.2, cả hai bản; máy 1.6.0 đã bàn giao so với máy cài từ ISO |
-| HO-21 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.0.12, 1.3.3, 1.4.0, 1.5.2 |
+| HO-20 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190` tới `~test195` | – |
+| HO-21 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190` tới `~test195` | – |
 | HO-22 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | – |
-| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
+| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon, và khi đó `mintupgrade` còn chạy; từ 1.7.0.2 nó chỉ hiện lời nhắn, lần chạy cuối phải thấy đúng như vậy. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
 | HO-24 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b-rest.md](phase-4b-rest.md), mục e | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-25 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-26 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-27 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-28 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động" | kho phòng thử, `~test1` tới `~test17` | máy Xfce 1.5.4; Lotus nâng được từ kho của nó sau bàn giao |
-| HO-29 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.5.2 |
+| HO-28 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
+| HO-29 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190`, `~test194` | – |
 | HO-30 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-31 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | đồng hồ ở màn đăng nhập của Xfce; tài khoản mới được hỏi đúng một lần |
-| HO-32 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-rest.md](phase-4b-rest.md), mục c | kho phòng thử, `~test1` tới `~test17` | máy Xfce 1.5.4; mất mạng khi còn một thay đổi khác đang chờ; `apt-get -s autoremove` ở ba lúc. Hai lỗi F5, F6 đã sửa và đã thấy hết trên máy |
-| OTA-01 | P0 | **chưa chạy** | không có | – | chuỗi từ 1.0.12 và 1.3.3 tới bản bàn giao |
-| OTA-02 | P0 | **chưa chạy** | không có | – | chuỗi từ 1.0.12 và 1.3.3 tới bản bàn giao |
-| OTA-03 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.5.2, cả hai bản |
+| HO-31 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
+| HO-32 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-rest.md](phase-4b-rest.md), mục c; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
+| OTA-01 | P0 | đạt, chạy lại | [phase-4b-1702.md](phase-4b-1702.md), "Máy từ 1.0.12, 1.3.3 và 1.4.0" | kho phòng thử, `~test191` | – |
+| OTA-02 | P0 | đạt, chạy lại | [phase-4b-1702.md](phase-4b-1702.md), "Máy từ 1.0.12, 1.3.3 và 1.4.0" | kho phòng thử, `~test191` | – |
+| OTA-03 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190`, `~test194` | – |
 | OTA-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | OTA-06 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Tắt máy, khởi động lại lúc đang cập nhật hệ thống ngầm"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | bản sửa ở #479 đã thấy trên máy |
 | OTA-07 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | – |
 | ROL-07 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4a.md](phase-4a.md), "Phát dần (ROL)" | kho phòng thử, `~test1` tới `~test17` | – |
-| ROL-11 | P0 | đạt một phần | `test_handover_chain.py`; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | `3a4588e8`; kho phòng thử, `~test1` tới `~test17` | file trạng thái hỏng khi dòng của bước ở 5% và trang có trả lời: mới có CI; trên máy mới thử với dòng ở 0% |
+| ROL-11 | P0 | đạt, chạy lại | `test_handover_chain.py`; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | `3a4588e8`; kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | REP-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| MINT-01 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | lặp lại các điểm của CIN-02 (mà CIN-03 đòi) sau khi cập nhật Cinnamon: biên bản chưa ghi |
+| MINT-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | MINT-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
 | MINT-03 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
 | MINT-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
@@ -436,10 +429,10 @@ Các biên bản khác nhau:
 | APP-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
 | APP-04 | P1 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21 | bản thử test7 | mới mở cửa sổ, chưa gửi |
 | APP-05 | P1 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | danh sách cập nhật hệ thống và phần dọn dẹp chưa ghi |
-| PERF-02 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Thời gian, dung lượng, RAM" | kho phòng thử, `~test1` tới `~test17` | máy 2 GB, ba lần |
+| PERF-02 | P0 | đạt | [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test190` | – |
 | BOOT-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [win-boot.md](runs/win-boot.md), "BOOT-01" | kho phòng thử, `~test1` tới `~test17`, `~test191` | chạy từ 1.6.0 cạnh Windows 11; chưa chạy từ 1.5.4 cạnh Windows 10 như qa.md |
 | BOOT-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | – |
-| BOOT-03 | P1 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | biên bản ghi đạt nhưng không nói đã thấy logo lúc khởi động và lúc tắt máy |
+| BOOT-03 | P1 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | BOOT-05 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [win-boot.md](runs/win-boot.md), "BOOT-05" | kho phòng thử, `~test1` tới `~test17`, `~test191` | – |
 | REL-02 | P0 | **chưa chạy** | không có | – | của bản bàn giao; làm khi tải bản đó lên PPA thử |
 | REG-01 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
@@ -451,7 +444,7 @@ Các biên bản khác nhau:
 | REG-07 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | REG-08 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | in tới máy in giả qua mạng; máy in thật chưa thử |
 | REG-09 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
-| REG-10 | P0 | đạt một phần, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | Cinnamon đạt. Xfce tối sau 10 phút, khóa sau 25 phút: đã sửa ở `72a91f03`, còn đo lại trên máy đã bàn giao |
+| REG-10 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b-last.md](phase-4b-last.md) | bản thử ~test15 (kho phòng thử); bản thử từ `6b527d9e` | – |
 | REG-11 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
 | REG-12 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
 | REG-13 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |

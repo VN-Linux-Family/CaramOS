@@ -91,6 +91,14 @@ class InstallGrubThemeMigrationTests(unittest.TestCase):
         which = patch.object(migration.shutil, "which", return_value="/usr/sbin/update-grub")
         which.start()
         self.addCleanup(which.stop)
+        self.kernels = "installed\ninstalled\n"
+        query = patch.object(migration.subprocess, "run", side_effect=self.dpkg_query)
+        query.start()
+        self.addCleanup(query.stop)
+
+    def dpkg_query(self, args, **_kwargs):
+        self.assertEqual(["dpkg-query", "linux-image-*"], [args[0], args[-1]])
+        return subprocess.CompletedProcess(args, 0, self.kernels, None)
 
     def run_migration(self, *, dry_run: bool = False, returncode: int = 0) -> list[list[str]]:
         context = MigrationContext(dry_run=dry_run)
@@ -135,6 +143,22 @@ class InstallGrubThemeMigrationTests(unittest.TestCase):
         self.assert_installed()
         self.assertEqual([["update-grub"]], calls)
 
+    def test_no_menu_while_a_kernel_is_not_finished(self) -> None:
+        """A driver did not build for it: no initrd yet, and update-grub would make it the first entry."""
+
+        self.grub_cfg.parent.mkdir(parents=True)
+        self.grub_cfg.write_text("# generated\n", encoding="utf-8")
+        for state in ("unpacked", "half-installed", "half-configured", "triggers-awaited", "triggers-pending"):
+            self.defaults.unlink(missing_ok=True)
+            self.kernels = f"installed\n{state}\nnot-installed\n"
+            with self.subTest(state=state):
+                self.assertEqual([], self.run_migration())
+                self.assert_installed()
+
+    def test_no_dpkg_is_no_reason_to_wait(self) -> None:
+        with patch.object(migration.subprocess, "run", side_effect=FileNotFoundError):
+            self.assertFalse(migration._kernel_unfinished())
+
     def test_second_run_changes_nothing(self) -> None:
         self.grub_cfg.parent.mkdir(parents=True)
         self.grub_cfg.write_text("# generated\n", encoding="utf-8")
@@ -149,10 +173,10 @@ class InstallGrubThemeMigrationTests(unittest.TestCase):
         self.grub_cfg.parent.mkdir(parents=True)
         self.grub_cfg.write_text("# generated\n", encoding="utf-8")
 
-        with patch("caramos_ota_update.context.subprocess.run") as run:
+        with patch("caramos_ota_update.context.subprocess.run", side_effect=self.dpkg_query) as run:
             migration.run(MigrationContext(dry_run=True))
 
-        run.assert_not_called()
+        self.assertEqual(["dpkg-query"], [call.args[0][0] for call in run.call_args_list])      # it only reads
         self.assertFalse(self.theme_dir.exists())
         self.assertFalse(self.defaults.exists())
 

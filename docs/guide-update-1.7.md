@@ -29,6 +29,14 @@ Part of the new version installs the next time the computer starts, before the l
 
 Is this a lab computer that forgets every change when it restarts? Go straight to section 5: anything you do here would be gone after the next restart.
 
+**On version 1.5.0 or older,** the Update Center does not look for new versions by itself, so it always says **CaramOS is up to date**. Leave the computer on and connected, and it updates by itself within about a day. If nothing has changed after a few days, or you would rather not wait, copy this whole line, paste it into a terminal (section 9 shows how) and press Enter:
+
+```
+sudo apt-get update; sudo apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold caramos-ota && sudo caramos-ota --upgrade --yes
+```
+
+It takes a few minutes. When the prompt is back, restart the computer. From then on it updates like any other.
+
 On any other computer, the CaramOS update source is probably turned off, so the computer never hears about new versions. If the window has a button named **Turn the CaramOS update source on**, click it and you are done. It asks for an administrator's password, then tells you in the window how it went:
 
 | You see | What to do |

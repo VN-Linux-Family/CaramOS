@@ -29,6 +29,14 @@ Một phần của bản mới cài ở lần bật máy tiếp theo, trước m
 
 Máy trong phòng máy mà cứ khởi động lại là mất hết thay đổi thì bạn sang thẳng mục 5. Làm theo mục này trên máy đó thì khởi động lại cũng mất.
 
+**Máy đang ở bản 1.5.0 trở về trước:** cửa sổ của những bản này chưa biết đi hỏi bản mới, nên lúc nào cũng nói **CaramOS đã được cập nhật**. Bạn cứ bật máy, nối mạng và dùng bình thường, trong khoảng một ngày máy sẽ tự lên bản mới. Đã vài ngày mà vẫn vậy, hay bạn muốn có ngay, thì chép trọn dòng lệnh này, dán vào Terminal (cách mở ở mục 9) rồi nhấn Enter:
+
+```
+sudo apt-get update; sudo apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold caramos-ota && sudo caramos-ota --upgrade --yes
+```
+
+Máy chạy vài phút. Terminal hiện lại dòng chờ lệnh là xong, bạn khởi động lại máy. Từ lần này, máy tự cập nhật như mọi máy khác.
+
 Với các máy khác, nhiều khả năng nguồn cập nhật của CaramOS đang tắt, nên máy không biết là đã có bản mới. Nếu trong cửa sổ có nút **Bật lại nguồn cập nhật CaramOS** thì bạn chỉ cần bấm nút đó. Máy hỏi mật khẩu quản trị, rồi báo kết quả ngay trong cửa sổ:
 
 | Bạn thấy | Bạn làm |

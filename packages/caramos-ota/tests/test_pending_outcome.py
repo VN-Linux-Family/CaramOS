@@ -28,6 +28,9 @@ from caramos_ota_update import ledger, registry
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.pending import MigrationPending
 from caramos_ota_update.runner import DEADLINE_ENV
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 INSTALLED = "1.6.0"
 TARGET = "1.7.0"

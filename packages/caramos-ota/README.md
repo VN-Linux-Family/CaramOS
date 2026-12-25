@@ -273,6 +273,18 @@ Quy tắc:
 - Không sửa legacy migration nếu không có migration-fix bắt buộc.
 - Migration mới phải dùng timestamp ID và schema 2 manifest.
 
+### 4.4 Bước chuyển máy sang gói
+
+`20270105100000_hand_over_to_packages` cài các gói của `caramos-desktop` lên máy CaramOS 1.x; từ đó các gói lo phần cấu
+hình thay cho migration. Các file:
+
+- `caramos_ota/handover.py`: máy đã chuyển được chưa, và vì sao phải chờ;
+- `caramos_ota/handover_download.py`: tải gói từ trước, lúc máy đang có mạng;
+- `caramos_ota_update/handover_step.py`: cài, dọn file cũ, ghi dấu đã xong.
+
+Máy nào được chuyển trước là theo tỷ lệ phát của bản có số nằm trong `HANDOVER_RELEASE`. Khi nào thì đổi số này: xem
+`MIGRATIONS.md`.
+
 ---
 
 ## 5. Migration runner và ledger

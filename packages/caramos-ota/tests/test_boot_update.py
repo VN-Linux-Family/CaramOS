@@ -1055,6 +1055,7 @@ class HandoverStartTests(StateCase):
                 mock.patch.object(auto_update, "desktop_sessions", return_value=["caram"]),
                 mock.patch.object(auto_update, "run_upgrade", side_effect=self.upgrade),
                 mock.patch.object(handover, "begun", side_effect=lambda: self.begun),
+                mock.patch.object(handover, "nearly_full", return_value=""),
                 mock.patch("caramos_ota_update.seed.runs_on_packages", side_effect=lambda *_a, **_k: self.done),
                 mock.patch.object(handover_download, "ready_files",
                                   side_effect=lambda _step: object() if self.ready else None),
@@ -1169,6 +1170,16 @@ class HandoverStartTests(StateCase):
         with mock.patch.object(handover_download, "ready_files", side_effect=OSError("Input/output error")):
             self.assertEqual([], self.start())
         self.assertEqual(auto_update.NOT_DOWNLOADED, self.reason())
+
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """apt-cache cannot name the versions then, so ready_files() is None although every file is there."""
+
+        self.prepared()
+        self.ready = False
+        with mock.patch.object(handover, "nearly_full", return_value="/ 1536"):
+            self.assertEqual([], self.start())
+        self.assertEqual((auto_update.DISK, "/ 1536"), (self.reason(), self.last_try()["detail"]))
+        self.assertIsNone(self.flag())
 
     def test_not_begun_on_battery_waits(self) -> None:
         self.prepared()
@@ -1965,8 +1976,10 @@ class PackagingTests(unittest.TestCase):
         for name in ("systemd-user-sessions.service", "display-manager.service", "caramos-ota-check.service",
                      "caramos-ota-auto-update.service", "caramos-ota-dconf-update.service"):
             self.assertIn(name, before)
-        # Not after network-online.target: every start without the flag would wait for the network.
-        self.assertEqual(["local-fs.target NetworkManager.service"], service["After"])
+        # Only the drives are in its order: what a start brings before it is waited for in ExecStartPre, which a start
+        # without the flag never reaches (test_units_at_shutdown.py says why).
+        self.assertEqual(["boot.mount boot-efi.mount home.mount"], service["After"])
+        self.assertIn("NetworkManager.service", service["ExecStartPre"][0])
         self.assertEqual(["oneshot"], service["Type"])
         self.assertEqual(["mixed"], service["KillMode"])
         self.assertEqual(["multi-user.target"], service["WantedBy"])

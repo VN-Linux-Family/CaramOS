@@ -897,8 +897,10 @@ class KernelWaitsTests(RunTestCase):
     def test_the_cleanup_leaves_the_kept_kernel(self) -> None:
         """Somebody starts the newest one once: for apt the kept one is then only the third."""
 
+        state: dict = {}
         with patch.object(old_kernel, "kept", return_value="6.14.0-37-generic"):
-            su.cleanup({})
+            su.cleanup(state)
+        self.assertIn("last_cleanup", state, "it is done: not again tomorrow")
         call = next(call for call in self.runner.calls if "autoremove" in call)
         self.assertIn(r"APT::NeverAutoRemove::=^linux-.*-6\.14\.0-37-generic$", call)
 
@@ -1043,7 +1045,7 @@ class UnitFileTests(unittest.TestCase):
         # after the service; with the default dependencies sysinit.target would wait for the timer, and so for dpkg.
         self.assertEqual(["no"], self.values("DefaultDependencies", self.TIMER))
         self.assertEqual([], self.values("After", self.TIMER))
-        self.assertEqual(["shutdown.target"], self.values("Conflicts", self.TIMER))
+        self.assertEqual(["shutdown.target emergency.service emergency.target"], self.values("Conflicts", self.TIMER))
         self.assertEqual(["shutdown.target"], self.values("Before", self.TIMER))
         self.assertEqual([], self.values("OnCalendar", self.TIMER), "a clock that is not set yet would start it")
 

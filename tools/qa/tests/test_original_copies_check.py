@@ -75,6 +75,7 @@ RECORDED = {
 # Files of .originals and .replace lines without a row in COPIES, each with its reason. Every other one needs a row.
 NEVER_EDITED = {
     "/usr/bin/mint-remove-application": "CaramOS only diverts it and never edited it, so it needs no copy either",
+    "/usr/bin/mintupgrade": "CaramOS only diverts it and never edited it",
 }
 NOT_COMPARED = {
     "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json": (

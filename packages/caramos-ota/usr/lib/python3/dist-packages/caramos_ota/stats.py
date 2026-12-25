@@ -11,7 +11,8 @@ What is sent
       machine-id nor the address can be read back from the id alone, and neither is sent, logged or saved. Someone who
       has both the id and the machine-id finds the address by trying, so the machine-id must never be sent anywhere,
       help requests included;
-    - version is the CaramOS version, edition the desktop;
+    - version is the CaramOS version, edition the desktop; while a handover to the packages has begun and not ended, the
+      version before it (version_to_count), so that nobody takes it for a computer that has been handed over;
     - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
       "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
       "home" otherwise, with no role;
@@ -24,7 +25,10 @@ What is sent
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
       "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
-      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it).
+      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it). "half-installed" (from
+      1.7.0.2): another package is, and apt installs nothing until it is repaired. "up-byhand" (from
+      1.7.0.2) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
+      and CaramOS does not update there (release.moved_by_mint).
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When
@@ -56,6 +60,7 @@ from pathlib import Path
 
 from .constants import STATE_DIR
 from .logging_utils import log_info
+from .release import moved_by_mint
 
 URL = "https://caramos.vietnamlinuxfamily.net/api/active"
 SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
@@ -120,6 +125,8 @@ SENT = "sent"
 FAILED = "failed"
 NO_ID = "no-machine-id"
 OTHER_DESKTOP = "other-desktop"
+UP_BYHAND = "up-byhand"         # the word of `wait` for a computer that Linux Mint's tool moved to Mint 27
+HANDING_OVER = "handing-over"   # a handover was cut, and nobody knows the version before it
 
 Post = Callable[[str, bytes, float], int]
 
@@ -272,9 +279,32 @@ def waiting(version: str, path: Path | None = None, rollout_file: Path | None = 
     return _last_try(version, path) or _turn(version, rollout_file)
 
 
+def version_to_count(version: str, root: Path | None = None) -> str:
+    """The version to report. caramos-branding writes the new number into /etc/caramos-release in the middle of the
+    handover: until the step has ended, the computer counts at the version before, which the record of the handover
+    keeps (handover.begin). "" when the record does not say it. waiting() gets this same version: the update that the
+    handover belongs to is then newer than it, so its reason is named also once the packages are in and only the last
+    part is left (a check can have repaired them)."""
+
+    from .notices import version_key
+
+    root = root or Path("/")
+    try:
+        from .handover import begun, begun_record
+
+        if not begun(root):
+            return version
+        before = (begun_record(root) or {}).get("from")
+    except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
+        from .auto_update import HANDOVER_BEGUN
+
+        before = _json(root, HANDOVER_BEGUN.relative_to("/")).get("from") or version    # the record alone answers
+    return before if isinstance(before, str) and version_key(before) is not None else ""
+
+
 def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
-    than this computer's."""
+    than the one that is counted (version_to_count)."""
 
     from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try
     from .notices import version_key
@@ -404,12 +434,16 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - without the card's address the computer still counts, by its machine-id
         card = ""
     computer = f"{identity}:{card}"
+    version = version_to_count(version, root)
+    if not version:
+        log_info("Daily count: a handover has begun here and not ended; counted once it has")
+        return HANDING_OVER
     try:
         where = place(root)
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
     try:
-        wait = waiting(version, update_state, rollout_file)
+        wait = UP_BYHAND if moved_by_mint(root or Path("/")) else waiting(version, update_state, rollout_file)
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
     try:

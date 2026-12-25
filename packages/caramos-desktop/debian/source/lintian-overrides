@@ -8,3 +8,6 @@ odd-historical-debian-changelog-version
 # weather-applet.js is the file Weather's authors publish: webpack put their modules together in it, readable, not
 # minified. Their licence (Expat) does not ask for the TypeScript it was made from, and CaramOS patches this file.
 source-is-missing [vendor/spices/upstream/weather@mockturtl/3.8/weather-applet.js]
+# The four packages that need caramos-ota need the one of their own release, and both sources get that number at the same
+# time (`prepare-release`). Lintian warns because the substvar is this source's version and caramos-ota is another source.
+version-substvar-for-external-package

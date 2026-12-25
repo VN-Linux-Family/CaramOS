@@ -8,6 +8,49 @@ from __future__ import annotations
 
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
+        "1.7.0.2",
+        "CaramOS đổi cách cập nhật, màn hình vẫn như cũ",
+        "A new way to update, the same desktop",
+        (
+            "Bản này gần như không có gì mới để nhìn thấy. Giao diện, bộ gõ và những gì bạn đã tự chỉnh vẫn giữ "
+            "nguyên.",
+            "Máy dùng CaramOS từ trước 1.7.0 nay chuyển sang cách cập nhật mới, giống máy cài mới từ 1.7.0. Máy tải "
+            "sẵn, rồi thường làm nốt ở lần mở máy sau. Lần đó màn hình đăng nhập lên chậm hơn mọi khi, bạn cứ để máy "
+            "chạy, đừng tắt ngang.",
+            "Các máy chuyển dần theo từng đợt, không cùng một ngày. Máy chưa tới lượt vẫn dùng bình thường, bạn không "
+            "phải làm gì.",
+            "Máy cài mới từ 1.7.0 đã dùng cách này rồi, nên bản này chỉ sửa vài lỗi nhỏ.",
+            "Ổ đĩa không đủ chỗ để cập nhật thì Trung tâm cập nhật nói rõ cần xóa bớt khoảng bao nhiêu MB. Lỡ để ổ đầy "
+            "hẳn thì giao diện và gõ tiếng Việt cũng không còn mất theo.",
+            "Đổi mật khẩu mà chọn hiện mật khẩu, hay bấm con mắt ở màn hình khóa, thì bộ gõ không còn tự bỏ dấu vào "
+            "mật khẩu. Trước đây có người vì vậy mà không đăng nhập được.",
+            "Mật khẩu của bạn đang có chữ tiếng Việt, như \"đương\"? Bạn đổi sang mật khẩu không dấu trước khi khóa "
+            "màn hình nhé. Tắt bộ gõ, mở Terminal, gõ passwd rồi nhấn Enter. Bật bộ gõ để gõ mật khẩu cũ, xong tắt đi "
+            "rồi mới gõ mật khẩu mới hai lần.",
+            "Linux Mint có công cụ riêng để lên Mint 27. Chạy công cụ đó trên CaramOS thì máy mất bộ gõ Lotus và nhiều "
+            "phần của CaramOS, nên từ bản này nó bị khóa.",
+        ),
+        (
+            "There is almost nothing new to see. Your desktop, Vietnamese typing and everything you changed yourself "
+            "stay as they are.",
+            "If you had CaramOS before 1.7.0, your computer now moves to the way of updating that new installs of "
+            "1.7.0 already use. It downloads what it needs and usually finishes at the next start. The login screen "
+            "takes longer that one time: let it run and do not switch the computer off.",
+            "Computers move in stages, not all on one day. Until yours has its turn it works as before, and there is "
+            "nothing for you to do.",
+            "A computer installed from 1.7.0 works this way already and only gets a few small fixes.",
+            "When the drive is too full for an update, the Update Center says about how many MB to free. A drive that "
+            "did fill up no longer costs you your desktop look or Vietnamese typing.",
+            "Vietnamese typing no longer changes a password while it is shown, neither when you set a new one nor on "
+            "the lock screen. That could leave people unable to log in.",
+            "Does your password contain Vietnamese letters, such as \"đương\"? Change it before you lock the screen. "
+            "Turn Vietnamese typing off, open a terminal, type passwd and press Enter. Turn typing on for the old "
+            "password, then off again for the new one, which it asks for twice.",
+            "Linux Mint has its own tool for moving to Mint 27. On CaramOS it would remove the Lotus input method and "
+            "many other parts, so it is now locked.",
+        ),
+    ),
+    (
         "1.7.0.1",
         "Sửa lỗi nhỏ, chuột phải ở mọi menu Start",
         "Small fixes, and a right click in every Start menu",

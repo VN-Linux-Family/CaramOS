@@ -196,6 +196,25 @@ class CinnamonChangesTests(MachineTestCase):
             self.assertEqual(0, cinnamon_patches.main())
         load.assert_called_once_with(MIGRATION_LEDGER_FILE)
 
+    def test_one_change_that_fails_does_not_stop_the_others(self) -> None:
+        """A new Cinnamon that one change no longer knows: before, the lunar calendar, the typing in password fields and
+        the rest stayed away with it."""
+
+        broken = cinnamon_patches._migration(cinnamon_patches.LUNAR_MIGRATION)
+        others = [cinnamon_patches._migration(name) for name in (
+            cinnamon_patches.PASSWORD_MIGRATION, cinnamon_patches.TRAY_ORDER_MIGRATION,
+            cinnamon_patches.NEMO_SPACES_MIGRATION, cinnamon_patches.TASKBAR_ROOM_MIGRATION)]
+        after = [self.enterContext(mock.patch.object(module, "restore")) for module in others]
+        self.enterContext(mock.patch.object(cinnamon_patches, "restore_taskbar", side_effect=OSError("disk")))
+        named = self.enterContext(mock.patch.object(cinnamon_patches, "restore_wallpaper_collection_name"))
+        self.enterContext(mock.patch.object(broken, "restore", side_effect=RuntimeError("no such line")))
+        with self.assertRaises(RuntimeError) as raised:
+            cinnamon_patches.restore(MigrationContext(), root=self.machine())
+        for made in (named, *after):
+            made.assert_called_once()
+        for word in (cinnamon_patches.TASKBAR_MIGRATION, "disk", cinnamon_patches.LUNAR_MIGRATION, "no such line"):
+            self.assertIn(word, str(raised.exception))
+
     def test_a_restore_without_a_list_stops_too(self) -> None:
         """Migration 20261018120000 calls restore(context), for all seven, whatever the ledger says."""
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -861,6 +862,69 @@ class FunctionTests(RootCase):
         self.record_of_another(CONF)
         self.root.write(CONF, MINE)
         self.assertEqual(self.preinst(), "")
+
+    def lose_the_record(self, path: str, content: str) -> None:
+        """Version 0 of the package put `content` at PATH, and a cut kept dpkg from noting that."""
+        self.record(path, content)
+        status = self.root.admindir / "status"
+        text = re.sub(f"^ {re.escape(path)} .*$", f" {path} newconffile", status.read_text(encoding="utf-8"), flags=re.M)
+        status.write_text(text, encoding="utf-8")
+
+    def installed_postinst(self, text: str | None) -> None:
+        """What dpkg keeps as the postinst of the installed version."""
+        script = self.root.admindir / "info/p.postinst"
+        script.unlink(missing_ok=True)
+        if text is not None:
+            script.write_text(text, encoding="utf-8")
+
+    def test_the_installed_postinst_names_the_content(self) -> None:
+        # The form in which tools/maintscripts.py wrote it for 1.7.0, and what is not one.
+        def script(*lines: str) -> str:
+            calls = "".join(f"        {line}\n" for line in lines)
+            return ('#!/bin/sh\nset -e\ncaramos_event=$1\ncaramos_adopt_postinst() {\n    local file sha256\n}\n'
+                    f'case "$1" in\n    configure)\n{calls}        ;;\nesac\n')
+
+        ours, other = sha256(NEW_2), sha256("other\n")
+        took = f"adopt: took over {CONF}\n"
+        kept = f"adopt: kept user file {CONF}\n"
+        for name, text, expected in (
+            ("one", script(f"caramos_adopt_postinst {CONF} {ours}"), took),
+            ("others", script(f"caramos_adopt_postinst {CONF}.d {other}", f"caramos_adopt_postinst {CONF} {ours}",
+                              f"caramos_adopt_postinst /etc/z {other}"), took),
+            ("another content", script(f"caramos_adopt_postinst {CONF} {other}"), kept),
+            ("another path", script(f"caramos_adopt_postinst {CONF}.d {ours}", f"caramos_adopt_postinst /a{CONF} {ours}"),
+             kept),
+            ("no checksum, as in the test builds before 1.7.0", script(f"caramos_adopt_postinst {CONF}"), kept),
+            ("half a checksum", script(f"caramos_adopt_postinst {CONF} {ours[:63]}"), kept),
+            ("a comment", script(f"# caramos_adopt_postinst {CONF} {ours}"), kept),
+            ("no call", "#!/bin/sh\n", kept),
+            ("empty", "", kept),
+            ("no script", None, kept),
+        ):
+            with self.subTest(name):
+                self.lose_the_record(CONF, NEW_2)
+                self.installed_postinst(text)
+                self.assertEqual(self.preinst(event="upgrade"), expected)
+                self.assertEqual(self.beside(self.root), {".caramos-adopt": NEW_2} if expected == took else {})
+                self.root.write(f"{CONF}.caramos-adopt", "")
+                self.on_disk(f"{CONF}.caramos-adopt").unlink()
+        with self.subTest("a path with a space"):
+            self.lose_the_record("/etc/a b", NEW_2)
+            self.installed_postinst(script(f"caramos_adopt_postinst '/etc/a b' {ours}"))
+            self.assertEqual(self.preinst("/etc/a b", event="upgrade"), "adopt: took over /etc/a b\n")
+
+    def test_dpkg_does_not_say_what_was_installed(self) -> None:
+        # Not a failure: at the first install there is no such script. The file stays, as one that nobody knows.
+        self.lose_the_record(CONF, NEW_2)
+        self.installed_postinst(f"caramos_adopt_postinst {CONF} {sha256(NEW_2)}\n")
+        real = shutil.which("dpkg-query")
+        for answer in ("exit 2", "echo broken >&2\nexit 1", "exit 0"):
+            with self.subTest(answer):
+                path = self.programs(**{"dpkg-query": f'case $1 in --control-show) {answer} ;; esac\nexec {real} "$@"'})
+                expected = f"adopt: kept user file {CONF}\n"
+                call = f"caramos_adopt_preinst {CONF} {sha256(OLD)}"
+                self.assertEqual(self.sh(call, path=path, event="upgrade"), expected)
+                self.assertEqual((self.root.read(CONF), self.beside(self.root)), (NEW_2, {}))
 
     def test_owner_stays(self) -> None:
         self.record(CONF, NEW)

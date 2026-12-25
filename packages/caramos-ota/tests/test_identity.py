@@ -3,7 +3,7 @@
 On a 1.x machine (no diversions) it writes as caramos-ota always did: through base-files' /etc/os-release symlink into
 /usr/lib/os-release, which stays a symlink, and in place into lsb-release, issue, issue.net and /etc/linuxmint/info.
 Once caramos-branding has diverted those files and shipped symlinks to /etc/caramos/identity/*, it writes the five
-files there, each a temporary file renamed over the old one, and never opens a symlink or a diverted original.
+files there, each a temporary file renamed over the old one, and takes nothing from a symlink or a diverted original.
 Mint's fields come from caramos-ota's own table, and the Ubuntu base is named in one function only.
 """
 
@@ -414,10 +414,12 @@ class DivertedModeTests(IdentityTestCase):
         self.assertIn('CARAMOS_BASE="Linux Mint 22.4"\n', (identity_dir / "os-release").read_text(encoding="utf-8"))
         for path in [*identity_dir.iterdir(), self.root / "etc/caramos-release"]:
             self.assertNotIn("poison", path.read_text(encoding="utf-8"))
-        # Neither the symlinks nor the diverted originals were opened.
+        # Neither the symlinks nor the diverted originals were opened, but for the one that tells whether Mint's own tool
+        # moved the computer to Mint 27 (test_moved_by_mint).
         for name, path in IDENTITY_FILES.items():
             self.assertNotIn(str(self.root / path), opened)
-            self.assertNotIn(str(self.root / f"{path}.distrib"), opened)
+            if name != "os-release":
+                self.assertNotIn(str(self.root / f"{path}.distrib"), opened)
             self.assertEqual(POISON, (self.root / f"{path}.distrib").read_text(encoding="utf-8"))
 
     def test_identity_file_that_is_a_symlink_is_replaced_not_followed(self) -> None:

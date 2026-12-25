@@ -20,6 +20,7 @@ on:
       - packages/caramos-ota/lib/**
       - packages/caramos-ota/usr/**
       - packages/caramos-ota/tests/fake_landing.py
+      - packages/caramos-gtk-trim/data/91caramos-trim
       - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
       # The stamp of the packages of the tests (make test-debs).
       - packages/caramos-ota/tools/ppa-packages.py
@@ -46,6 +47,7 @@ on:
       - packages/caramos-ota/lib/**
       - packages/caramos-ota/usr/**
       - packages/caramos-ota/tests/fake_landing.py
+      - packages/caramos-gtk-trim/data/91caramos-trim
       - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
       # The stamp of the packages of the tests (make test-debs).
       - packages/caramos-ota/tools/ppa-packages.py

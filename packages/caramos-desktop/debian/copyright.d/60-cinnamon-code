@@ -4,6 +4,7 @@ Files: patches/running-dot/*
        patches/hidden-password/*
        patches/tray-order/*
        patches/taskbar-room/*
+       patches/shown-password/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.
@@ -49,6 +50,20 @@ License: GPL-2+ and GPL-3+
 Comment: CaramOS's change to a file of Linux Mint's package nemo-data. The lines of the file itself are Nemo's, GPL-2+;
  the line that the patch adds is CaramOS's, GPL-3+.
  https://github.com/linuxmint/nemo
+
+Files: patches/lock-screen-password/*
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1991-2004 Jamie Zawinski
+           2002 Sun Microsystems
+           2003 Bill Nottingham
+           2004-2006 William Jon McCann
+           2006 Ray Strode
+           2016 Michael Webster
+           2026 Vietnam Linux Family (the added lines)
+License: GPL-2+ and GPL-3+
+Comment: CaramOS's change to a file of Linux Mint's package cinnamon-screensaver. The lines of the file itself are
+ cinnamon-screensaver's, GPL-2+; the lines that the patch adds are CaramOS's, GPL-3+.
+ https://github.com/linuxmint/cinnamon-screensaver
 
 Files: patches/mintreport-look/*
 Copyright: 2017 Linux Mint
@@ -99,6 +114,17 @@ Copyright: 1999-2000, 2004 Red Hat, Inc.
            2009 Alexander Larsson
 License: GPL-2+
 Comment: Unchanged file of Linux Mint's package nemo-data, which the tests patch.
+
+Files: tests/data/mint-22.3/cinnamon-screensaver/*
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1991-2004 Jamie Zawinski
+           2002 Sun Microsystems
+           2003 Bill Nottingham
+           2004-2006 William Jon McCann
+           2006 Ray Strode
+           2016 Michael Webster
+License: GPL-2+
+Comment: Unchanged file of Linux Mint's package cinnamon-screensaver, which the tests patch.
 
 Files: tests/data/mint-22.3/mintreport/*
 Copyright: 2017 Linux Mint

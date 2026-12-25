@@ -596,6 +596,11 @@ cinnamon	image	+	usr/share/cinnamon/js/misc/inputMethod.js.real	Mint's files of 
 cinnamon	image	+	usr/share/cinnamon/js/ui/panel.js.real	Mint's files of the Cinnamon patches, where dpkg puts them (2d, line 11)
 both	image	+	usr/share/linuxmint/mintreport/mintreport.ui.real	Mint's file of the System Reports patch (2d, line 11)
 cinnamon	image	+	usr/share/nemo/actions/change-background.nemo_action.real	Mint's file of the Nemo patch (2d, line 11)
+# 1.7.0.2: password boxes whose text a person can show stay password boxes, so Lotus keeps out of them
+cinnamon	image	content	usr/share/cinnamon-screensaver/passwordEntry.py	the lock screen's eye leaves the box a password box (patch lock-screen-password)
+cinnamon	image	+	usr/share/cinnamon-screensaver/passwordEntry.py.real	Mint's file of the lock screen patch, where dpkg puts it
+cinnamon	image	content	usr/share/cinnamon/cinnamon-settings/modules/cs_user.py	Account details: shown new passwords stay password boxes (patch shown-password)
+cinnamon	image	+	usr/share/cinnamon/cinnamon-settings/modules/cs_user.py.real	Mint's file of the Account details patch, where dpkg puts it
 xfce	image	content	usr/share/xfce4/panel/plugins/docklike.desktop	inside the panel, which the 1.6.0 image had lost (2d, line 11)
 xfce	image	+	usr/share/xfce4/panel/plugins/docklike.desktop.distrib	the plugin's own file, at the package's diversion (2d, line 11)
 xfce	image	content	usr/share/xfce4/panel/plugins/systray.desktop	inside the panel as before, without 1.x's comment (2d, line 11)

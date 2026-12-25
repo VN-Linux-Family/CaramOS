@@ -242,8 +242,8 @@ The allow file is committed with the PR. A difference people can see on screen a
 
 # cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
 
-`cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `nemo-data` and `mintreport` of a Mint dist, unpacks
-them and checks two things on their files, so that a change that no longer fits shows up, as an issue from the daily
+`cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `cinnamon-screensaver`, `nemo-data` and `mintreport` of a
+Mint dist, unpacks them and checks two things on their files, so that a change that no longer fits shows up, as an issue from the daily
 run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 
 - **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the packages
@@ -259,7 +259,8 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 - **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch; where the patch does more since the packages came (`FURTHER`), the same as the diff of the 1.x form next to it.
-  The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
+  The patches that came after 1.x (`PACKAGES_ONLY`: the password boxes of Account details and of the lock screen, in
+  1.7.0.2) have no function. The two `mintreport` files have none either: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
   logo and its background) made those changes. `FUNCTIONS` is written by hand; a test checks that it covers the files
   and migrations `restore()` covers, in the same order. The table and this comparison are deleted with
   `cinnamon_patches` when the handover has reached every machine (phase 4b); from then on only the patch files are
@@ -286,7 +287,8 @@ It reads only signed data. The dist's `Release` is checked against its detached 
 repository key committed in `keys/linuxmint-archive.gpg` (Mint publishes no `InRelease`; `keys/README.md` gives the
 key's fingerprint and how it was checked), each `Packages.gz` against the SHA256 and size in `Release`, and each `.deb`
 against the SHA256 in `Packages`. A good run prints `Release signed by <fingerprint>` first, and last
-`10 patched files apply to cinnamon-common <v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes`.
+`12 patched files apply to cinnamon-common <v>, cinnamon-screensaver <v>, nemo-data <v>, mintreport <v>; 8 equal
+caramos-ota's changes`.
 
 Exit 0 when all of that holds. Exit 1 with one line per problem, and a count at the end:
 

@@ -14,6 +14,9 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import apt, cli, package_scripts
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 # The lines of wps-office 12.1.2.25882 that fail: prerm lines 303-308 (postinst 808-813 are the same).
 WPS_LINES = r"""			export $(sed 's|$HOME|'"${FILENAME}"'|g' ${FILENAME}/.config/user-dirs.dirs | grep XDG_DESKTOP_DIR | grep -v '^#')

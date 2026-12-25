@@ -7,3 +7,4 @@
 # the own file) can go when no computer has a version with the line any more.
 # An own file that a script makes, such as those in /etc/caramos/identity, needs no row: dpkg never deletes it.
 caramos-settings-common	/usr/bin/mint-remove-application	/usr/libexec/caramos/mint-remove-application	-
+caramos-settings-common	/usr/bin/mintupgrade	/usr/libexec/caramos/mintupgrade	-

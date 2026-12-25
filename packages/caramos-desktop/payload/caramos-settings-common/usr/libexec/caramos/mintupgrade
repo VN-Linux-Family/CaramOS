@@ -1,0 +1,27 @@
+#!/bin/sh
+# CaramOS: Linux Mint's upgrade tool, installed or not, only says why not to use it: its upgrade to Mint 27 takes
+# away Lotus, caramos-desktop-cinnamon or -xfce, and caramos-ky-so. Mint's program is at /usr/bin/mintupgrade.distrib
+# (a diversion of caramos-settings-common), for CaramOS's own upgrade to 2.0 too. It opens in a terminal in every case:
+# its menu entry runs `sudo mintupgrade` there.
+# An upgrade that has begun goes on: Mint's tool makes this file right before it changes the package sources.
+if [ -e /var/lib/linuxmint/mintupgrade-adrien.started ] && [ -x /usr/bin/mintupgrade.distrib ]; then
+    exec /usr/bin/mintupgrade.distrib "$@"
+fi
+language=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+case $language in
+    ''|C|C.*|POSIX) ;;   # LANGUAGE does not count then, as for gettext
+    *) language=${LANGUAGE:-$language} ;;
+esac
+case $language in
+    vi*) cat <<'TEXT' ;;
+Đây là công cụ nâng cấp của Linux Mint, không dùng cho CaramOS được.
+Nâng cấp bằng nó thì máy mất bộ gõ tiếng Việt và vài phần khác của CaramOS.
+Muốn có bản CaramOS mới, bạn mở Trung tâm cập nhật.
+TEXT
+    *) cat <<'TEXT' ;;
+This is Linux Mint's own upgrade tool, and it does not work for CaramOS:
+it removes Vietnamese typing and other parts of CaramOS.
+New versions of CaramOS come through the Update Center.
+TEXT
+esac
+exit 1

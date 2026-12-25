@@ -66,7 +66,7 @@ SHA256 = {
     AUTOSTART_FCITX: "18822b0e1cdd336b15885266d0ae12fbfd5afe29dc61aad617c29f59010a85be",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "5f84c9d25ec5bebb77352d446932f63942bfc54b6f19c44404eaa2a90e2c4c54",
+    LOGIN_PROGRAM: "bc6e75280e0d408c2b0f3876be4cd2c265bcc7a991501e9568f87903c2f1248a",
     BOOT_PROGRAM: "73394b4a320c4985",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -323,7 +323,7 @@ class FilesTests(unittest.TestCase):
     def test_login_program_is_that_of_1x(self) -> None:
         """But for five parts: it does nothing while the computer is being converted, it only starts Fcitx for an
         account that keeps its own input method, a folder that cannot be made does not end it, it copies a default
-        under another name first, and it looks once more 20 seconds later (LoginProgramTests, test_second_look_*). That it does the same where nothing fails is tested in
+        under another name first and takes an empty one for missing, and it looks once more 20 seconds later (LoginProgramTests, test_second_look_*). That it does the same where nothing fails is tested in
         test_user_steps_input_method.py (LoginProgramTests)."""
         today = shipped(LOGIN_PROGRAM).decode()
         defaults = r"^# The CaramOS defaults, .*?^\}\n"

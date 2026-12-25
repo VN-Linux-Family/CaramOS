@@ -330,11 +330,13 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the .deb, then the tests with small apt repositories (make test)
         # As the runner user: `caramos-upgrade --check` changes nothing, and the tests compare the whole computer.
-        # It takes modules, and the repositories of the tests, from caramos-convert and caramos-desktop beside it.
+        # It takes modules, and the repositories of the tests, from caramos-convert and caramos-desktop beside it. The
+        # window is tested under Xvfb with the GTK of the package's Depends, as caramos-convert's job does it: the
+        # runner's own Python has gi, but not GTK's typelibs.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg \
-            dconf-cli
+            dconf-cli python3-gi gir1.2-gtk-3.0 adwaita-icon-theme librsvg2-common fonts-dejavu-core xvfb
           make -C packages/caramos-upgrade test
       - name: The .deb from the source package, as Launchpad builds it, and whether the program starts
         # The source has nothing beside it there, and git has only a link to caramos-convert's modules.

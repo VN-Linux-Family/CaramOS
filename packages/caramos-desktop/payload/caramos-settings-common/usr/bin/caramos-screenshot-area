@@ -15,4 +15,7 @@ done
 if command -v gnome-screenshot >/dev/null 2>&1; then
     exec gnome-screenshot --area --interactive
 fi
+if command -v cinnamon-screenshot >/dev/null 2>&1; then  # Cinnamon 6.8 has its own
+    exec cinnamon-screenshot -a
+fi
 exec xfce4-screenshooter --region

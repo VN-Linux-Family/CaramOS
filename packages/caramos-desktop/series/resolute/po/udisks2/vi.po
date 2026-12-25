@@ -120,13 +120,13 @@ msgid "Authentication is required to mount $(drive) referenced in the /etc/fstab
 msgstr "Bạn nhập mật khẩu để mở $(drive) có trong tệp /etc/fstab"
 
 msgid "Authentication is required to open $(drive) for benchmarking"
-msgstr "Bạn nhập mật khẩu để mở $(drive) để đo tốc độ"
+msgstr "Bạn nhập mật khẩu để đo tốc độ $(drive)"
 
 msgid "Authentication is required to open $(drive) for reading"
-msgstr "Bạn nhập mật khẩu để mở $(drive) để đọc"
+msgstr "Bạn nhập mật khẩu để đọc $(drive)"
 
 msgid "Authentication is required to open $(drive) for writing"
-msgstr "Bạn nhập mật khẩu để mở $(drive) để ghi"
+msgstr "Bạn nhập mật khẩu để ghi lên $(drive)"
 
 msgid "Authentication is required to open $(drive)."
 msgstr "Bạn nhập mật khẩu để mở $(drive)."

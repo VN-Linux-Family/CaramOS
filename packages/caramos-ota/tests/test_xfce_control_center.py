@@ -447,7 +447,6 @@ class NetworkTests(unittest.TestCase):
                          [(p.uuid, p.name, p.kind, p.active) for p in profiles])
 
 
-@unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
 @unittest.skipUnless(HAVE_GTK3, "needs Gtk 3")
 class EscapeTests(unittest.TestCase):
     def test_escape_at_the_question_is_its_cancel(self) -> None:
@@ -479,6 +478,7 @@ class ScreenshotTests(unittest.TestCase):
                 spawn.assert_called_once_with(expected)
 
 
+@unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
 class PowerTests(unittest.TestCase):
     def test_battery_text(self) -> None:
         from caramos_xfce_cc.backends.power import Battery, battery_text, estimate_text

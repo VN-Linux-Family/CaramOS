@@ -50,6 +50,7 @@ class ProgramTests(unittest.TestCase):
     def test_without_flameshot(self) -> None:
         self.assertEqual(self.started("flatpak", "gnome-screenshot", "xfce4-screenshooter"),
                          "gnome-screenshot --area --interactive")
+        self.assertEqual(self.started("cinnamon-screenshot", "xfce4-screenshooter"), "cinnamon-screenshot -a")
         self.assertEqual(self.started("xfce4-screenshooter"), "xfce4-screenshooter --region")
 
 

@@ -304,10 +304,9 @@ def drop_damaged_lists(lists: Path | None = None) -> list[str]:
 
 
 # The PPA answered and has nothing for this series: "E: The repository '<PPA> resolute Release' does not have a Release
-# file.", or a fetch of its index that the server answered with 404. That is a trial version before the first upload of
-# its series, or the hours between the last test build and the release (caramos_ota/trial.py).
+# file." That is a trial version before the first upload of its series, or the hours between the last test build and the
+# release (caramos_ota/trial.py). A 404 of another file (its Packages) is a broken PPA: a failure, asked again in an hour.
 NO_RELEASE_RE = re.compile(r"^[EW]: The repository '\S+ \S+ Release' does not have a Release file")
-NOT_FOUND_RE = re.compile(r"^[EW]: Failed to fetch \S+\s+404\b")
 
 
 def nothing_for_this_series(output: str) -> bool:
@@ -320,7 +319,7 @@ def nothing_for_this_series(output: str) -> bool:
         line = line.strip()
         if not (REPOSITORY_RE.match(line) or FAILED_FETCH_RE.match(line)):
             continue
-        answered = NO_RELEASE_RE.match(line) or NOT_FOUND_RE.match(line)
+        answered = NO_RELEASE_RE.match(line)
         if PPA_PATTERN in line:
             if not answered:
                 return False

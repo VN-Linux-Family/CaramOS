@@ -85,4 +85,4 @@ Mọi P0 không cần bản cuối của GĐ4b đã đạt. Còn hai case, cả 
 - **TC-HO-03:** log của bản dựng ISO đầu tiên của main sau khi bước bàn giao được nhập.
 - **TC-REL-02:** lần tải 1.7.0.2 đã đóng số lên PPA thử.
 
-Ngoài ra máy có nhân Linux được giữ lại vì driver do phiên field-1702 chạy, chưa có trong bản ghi này.
+Máy có nhân Linux được giữ lại vì driver (evdi-dkms, ổ mã hóa, Cinnamon) do phiên field-1702 chạy ngày 25/12, không phải phiên này. Theo sổ của phiên đó, máy bàn giao xong và vẫn khởi động bằng nhân 6.14 có driver, cả khi đi qua 1.7.0.1 lẫn khi đi thẳng từ 1.6.0.1 lúc bốn gói nhân còn cài dở. Đi thẳng thì bốn gói đó vẫn dở cho tới lần cập nhật hệ thống sau, và menu khởi động không có nhân nào thiếu initrd.

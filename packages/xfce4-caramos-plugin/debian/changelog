@@ -1,3 +1,16 @@
+xfce4-caramos-plugin (2.24.1) noble; urgency=medium
+
+  * Launcher: with Vietnamese typing on, "term" (it comes as "tẻm") puts
+    Trình dòng lệnh first again. As typed it is "tem", which many apps have
+    inside "system"; an app where a word begins with what was meant now comes
+    before those.
+  * Control Center: Escape at "Tắt máy?" goes back to the power menu, as
+    "Hủy" does, instead of closing the whole card.
+  * Control Center: the screenshot button runs what Super+Shift+S runs, so
+    it also works with the Flameshot from Flathub.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 11:00:00 +0700
+
 xfce4-caramos-plugin (2.24.0) noble; urgency=medium
 
   * Control Center: on a low screen (1280x800) a second click on the power

@@ -516,6 +516,14 @@ test_search_telex (void)
     g_assert_cmpuint (found->len, >=, 2);
     g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce-display-settings.desktop");
   }
+  /* "term" comes as "tẻm": as typed it is "tem", which "system" of the Task Manager's words has inside. The terminal,
+   * where a word begins with "term", comes first (it was fifth on Xfce, in the first trial of CaramOS 2.0). */
+  {
+    g_autoptr (GPtrArray) found = ln_model_search (model, "tẻm");
+
+    g_assert_true (has_app (found, "xfce4-taskmanager.desktop"));
+    g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce4-terminal.desktop");
+  }
 }
 
 /* What the file said when it was marked: Xfce's mark is a checksum, a change after it brings its question back. */

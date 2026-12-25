@@ -1,3 +1,18 @@
+caramos-desktop (1.7.0.2-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.2.
+  * Cinnamon: a new password typed in Account details with "Show password"
+    ticked is set as typed; Vietnamese typing no longer changes it, which
+    could leave a person unable to log in.
+  * Cinnamon: the lock screen takes the password as typed also while its eye
+    shows it.
+  * Cinnamon: an account whose bar still has the height of CaramOS 1.0.12
+    gets the height that the islands need.
+  * The desktop packages recommend fcitx5-frontend-gtk2 instead of depending
+    on it: computers from the oldest ISOs get them at the handover too.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 12:17:13 +0700
+
 caramos-desktop (1.7.0.1-0caramos1) noble; urgency=medium
 
   * Typing: twenty seconds after a login caramos-settings-common looks once

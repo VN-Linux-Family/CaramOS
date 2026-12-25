@@ -23,6 +23,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_ota import release, series, trial
+from computer_1x import caramos_ota_of_1x
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity, version_metadata
 from caramos_ota_update.identity import (
@@ -515,6 +516,18 @@ class SeriesOfTheRootTests(IdentityTestCase):
         self.assertIn('UBUNTU_CODENAME="resolute"', (self.root / "etc/caramos-release").read_text(encoding="utf-8"))
         for name in ("lsb-release", "info"):
             self.assertIn("CODENAME=adrien\n", (self.root / IDENTITY_DIR / name).read_text(encoding="utf-8"))
+
+    def test_the_caramos_ota_of_1x_while_caramos_upgrade_runs(self) -> None:
+        """caramos-upgrade is at work: the caramos-ota of 1.x writes the names of 27 too (dropped in the join of 6a051356f,
+        rev-join-4)."""
+        self.make_diverted_root(distrib=MINT_OS_RELEASE)
+        write_identity(VERSION, root=self.root, edition="Cinnamon")
+        write(self.root / "var/lib/caramos/upgrading", "{}")
+        write(self.root / "usr/bin/caramos-upgrade", "")
+        write(self.root / "usr/lib/os-release.distrib", MINT_OS_RELEASE.replace("noble", "resolute"))
+        with caramos_ota_of_1x():
+            write_identity("2.0.0", root=self.root, edition="Cinnamon")
+        self.assertEqual(("resolute", "adrien", "Linux Mint 27"), self.names())
 
 
 class TrialVersionTests(IdentityTestCase):

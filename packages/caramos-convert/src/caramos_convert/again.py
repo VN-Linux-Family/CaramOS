@@ -32,8 +32,9 @@ WINDOW = timedelta(seconds=60)
 # log. Without a shell, either would end the whole stage.
 CALL = ("sh", "-c", 'exec "$0" "$@"')
 # A script that never ends would hold the start of the computer for ever: after this long it and what it started are ended,
-# and that is a line in the log like a script that says no. A kernel's script that builds a driver for it takes some minutes.
-SECONDS = 900
+# and that is a line in the log like a script that says no. A kernel's script that builds a driver for it takes some minutes,
+# and more than a quarter of an hour on an old computer with a hard disk: ended there, the computer would miss its driver.
+SECONDS = 45 * 60
 LIMIT = ("timeout", "-k", "30", str(SECONDS))
 LINE = re.compile(r"(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) status ([a-z-]+) (\S+) \S+")
 

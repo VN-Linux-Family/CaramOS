@@ -37,6 +37,8 @@ else
   src="$(cd "$1/packages/${pkg}" && pwd)"
   series=$(sed -nE '1s/^[^ ]+ \([^)]+\) ([^;]+);.*/\1/p' "${src}/debian/changelog")
 fi
+# A number that no release has taken yet says UNRELEASED; the release writes "noble" there, so it is built for noble.
+[ "${series}" != UNRELEASED ] || series=noble
 case "${series}" in
   noble) base=ubuntu:24.04 ;;
   resolute) base=ubuntu:26.04 ;;

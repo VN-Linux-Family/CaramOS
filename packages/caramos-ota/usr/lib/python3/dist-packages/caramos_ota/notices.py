@@ -254,16 +254,19 @@ def this_computer(now: datetime | None = None, state_file: Path = STATE_FILE, re
 
 def _upgrade_state(now: datetime) -> tuple[bool, bool, bool]:
     """(nothing stands in the way of the next CaramOS, something does, Mint's tool was here). A notice for everyone does
-    not depend on it, so no error comes out."""
+    not depend on it, so no error comes out. A computer of a Computer Lab is never ready: the look finds nothing there for
+    a lab with Veyon 4.11, but the percentage never invites a lab and a pupil's computer is never invited
+    (upgrade_offer.invitation), so a notice that sends people to the invitation must not reach a classroom."""
 
     try:
         from .release import moved_by_mint
         from .upgrade_look import last
+        from .upgrade_offer import lab_role
 
         if moved_by_mint():
             return False, False, True
         codes = last(now=now)
-        return codes == [], bool(codes), False
+        return codes == [] and not lab_role(), bool(codes), False
     except Exception:   # noqa: BLE001
         return False, False, False
 

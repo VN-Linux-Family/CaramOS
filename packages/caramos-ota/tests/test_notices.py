@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_ota import notices, notices_window
+from computer_1x import on_noble as setUpModule  # noqa: F401 - the notices and the invitation of CaramOS 1.x
 
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 27, 2, 0, tzinfo=timezone.utc)
@@ -197,6 +198,28 @@ class ComputerTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "cinnamon"}):
                 self.assertEqual(notices.Computer("", "cinnamon", False, False),
                                  notices.this_computer(NOW, state, Path(tmp) / "missing", uptime=timedelta(0)))
+
+
+class UpgradeTests(unittest.TestCase):
+    """The notices about the upgrade to CaramOS 2: by what the daily look found."""
+
+    def test_who_gets_which(self) -> None:
+        now = datetime(2026, 12, 25, 9, tzinfo=timezone.utc)
+        for codes, moved, wanted in ((None, False, []), ([], False, ["up-ready"]), (["disk"], False, ["up-blocked"]),
+                                     ([], True, ["up-byhand"])):
+            with self.subTest(codes=codes, moved=moved), tempfile.TemporaryDirectory() as folder, \
+                    mock.patch("caramos_ota.upgrade_look.last", return_value=codes), \
+                    mock.patch("caramos_ota.release.moved_by_mint", return_value=moved):
+                here = notices.this_computer(now, Path(folder, "state.json"), Path(folder, "release"), timedelta(0))
+                self.assertEqual(wanted, [
+                    condition for condition in ("up-ready", "up-blocked", "up-byhand")
+                    if notices.applies(notices.parse_notice(
+                        {"id": 1, "level": "info", "title": {"vi": "a"}, "body": {"vi": "b"}, "condition": condition}),
+                        here, now)])
+
+    def test_a_look_that_cannot_be_read_hides_no_other_notice(self) -> None:
+        with mock.patch("caramos_ota.release.moved_by_mint", side_effect=RuntimeError("bug")):
+            self.assertEqual((False, False, False), notices._upgrade_state(datetime.now(timezone.utc)))   # noqa: SLF001
 
 
 class SeenTests(unittest.TestCase):

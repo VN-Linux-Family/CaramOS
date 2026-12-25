@@ -17,6 +17,7 @@ from .common import (action_button, append_log, bottom_bar, clamp, header, icon_
 STAGES = {
     "update": lambda: _("Downloading the package list…"),
     "media": lambda: _("Reading the driver from the CaramOS USB stick…"),
+    "trial": lambda: _("Trying this computer's other drivers with the new kernel…"),
     "install": lambda: _("Downloading and installing the driver…"),
     "finish": lambda: _("Finishing…"),
     "canon-download": lambda: _("Downloading Canon's driver from Canon's website…"),
@@ -32,6 +33,9 @@ def error_text(code: str) -> str:
         "busy": _("Another driver installation is running. Wait for it to finish and try again."),
         "apt": _("Installing the packages failed. The details below show why; you can also send a hardware "
                  "report to ask the community."),
+        "kernel": _("This driver needs a newer kernel, and another driver of this computer does not work with that kernel "
+                    "yet, so nothing was installed. The details below name it: if you no longer need it, remove it and "
+                    "try again."),
         "space": _("There is not enough free disk space for this driver. Free up some space and try again."),
         "download": _("Canon's driver could not be downloaded from Canon's website. Check that this computer is "
                       "online and try again."),

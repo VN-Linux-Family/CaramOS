@@ -27,3 +27,13 @@ msgstr "_Di chuyển"
 
 msgid "_Resize"
 msgstr "Đổi _cỡ"
+
+# The question after a change of the display. Mint's title is longer than the window at a big scale; a comment in
+# Cinnamon asks for less than 30 characters.
+msgid "Keep these display settings?"
+msgstr "Giữ cài đặt màn hình này?"
+
+#, c-format
+msgid "Reverting to previous display settings in %d second."
+msgid_plural "Reverting to previous display settings in %d seconds."
+msgstr[0] "Màn hình sẽ trở về như cũ sau %d giây."

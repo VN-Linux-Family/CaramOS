@@ -68,6 +68,8 @@ class NotifierPackagingTests(unittest.TestCase):
                           "\tsuite='$(SUITE)'; test -n \"$$suite\" && "
                           "sed -i \"s/^Suites: .*/Suites: $$suite/\" $(PPA_SOURCES)",
                           "\tif [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi",
+                          "\tif [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec "
+                          "sh -c 'cat \"$$1\" >> \"$(CURDIR)/debian/caramos-ota/$$1\"' - {} \\;; fi",
                           "\t./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota",
                           "\t! find debian/caramos-ota \\( -name __pycache__ -o -name '*.pyc' \\) -print | grep ."],
                          recipe.splitlines())

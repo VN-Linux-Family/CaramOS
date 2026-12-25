@@ -257,6 +257,27 @@ class NothingIsTouchedTests(BesideCase):
             (self.plugins / f"{name}.desktop").unlink()
         self.assertEqual("False\n", self.python(ask).stdout)
 
+    def test_cinnamon_beside_caramos_xfce(self) -> None:
+        """The other way round: without CaramOS's Start menu a look's bar had no Start button."""
+        ask = "print(engine.cinnamon_beside(), engine.beside())\n"
+        self.assertEqual("False False\n", self.python(ask, desktop="X-Cinnamon").stdout)
+        self.caramos_xfce()
+        self.assertEqual("True True\n", self.python(ask, desktop="X-Cinnamon").stdout)
+        for desktop in ("XFCE", ""):
+            self.assertEqual("False False\n", self.python(ask, desktop=desktop).stdout)
+        self.account()
+        (self.look / "first-run").write_text("# a new account\n", encoding="utf-8")
+        before = self.files()
+        for args in (["first-login"], ["repair"], ["refresh"], ["system", "login"], ["variant", "light"]):
+            with self.subTest(args):
+                done = self.engine(*args, desktop="X-Cinnamon")
+                self.assertNotIn("Traceback", done.stderr)
+                self.assert_as_before(before)
+        done = self.engine("preset", "win-light", desktop="X-Cinnamon")
+        self.assertEqual((10, "CaramOS Looks chưa dùng được trong Cinnamon\n"), (done.returncode, done.stderr))
+        (self.tmp / "share/cinnamon/applets/Cinnamenu@json").mkdir(parents=True)  # CaramOS's Cinnamon came too
+        self.assertEqual("False False\n", self.python(ask, desktop="X-Cinnamon").stdout)
+
     def test_the_login_script_starts_nothing(self) -> None:
         """caramos-look-login: no animations, look for every account or repair, unless CaramOS's Xfce is here: 1.x has
         its bars in /etc/xdg, the package caramos-settings-xfce in /usr/share."""
@@ -346,7 +367,7 @@ class WhatThePersonSeesTests(BesideCase):
     def test_caramos_looks_opens_its_notice_there(self) -> None:
         """The window needs GTK 4, which the package's build does not have: what do_activate() opens."""
         source = (APP / "customize.py").read_text(encoding="utf-8")
-        self.assertIn("            win = Beside(self) if engine.xfce_beside() else firstrun.Chooser(self) if self.first_run "
+        self.assertIn("            win = Beside(self) if engine.beside() else firstrun.Chooser(self) if self.first_run "
                       "else Window(self)\n", source)
         self.assertIn("        if files and files[0].get_path() and isinstance(self.props.active_window, Window):\n", source)
 

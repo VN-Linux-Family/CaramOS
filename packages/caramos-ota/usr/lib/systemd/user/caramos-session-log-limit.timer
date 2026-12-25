@@ -1,0 +1,14 @@
+# The size of ~/.xsession-errors is looked at 10 minutes after login, then every hour. Enabled for every user by the
+# package; a session open when it arrived gets it from its next login.
+[Unit]
+Description=CaramOS: look at the size of the session's error log
+# Desktop users only: not the login screen's account or other system accounts.
+ConditionUser=!@system
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

@@ -806,6 +806,10 @@ msgstr ""
 msgid "No available or connected devices"
 msgstr ""
 
+#: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:5202
+msgid "Bluetooth is off"
+msgstr ""
+
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:4955
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:616
 msgid "BlueZ unavailable; open Bluetooth settings"

@@ -129,6 +129,21 @@ def _source_is_on() -> bool:
         return False
 
 
+def source_is_off() -> bool:
+    """The CaramOS update source is switched off or gone. False when the files cannot say: also when one of them is
+    only for root to read (a tool of an administrator with umask 077), where the source may be on."""
+
+    try:
+        from caramos_ota import handover, repo
+
+        if handover.source_state() == handover.ON:
+            return False
+        files = [repo.SOURCES_LIST, *(repo.SOURCES_DIR.iterdir() if repo.SOURCES_DIR.is_dir() else ())]
+        return all(os.access(path, os.R_OK) for path in files if path.exists())
+    except Exception:   # noqa: BLE001 - the check's own answer stands then
+        return False
+
+
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))

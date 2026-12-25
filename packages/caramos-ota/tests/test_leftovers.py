@@ -753,6 +753,36 @@ class ListTests(LeftoversCase):
 
 
 class AfterTests(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def boot_screen(self, name: str, built: bool) -> None:
+        """The boot screen that is chosen, through the link of update-alternatives, and whether caramos-branding built the
+        initrd with it."""
+
+        themes = self.root / "usr/share/plymouth/themes"
+        for each in ("caramos", "caramos-khe"):
+            (themes / each).mkdir(parents=True, exist_ok=True)
+            (themes / each / f"{each}.plymouth").touch()
+        link, state = themes / "default.plymouth", self.root / leftovers.BOOT_FILES
+        link.unlink(missing_ok=True)
+        link.symlink_to(f"{name}/{name}.plymouth")
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.unlink(missing_ok=True)
+        if built:
+            state.write_text("sums\n", encoding="utf-8")
+
+    def test_the_initrd_is_not_built_a_second_time(self) -> None:
+        """caramos-branding built it minutes ago, and the old pictures are of a boot screen that is not in it."""
+
+        result = leftovers.Result(removed=[FRAME], kept=[], lists={"20-boot"})
+        for name, built, again in (("caramos-khe", True, False), ("caramos-khe", False, True), ("caramos", True, True)):
+            with self.subTest(name=name, built=built):
+                self.boot_screen(name, built)
+                self.assertEqual(again, ["update-initramfs", "-u"] in self.run_after(result)[0])
+
     def run_after(self, result: leftovers.Result, failing: set[str] = frozenset()) -> tuple[list, list[str]]:
         context = MigrationContext()
         commands, lines = [], []
@@ -766,7 +796,7 @@ class AfterTests(unittest.TestCase):
 
         with mock.patch.object(context, "run_command", side_effect=run_command), \
                 mock.patch.object(context, "log", side_effect=lines.append):
-            leftovers.after(result, context=context)
+            leftovers.after(result, context=context, root=self.root)
         return commands, lines
 
     def test_the_commands_after(self) -> None:

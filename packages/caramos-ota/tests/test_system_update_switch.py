@@ -225,6 +225,7 @@ class UpdateCenterSwitchTests(unittest.TestCase):
     def test_what_waits_is_said_in_words(self) -> None:
         said = ui.system_waits_text("dkms-does-not-build: evdi/1.14.2+dfsg, virtualbox/7.0.16")
         self.assertIn(": evdi, virtualbox.", said)
+        self.assertIn(": NVIDIA 470.", ui.system_waits_text("dkms-no-prebuilt: NVIDIA 470"))
         self.assertNotIn("E: no", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
         self.assertIn("have been tried", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
         self.assertIn("/boot", ui.system_waits_text("no-room-for-kernel: /boot 120"))

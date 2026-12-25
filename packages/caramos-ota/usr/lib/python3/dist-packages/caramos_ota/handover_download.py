@@ -49,7 +49,8 @@ from urllib.parse import unquote
 from caramos_ota_update.ledger import fsync_directory, open_temporary, replace_file
 
 from . import auto_update, diskspace, handover, own_apps, release_packages
-from .apt import apt_get, english_environment, lock_held, noninteractive_environment, package_status, run_command
+from .apt import (apt_get, broken_packages, english_environment, lock_held, noninteractive_environment, package_status,
+                  run_command)
 from .constants import NONINTERACTIVE_ENV, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn, now_iso
 from .stopping import finishing_before_stopping
@@ -178,7 +179,7 @@ def others_half_installed() -> str:
     for this release, and the next system update repairs them: the next check asks again. Not once the handover has
     begun. Never raises.
 
-    The detail: the day since when, then the packages that dpkg --audit names, "2026-12-24 bluez cups". No name when only
+    The detail: the day since when, then the half-installed packages, "2026-12-24 bluez cups". No name when only
     `apt-get check` is not content (it cannot read its own files, say): the wait is right then too, but not the sentence
     about a program. The Update Center offers help by the day (ui.needs_help)."""
 
@@ -188,7 +189,7 @@ def others_half_installed() -> str:
         if handover.begun(ROOT) or unfinished.dependencies()[0]:
             _forget_half_installed()
             return ""
-        return " ".join((_half_installed_since(), *_named_by_audit()))
+        return " ".join((_half_installed_since(), *_half_installed()))
     except Exception as error:  # noqa: BLE001 - then it is the error that it was
         log_warn(f"Handover: cannot tell whether other packages are half installed ({error or type(error).__name__})")
         return ""
@@ -213,13 +214,12 @@ def _half_installed_since() -> str:
     return today
 
 
-def _named_by_audit() -> list[str]:
-    """The packages that dpkg --audit names, ten at most: in each of its paragraphs a line " <name> <description>"."""
+def _half_installed() -> list[str]:
+    """Those packages, ten at most, by dpkg's state of each. Not by the words of dpkg --audit: it also names a healthy
+    package that came without checksums, as some programs from elsewhere do."""
 
-    result = run_command(["dpkg", "--audit"], capture=True, allow_fail=True, env=english_environment())
-    names = [line.split()[0].partition(":")[0] for line in (result.stdout or "").splitlines()
-             if line.startswith(" ") and line.strip()]
-    return [name for name in dict.fromkeys(names) if release_packages.valid_name(name)][:10]
+    # Once each: a library of two architectures is two packages of one name to dpkg.
+    return [name for name in dict.fromkeys(broken_packages()) if release_packages.valid_name(name)][:10]
 
 
 def _full_drive(error: OSError) -> str:

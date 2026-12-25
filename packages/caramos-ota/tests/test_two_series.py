@@ -10,7 +10,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
+from unittest import mock
 from xml.etree import ElementTree
 
 from test_prepare_release import LIST, patch_release_paths, prepare_release, write_release_tree
@@ -120,6 +122,43 @@ class ListTests(unittest.TestCase):
         for release in ("1.7.1", "2.0.0"):
             with self.subTest(release), self.assertRaisesRegex(tool.Stop, "UNRELEASED"):
                 self.list_of(release, ("caramos-ky-so", "0.1.3"))
+
+    def test_the_first_release_of_a_series(self) -> None:
+        """No package of it was ever sent: Launchpad has no index for it, and nothing there knows a source."""
+
+        def nothing() -> bytes:
+            raise tool.NoSuite("cannot read .../resolute/Packages.gz: HTTP Error 404")
+
+        self.both("caramos-ky-so", "caramos-ky-so", "0.1.4")
+        self.both("caramos-gtk-trim", "caramos-gtk-trim", "1.0.1", distribution="UNRELEASED")
+        self.repository.package("printer", "printer", "1.0-1", distribution="UNRELEASED")   # of noble only
+        with contextlib.redirect_stderr(io.StringIO()):
+            empty = tool.read_index("2.0.0", nothing)
+            with self.assertRaisesRegex(tool.Stop, "^packages/caramos-gtk-trim: its changelog entry is UNRELEASED, and the "
+                                                   "first release for resolute needs it: [^\n]*$"):
+                tool.build("2.0.0", empty, {}, self.top / "none.json", self.top)
+            self.both("caramos-gtk-trim", "caramos-gtk-trim", "1.0.1")
+            self.assertEqual({"caramos-ky-so": "0.1.4+26.04.1", "caramos-gtk-trim": "1.0.1+26.04.1"},
+                             tool.build("2.0.0", empty, {}, self.top / "none.json", self.top)["packages"])
+            with self.assertRaises(tool.NoSuite):   # noble's has been there for years: no answer, never an empty list
+                tool.read_index("1.7.1", nothing)
+
+    def test_no_index_is_not_the_same_as_no_answer(self) -> None:
+        for code, kind in ((404, tool.NoSuite), (503, tool.ToolError)):
+            error = urllib.error.HTTPError("https://x.invalid", code, "x", None, io.BytesIO())
+            with self.subTest(code), self.assertRaises(tool.ToolError) as caught, \
+                    mock.patch("urllib.request.OpenerDirector.open", side_effect=error):
+                tool.fetch(tool.index_url("2.0.0"))
+            self.assertIs(kind, type(caught.exception))
+
+    def test_what_waits_for_the_owner_is_in_no_list(self) -> None:
+        self.both("caramos-ky-so", "caramos-ky-so", "0.1.4")
+        self.both("caramos-gtk-trim", "caramos-gtk-trim", "1.0.0")
+        with mock.patch.dict(tool.WAITING, {"caramos-gtk-trim": "a licence"}, clear=True):
+            for release, suffix in (("1.7.1", ""), ("2.0.0", "+26.04.1")):
+                packages, said = self.list_of(release, ("caramos-ky-so", "0.1.3"))
+                self.assertEqual({"caramos-ky-so": "0.1.4" + suffix}, packages)
+                self.assertEqual("ppa-packages: left out packages/caramos-gtk-trim: a licence\n", said)
 
     def test_a_test_build_for_the_other_series_starts_an_empty_list(self) -> None:
         self.both("caramos-ky-so", "caramos-ky-so", "0.1.4")

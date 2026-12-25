@@ -58,10 +58,10 @@ NEEDS_HELD = "needs-held"         # it cannot go in without a change of held pac
 PROTECTED = "protected"
 CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
 WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of the CaramOS PPA's, or break (Pkg.removes)
-DKMS_NO_PREBUILT = "dkms-no-prebuilt"
+DKMS_NO_PREBUILT = "dkms-no-prebuilt"   # in the runner's state with the driver: "dkms-no-prebuilt: NVIDIA 470"
 DKMS_FAILS = "dkms-does-not-build"   # with the modules: "dkms-does-not-build: evdi/1.14.2"
 DKMS_NOT_TRIED = "dkms-not-tried"    # the modules could not be tried (no network), with why: for the log
-NO_ROOM = "no-room"                  # nothing went in, with the place and the MiB that are missing: "no-room: / 740"
+NO_ROOM = "no-room"                  # some or all wait for room, with the place and the MiB that are missing: "no-room: / 740"
 NO_ROOM_KERNEL = "no-room-for-kernel"   # the same, but only the kernel waits: "no-room-for-kernel: /boot 120"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
@@ -102,6 +102,13 @@ class Pkg:
     removes: tuple[str, ...]
     from_caramos_ppa: bool = False
     needs_held: tuple[str, ...] = ()
+
+
+def without_modules(packages: Iterable[Pkg]) -> list[str]:
+    """The installed NVIDIA DKMS drivers that have no prebuilt modules for the new kernel (held ones count)."""
+
+    return sorted(pkg.name for pkg in packages if pkg.installed is not None and pkg.is_dkms
+                  and not pkg.has_prebuilt_modules_for_candidate_kernel)
 
 
 @dataclass
@@ -168,9 +175,8 @@ def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packag
     wanted_security = phase == PHASE_SECURITY
     by_name = {pkg.name: pkg for pkg in packages}
 
-    # An NVIDIA DKMS driver without prebuilt modules for the new kernel: it would not load there (held ones count).
-    dkms_blocks_kernel = any(pkg.installed is not None and pkg.is_dkms
-                             and not pkg.has_prebuilt_modules_for_candidate_kernel for pkg in by_name.values())
+    # An NVIDIA DKMS driver without prebuilt modules for the new kernel: it would not load there.
+    dkms_blocks_kernel = bool(without_modules(by_name.values()))
 
     upgrades = sorted((pkg for pkg in by_name.values() if _is_upgrade(pkg)), key=lambda pkg: pkg.name)
     kernel = [pkg for pkg in upgrades if is_kernel_package(pkg.name)]

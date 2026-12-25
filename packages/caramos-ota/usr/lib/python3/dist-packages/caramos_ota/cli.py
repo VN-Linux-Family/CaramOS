@@ -17,6 +17,7 @@ from .apt import (
     candidate_version,
     configure_once,
     detect_updates,
+    drive_full,
     downgrade_package,
     finish_interrupted_dpkg,
     install_packages,
@@ -30,6 +31,7 @@ from .apt import (
     repair_apt,
     repair_dpkg,
     repairable_packages,
+    say_drive_full,
     version_ge,
 )
 from caramos_ota_update import zalo_update
@@ -47,7 +49,7 @@ from .logging_utils import current_log_file, init_log, log_error, log_info, log_
 from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
-from .release import detect_caramos, moved_by_mint, upgrade_unfinished
+from .release import detect_caramos, moved_by_mint, upgrade_unfinished, waits_for_the_upgrade
 from .release_metadata import PRODUCT_VERSION
 from . import repo
 from .repo import verify_repo
@@ -59,6 +61,7 @@ from .state import (
     save_state,
     state_field,
     update_transaction_status,
+    sweep_staging,
 )
 
 # Where Linux says which service a process belongs to, and the one of CaramOS Business's agent.
@@ -259,8 +262,59 @@ def moved_sentence() -> str:
         return _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
                  "not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. "
                  "If there is none, write to us in Feedback & Help.")
-    return _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
-             "until then, CaramOS does not update here.")
+    return _("CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here any more. Your own files are "
+             "still there. To get CaramOS back, open Timeshift and restore a snapshot from before the upgrade. If "
+             "there is none, write to us in Feedback & Help.")
+
+
+def upgrade_sentence() -> str:
+    """For a computer that caramos-upgrade is taking to the next CaramOS (release.waits_for_the_upgrade)."""
+
+    return _("This computer is about to be upgraded to CaramOS 2, so other updates are paused. They resume once the "
+             "upgrade is finished or called off.")
+
+
+def upgrade_offer_command(word: str) -> int:
+    """`--upgrade-offer on|off|ask`. ask ends with 0 when this computer may go to the next CaramOS now, else with 1:
+    caramos-upgrade asks before it gets the computer ready for the restart."""
+
+    from . import upgrade_offer
+
+    init_log()
+    if word == "ask":
+        is_open = upgrade_offer.is_open()
+        print("This computer is invited to CaramOS 2." if is_open else "This computer is not invited to CaramOS 2 now.")
+        return EXIT_OK if is_open else EXIT_ERROR
+    upgrade_offer.set_volunteer(word == "on")
+    log_info(f"Early invitation to CaramOS 2 turned {word} by {auto_update.caller()}")
+    print(f"The early invitation to CaramOS 2 is {word}.")
+    return EXIT_OK
+
+
+def get_upgrade() -> int:
+    """`--get-upgrade`, the lock held: install caramos-upgrade, which upgrades nothing by itself."""
+
+    from . import upgrade_offer
+
+    if moved_by_mint():
+        print(moved_sentence())
+        return EXIT_ERROR
+    if waits_for_the_upgrade():
+        return EXIT_OK    # it is here, and at work
+    verify_repo()
+    apt_update()
+    ended = upgrade_offer.get_program()
+    log_info(f"caramos-upgrade: {ended}")
+    if ended == upgrade_offer.READY:
+        print("caramos-upgrade is ready.")
+        return EXIT_OK
+    if ended == upgrade_offer.NOT_INVITED:    # closed since the Update Center drew its row: nothing went wrong
+        print("This computer is not invited to CaramOS 2 now.")
+        return EXIT_PENDING
+    if auto_update.apt_busy():
+        return EXIT_APT_BUSY
+    print(f"caramos-upgrade was not installed ({ended}).")
+    return EXIT_APT
 
 
 def self_update_waits(candidate: str, reason: str) -> None:
@@ -276,7 +330,8 @@ def self_update_waits(candidate: str, reason: str) -> None:
         print(_("caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this "
                 "version lists them. To let it in: sudo apt-mark unhold caramos-ota") % release)
     else:
-        print(f"{_('CaramOS %s waits.') % release} {why_it_waits(reason)}".rstrip())
+        words = _("CaramOS %s waits.") % release   # not inside the f-string, where xgettext does not look
+        print(f"{words} {why_it_waits(reason)}".rstrip())
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -356,6 +411,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
     if candidate not in ("", "(none)"):
         gate("remember_failed", gate("release_of", candidate, default=candidate), default=None)    # the daily count
     log_error("OTA self-update failed")
+    if drive_full():
+        say_drive_full()
     print("Error: Failed to update caramos-ota before checking/running migrations.")
     print(f"Log: {current_log_file()}")
     raise SystemExit(EXIT_APT)
@@ -799,6 +856,8 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     print(f"OTA tool version:     {TOOL_VERSION}")
     if moved_by_mint():
         print(moved_sentence())
+    if waits_for_the_upgrade():
+        print(upgrade_sentence())
     held = gate("waiting", default=None)
     if held:
         print(f"Next version:         {held[0]} waits ({held[1]})")
@@ -836,8 +895,60 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
         print(f"    {package.get('name', '?')}  {old} → {package.get('new_version', '?')}")
 
 
-def do_repair() -> None:
-    """Run best-effort APT/dpkg repair."""
+def left_unfinished() -> tuple[dict[str, bool], bool]:
+    """(package that dpkg did not finish or whose dependencies are not met → whether it has to be installed again,
+    whether apt is content). Without unfinished.py, broken in some way, only what dpkg did not finish."""
+
+    try:
+        from . import unfinished
+
+        found = {name: unfinished.needs_reinstall(status) for name, (status, _version) in unfinished.states().items()}
+        whole, named = unfinished.dependencies()
+        return {**dict.fromkeys(named, False), **found}, whole
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not look at every unfinished package: {type(error).__name__}")
+        return dict.fromkeys(broken_packages(), False), True
+
+
+def go_on_with_repair(left: dict[str, bool], *, skip_self_update: bool) -> None:
+    """What dpkg and apt could not finish with the files they have: fresh lists of software, then the self-update for
+    caramos-ota (its turn in the rollout and a hold count, as in a check) and the repair of the CaramOS packages. After
+    the restart into the new engine (skip_self_update) only the repair. Ends the program where a check would, without a
+    network for example."""
+
+    if not skip_self_update:
+        verify_repo()
+        apt_update()
+        if "caramos-ota" in left:
+            self_update_ota_if_needed(skip_self_update=False, reexec_args=["caramos-ota", "--repair",
+                                                                           "--skip-self-update"], repair=True)
+            return
+    repair_unfinished(downloaded_only=False)
+    if any(left_unfinished()[0].values()):
+        repair_apt()    # a package of somebody else, whose file the lists of before did not have
+
+
+def free_kernel() -> bool:
+    """After a dpkg --configure -a that failed: a kernel that a driver keeps unfinished can be finished without it now, as
+    in the background run of the system updates, and dpkg is worth asking again (old_kernel.free). Not while another
+    program installs: the kernel is then in the middle of that program's work."""
+
+    if auto_update.apt_busy() or moved_by_mint():
+        return False
+    try:
+        from . import old_kernel
+
+        return old_kernel.free(system_update.run_command)
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not look for a driver that keeps the kernel unfinished: {type(error).__name__}: {error}")
+        return False
+
+
+def do_repair(*, skip_self_update: bool = False) -> None:
+    """Repair APT and dpkg. EXIT_APT, with what is left, when something is still not installed at the end: up to 1.7.0
+    it ended with 0, and could print a tick, while caramos-ota itself was half installed after a power cut.
+    EXIT_APT_BUSY while another program installs: then nothing could run here, and a package that is not whole is in
+    the middle of that program's work."""
 
     print("CaramOS OTA Repair")
     print("──────────────────\n")
@@ -846,11 +957,54 @@ def do_repair() -> None:
     # WPS Office's scripts stopped dpkg --configure -a too (ticket H-1252).
     mend_package_scripts()
     print("Running dpkg --configure -a ...")
-    print_repair_result(repair_dpkg(), "dpkg configure completed", "dpkg configure had errors")
+    configured = repair_dpkg()
+    if not configured and free_kernel():
+        configured = repair_dpkg()
+    print_repair_result(configured, "dpkg configure completed", "dpkg configure had errors")
 
     print("\nRunning apt-get --fix-broken install ...")
-    print_repair_result(repair_apt(), "apt fix-broken install completed", "apt fix-broken install had errors")
+    # It waits for dpkg's lock; dpkg above does not. Where a check installs nothing (below), it fetches nothing either.
+    repaired = repair_apt(download=False) if moved_by_mint() or waits_for_the_upgrade() else repair_apt()
+    print_repair_result(repaired, "apt fix-broken install completed", "apt fix-broken install had errors")
+    if not repaired and auto_update.apt_busy():
+        apt_busy_exit()
 
+    left, whole = left_unfinished()
+    if left:
+        print("\n" + _("Still not completely installed: %s.") % ", ".join(sorted(left)))
+        # Where a check installs nothing, the repair fetches nothing either: it would bring a caramos-ota made for the
+        # base before onto Mint 27, or change a package after the trial run of the upgrade.
+        if moved_by_mint():
+            print(moved_sentence())
+        elif waits_for_the_upgrade():
+            print(upgrade_sentence())
+        else:
+            print(_("Looking for new files to finish the repair…"), flush=True)
+            go_on_with_repair(left, skip_self_update=skip_self_update)
+            left, whole = left_unfinished()
+    if left or not whole:
+        if auto_update.apt_busy():
+            apt_busy_exit()
+        names = ", ".join(sorted(left))
+        log_error(f"The repair did not finish: {names or 'apt-get check reports an error'}")
+        if left:
+            print("\n" + _("The repair is not finished. Still not completely installed: %s.") % names)
+        else:
+            print("\n" + _("The repair is not finished: apt still reports an error."))
+        if drive_full():
+            say_drive_full()
+        print(_("To see the error: %s.") % ("sudo dpkg --audit" if left else "sudo apt-get check"))
+        print(f"Log: {current_log_file()}")
+        raise SystemExit(EXIT_APT)
+
+    if not moved_by_mint() and not auto_update.apt_busy():
+        try:
+            from . import old_kernel
+
+            # "RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a", told on forums, finishes a kernel without its driver.
+            old_kernel.hold(system_update.run_command)
+        except Exception as error:   # noqa: BLE001 - the repair itself is done
+            log_warn(f"Could not look for a driver that the newest kernel lacks: {type(error).__name__}: {error}")
     print("\nRepair finished. Check log for details:")
     print(f"  {current_log_file()}")
 
@@ -866,9 +1020,15 @@ def do_rollback(state: dict[str, Any]) -> None:
         return
 
     txn_id = str(txn.get("id", "?"))
+    packages = [p for p in txn.get("packages", []) if isinstance(p, dict)]
+    if not packages and not txn.get("planned_migrations"):
+        # A version that is packages only: the PPA keeps no older version of them to go back to.
+        print(_("There is nothing to take back: the last update did not keep the older versions. Nothing was changed on "
+                "this computer."))
+        log_info(f"Nothing to roll back in transaction {txn_id}")
+        return
     print(f"Transaction to rollback: {txn_id}\n")
     print("Packages to rollback:")
-    packages = [p for p in txn.get("packages", []) if isinstance(p, dict)]
     if not packages and txn.get("planned_migrations"):
         print("Automatic rollback is unavailable for filesystem migrations.")
         print("Use transaction log and a migration-specific recovery procedure.")
@@ -969,9 +1129,18 @@ Exit codes:
         choices=("on", "off"),
         help="Turn the daily count of CaramOS computers in use on or off (on, the default: the daily check sends a "
              "number that changes every day, the CaramOS version, the edition, whether the computer is in a Computer "
-             "Lab or in CaramOS Business, its role there and a group number that also changes every day, and why a "
-             "newer version is not installed yet; nothing else)",
+             "Lab or in CaramOS Business, its role there and a group number that also changes every day, the "
+             "Ubuntu release that CaramOS stands on, and why a newer version is not installed yet. Before an upgrade to CaramOS 2 also, in single words, what stands in "
+             "its way, and afterwards how it ended; nothing else)",
     )
+    parser.add_argument(
+        "--upgrade-offer",
+        choices=("on", "off", "ask"),
+        help="on: this computer may be among the first that are invited to CaramOS 2; off, the default: it waits for its "
+             "turn. ask: is it invited now?",
+    )
+    # The button of the invitation in the Update Center: caramos-upgrade from the CaramOS PPA.
+    parser.add_argument("--get-upgrade", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--auto-upgrade",
         action="store_true",
@@ -1010,7 +1179,7 @@ def selected_action(args: argparse.Namespace) -> str:
     actions = [
         name
         for name in ("check", "upgrade", "status", "repair", "rollback", "auto_update", "system_updates", "stats",
-                     "auto_upgrade", "boot_update", "system_update")
+                     "auto_upgrade", "boot_update", "system_update", "upgrade_offer", "get_upgrade")
         if getattr(args, name)
     ]
     if len(actions) > 1:
@@ -1051,6 +1220,8 @@ def main(argv: list[str] | None = None) -> int:
         stats.change_setting(args.stats == "on", f"{auto_update.caller()} (caramos-ota --stats)")
         print(f"The daily count of this computer is {args.stats}.")
         return EXIT_OK
+    if action == "upgrade_offer":
+        return upgrade_offer_command(args.upgrade_offer)
     if action in ("auto_upgrade", "boot_update"):
         # The update it starts (caramos-ota --upgrade --yes --unattended) takes the lock itself.
         init_log()
@@ -1059,6 +1230,9 @@ def main(argv: list[str] | None = None) -> int:
             log_info("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
             # Left from before: with it the unit of the start would run at every start, for nothing.
             auto_update.clear_boot_flag()
+            return EXIT_OK
+        if waits_for_the_upgrade():
+            log_info("This computer is about to be upgraded to the next CaramOS: the update waits")   # the flag stays
             return EXIT_OK
         try:
             return auto_update.boot_run() if action == "boot_update" else auto_update.run()
@@ -1083,11 +1257,19 @@ def main(argv: list[str] | None = None) -> int:
         log_warn("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
         print(moved_sentence())
         return EXIT_OK if action == "check" else EXIT_ERROR
+    if action in ("check", "upgrade", "default") and waits_for_the_upgrade():
+        if action == "check":
+            stats.run_from_check(release_info.version)
+        log_info("This computer is about to be upgraded to the next CaramOS: nothing else is installed meanwhile")
+        print(upgrade_sentence())
+        return EXIT_OK if action == "check" else EXIT_ERROR
 
+    if action == "get_upgrade":
+        return get_upgrade()
     if action == "status":
         do_status(release_info, state)
     elif action == "repair":
-        do_repair()
+        do_repair(skip_self_update=args.skip_self_update)
     elif action == "rollback":
         do_rollback(state)
     elif action == "check":
@@ -1108,6 +1290,8 @@ def main(argv: list[str] | None = None) -> int:
         started_at, restart_before = now_iso(), auto_update.reboot_marker()
         held = update_own_apps(repair=broken, by_hand=started_by_hand(args),
                                desktop_waits=desktop_waits(args, release_info.version))
+        auto_update.keep_desktop_packages()
+        sweep_staging()
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)

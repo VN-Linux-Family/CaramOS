@@ -4,8 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
+import stat
+import time
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from .constants import STATE_DIR, STATE_FILE
@@ -85,6 +89,25 @@ def save_state(state: dict[str, Any]) -> None:
         temp_file.unlink(missing_ok=True)
         raise
     os.chmod(STATE_FILE, 0o644)
+
+
+# What tempfile.mkstemp(prefix=".<name>.") makes beside a file of STATE_DIR while it is written anew.
+STAGING_NAME = re.compile(r"\.[\w-][\w.-]*\.[a-z0-9_]{8}")
+STAGING_DAYS = 1
+
+
+def sweep_staging(folder: Path | None = None) -> None:
+    """Remove what a power cut left of a file that was being written (".rollout.json.k2j4x9ab"): nothing reads it, and
+    each cut left one more. One of today can be at work. Never raises."""
+
+    try:
+        for path in sorted((folder or STATE_DIR).iterdir()):
+            if STAGING_NAME.fullmatch(path.name):
+                found = path.lstat()
+                if stat.S_ISREG(found.st_mode) and time.time() - found.st_mtime > STAGING_DAYS * 86400:
+                    path.unlink()
+    except OSError:
+        pass   # the next check looks again
 
 
 def state_field(state: dict[str, Any], field: str) -> Any:

@@ -685,6 +685,7 @@ var Launcher = class Launcher {
             GLib.file_set_contents(PINS, ids.map(one => `${one}\n`).join(''));
         } catch (e) {
             global.logError(`caramos launcher: ${e}`);
+            Main.notify(tr('Chưa đưa được biểu tượng ra màn hình nền', 'The icon could not be put on the desktop'));
             return;
         }
         if (this.view !== 'home') return;   // going home builds it again
@@ -959,13 +960,14 @@ var Launcher = class Launcher {
     // The apps found the way CaramOS's classic Start Menu finds them (caramosSearch.js: words from their start,
     // Vietnamese without its marks, the name first), then up to three apps to get from the App Center, under their
     // own title ("any desk", "zalo", "photoshop"). A weak match among the apps gives way to a strong suggestion.
-    _results(q) {
+    // typed: with its marks, which tell what Telex made of a word that is not Vietnamese ("tẻm": term).
+    _results(q, typed = q) {
         this.view = 'search';
         (this._sideButtons || []).forEach(b => b.remove_style_pseudo_class('checked'));  // no group while searching
         this._clear();
         const entries = this.pool.map(e => caramosSearch.entryFor(e.app));  // each kept on its app
-        let found = caramosSearch.rank(q, entries).map(({entry, score}) => ({app: entry.app, score}));
-        const more = caramosSearch.appCenterApps(q, this.pool.map(e => e.name));
+        let found = caramosSearch.rank(typed, entries).map(({entry, score}) => ({app: entry.app, score}));
+        const more = caramosSearch.appCenterApps(typed, this.pool.map(e => e.name));
         if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
             found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
         // The files of the home folder, once typing pauses (homesearch.js): drawn again when they come.
@@ -1231,8 +1233,9 @@ var Launcher = class Launcher {
     }
 
     _onSearch() {
-        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
-        if (q) this._results(q);
+        const typed = (this.search.get_text() + (this._preedit || '')).trim();
+        const q = fold(typed);
+        if (q) this._results(q, typed);
         else if (this.view === 'search') this._home();
     }
 

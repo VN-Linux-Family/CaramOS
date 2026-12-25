@@ -8,7 +8,8 @@ Every other place takes the names from here: the check that this is a CaramOS (r
 kernel's packages (system_update_plan.py), the update source (debian/rules) and the tools of a release (tools/release,
 tools/ppa-packages.py). A new Mint point release of the same series (22.4) changes its row; a new series adds one.
 
-A computer says itself which series it is (here()). A package says it in its changelog: debian/rules asks
+A computer says itself which series it is (here(); base() is what lies under it, which differs on a CaramOS 1.x that Linux
+Mint's own tool moved to Mint 27). A package says it in its changelog: debian/rules asks
 
     python3 -IB series.py ppa_suite resolute
 
@@ -52,24 +53,62 @@ BY_UBUNTU = {series.ubuntu: series for series in ALL}
 # written again. CaramOS's own record comes last.
 OS_RELEASE = "usr/lib/os-release"
 RECORDS = (f"{OS_RELEASE}.distrib", OS_RELEASE, "etc/caramos-release")
+DPKG_STATUS = "var/lib/dpkg/status"
+# The packages whose number says whose CaramOS a computer has: the one with this file, and the one with the names.
+OURS = ("caramos-ota", "caramos-branding")
 
 
 def here(root: Path = Path("/")) -> Series:
-    """The series of the computer under `root`. One that names none of ours is taken for the oldest, as every CaramOS
-    was before there were two."""
+    """The series of the CaramOS under `root`: which migrations, names, kernel and update source are its own.
 
-    for record in RECORDS:
-        path = Path(root) / record
-        try:
-            # A link in a fake root can lead to the real computer's file.
-            text = "" if path.is_symlink() else path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        for line in text.splitlines():
-            key, _, value = line.partition("=")
-            if key.strip() == "UBUNTU_CODENAME" and value.strip().strip("\"'") in BY_UBUNTU:
-                return BY_UBUNTU[value.strip().strip("\"'")]
-    return ALL[0]
+    That is base(), but for a computer that Linux Mint's own tool put on the next Mint: its CaramOS is still the one of
+    before, and release.moved_by_mint stops it from changing anything. Its packages tell, not CaramOS's record alone:
+    after CaramOS's own upgrade the record is old for a while too."""
+
+    under = base(root)
+    if is_first(under) or _named_in(Path(root) / RECORDS[-1]) in (under, None):
+        return under
+    ours = _ours(Path(root))
+    return under if not ours or under in ours else max(ours, key=ALL.index)
+
+
+def base(root: Path = Path("/")) -> Series:
+    """The series that the computer under `root` is made of now. One that names none of ours is taken for the oldest, as
+    every CaramOS was before there were two."""
+
+    return next(filter(None, (_named_in(Path(root) / record) for record in RECORDS)), ALL[0])
+
+
+def _ours(root: Path) -> list[Series]:
+    """The series of CaramOS's packages under `root`, by their numbers. One that is only unpacked counts: its files are
+    there. What was removed does not."""
+
+    try:
+        text = (root / DPKG_STATUS).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    found = []
+    for paragraph in text.split("\n\n"):
+        if paragraph.lstrip("\n").startswith(tuple(f"Package: {name}\n" for name in OURS)):
+            said = dict(line.split(": ", 1) for line in paragraph.splitlines() if ": " in line and line[0] != " ")
+            if said.get("Status", "").rpartition(" ")[2] not in ("", "config-files", "not-installed"):
+                found.append(of_release(said.get("Version", "")))
+    return [series for series in found if series is not None]
+
+
+def _named_in(path: Path) -> Series | None:
+    """The series that this record names, None for none of ours."""
+
+    try:
+        # A link in a fake root can lead to the real computer's file.
+        text = "" if path.is_symlink() else path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "UBUNTU_CODENAME" and value.strip().strip("\"'") in BY_UBUNTU:
+            return BY_UBUNTU[value.strip().strip("\"'")]
+    return None
 
 
 def of_release(number: str) -> Series | None:

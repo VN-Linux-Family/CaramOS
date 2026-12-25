@@ -78,7 +78,7 @@ class Computer(unittest.TestCase):
                 (cli, "finish_interrupted_dpkg", lambda: self.done.append("finish dpkg") or True),
                 (apt, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
-                (cli.auto_update, "apt_busy", lambda: self.apt_busy),
+                (cli.auto_update, "apt_busy", lambda *_locks: self.apt_busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             self.patch(mock.patch.object(target, name, new))
         self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50",
@@ -813,11 +813,14 @@ for target, name, new in (
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
         (cli, "update_look_sets", lambda **_options: None),
+        (auto_update, "keep_desktop_packages", lambda: None),   # after the restart, by the new caramos-ota
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),
         (stats, "UPDATE_STATE", Path(folder, "state.json")), (stats, "machine_id", lambda _path=None: "0" * 32),
         (stats, "place", lambda _root=None: ("home", None, None)),
+        # The caramos-ota of this computer's series, as its package is (host_files.engine_of_this_series).
+        (cli, "moved_by_mint", lambda: False), (stats, "moved_by_mint", lambda _root: False),
         (stats, "post", lambda _url, data, _timeout: reports.append(json.loads(data)) or 204)):
     assert hasattr(target, name), name
     setattr(target, name, new)
@@ -845,7 +848,9 @@ class StartTests(unittest.TestCase):
     # while one does not exist yet.
     IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished",
                    # The daily count asks whether a handover has begun (stats.version_to_count).
-                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed")
+                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed",
+                   # After the count, and only when the site asks: what stands in the way of the next CaramOS.
+                   "caramos_ota.upgrade_look", "caramos_ota.upgrade_offer")
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
@@ -859,7 +864,7 @@ class StartTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
-                           rollout.URL_ENV: "", rollout.BUCKET_ENV: ""}
+                           rollout.URL_ENV: "", rollout.BUCKET_ENV: "", "CARAMOS_OTA_OFFER_URL": NOWHERE}
             result = subprocess.run([sys.executable, "-c", CHECK, json.dumps([names, BROKEN[how], folder])],
                                     env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(0, result.returncode, result.stderr)

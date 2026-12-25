@@ -49,6 +49,7 @@ caramos_ota_update/migrations/
 caramos-ota --check             # caramos-ota-check.timer: daily, and 10 to 20 minutes after each start
   ├── verify CaramOS identity
   ├── count this computer among those in use, once a day (caramos_ota/stats.py; off: /etc/caramos-ota/stats.conf STATS=no)
+  ├── with the count: is the upgrade to CaramOS 2 open? While it is, look at what would stop it (caramos_ota/upgrade_look.py)
   ├── repair CaramOS packages that a power cut left half-installed (caramos_ota/unfinished.py)
   ├── verify PPA/keyring, apt-get update
   ├── ask the rollout (caramos_ota/rollout.py); on "go", update caramos-ota and continue in the new version
@@ -182,13 +183,15 @@ On a test computer, two environment variables decide which computer it plays:
 - `CARAMOS_OTA_ROLLOUT_BUCKET`: its group, 0 to 99.
 
 Set `CARAMOS_OTA_STATS_URL` as well. The check also reports to the daily count, and a test computer has no place in the
-real numbers. `tests/fake_landing.py` answers at both addresses. This puts a VM in group 4 while 1.7.0~test5 is at 5%:
+real numbers. After the count the check asks whether the upgrade to CaramOS 2 is open: `CARAMOS_OTA_OFFER_URL` keeps that
+question from the real site too. `tests/fake_landing.py` answers at all three addresses. This puts a VM in group 4 while 1.7.0~test5 is at 5%:
 
 ```bash
 echo '{"mode": "ok", "rows": {"1.7.0~test5": 5}}' > rows.json
 python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl &
 sudo env CARAMOS_OTA_ROLLOUT_URL=http://127.0.0.1:8017/api/rollout \
          CARAMOS_OTA_STATS_URL=http://127.0.0.1:8017/api/active \
+         CARAMOS_OTA_OFFER_URL=http://127.0.0.1:8017/api/upgrade-offer \
          CARAMOS_OTA_ROLLOUT_BUCKET=4 caramos-ota --check
 ```
 
@@ -218,6 +221,7 @@ sudo caramos-ota --upgrade --yes
 sudo caramos-ota --repair
 sudo caramos-ota --auto-update off   # or on (the default)
 sudo caramos-ota --stats off         # do not count this computer among the CaramOS computers in use (on: the default)
+sudo caramos-ota --upgrade-offer on  # be invited to CaramOS 2 among the first (off: the default; ask: is this computer invited?)
 sudo caramos-ota-update --dry-run
 sudo caramos-ota-update
 ```
@@ -432,7 +436,9 @@ Three things a release can get wrong:
 sudo caramos-ota --repair
 ```
 
-Best-effort repair commands:
+Runs the two commands below. When something is still not completely installed, it fetches the lists of software and goes
+on as `--check` does, for caramos-ota itself too. What stays is named, and the exit code is 5. While another program
+installs software it stops with 10: run it again when that one has finished:
 
 ```bash
 dpkg --configure -a
@@ -459,7 +465,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Do not download `.deb` files manually from the Internet.
 - Do not auto-add PPAs.
 - The daily check only touches what is already on the computer: caramos-ota, the App Center, the CaramOS PPA packages, the sets of CaramOS Looks, a Zalo update that was waiting and a half-installed WPS Office. Migrations run by themselves only through `caramos-ota-auto-update.service`, when automatic updates are on.
-- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. Other drivers that the computer builds itself (DKMS: VirtualBox, DisplayLink, Realtek Wi-Fi...) are first tried with the new kernel (`caramos_ota/dkms_trial.py`): when one does not build, the kernel waits, the other packages go in, and the Update Center names the driver. A computer that such a kernel has left stuck already (`dpkg` unfinished, `apt` always failing) is freed in the same run (`caramos_ota/old_kernel.py`): the new kernel is finished without that driver, the computer goes on starting the kernel it runs, no driver is removed; once the driver works with the new kernel, the computer moves to it. The kernel also waits while `/boot` has no room for it; without room on the system disk nothing is installed that time. After a kernel, only a restart notice; never an automatic restart.
+- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. Other drivers that the computer builds itself (DKMS: VirtualBox, DisplayLink, Realtek Wi-Fi...) are first tried with the new kernel (`caramos_ota/dkms_trial.py`): when one does not build, the kernel waits, the other packages go in, and the Update Center names the driver. A computer that such a kernel has left stuck already (`dpkg` unfinished, `apt` always failing) is freed in the same run (`caramos_ota/old_kernel.py`): the new kernel is finished without that driver, the computer goes on starting the kernel it runs, no driver is removed; once the driver works with the new kernel, the computer moves to it. A start entry that the person chose in GRUB stands. A new version of such a driver's own package is tried with the kernels that are here first, and waits while it does not build. After three months of waiting each user is told once that this kernel gets no security fixes. When Driver Check installs NVIDIA's ready-made modules, a kernel that would come along is tried in the same way; when another driver does not build for it, NVIDIA's is built for the running kernel instead. A driver that Driver Check installs and that does not build is removed again. The kernel also waits while `/boot` has no room for it; without room on the system disk nothing is installed that time. After a kernel, only a restart notice; never an automatic restart.
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
 - Package installation must go through APT/PPA.

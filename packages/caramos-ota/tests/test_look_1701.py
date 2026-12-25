@@ -66,7 +66,7 @@ console.log(JSON.stringify(out));
 
 FAKES = r"""
 const fs = require('fs'), path = require('path');
-let ran = [], lang = 'vi', programs = ['cinnamon-remove-application'], files = {}, desktop = '/h/a/Desktop', errors = [];
+let ran = [], lang = 'vi', programs = ['cinnamon-remove-application'], files = {}, desktop = '/h/a/Desktop', errors = [], told = [];
 const GLib = {build_filenamev: a => a.join('/'), get_home_dir: () => '/h/a', get_language_names: () => [lang],
     path_get_basename: p => p.split('/').pop(), UserDirectory: {DIRECTORY_DESKTOP: 0}, get_user_special_dir: () => desktop,
     find_program_in_path: p => (programs.includes(p) ? '/usr/bin/' + p : null)};
@@ -102,7 +102,7 @@ const Clutter = {EVENT_STOP: 'stop', EVENT_PROPAGATE: 'on', EventType: {BUTTON_P
 const shell = {ui_scale: 1, logError: e => errors.push(String(e))};
 const imports = {gi: {GLib, Gio, Clutter, St, GdkPixbuf: {}, Pango: {EllipsizeMode: {}, Alignment: {}}, Gtk: {},
                        Cinnamon: {AppSystem: {get_default: () => ({lookup_app: id => known[id] || null})}}},
-                  ui: {main: {}}, misc: {util: {spawn: argv => ran.push(argv), spawnCommandLine: c => ran.push(c)}}};
+                  ui: {main: {notify: t => told.push(t)}}, misc: {util: {spawn: argv => ran.push(argv), spawnCommandLine: c => ran.push(c)}}};
 const load = (name, what) => new Function('imports', 'require', 'global', 'module',
     fs.readFileSync(path.join(process.argv[1], name), 'utf8') + `\nreturn ${what};`)(
     imports, n => (n === './appmenu' ? appmenu : {}), shell, {});
@@ -172,6 +172,17 @@ class OwnWallpaperTests(unittest.TestCase):
     def mine(self, a: dict | None, picture: str) -> dict:
         return self.engine.own_wallpapers(a, self.orig, {self.key: f"'{picture}'"})
 
+    def test_mine_on_cinnamon_68(self) -> None:
+        """Cinnamon 6.8 (CaramOS 2.x) has the picture in picture-uri-list and an empty picture-uri: the dark switch put
+        CaramOS's picture over the person's own, chosen after the first look."""
+        listed = "[{'picture-uri': <'file:///h/c%E1%BB%A7a%20t%C3%B4i.png'>, 'picture-options': <'zoom'>}]"
+        look = {"restore": False, "variant": "light", "modules": {}, "set": {}}  # "Mặc định": CaramOS's own wallpaper
+        for uri in ("''", self.orig["gs"][self.key]):  # emptied, or still the default
+            said = {"picture-uri": uri, "picture-uri-list": listed}
+            with self.subTest(uri), mock.patch.object(self.apply, "run", lambda *args, **kw: said.get(args[-1], "")):
+                self.assertEqual({self.key: "'file:///h/c%E1%BB%A7a%20t%C3%B4i.png'"},
+                                 self.engine.own_wallpapers(look, self.orig))
+
     def test_the_picture_of_a_change_that_stopped_halfway_is_not_mine(self) -> None:
         blurred = "file:///h/.config/caramos/look/build/blurred.jpg"
         self.assertEqual({self.key: f"'{blurred}'"}, self.mine(self.look, blurred))  # what 1.7.0 took for the person's
@@ -185,6 +196,42 @@ class OwnWallpaperTests(unittest.TestCase):
             with self.subTest(record):
                 self.assertEqual({}, self.mine(record, looks))
                 self.assertEqual({self.key: "'file:///h/mine.png'"}, self.mine(record, "file:///h/mine.png"))
+
+    def test_a_record_cut_off_before_does_not_stop_the_next_look(self) -> None:
+        """Up to 1.7.0 a full disk or a crash left half of orig.json. Its settings are lost: CaramOS's defaults take their
+        place, not those of the look in use."""
+        apply, orig = self.apply, self.dir / "orig.json"
+
+        def run(*args, env=None, **_):
+            return "default" if (env or {}).get("GSETTINGS_BACKEND") == "memory" else "now"
+        with mock.patch.multiple(apply, ORIG=orig, run=run, applet_value=lambda *_: "menu", LIVE=False,
+                                 lotus_icons=lambda: "Auto", gwl_labels=dict):
+            whole = apply.save_orig()
+            self.assertEqual({"now"}, set(whole["gs"].values()))
+            text = orig.read_text(encoding="utf-8")
+            self.assertEqual(whole, apply.save_orig())
+            for cut in ("", text[:len(text) // 2], "[]", '{"gs": {}}'):
+                with self.subTest(cut=cut[:9]), mock.patch("sys.stderr"):
+                    orig.write_text(cut, encoding="utf-8")
+                    made = apply.save_orig()
+                    self.assertEqual({"default"}, set(made["gs"].values()))
+                    self.assertEqual(made, json.loads(orig.read_text(encoding="utf-8")))
+                    self.assertEqual(cut, (self.dir / "orig.json.broken").read_text(encoding="utf-8"))
+
+    def test_undo_passes_over_a_record_that_was_cut_off(self) -> None:
+        engine, went = self.engine, []
+        history = self.dir / "history"
+        history.mkdir()
+        for n, text in enumerate(('{"modules": {}, "preset": "a"}', '{"modules": {}, "preset": "b"}', '{"modu', ""), 1):
+            (history / f"{n:06d}.json").write_text(text, encoding="utf-8")
+        with mock.patch.multiple(engine, HISTORY=history, PENDING=self.dir / "pending",
+                                 run=lambda *_, **more: went.append(more["preset_id"])):
+            engine.back(False)
+            self.assertEqual((["b"], ["000001.json"]), (went, [file.name for file in history.iterdir()]))
+            (history / "000001.json").write_text("", encoding="utf-8")
+            with self.assertRaises(SystemExit) as nothing:
+                engine.back(False)
+        self.assertEqual(engine.NOTHING_TO_UNDO, nothing.exception.code)
 
     def test_orig_is_written_whole_or_not_at_all(self) -> None:
         orig = self.dir / "orig.json"
@@ -272,6 +319,13 @@ programs = []; out.noRemover = labels(appmenu.appItems(app, () => {}));
         self.assertEqual(["Đưa ra màn hình nền"], out["noRemover"])
         self.assertEqual(["close", ["cinnamon-remove-application", "/usr/share/applications/org.x.Zoom.desktop"]],
                          out["ran"])
+
+    def test_an_icon_that_cannot_be_put_there_is_told(self) -> None:
+        out = self.run_js("""
+const toDesktop = appmenu.appItems(app, () => {})[0].run;
+delete files[ZOOM]; toDesktop(); out.told = told; out.errors = errors.length;
+""")
+        self.assertEqual({"told": ["Chưa đưa được biểu tượng ra màn hình nền"], "errors": 1}, out)
 
     def test_a_right_click_and_the_menu_key_open_it(self) -> None:
         for name, cls, make in (("winstart.js", "WinStart", "const button = m._tile(app);"),

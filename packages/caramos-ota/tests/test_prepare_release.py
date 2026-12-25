@@ -273,6 +273,25 @@ class PrepareReleaseTests(unittest.TestCase):
             )
             self.assertEqual("caramos-desktop (1.6.0-0caramos1) noble; urgency=medium", lines[6])
 
+    def test_an_entry_is_newer_than_the_one_below_it(self) -> None:
+        """1.7.0.1 carried the planned hour of its release. 2.0.0 closed on the evening before got an older date, which
+        lintian calls an error."""
+        planned = "Sat, 26 Dec 2026 09:00:00 +0700"
+        for now, expected in (("Fri, 25 Dec 2026 04:45:48 +0700", "Sat, 26 Dec 2026 09:01:00 +0700"),
+                              ("Sat, 26 Dec 2026 01:30:00 +0000", "Sat, 26 Dec 2026 09:01:00 +0700"),
+                              (planned, "Sat, 26 Dec 2026 09:01:00 +0700"),
+                              ("Sat, 26 Dec 2026 09:00:01 +0700", "Sat, 26 Dec 2026 09:00:01 +0700")):
+            with self.subTest(now), tempfile.TemporaryDirectory() as temp_dir:
+                root = Path(temp_dir)
+                write_release_tree(root)
+                with patch_release_paths(root):
+                    prepare_release.prepare("1.7.0.1", check=False, timestamp=planned)
+                    prepare_release.prepare("1.7.0.2", check=False, timestamp=now)
+                for package in ("caramos-ota", "caramos-desktop"):
+                    text = (root / f"packages/{package}/debian/changelog").read_text(encoding="utf-8")
+                    dates = [line.partition(">  ")[2] for line in text.splitlines() if line.startswith(" -- ")]
+                    self.assertEqual(dates[:2], [expected, planned])
+
     def test_check_names_unstamped_desktop_changelog(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

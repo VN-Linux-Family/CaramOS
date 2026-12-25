@@ -258,6 +258,9 @@ def veyon_student(key_file: Path) -> None:
     veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
     veyon("authkeys", "import", f"{KEY_NAME}/public", str(key_file))
     veyon("config", "set", "Authentication/Method", "1")
+    # Veyon collects from Documents but hands files out to the home folder: a worksheet that pupils filled in and saved
+    # where it lay was never collected, and Veyon Master said "100 %" (a lab on two VMs, 2026-12-25).
+    veyon("config", "set", "FileTransfer/DestinationDirectory", "%DOCUMENTS%")
     run(["systemctl", "enable", "--now", "veyon.service"])
     run(["systemctl", "restart", "veyon.service"], check=False, quiet=True)
     run(["systemctl", "enable", "--now", VEYON_CHECK_TIMER], check=False, quiet=True)

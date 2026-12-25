@@ -7,15 +7,14 @@ list and installs the newest updater, as the daily timer does. It does not insta
 the Update Center only read the updater that was already installed, so a computer whose daily check kept failing
 was told it was up to date.
 
-The check writes to a file, and its output goes to the Update Center only once it has finished. If someone closes
-the window halfway, apt-get and dpkg never write to a pipe nobody reads, which would kill them and could leave a
-package half installed.
+The check writes to a file in memory, which a full drive has room for, and its output goes to the Update Center only
+once it has finished. If someone closes the window halfway, apt-get and dpkg never write to a pipe nobody reads, which
+would kill them and could leave a package half installed.
 """
 
 import os
 import subprocess
 import sys
-import tempfile
 
 OTA_COMMAND = "/usr/bin/caramos-ota"
 
@@ -24,7 +23,7 @@ def main(argv: list[str]) -> int:
     if argv:
         print("caramos-ota-check-helper takes no arguments", file=sys.stderr)
         return 2
-    with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as output:
+    with os.fdopen(os.memfd_create("caramos-ota-check"), "w+", encoding="utf-8", errors="replace") as output:
         code = subprocess.run([OTA_COMMAND, "--check"], stdin=subprocess.DEVNULL, stdout=output,
                               stderr=subprocess.STDOUT, check=False).returncode
         output.seek(0)

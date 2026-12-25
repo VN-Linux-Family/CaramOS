@@ -28,8 +28,8 @@ import re
 import sys
 import tempfile
 import textwrap
-from datetime import datetime
-from email.utils import format_datetime
+from datetime import datetime, timedelta
+from email.utils import format_datetime, parsedate_to_datetime
 from pathlib import Path
 
 # The numbers that the rollout gate can read (caramos_ota.rollout.RELEASE; a test keeps the two the same). A release
@@ -134,13 +134,24 @@ def changelog_entry(package: str, version: str, timestamp: str, bullets: list[st
     )
 
 
+def not_before_the_last(timestamp: str, source: str) -> str:
+    """The date of an entry on top of `source`: `timestamp`, or a minute after the newest entry when that is later. An
+    entry may carry the planned hour of its release, and lintian calls an older one on top of it an error."""
+
+    trailer = re.search(r"^ -- .*>  (\S.*)$", source, flags=re.MULTILINE)
+    if trailer is None:
+        return timestamp
+    last = parsedate_to_datetime(trailer[1])
+    return timestamp if parsedate_to_datetime(timestamp) > last else format_datetime(last + timedelta(minutes=1))
+
+
 def update_changelog(source: str, package: str, version: str, timestamp: str, bullets: list[str], path: Path) -> str:
     """With an entry of this release on top. One that is there already stays, whichever build of the release it is."""
 
     newest = newest_build(source, package, path)
     if newest and newest[0] == version:
         return source
-    return changelog_entry(package, package_version(version), timestamp, bullets) + source
+    return changelog_entry(package, package_version(version), not_before_the_last(timestamp, source), bullets) + source
 
 
 def atomic_write(path: Path, content: str) -> None:
@@ -223,7 +234,7 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None, packages
     # The list of this release, from the index and the repository, before anything is written (review R2). The single
     # packages keep their own changelogs: the list takes the number at the top of each (TC-PKG-05).
     original[LIST_FILE] = LIST_FILE.read_text(encoding="utf-8")
-    index = ppa_packages.parse_index(read_index(version, packages_file))
+    index = ppa_packages.read_index(version, lambda: read_index(version, packages_file))
     updated[LIST_FILE] = ppa_packages.render(ppa_packages.build(version, index, {}, LIST_FILE, ROOT))
     written = write_all(original, updated)
     print(f"[OK] Prepared CaramOS {version}")
@@ -248,7 +259,8 @@ def rebuild(package: str, reason: str) -> None:
     except RuntimeError as error:
         raise RuntimeError(f"{package} is at CaramOS {release}, but the repository is not: {error}") from error
     version = package_version(release, revision + 1)
-    original, updated = {path: source}, {path: changelog_entry(package, version, now(), [reason.strip()]) + source}
+    original, updated = {path: source}, {path: changelog_entry(
+        package, version, not_before_the_last(now(), source), [reason.strip()]) + source}
     if package == "caramos-ota":
         release_history.parse_entries(updated[path])  # a reason that opens a notes block raises here
         original[CONSTANTS] = CONSTANTS.read_text(encoding="utf-8")

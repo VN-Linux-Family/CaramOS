@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -36,6 +37,49 @@ class ProgramsOfMint27Tests(unittest.TestCase):
         line = re.sub(r"\s+", " ", text.partition("        screenshot: ")[2].partition(",\n")[0])
         self.assertEqual(line, "commandExists('flameshot') ? 'flameshot gui' : commandExists('gnome-screenshot') ? "
                                "'gnome-screenshot -i' : 'cinnamon-screenshot --interactive'")
+
+    def test_an_account_from_1x_gets_the_new_programs(self) -> None:
+        """Each program of 22.3 that Mint 27 dropped (tools/build/dropped-packages.tsv) has its successor, and the pins kept
+        from before the first look (orig) go through the same table, as "CaramOS cổ điển" gives them back."""
+        newer = constant("NEWER_PROGRAMS")
+        for old in ("org.gnome.Terminal.desktop", "org.gnome.Calendar.desktop", "org.gnome.SystemMonitor.desktop",
+                    "org.gnome.Screenshot.desktop", "org.gnome.FileRoller.desktop"):
+            self.assertIn(old, newer)
+        mint27 = Path(__file__).resolve().parents[2] / "caramos-desktop/tests/data/mint-27"
+        for new in newer.values():
+            self.assertTrue(list(mint27.glob(f"*/usr/share/applications/{new}")), new)
+        text = (SHARE / "customize/engine.py").read_text(encoding="utf-8")
+        self.assertIn('look["pins"] = own_programs(pins) or own_programs(orig["pins"]) or orig["pins"]', text)
+
+    def test_a_dock_of_xfce_gets_the_new_programs(self) -> None:
+        """What the account had in its dock on 1.x is not simply gone: the Calendar's place has the new one."""
+        tree = ast.parse((SHARE / "customize/engine.py").read_text(encoding="utf-8"))
+        wanted = [node for node in tree.body
+                  if isinstance(node, ast.FunctionDef) and node.name in ("own_programs", "xfce_pins")
+                  or isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") in ("XFCE_PINS", "NEWER_PROGRAMS")]
+        with tempfile.TemporaryDirectory() as folder:
+            names = {"APP_DIRS": (Path(folder),)}
+            exec(compile(ast.Module(wanted, []), "engine.py", "exec"), names)  # noqa: S102 - our own file
+            pins = ["org.gnome.Calendar.desktop", "org.gnome.Terminal.desktop", "firefox.desktop"]
+            for name in ("firefox.desktop", "xfce4-terminal.desktop", "org.x.clockenstein.Calendar.desktop"):
+                (Path(folder) / name).touch()
+            self.assertEqual(names["xfce_pins"](pins),
+                             ["org.x.clockenstein.Calendar.desktop", "xfce4-terminal.desktop", "firefox.desktop"])
+            (Path(folder) / "org.gnome.Calendar.desktop").touch()     # CaramOS 1.x
+            self.assertEqual(names["xfce_pins"](pins)[0], "org.gnome.Calendar.desktop")
+
+    def test_the_words_typed_in_start_find_the_programs_of_mint_27(self) -> None:
+        """What people type ("đổi mật khẩu", "máy chiếu") finds Mint 27's own page for it, in CaramOS Looks' menus and in
+        the Start menu of CaramOS 2.x (the resolute patch of Cinnamenu's copy of the same table)."""
+        successors = {"cinnamon-settings-users.desktop": "mintsysadm-settings-user.desktop",
+                      "cinnamon-display-panel.desktop": "cinnamon-settings-display.desktop"}
+        rows = dict(re.findall(r"^    '([^']+\.desktop)': '([^']*)',", (SHARE / "customize/caramosSearch.js").read_text(
+            encoding="utf-8"), re.M))
+        menu = (Path(__file__).resolve().parents[2] / "caramos-desktop/series/resolute/vendor/spices/patches"
+                / "Cinnamenu@json/20-programs-of-mint-27.patch").read_text(encoding="utf-8")
+        for old, new in successors.items():
+            self.assertEqual(rows.get(new), rows[old], new)
+            self.assertIn(f"+    '{new}': '{rows[old]}',", menu)
 
 
 if __name__ == "__main__":

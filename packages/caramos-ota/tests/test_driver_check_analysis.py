@@ -325,6 +325,27 @@ class GraphicsTests(unittest.TestCase):
         self.assertNotIn(DRIVER_MANAGER, [kind for f in report.findings for kind in kinds(f)])
         self.assertEqual((), report.installs)
 
+    def test_an_nvidia_card_that_the_release_has_no_driver_for(self) -> None:
+        # Ubuntu 26.04 has no NVIDIA 470 any more, and Driver Manager would be empty.
+        nothing = DriverProposal(package="", target="", address="0000:01:00.0", vendor="NVIDIA", usable=False)
+        report = analyze(laptop(pci=(INTEL_WIFI, self.KEPLER, INTEL_AUDIO)), proposals=[nothing])
+        finding = report.findings[0]
+        self.assertEqual(("graphics:nvidia-none:pci:10de:1287", INFO, []), (finding.key, finding.level, kinds(finding)))
+        self.assertIn("nothing to install", finding.detail)
+        self.assertEqual((), report.installs)
+        bare = replace(self.KEPLER, driver="", loaded_modules=())
+        finding = analyze(laptop(pci=(INTEL_WIFI, bare, INTEL_AUDIO)), proposals=[nothing]).findings[0]
+        self.assertEqual((WARNING, [REPORT]), (finding.level, kinds(finding)))
+
+    def test_a_broadcom_card_that_the_release_has_no_driver_for(self) -> None:
+        nothing = DriverProposal(package="", target="", address="0000:02:00.0", vendor="Broadcom", usable=False)
+        report = analyze(broadcom_laptop(), proposals=[nothing])
+        finding = report.findings[0]
+        self.assertEqual(("wifi:broadcom-none:pci:14e4:43a0", CRITICAL), (finding.key, finding.level))
+        self.assertNotIn(DRIVER_MANAGER, [kind for one in report.findings for kind in kinds(one)])
+        self.assertIn("6.14", finding.detail)
+        self.assertTrue(finding.connect_help)
+
     def test_an_nvidia_card_with_neither_driver_asks_for_help(self) -> None:
         bare = replace(self.KEPLER, driver="", loaded_modules=())
         finding = analyze(laptop(pci=(INTEL_WIFI, bare, INTEL_AUDIO)), proposals=[self.NVIDIA_470]).findings[0]

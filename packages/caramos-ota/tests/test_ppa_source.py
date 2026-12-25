@@ -20,6 +20,7 @@ from unittest import mock
 
 from caramos_ota import auto_update, cli, ppa_source, repo, state as state_module
 from caramos_ota.constants import EXIT_REPO
+from host_files import engine_of_this_series as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).parents[1]
 SHIPPED = ROOT / "etc/apt/sources.list.d/caramos-ppa.sources"

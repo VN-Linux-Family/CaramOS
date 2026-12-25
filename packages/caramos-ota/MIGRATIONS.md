@@ -9,6 +9,9 @@ CaramOS OTA dùng **schema 2 timestamp migrations**:
 - Mỗi migration mới là một thư mục có ID timestamp lexical, ví dụ `20260806120000_install_control_center/`.
 - Runner lấy mọi timestamp migration chưa apply, sort theo tên thư mục, rồi chạy theo thứ tự lexical.
 - Ledger lưu timestamp ID đã apply. Migration đã có trong ledger không chạy lại.
+- Ledger mất (có người xóa `/var/lib/caramos-ota`): máy từ 1.6.0 trở lên thì caramos-ota lập lại, coi mọi migration ra
+  cùng bản đang cài hoặc trước đó là đã chạy, vì số bản chỉ tăng khi mọi migration đã xong. Máy cũ hơn thì vẫn dừng với
+  mã 6. Ledger còn đó mà đọc không được thì không bị thay.
 - Timestamp migration không có product version riêng.
 - Manifest schema 2 không chứa `release`, `version`, `from_version`, hoặc `to_version`.
 - Legacy migrations `v1_0_2` đến `v1_0_12` được giữ để tương thích và coi như frozen.
@@ -379,6 +382,8 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
       khi máy nào cũng phải chạy migration này.
 - [ ] Không thêm cơ chế chọn migration theo product version.
 - [ ] Migration idempotent hoặc có guard rõ.
+- [ ] Migration timestamp mới có một dòng trong `RELEASED_STEPS` (`caramos_ota_update/ledger.py`): bản CaramOS mang nó
+      và 14 số đầu của ID. Máy lỡ xóa `/var/lib/caramos-ota` thì caramos-ota dựa vào đó để lập lại ledger.
 - [ ] Migration chỉ báo chờ (`MigrationPending`) khi chưa đổi gì hoặc chạy lại vẫn an toàn, và không báo chờ cho lỗi thật.
 - [ ] Mọi gói migration đụng tới đều có thể đã bị gỡ. Migration kiểm tra trước, rồi cài lại hoặc bỏ qua, và không lỗi.
 - [ ] Gói mới mà migration cài thêm có tên trong `caramos_update_added` của App Center.

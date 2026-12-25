@@ -162,7 +162,7 @@ def autostart(hotplug: bool = False) -> int:
         previous = user_state.load(path)
         if previous.first_check_done:
             return 0
-    decision = user_state.decide(report, previous, present)
+    decision = user_state.decide(report, previous, present, graphics_told=user_state.cinnamon_told())
     if hotplug and not decision.new:
         # Only news about what was plugged in; what got solved is for the login check to tell.
         return 0

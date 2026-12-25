@@ -27,7 +27,8 @@ case "$1" in
                 2>/dev/null | sed -n 's/.*user@\([0-9][0-9]*\)\.service.*/\1/p'); do
                 timeout 10 systemctl --quiet --user --machine="$uid@" --no-block stop \
                     caramos-daily-wallpaper.timer caramos-ota-auto-update-notify.path caramos-ota-notices.timer \
-                    caramos-ota-reboot-notice.path caramos-sound-level.service caramos-templates.timer || true
+                    caramos-ota-reboot-notice.path caramos-session-log-limit.timer caramos-sound-level.service \
+                    caramos-templates.timer || true
             done
         fi
         ;;

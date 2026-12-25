@@ -195,7 +195,8 @@ class AskTests(Gate):
     def test_no_usable_answer(self) -> None:
         causes = {"html": "not JSON", "error": "HTTP 500", "not-found": "HTTP 404", "missing": "not the expected form",
                   "wrong-type": "not the expected form", "other-release": "another release", "redirect": "HTTP 302",
-                  "big": "too long", "slow": "no reply", "silent": "no reply"}
+                  "big": "too long", "slow": "no reply", "silent": "no reply", "unavailable": "HTTP 503",
+                  "broken": "not JSON"}
         self.assertEqual(set(fake_landing.MODES) - {"ok"}, set(causes))
         with FakeLanding({R: 5}) as landing:
             for mode, cause in causes.items():

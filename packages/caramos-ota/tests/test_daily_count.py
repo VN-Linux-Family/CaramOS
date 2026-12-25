@@ -85,7 +85,8 @@ class CountTests(Folder):
         address, data, timeout = sender.calls[0]
         self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/active", address)
         expected = hashlib.sha256(f"{MACHINE}:{MAC}:2026-11-25:caramos-active".encode()).hexdigest()
-        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home"}, data)
+        self.assertEqual({"id": expected, "version": "1.5.2", "edition": "cinnamon", "setting": "home",
+                          "series": "noble"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
 
@@ -129,7 +130,7 @@ class CountTests(Folder):
                 left += self.last.read_text(encoding="utf-8") if self.last.exists() else ""
                 for text in (MACHINE, MAC, MAC.replace(":", ""), MAC.replace(":", "-")):
                     self.assertNotIn(text, left.lower())
-                self.assertEqual({"id", "version", "edition", "setting", "wait"}, set(sender.calls[0][1]))
+                self.assertEqual({"id", "version", "edition", "setting", "wait", "series"}, set(sender.calls[0][1]))
 
     def test_a_waiting_update_says_why(self) -> None:
         """1.0.16 computers reported their old version every day (2026-12-04): the reason of the last automatic try
@@ -329,6 +330,31 @@ class CountTests(Folder):
                 self.assertFalse(self.last.exists(), "not counted: the next check tries again")
         self.assertEqual(stats.SENT, self.daily(Sender(status=200), self.NOW))
 
+    def test_a_site_that_does_not_know_the_fields_of_the_upgrade_still_counts(self) -> None:
+        """The site refuses a whole report for one field that it does not know (400): when it is older than this
+        caramos-ota, or was put back, no computer may drop out of the count."""
+
+        class OldSite(Sender):
+            def __call__(self, address: str, data: bytes, timeout: float) -> int:
+                super().__call__(address, data, timeout)
+                known = {"id", "version", "edition", "setting", "role", "org", "wait"}
+                return 204 if set(json.loads(data)) <= known else 400
+
+        old = OldSite()
+        self.assertEqual(stats.SENT, self.daily(old, self.NOW))
+        first, second = (call[1] for call in old.calls)
+        self.assertEqual("noble", first.pop("series"))
+        self.assertEqual(first, second, "the same report without the new fields")
+        self.assertTrue(self.last.exists(), "once a day, as ever")
+
+    def test_a_refused_report_is_sent_once_more_and_only_for_a_400(self) -> None:
+        for status, times in ((400, 2), (404, 1), (413, 1), (500, 1), (503, 1)):
+            with self.subTest(status):
+                sender = Sender(status=status)
+                self.assertEqual(stats.FAILED, self.daily(sender, self.NOW))
+                self.assertEqual(times, len(sender.calls))
+                self.assertFalse(self.last.exists())
+
     def test_when_nothing_is_sent(self) -> None:
         sender = Sender()
         self.assertEqual(stats.LIVE, self.daily(sender, self.NOW, live=True))
@@ -369,7 +395,9 @@ class SettingsFileTests(Folder):
         ("24c1e8171e3bfb5ae0fdc6dbffe0370249ec508587c46d99719474aba4726f80",
          "9898ce5fd818a2923feb2b327b86289454613f6619ecc4857c1daf3662bed436"),
         ("27ca869e07e3884a9e93f5d5ac67723784fe769b7c44e135f9d9a50398dee23c",
-         "b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb"))
+         "b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb"),
+        ("123509b51a496ec1430bfb18eb1a4bf4a122979074ca2b0c0470c5102d7e00a9",
+         "f8958294bdafa8b6a3d83c718cd4daa286dd4678b56def36493d7c29c4979e3f"))
 
     def old_file(self, text: str, value: str) -> str:
         written = text.format(key="STATS", value=value)
@@ -385,19 +413,23 @@ class SettingsFileTests(Folder):
         "setting": "whether the computer is in a Computer Lab or in CaramOS Business",
         "role": "its role there",
         "org": "a group number that also changes every day",
-        "wait": "why a newer version is not installed yet"}
+        "wait": "why a newer version is not installed yet",
+        "series": "the Ubuntu release that CaramOS stands on",
+        "up": "in single words, what stands in its way",
+        "upgrade": "how it ended"}
 
     def test_the_settings_text_names_every_field(self) -> None:
-        """The fields are read from the code of stats.body, so that one sent only at times counts too, and from the
+        """The fields are read from the code of stats.body and stats.about_the_upgrade, so that one sent only at times counts too, and from the
         fullest report there is, in case body fills one in another way."""
 
         in_code = set()
-        for node in ast.walk(ast.parse(inspect.getsource(stats.body))):
+        code = inspect.getsource(stats.body) + inspect.getsource(stats.about_the_upgrade)
+        for node in ast.walk(ast.parse(code)):
             keys = node.keys if isinstance(node, ast.Dict) else [node.slice] if isinstance(node, ast.Subscript) and \
                 isinstance(node.ctx, ast.Store) else []
             in_code.update(ast.literal_eval(key) for key in keys)
         report = json.loads(stats.body(MACHINE, "2026-12-22", "1.7.0", "cinnamon", ("school", "student", "123456"),
-                                       "rollout"))
+                                       "rollout", {"series": "noble", "up": ["disk"], "upgrade": "went-back"}))
         words = " ".join(line.removeprefix("# ") for line in stats.SETTINGS_TEXT.splitlines())
         self.assertIn(" Nothing else.", words)
         self.assertIn("the address of a network card; neither can be read back from the number alone", words)
@@ -430,7 +462,7 @@ class SettingsFileTests(Folder):
             self.assertIs(enabled, stats.read_setting(self.settings))
 
     def test_an_untouched_settings_file_gets_the_new_words(self) -> None:
-        self.assertEqual(3, len(stats.OLD_SETTINGS_TEXTS))
+        self.assertEqual(4, len(stats.OLD_SETTINGS_TEXTS))
         for text, hashes in zip(stats.OLD_SETTINGS_TEXTS, self.WRITTEN_BEFORE):
             for value, expected in zip(("yes", "no"), hashes):
                 with self.subTest(sha256=expected):
@@ -508,7 +540,7 @@ class HttpTests(Folder):
         self.assertEqual("application/json", headers["content-type"])
         self.assertEqual("caramos-ota", headers["user-agent"])
         self.assertNotIn("cookie", headers)
-        self.assertEqual(["edition", "id", "setting", "version"], sorted(json.loads(data)))
+        self.assertEqual(["edition", "id", "series", "setting", "version"], sorted(json.loads(data)))
 
     def test_an_error_status_is_a_failure(self) -> None:
         server = Server(503)

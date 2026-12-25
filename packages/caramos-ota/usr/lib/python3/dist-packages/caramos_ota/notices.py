@@ -7,7 +7,9 @@ computer and shows each one once to each user (notices_window), in the session's
 
 Meant for this computer: its CaramOS version (VERSION in /etc/caramos-release) within the notice's bounds, its edition
 (Cinnamon or Xfce), and its state when the notice asks for one: an update waiting to be installed, or updates failing
-(the last automatic update failed, or no successful daily check for 3 days on a computer up for 2 hours).
+(the last automatic update failed, or no successful daily check for 3 days on a computer up for 2 hours). From 1.7.0.3
+also what the daily look before an upgrade to CaramOS 2 found (upgrade_look.py): nothing in its way, or something;
+neither on a computer that has not looked. And whether Linux Mint's own tool moved the computer to the next Mint.
 
 Why: on 2026-11-26 most computers counted by the daily count had a recent updater and an old CaramOS (1.0.x, 1.3.x,
 1.4.0), and computers whose dpkg was interrupted could not update at all; nothing could tell their users. This goes
@@ -41,7 +43,7 @@ UP_AT_LEAST = timedelta(hours=2)
 
 LEVELS = ("info", "warning", "critical")
 EDITIONS = ("all", "cinnamon", "xfce")
-CONDITIONS = ("all", "update-waiting", "update-failing")
+CONDITIONS = ("all", "update-waiting", "update-failing", "up-ready", "up-blocked", "up-byhand")
 LIMITS = {"title": 120, "body": 2000, "label": 40, "url": 300}
 _VERSION = re.compile(r"^\d{1,3}(\.\d{1,3}){1,3}$")
 
@@ -192,6 +194,9 @@ class Computer:
     edition: str
     update_waiting: bool
     update_failing: bool
+    up_ready: bool = False
+    up_blocked: bool = False
+    up_byhand: bool = False
 
 
 def release_version(path: Path = RELEASE_FILE) -> str:
@@ -243,7 +248,24 @@ def this_computer(now: datetime | None = None, state_file: Path = STATE_FILE, re
         state = {}
     version = release_version(release_file)
     waiting, failing = update_state(state, now, _uptime() if uptime is None else uptime, version)
-    return Computer(version, current_desktop(), waiting, failing)
+    ready, blocked, by_hand = _upgrade_state(now)
+    return Computer(version, current_desktop(), waiting, failing, ready, blocked, by_hand)
+
+
+def _upgrade_state(now: datetime) -> tuple[bool, bool, bool]:
+    """(nothing stands in the way of the next CaramOS, something does, Mint's tool was here). A notice for everyone does
+    not depend on it, so no error comes out."""
+
+    try:
+        from .release import moved_by_mint
+        from .upgrade_look import last
+
+        if moved_by_mint():
+            return False, False, True
+        codes = last(now=now)
+        return codes == [], bool(codes), False
+    except Exception:   # noqa: BLE001
+        return False, False, False
 
 
 def applies(notice: Notice, computer: Computer, now: datetime) -> bool:
@@ -265,6 +287,12 @@ def applies(notice: Notice, computer: Computer, now: datetime) -> bool:
         return computer.update_waiting
     if notice.condition == "update-failing":
         return computer.update_failing
+    if notice.condition == "up-ready":
+        return computer.up_ready
+    if notice.condition == "up-blocked":
+        return computer.up_blocked
+    if notice.condition == "up-byhand":
+        return computer.up_byhand
     return True
 
 

@@ -373,7 +373,8 @@ var WinStart = class WinStart {
         }
     }
 
-    _results(q) {
+    // typed: with its marks, which tell what Telex made of a word that is not Vietnamese ("tẻm": term).
+    _results(q, typed = q) {
         this.view = 'search';
         this._clearBody();
         const words = q.split(/\s+/);
@@ -386,9 +387,9 @@ var WinStart = class WinStart {
         // Apps as CaramOS's classic Start Menu finds them (caramosSearch.js), then up to three to get from the App
         // Center ("any desk", "zalo"); a strong one drops the apps only matched on a keyword, as in the launcher.
         const appPool = this.pool.filter(e => !e.settings);
-        let ranked = caramosSearch.rank(q, appPool.map(e => caramosSearch.entryFor(e.app)))
+        let ranked = caramosSearch.rank(typed, appPool.map(e => caramosSearch.entryFor(e.app)))
             .map(({entry, score}) => ({app: entry.app, name: entry.app.get_name(), score}));
-        const more = caramosSearch.appCenterApps(q, appPool.map(e => e.name));
+        const more = caramosSearch.appCenterApps(typed, appPool.map(e => e.name));
         if (more.some(a => a.score >= caramosSearch.STRONG_SUGGESTION))
             ranked = ranked.filter(e => e.score >= caramosSearch.WEAK_APP);
         const apps = ranked.slice(0, 10);
@@ -807,8 +808,9 @@ var WinStart = class WinStart {
 
     _onSearch() {
         this._closeFlyout();
-        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
-        if (q) this._results(q);
+        const typed = (this.search.get_text() + (this._preedit || '')).trim();
+        const q = fold(typed);
+        if (q) this._results(q, typed);
         else if (this.view === 'search') this._home();
     }
 

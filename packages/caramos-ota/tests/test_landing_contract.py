@@ -36,7 +36,18 @@ class ContractTests(Contract):
     def test_the_fake_landing_keeps_the_contract(self) -> None:
         with FakeLanding(dict([ROW])) as landing:
             self.assertEqual([], landing_contract.problems(landing.url, ROW, reports=True))
-            self.assertEqual(list(landing_contract.CODES), [report["wait"] for report in landing.reports])
+            self.assertEqual(list(landing_contract.CODES), [report["wait"] for report in landing.reports if "wait" in report])
+            self.assertEqual([more for _, more in landing_contract.FIELDS],
+                             [{name: report[name] for name in ("series", "up", "upgrade") if name in report}
+                              for report in landing.reports if "wait" not in report])
+
+    def test_the_check_sees_a_broken_offer(self) -> None:
+        with FakeLanding(dict([ROW])) as landing:
+            for offer in ({"percent": 101}, {"look": 1}, {"volunteers": None}, {"to": "3"}, {"schema": 2}):
+                with self.subTest(offer):
+                    landing.offer = offer
+                    self.assertEqual(["the offer of CaramOS 2: not the expected form"],
+                                     landing_contract.problems(landing.url, ROW, reports=False))
 
     def test_the_check_sees_a_broken_landing(self) -> None:
         with mock.patch.object(landing_contract, "SECONDS", 0.3), FakeLanding(dict([ROW])) as landing:
@@ -107,7 +118,8 @@ class ContractTests(Contract):
             landing_contract.main([preview, "1.7.0.2", "5"])
             self.assertNotIn("/api/active", str(fetch.call_args_list))
             landing_contract.main([preview, "1.7.0.2", "5", "--reports", "--own-database"])
-            self.assertEqual(len(landing_contract.CODES), str(fetch.call_args_list).count("/api/active"))
+            self.assertEqual(len(landing_contract.CODES) + len(landing_contract.FIELDS),
+                             str(fetch.call_args_list).count("/api/active"))
 
     def test_the_help_says_to_look_at_the_database_first(self) -> None:
         with redirect_stdout(io.StringIO()) as said, self.assertRaises(SystemExit):

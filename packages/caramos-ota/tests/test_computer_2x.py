@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, handover, handover_download, manifest, release, series
+from caramos_ota import auto_update, handover, handover_download, manifest, own_apps, release, series
 from caramos_ota.models import ReleaseInfo
 from caramos_ota_update import cinnamon_patches, desktop, ledger, registry, seed
 from caramos_ota_update.context import MigrationContext
@@ -36,6 +36,7 @@ class Computer2x(unittest.TestCase):
         self.state.mkdir(parents=True)
         self.ledger = self.state / "migrations.json"
         for module, name, value in ((series, "here", lambda root=Path("/"): RESOLUTE),
+                                    (series, "base", lambda root=Path("/"): RESOLUTE),
                                     (ledger, "MIGRATION_LEDGER_FILE", self.ledger),
                                     (manifest, "PRODUCT_VERSION", TARGET),
                                     (seed, "LEDGER_PATH", str(self.ledger)),
@@ -145,10 +146,66 @@ class HandoverTests(Computer2x):
         with self.assertRaisesRegex(handover.HandoverError, "not based on Ubuntu noble"):
             handover.edition(self.root)
 
+    def test_the_daily_marks_know_its_edition(self) -> None:
+        """No autoremove takes the desktop (auto_update.keep_desktop_packages), though there is nothing to hand over."""
+
+        info = self.root / "etc/linuxmint/info"
+        info.parent.mkdir(parents=True)
+        (self.root / "usr/lib").mkdir(parents=True)
+        (self.root / "usr/lib/os-release").write_text("UBUNTU_CODENAME=resolute\n", encoding="utf-8")
+        real = handover.edition_here
+        for name, edition in (("Cinnamon", "cinnamon"), ("Xfce", "xfce")):
+            info.write_text(f'RELEASE=27\nEDITION="{name}"\n', encoding="utf-8")
+            whole = {package: ("ii ", BEFORE) for package in (handover.COMMON, handover.BRANDING, "caramos-ota",
+                                                              f"caramos-settings-{edition}", f"caramos-desktop-{edition}")}
+            automatic = {handover.COMMON, f"caramos-settings-{edition}"}
+            with self.subTest(name), mock.patch.object(auto_update, "handover_begun", return_value=False), \
+                    mock.patch.object(handover, "edition_here", lambda: real(self.root)), \
+                    mock.patch.object(handover, "_states", side_effect=lambda names, root=None: {
+                        one: whole[one] for one in names if one in whole}), \
+                    mock.patch.object(own_apps, "auto_installed", return_value=automatic), \
+                    mock.patch.object(own_apps, "mark_manual", side_effect=set) as mark, \
+                    mock.patch.object(auto_update, "log_info"), mock.patch.object(auto_update, "log_warn") as warned:
+                auto_update.keep_desktop_packages()
+                mark.assert_called_once_with(sorted(automatic))
+                warned.assert_not_called()
+
     def test_no_step_is_in_the_plan(self) -> None:
         self.write(FROM_1X)
         self.assertIsNone(handover.step_in(self.plan()))
         self.assertEqual((None, False), auto_update._handover_step(self.plan()))
+
+    def test_the_step_of_1_7_0_2(self) -> None:
+        """20270105100000_hand_over_to_packages. A new 2.0 is made from packages: its ledger has the step as done by
+        them, and none is offered or run. A computer that comes from 1.7.x went through it: the record stays. One that
+        came without it (Mint's own tool, or 1.x before the handover) is not handed over by a 2.0 either: CaramOS's
+        packages came with the upgrade."""
+
+        [step] = [item for item in registry.discover_migrations() if item.migration_id.endswith(handover.STEP)]
+        self.assertEqual(("20270105100000_hand_over_to_packages", "noble"), (step.migration_id, step.codename))
+        self.assertEqual("1.7.0.2", handover.release_of_step(step))
+        through = {"schema": 1, "applied_migrations": [
+            {"id": step.migration_id, "applied_at": "2027-01-06T08:00:00+07:00", "source": "timestamp"}]}
+        for name, content, known in (("new", None, "superseded-by-package"), ("from 1.7.x", through, "timestamp"),
+                                     ("without it", FROM_1X, None)):
+            with self.subTest(name), mock.patch("caramos_ota_update.handover_step.run") as run:
+                self.ledger.unlink(missing_ok=True)
+                if content is None:
+                    seed.seed_ledger(root=self.root, product_version=BEFORE, by="caramos-settings-common",
+                                     now="2027-01-10T10:00:00+07:00", descriptors=registry.discover_migrations())
+                else:
+                    self.write(content)
+                before = self.ledger.read_bytes()
+                self.assertEqual([], self.plan().migrations)
+                runner = MigrationRunner(context=MigrationContext(dry_run=True))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    runner.run(current_version=BEFORE, target_version=TARGET)
+                run.assert_not_called()
+                self.assertEqual(before, self.ledger.read_bytes())
+                records = {item["id"]: item["source"] for item in json.loads(before)["applied_migrations"]}
+                self.assertEqual(known, records.get(step.migration_id))
+                self.assertFalse(handover.begun())
+                self.assertTrue(seed.runs_on_packages())
 
     def test_a_record_that_the_upgrade_left_is_cleared(self) -> None:
         begun = self.state / "handover-begun"

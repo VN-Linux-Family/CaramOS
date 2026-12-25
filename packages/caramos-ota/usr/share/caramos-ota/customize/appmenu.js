@@ -4,6 +4,7 @@ const Cinnamon = imports.gi.Cinnamon;
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
+const Main = imports.ui.main;
 const Util = imports.misc.util;
 
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -28,6 +29,7 @@ function toDesktop(path, icon) {
         icon.set_attribute_uint32('unix::mode', 0o755, Gio.FileQueryInfoFlags.NONE, null);
     } catch (e) {
         global.logError(`caramos app menu: ${e}`);
+        Main.notify(tr('Chưa đưa được biểu tượng ra màn hình nền', 'The icon could not be put on the desktop'));
     }
 }
 

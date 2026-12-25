@@ -313,7 +313,7 @@ class PackagesOnlyTests(unittest.TestCase):
     def test_off_a_newer_version_takes_the_place_of_the_one_that_waited(self) -> None:
         self.switch(False)
         self.run_ota("--check")
-        newer = "1.7.0.2"
+        newer = f"{NEW[:-1]}2"
         with mock.patch.object(manifest, "PRODUCT_VERSION", newer), mock.patch.object(cli, "PRODUCT_VERSION", newer):
             self.run_ota("--check")
         update = ota_state.load_state()["available_update"]

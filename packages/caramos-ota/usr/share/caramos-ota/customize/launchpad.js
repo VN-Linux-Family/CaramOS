@@ -545,7 +545,9 @@ var Launchpad = class Launchpad {
     }
 
     _onSearch() {
-        const q = fold((this.search.get_text() + (this._preedit || '')).trim());
+        // With its marks, which tell what Telex made of a word that is not Vietnamese ("tẻm": term).
+        const typed = (this.search.get_text() + (this._preedit || '')).trim();
+        const q = fold(typed);
         if (q && this.folder) {
             // Search runs over every app, so a folder closes when typing starts.
             this.folder = null;
@@ -558,8 +560,8 @@ var Launchpad = class Launchpad {
             // As CaramOS's classic Start Menu finds them (caramosSearch.js), then up to three apps to get from the
             // App Center ("any desk": AnyDesk), which open the App Center on the app.
             const entries = this.allApps.map(app => caramosSearch.entryFor(app));  // each kept on its app
-            let found = caramosSearch.rank(q, entries).map(({entry, score}) => ({app: entry.app, score}));
-            const more = caramosSearch.appCenterApps(q, this.allApps.map(app => app.get_name()));
+            let found = caramosSearch.rank(typed, entries).map(({entry, score}) => ({app: entry.app, score}));
+            const more = caramosSearch.appCenterApps(typed, this.allApps.map(app => app.get_name()));
             if (more.some(app => app.score >= caramosSearch.STRONG_SUGGESTION))
                 found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
             // and the files of the home folder after them, once typing pauses (homesearch.js)

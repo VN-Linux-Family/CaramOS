@@ -8,7 +8,11 @@ SKIP     DKMS's own switch: a driver that does not build no longer fails the ker
          does not build, because an update of the driver's package tries the new kernel again and would fail as well.
 DEFAULT  the computer goes on starting the kernel it runs now, for which its drivers are built. Written before dpkg
          finishes the new kernel, whose script writes the boot menu: that menu has the old kernel as its default from
-         the first moment on. Only when the running kernel uses such a driver.
+         the first moment on. Only when the running kernel uses such a driver. What a person chose to start (another
+         system, the last one), before or later, stands: only the kernel behind the menu's first line is the old one.
+
+The package of a driver itself can be what dpkg cannot finish: a new version that does not build for the kernels that are
+here, brought by another program (the system update tries it first). SKIP is the way out of that too.
 
 look_again() takes both away once the drivers build for the newest kernel, or are gone. The new kernel is in the menu
 under "Advanced options" all the time. When the entry of the old kernel is gone, GRUB starts the first one, as always.
@@ -35,6 +39,8 @@ OURS = "# CaramOS: "
 SKIP_TEXT = (f"{OURS}a driver that does not build for the newest kernel does not stop the installation of software.\n"
              "# The system update deletes this file when every driver builds.\n")
 # "linux-image-7.0.0-56-generic iF ": unpacked (U) or half configured (F).
+UNFINISHED_PACKAGE = re.compile(r"^(\S+) .[UF]", re.MULTILINE)
+DKMS_SOURCE = re.compile(r"^/usr/src/[^/]+/dkms\.conf$", re.MULTILINE)
 UNFINISHED = re.compile(r"^linux-(?:image-(?:unsigned-)?|headers-)(\d\S*-\d+-\S+) .[UF]", re.MULTILINE)
 Run = Callable[[list[str]], tuple[int, str]]
 
@@ -77,14 +83,34 @@ def menu_entry(release: str) -> str:
     return ""
 
 
-def _own_default() -> bool:
-    """Somebody chose what GRUB starts: another GRUB_DEFAULT than Ubuntu's 0. That is not overruled."""
+def _own_default() -> str:
+    """What somebody chose GRUB to start, when it is another GRUB_DEFAULT than Ubuntu's 0. That is not overruled."""
 
     settings = ["etc/default/grub", *sorted(str(path.relative_to(ROOT)) for path in
                                             (ROOT / "etc/default/grub.d").glob("*.cfg"))]
     values = [value for path in settings if path != DEFAULT
-              for value in re.findall(r"^\s*GRUB_DEFAULT=[\"']?([^\"'\s]*)", _read(path), re.MULTILINE)]
-    return bool(values) and values[-1] != "0"
+              for value in re.findall(r"^\s*GRUB_DEFAULT=(?:\"([^\"\n]*)|'([^'\n]*)|(\S*))", _read(path), re.MULTILINE)]
+    last = "".join(values[-1]) if values else "0"
+    return "" if last == "0" else last
+
+
+def _kernel_can_go_first(own: str) -> bool:
+    """GRUB_TOP_LEVEL puts a kernel first without a change of what `own` means. A number inside the submenu is that of
+    another kernel then."""
+
+    return "GRUB_TOP_LEVEL" in _read("etc/grub.d/10_linux") and not re.search(r">\s*[1-9]\d*$", own)
+
+
+def skips() -> bool:
+    """DKMS lets packages in whose driver does not build."""
+
+    return (ROOT / SKIP).exists()
+
+
+def _unfinished_driver(listed: str) -> bool:
+    """dpkg left a package unfinished that brings the source of a driver for DKMS."""
+
+    return any(DKMS_SOURCE.search(_read(f"var/lib/dpkg/info/{name}.list")) for name in UNFINISHED_PACKAGE.findall(listed))
 
 
 def kept() -> str:
@@ -102,35 +128,96 @@ def waiting_for() -> list[str]:
 
 
 def free(run: Run, *, running: str | None = None) -> bool:
-    """After a dpkg --configure -a that failed: True when a kernel was left unfinished by a driver, and the files are
-    there now, so that dpkg can be asked again. False changes nothing."""
+    """After a dpkg --configure -a that failed: True when a kernel, or the driver's own package, was left unfinished by a
+    driver, and the files are there now, so that dpkg can be asked again. False changes nothing."""
 
     running = running or os.uname().release
     listed = run(["dpkg-query", "-W", "-f=${binary:Package} ${db:Status-Abbrev}\\n"])[1]
     releases = sorted(set(UNFINISHED.findall(listed)))
-    drivers: dict[str, bool] = {}
+    only_the_driver = not releases and _unfinished_driver(listed)
+    if only_the_driver:
+        releases = sorted({running, _newest() or running})   # what the package's script builds for
+    drivers: set[str] = set()
+    in_use: set[str] = set()    # built for the kernel that runs, and not for one that would start instead
     for release in releases:
-        drivers |= dkms_trial.to_build(release, running, ROOT / "var/lib/dkms")
+        found = dkms_trial.to_build(release, running, ROOT / "var/lib/dkms")
+        drivers |= set(found)
+        in_use |= {name for name, uses in found.items() if uses and release != running}
     if not drivers:
         return False       # another reason: nothing here helps
-    used = sorted(name for name, in_use in drivers.items() if in_use)
+    used = sorted(in_use)
+    what = "The package of a driver" if only_the_driver else f"Kernel {', '.join(releases)}"
     try:
-        if used and running not in releases and not kept():
-            entry = "" if _own_default() else menu_entry(running)
-            if not entry:
-                log_warn(f"Kernel {', '.join(releases)} is not finished because of {', '.join(used)}, and the boot "
+        if used and not kept():
+            own, entry = _own_default(), menu_entry(running)
+            if not entry or own and not _kernel_can_go_first(own):
+                log_warn(f"{what} is not finished because of {', '.join(used)}, and the boot "
                          f"menu cannot be told to go on with {running}: left as it is")
                 return False
-            _write(DEFAULT, f"{OURS}the newest kernel has no working driver yet for a device of this computer.\n"
-                            f"# The system update deletes this file when it has.\n# kernel: {running}\n"
-                            f"# drivers: {', '.join(used)}\nGRUB_DEFAULT='{entry}'\n")
-        if not (ROOT / SKIP).exists():
+            _write(DEFAULT, _default_text(running, used, entry))
+            if only_the_driver:     # else the script of the kernel does it
+                code, output = _write_menu(run)
+                if code != 0:
+                    (ROOT / DEFAULT).unlink()
+                    log_warn(f"The boot menu starts the newest kernel, without {', '.join(used)}: update-grub failed "
+                             f"(exit code {code}): {output[-300:]}")
+        if not skips():
             _write(SKIP, SKIP_TEXT)
     except OSError as error:
-        log_warn(f"Kernel {', '.join(releases)} stays unfinished: {error}")
+        log_warn(f"{what} stays unfinished: {error}")
         return False
-    log_warn(f"Kernel {', '.join(releases)} is finished without {', '.join(sorted(drivers))}"
+    log_warn(f"{what} is finished without {', '.join(sorted(drivers))}"
              + (f"; this computer goes on starting {kept()}" if kept() else ""))
+    return True
+
+
+def _default_text(running: str, used: list[str], entry: str) -> str:
+    return (f"{OURS}the newest kernel has no working driver yet for a device of this computer.\n"
+            f"# The system update deletes this file when it has.\n# kernel: {running}\n"
+            f"# drivers: {', '.join(used)}\n"
+            "# What somebody chose to start stands, also when they choose it later.\n"
+            f"GRUB_TOP_LEVEL='/boot/vmlinuz-{running}'\n"
+            f"[ \"${{GRUB_DEFAULT:-0}}\" != 0 ] || GRUB_DEFAULT='{entry}'\n")
+
+
+def _only_for_some_kernels(module: str) -> bool:
+    """The driver's own dkms.conf rules out kernels (BUILD_EXCLUSIVE_*): that it is not built for one is then no fault,
+    and a newer kernel may bring the driver itself."""
+
+    return bool(re.search(r"^\s*BUILD_EXCLUSIVE_", _read(f"var/lib/dkms/{module}/source/dkms.conf"), re.MULTILINE))
+
+
+def hold(run: Run, *, running: str | None = None) -> bool:
+    """With a whole dpkg: the newest kernel is installed, but a driver that the running kernel uses is not built for it.
+    So it is after `RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a` by hand, which finishes the kernel without the
+    driver (UP-3 of batch 1). The computer goes on starting the running kernel, as free() has it, until look_again()
+    sees the driver built. Only before the computer was started with the newest kernel: then the driver is not there
+    already, and this does not choose another kernel for the person. True when the boot menu was written so."""
+
+    running = running or os.uname().release
+    newest = _newest()
+    if kept() or not newest or newest == running or not (ROOT / f"boot/initrd.img-{newest}").exists():
+        return False
+    used = sorted(name for name, uses in dkms_trial.to_build(newest, running, ROOT / "var/lib/dkms").items()
+                  if uses and not _only_for_some_kernels(name))
+    if not used:
+        return False
+    own, entry = _own_default(), menu_entry(running)
+    if not entry or own and not _kernel_can_go_first(own):
+        log_warn(f"Kernel {newest} has no {', '.join(used)}, and the boot menu cannot be told to go on with {running}: "
+                 "left as it is")
+        return False
+    try:
+        _write(DEFAULT, _default_text(running, used, entry))
+    except OSError as error:
+        log_warn(f"Kernel {newest} has no {', '.join(used)}; the boot menu stays as it is: {error}")
+        return False
+    code, output = _write_menu(run)
+    if code != 0:
+        (ROOT / DEFAULT).unlink(missing_ok=True)
+        log_warn(f"Kernel {newest} has no {', '.join(used)}, and update-grub failed (exit code {code}): {output[-300:]}")
+        return False
+    log_warn(f"Kernel {newest} was finished without {', '.join(used)}; this computer goes on starting {running}")
     return True
 
 

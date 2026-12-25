@@ -18,6 +18,7 @@ from unittest import mock
 from caramos_ota import auto_update as system
 from caramos_ota_notifier import app, ui
 from caramos_ota_notifier import auto_update as notifier
+from host_files import engine_of_this_series as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -577,6 +578,8 @@ class ControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_result_page", return_value="result"),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "system_enabled", return_value=True),
+            # "No updates" asks the site for the offer of CaramOS 2: never the real one from a test.
+            mock.patch.object(app.UpdateWindowController, "_ask_for_offer"),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -1230,10 +1233,10 @@ class WaitingForYouTests(unittest.TestCase):
             "mình hỗ trợ nhé.",
             "Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được bản mới.",
             "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài được. Muốn "
-            "mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             "sudo apt-mark unhold xfce4-whiskermenu-plugin",
             "Phiên bản của dconf-cli, xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài "
-            "được. Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "được. Muốn mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             ["CaramOS 1.7.0 chưa cài được", "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên "
              "bản cập nhật chưa cài được.", "Xem cách làm"],
             "Nhờ giúp đỡ",

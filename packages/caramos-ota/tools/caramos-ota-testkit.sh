@@ -166,7 +166,9 @@ PY
 
 run_tests() {
   cd "${PKG_DIR}"
-  PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
+  # Nothing listens there: a test that forgets its stand-in must not ask the real site for the offer of CaramOS 2.
+  CARAMOS_OTA_OFFER_URL=http://127.0.0.1:9/api/upgrade-offer \
+    PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
 }
 
 build_deb() {

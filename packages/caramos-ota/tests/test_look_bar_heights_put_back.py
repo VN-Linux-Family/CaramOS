@@ -21,6 +21,7 @@ from test_customize_packaging import APP, vendored
 from test_look_bar_heights import ONE_BAR, Cinnamon
 
 KEYS = ("panels-height", "panels-autohide", "panels-enabled")
+APPLETS = "enabled-applets"
 # The engine's own refresh, without the parts that need a Cinnamon or make pictures.
 RUN = """
 import pathlib, sys
@@ -91,10 +92,24 @@ class PutBackTests(unittest.TestCase):
         return subprocess.run(["dbus-run-session", "--", *map(str, command)], check=True, capture_output=True, text=True,
                               timeout=60, env=env)
 
+    def applets(self, look: dict) -> list[str]:
+        mods = self.engine.load_modules()
+        return self.engine.layout(mods, self.engine.resolve(mods, look["modules"], look["variant"]))[APPLETS]
+
+    def with_applets(self, look: dict, now: dict[str, list[str]]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+        applets = self.applets(look)
+        return {**self.bars(look), APPLETS: applets}, {**now, APPLETS: applets}
+
     def person_sets(self, bars: dict[str, list[str]]) -> None:
+        """Without a word about the applets: those of the look in active.json. None: the account has no list."""
+        if APPLETS not in bars:
+            try:
+                bars = {**bars, APPLETS: self.applets(json.loads((self.conf / "active.json").read_text(encoding="utf-8")))}
+            except (OSError, ValueError, KeyError, TypeError):  # no look, or a broken record of it
+                pass
         keys = self.home / "keys"
         keys.mkdir(exist_ok=True)
-        text = "[org/cinnamon]\n" + "".join(f"{k}={v}\n" for k, v in bars.items())
+        text = "[org/cinnamon]\n" + "".join(f"{k}={v}\n" for k, v in bars.items() if v is not None)
         (keys / "user").write_text(text, encoding="utf-8")
         (self.home / ".config/dconf").mkdir(exist_ok=True)
         subprocess.run(["dconf", "compile", self.home / ".config/dconf/user", keys], check=True)
@@ -132,9 +147,9 @@ class PutBackTests(unittest.TestCase):
             for old in sorted(set(presets) - two):
                 with self.subTest(old=old, new=new):
                     now = self.crooked(looks[new], self.bars(looks[old]))
-                    self.assertTrue(self.engine.cinnamon_wrote(mods, self.bars(looks[new]), now))
+                    self.assertTrue(self.engine.cinnamon_wrote(mods, *self.with_applets(looks[new], now)))
             for old in sorted(two):
-                self.assertFalse(self.engine.cinnamon_wrote(mods, self.bars(looks[new]), self.bars(looks[old])))
+                self.assertFalse(self.engine.cinnamon_wrote(mods, *self.with_applets(looks[new], self.bars(looks[old]))))
 
     def test_from_a_look_of_the_persons_own(self) -> None:
         """A bar with a height and a hiding no look of CaramOS has: the history knows it."""
@@ -172,14 +187,24 @@ class PutBackTests(unittest.TestCase):
         self.use(mac)
         aside, applets = self.home / ".config/dconf/user.caramos-removed", self.home / "applets"
         aside.parent.mkdir(parents=True)
-        aside.write_text("[org/cinnamon]\n" + "".join(f"{k}={v}\n" for k, v in self.crooked(mac, ONE_BAR).items()),
+        aside.write_text("[org/cinnamon]\n" + "".join(f"{k}={v}\n" for k, v in
+                                                         {**self.crooked(mac, ONE_BAR), APPLETS: self.applets(mac)}.items()),
                          encoding="utf-8")
         away = RUN.replace("    engine.refresh()", f"    apply.APPLETS = (apply.APPLETS[0], pathlib.Path({str(applets)!r}))\n"
                                                    "    engine.refresh()")
         with mock.patch.dict(globals(), RUN=away):
-            self.assertEqual({"panels-height": ["1:40"]}, self.login({"panels-height": ["1:40"]}))
+            self.assertEqual({"panels-height": ["1:40"]}, self.login({"panels-height": ["1:40"], APPLETS: None}))
             (applets / "Cinnamenu@json").mkdir(parents=True)
             self.assertEqual(self.bars(mac), self.login())
+
+    def test_a_dock_whose_hiding_never_came(self) -> None:
+        """1.6.0.1 left "1:false" under the macOS look, with the right heights: no choice of a person looks like that."""
+        mac = self.look("mac-light")
+        self.use(mac)
+        for lists in (["1:false"], None):
+            with self.subTest(lists):
+                shutil.rmtree(self.state, ignore_errors=True)
+                self.assertEqual(self.bars(mac), self.login({**self.bars(mac), "panels-autohide": lists}))
 
     def test_the_persons_own_stay(self) -> None:
         mac = self.look("mac-dark")
@@ -206,6 +231,24 @@ class PutBackTests(unittest.TestCase):
                 self.assertEqual(bars, self.login(bars))
                 self.assertEqual("", self.said)
 
+    def test_a_top_bar_added_by_hand(self) -> None:
+        """A look picked on Xfce is in active.json too, and Cinnamon gives a bar added by hand the same values: its
+        applets are not the look's (DH-3 of the review). One applet taken off the look's own bar changes nothing."""
+        for preset in ("mac-dark", "unity-dark"):
+            look = self.look(preset)
+            self.use(look)
+            crooked, applets = self.crooked(look, ONE_BAR), self.applets(look)
+            top = [entry for entry in applets if entry.startswith("panel2:")]
+            own = self.applets(self.look("caramos"))
+            for name, there, healed in (
+                    ("an empty bar", own, False),
+                    ("a bar with a clock", [*own[:-1], "panel2:right:0:calendar@cinnamon.org:31"], False),
+                    ("the look's, one taken off", [entry for entry in applets if entry != top[-1]], True),
+                    ("the look's, one more", [*applets, "panel2:left:9:weather@mockturtl:31"], True)):
+                with self.subTest(preset=preset, name=name):
+                    shutil.rmtree(self.state, ignore_errors=True)
+                    self.assertEqual(self.bars(look) if healed else crooked, self.login({**crooked, APPLETS: there}))
+
     def test_who_has_no_such_look(self) -> None:
         crooked = self.crooked(self.look("mac-dark"), ONE_BAR)
         one_bar = self.look("caramos-dark")
@@ -219,7 +262,8 @@ class PutBackTests(unittest.TestCase):
                 self.assertEqual("", self.said)
 
     def test_not_on_xfce(self) -> None:
-        """Nothing is written there, and the account's Cinnamon still gets its heights at its own next login."""
+        """Nothing is written there, and the account's Cinnamon still gets its heights at a later refresh: the first
+        login on Cinnamon after a later update, for this one has touched `refreshed`."""
         mac = self.look("mac-dark")
         self.use(mac)
         crooked = self.crooked(mac, ONE_BAR)
@@ -253,7 +297,7 @@ class PutBackTests(unittest.TestCase):
         for text in ("{", '{"restore": false}', '{"modules": 5, "variant": "dark"}'):
             with self.subTest(text):
                 self.use(text)
-                self.assertEqual(crooked, self.login(crooked))
+                self.assertEqual(crooked, self.login({**crooked, APPLETS: self.applets(mac)}))
                 self.assertIn("the heights of the look's bars stay as they are", self.said)
         self.use(mac)  # mended since: the next update's refresh looks again
         self.assertEqual(self.bars(mac), self.login())

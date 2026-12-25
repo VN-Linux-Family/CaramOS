@@ -69,8 +69,9 @@ At the next start (boot_run)
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within
     NETWORK_WAIT_SECONDS or nothing; no migration starts later than BOOT_MINUTES after the start began
     (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the
-    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait
-    count at the start too (a metered connection, the battery, ...), except open desktops.
+    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP) for GAVE_UP_DAYS days; then
+    one start tries it once more, and so on, each time after as many days: where only pupils log in, or the Wi-Fi comes
+    up after the login, nobody presses Update. The other reasons to wait count at the start too (a metered connection, the battery, ...), except open desktops.
 
     The handover's step needs no network: its packages were downloaded in the daytime. So when it is all that is left,
     a start installs it alone from those files (`--offline`), or says nothing when they are gone. When its installation
@@ -218,11 +219,13 @@ INHIBIT_WHY = {
 INHIBIT_SECONDS = 4 * 3600   # longer than the unit lets an update run
 
 # The update at the next start (boot_run, BOOT_UNIT). BOOT_FLAG holds {"update": update_key, "tries": starts that
-# began installing it}; BOOT_GAVE_UP {"update": update_key} keeps starts from trying that update again.
+# began installing it}; BOOT_GAVE_UP {"update": update_key, "at": when} keeps starts from trying that update again for
+# GAVE_UP_DAYS.
 BOOT_UNIT = "caramos-ota-boot-update.service"
 BOOT_FLAG = STATE_DIR / "boot-update-pending"
 BOOT_GAVE_UP = STATE_DIR / "boot-update-gave-up"
 BOOT_TRIES = 3
+GAVE_UP_DAYS = 7
 # While first_repair() repairs: {"engine": this caramos-ota, "at": ...}. Still there at the next start: that repair
 # never ended.
 BOOT_REPAIR = STATE_DIR / "boot-repair-begun"
@@ -860,11 +863,27 @@ def _is_for(noted: dict[str, Any] | None, update: dict[str, Any], begun: bool) -
     return known == key or (begun and known.partition(":")[0] == key.partition(":")[0])
 
 
+def _given_up(update: dict[str, Any], begun: bool) -> bool:
+    """Starts leave this update alone now: some gave it up less than GAVE_UP_DAYS ago, or at a time that cannot be read
+    or lies ahead (a clock that was set back)."""
+
+    noted = _read_json(BOOT_GAVE_UP)
+    if not _is_for(noted, update, begun):
+        return False
+    try:
+        return (datetime.now().astimezone() - datetime.fromisoformat(str((noted or {}).get("at")))).days < GAVE_UP_DAYS
+    except (ValueError, TypeError):
+        return True
+
+
 def _tries(update: dict[str, Any], begun: bool) -> int:
-    """How many starts began installing this update."""
+    """How many starts began installing this update. One that starts gave up, and whose GAVE_UP_DAYS are over, has a
+    single try left."""
 
     flag = read_boot_flag()
-    return int((flag or {}).get("tries") or 0) if _is_for(flag, update, begun) else 0
+    if _is_for(flag, update, begun):
+        return int((flag or {}).get("tries") or 0)
+    return BOOT_TRIES - 1 if _is_for(_read_json(BOOT_GAVE_UP), update, begun) else 0
 
 
 def _keep_count_or_clear() -> None:
@@ -878,9 +897,9 @@ def _keep_count_or_clear() -> None:
 
 def leave_for_start(update: dict[str, Any], *, begun: bool = False) -> bool:
     """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
-    update up before (BOOT_GAVE_UP). begun: it is a handover whose installation has begun (_is_for)."""
+    update up a few days ago (_given_up). begun: it is a handover whose installation has begun (_is_for)."""
 
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         return False
     tries = _tries(update, begun)
     try:
@@ -1622,6 +1641,35 @@ def keep_handover_packages() -> None:
         log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 
 
+def keep_desktop_packages() -> None:
+    """The daily check: the packages that make this computer CaramOS are marked as manually installed. The ISO and the
+    handover mark them so; after a purge and `apt install caramos-desktop-<edition>` apt marks what came with the
+    metapackage as automatic. The metapackage goes when somebody removes one of its apps, and the next autoremove, Mint
+    Update's too, would then take the desktop, the system's name and caramos-ota away. While a handover is not finished
+    the marks are keep_handover_packages()'s. Nor when the metapackage itself is automatic: nothing needs it and apt never
+    marks it so by itself, somebody did (`apt-mark auto`). Never raises."""
+
+    try:
+        if handover_begun():
+            return
+        handover = _load_handover()
+        edition = handover.edition_here()    # not edition(): CaramOS 2.x is nothing to hand over
+        names = [handover.COMMON, handover.BRANDING, "caramos-ota",
+                 f"caramos-settings-{edition}", f"caramos-desktop-{edition}"]
+        states = handover._states(names)
+        if any(states.get(name, ("",))[0].strip() != "ii" for name in names):
+            return
+        from .own_apps import auto_installed, mark_manual
+
+        automatic = sorted(auto_installed(names))
+        if names[-1] in automatic:
+            return
+        if automatic and (marked := mark_manual(automatic)):
+            log_info(f"{', '.join(sorted(marked))} marked as manually installed: no autoremove takes them")
+    except (Exception, SystemExit) as error:  # noqa: BLE001 - the next check looks again
+        log_warn(f"CaramOS's packages were not marked as manually installed ({error or type(error).__name__})")
+
+
 def boot_run() -> int:
     """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG or the handover's record is there, before
     anyone can log in). first_repair() first, whatever comes after it."""
@@ -1637,7 +1685,7 @@ def boot_run() -> int:
         return EXIT_OK
     state, update, release_info, plan = waiting
     step, begun = _handover_step(plan)
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         # The unit still starts for the handover's record. What the last check recorded stays.
         clear_boot_flag()
         log_info(f"Update at start-up: earlier starts gave CaramOS {update.get('release')} up; the daily check goes on")

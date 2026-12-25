@@ -15,16 +15,16 @@ from unittest import mock
 from caramos_ota import series, system_update_apt, system_update_plan
 
 NOBLE = series.BY_UBUNTU["noble"]
-_here = series.here
+_base = series.base
 
 
-def here(root: Path = Path("/")) -> series.Series:
-    return NOBLE if Path(root) == Path("/") else _here(root)
+def base(root: Path = Path("/")) -> series.Series:
+    return NOBLE if Path(root) == Path("/") else _base(root)
 
 
 def on_noble() -> None:
     kernel = {f"{kind}-{NOBLE.kernel}" for kind in ("linux", "linux-image", "linux-headers")}
-    for module, name, value in ((series, "here", here), (system_update_plan, "KERNEL_NAMES", frozenset(kernel)),
+    for module, name, value in ((series, "base", base), (system_update_plan, "KERNEL_NAMES", frozenset(kernel)),
                                 (system_update_apt, "KERNEL_META", f"linux-image-{NOBLE.kernel}")):
         # Not patch.start(): a test's mock.patch.stopall() would end it.
         unittest.enterModuleContext(mock.patch.object(module, name, value))

@@ -168,9 +168,14 @@ class Computer:
         self.held: set[str] = set()
         # A package that is not CaramOS's stands half installed (a power cut in the middle of the system's update).
         self.foreign_broken = False
+        self.foreign_states = {"accountsservice": "iH ", "libaccountsservice0:amd64": "iU ",
+                               "libaccountsservice0:i386": "iU ", "wps-office": "ii "}
+        # wps-office is whole and came without checksums: dpkg --audit names it all the same.
         self.audit = "The following packages are only half installed, due to problems during\nthe installation.\n" \
                      " accountsservice      query and manipulate user account information\n" \
-                     " libaccountsservice0:amd64 query and manipulate user account information\n"
+                     " libaccountsservice0:amd64 query and manipulate user account information\n\n" \
+                     "The following packages are missing the md5sums control file in the\ndatabase.\n" \
+                     " wps-office           an office suite\n"
         self.sessions: list[str] | None = []
         self.busy = lambda: False
         self.online = True
@@ -413,6 +418,8 @@ class Computer:
         form = next(arg for arg in args if arg.startswith("-f="))[3:]
         names = [arg for arg in args[1:] if not arg.startswith("-")]
         out, missing = "", ""
+        if self.foreign_broken and form == "${binary:Package} ${db:Status-Abbrev}\n":
+            out = "".join(f"{name} {status}\n" for name, status in self.foreign_states.items())
         for name in names or sorted(self.dpkg):
             if name not in self.dpkg:
                 missing += f"dpkg-query: no packages found matching {name}\n"
@@ -649,7 +656,7 @@ class Computer:
             mock.patch.object(auto_update, "PROC_CMDLINE", root / "proc/cmdline"),
             mock.patch.object(auto_update, "PROC_MOUNTS", root / "proc/mounts"),
             mock.patch.object(auto_update, "desktop_sessions", lambda: self.sessions),
-            mock.patch.object(auto_update, "apt_busy", lambda: self.busy()),
+            mock.patch.object(auto_update, "apt_busy", lambda *_locks: self.busy()),
             mock.patch.object(auto_update, "wait_for_apt", lambda seconds=60: not self.busy()),
             mock.patch.object(auto_update, "wait_for_network", lambda seconds=30: self.online),
             mock.patch.object(auto_update, "battery_low", lambda minimum=50: False),
@@ -1293,17 +1300,17 @@ class WaitTests(StepTestCase):
         self.assert_done(computer)
 
     def test_the_day_since_when_a_package_is_half_installed(self) -> None:
-        """The day of the first check stays; without a name when dpkg --audit has none."""
+        """The day of the first check stays; without a name when dpkg has every package installed."""
 
-        for note, audit, expected in (("2026-12-20\n", True, "2026-12-20 accountsservice libaccountsservice0"),
+        for note, named, expected in (("2026-12-20\n", True, "2026-12-20 accountsservice libaccountsservice0"),
                                       ("2026-12-20\n", False, "2026-12-20"),
                                       ("a cut", False, datetime.now().date().isoformat())):
-            with self.subTest(note=note, audit=audit):
+            with self.subTest(note=note, named=named):
                 computer = self.prepared()
                 computer.foreign_broken = True
                 (computer.state / "half-installed-since").write_text(note, encoding="ascii")
-                if not audit:
-                    computer.audit = ""
+                if not named:
+                    computer.foreign_states = {}
                 self.assert_waits(computer, "half-installed", at_start=True)
                 self.assertEqual(expected, computer.transaction()["pending"][0]["detail"])
 

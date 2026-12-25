@@ -219,9 +219,7 @@ def _unfinished(status: tuple[str, str] | None) -> bool:
 
 
 def edition(root: Path = Path("/")) -> str:
-    """"cinnamon" or "xfce" (H7): another edition named in /etc/linuxmint/info is refused; else, when only one of
-    mint-info-cinnamon and mint-info-xfce is there, that one (caramos-ota's identity writer names Cinnamon on every
-    computer that has it); else the file's line. HandoverError for any other computer, LMDE and other bases too."""
+    """edition_here() of a computer that can be handed over; HandoverError for one on another base, LMDE too."""
 
     codenames = [value.lower() for value in _values(root, OS_RELEASE[0], "UBUNTU_CODENAME")] or \
         [value.lower() for value in _values(root, OS_RELEASE[1], "UBUNTU_CODENAME")]
@@ -230,6 +228,14 @@ def edition(root: Path = Path("/")) -> str:
     if base not in handed_over:
         raise HandoverError(f"this computer is not based on Ubuntu {' or '.join(handed_over)} "
                             f"(UBUNTU_CODENAME={base or 'none'}): CaramOS cannot hand it over")
+    return edition_here(root)
+
+
+def edition_here(root: Path = Path("/")) -> str:
+    """"cinnamon" or "xfce" (H7), on CaramOS 2.x too: another edition named in /etc/linuxmint/info is refused; else, when
+    only one of mint-info-cinnamon and mint-info-xfce is there, that one (caramos-ota's identity writer names Cinnamon on
+    every computer that has it); else the file's line. HandoverError when neither says one."""
+
     named = _values(root, INFO, "EDITION")
     ours = [value.lower() for value in named if value.lower() in EDITIONS]
     if named and not ours:

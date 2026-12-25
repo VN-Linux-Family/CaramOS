@@ -60,3 +60,7 @@ msgstr "Số lần thấy"
 msgid "%d pixel"
 msgid_plural "%d pixels"
 msgstr[0] "%d điểm ảnh"
+
+# The heading of the first group in the side pane, which was cut off.
+msgid "My Computer"
+msgstr "Máy tính"

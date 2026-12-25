@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,16 @@ from .registry import MigrationDescriptor, MigrationRegistryError, max_version, 
 
 # Read when a function below is called without a path, not when it is defined: tests move it.
 MIGRATION_LEDGER_FILE = STATE_DIR / "migrations.json"
+
+# (release, the 14 digits of the newest timestamp step that it or an earlier release brought). A step does not name its
+# release, and the ids do not follow the releases before 1.6.0 (two steps of 1.6.0 are dated before others of 1.5.4.6 to
+# 1.5.4.12), so this starts there. A release that brings a step adds a row (tests/test_ledger_made_again.py asks for it).
+RELEASED_STEPS = (("1.6.0", "20261220120000"),)
+# caramos-settings-common writes it once, and only on a computer built from packages (its 40-system.postinst); the last
+# line says that it was done. It is not in the folder of the ledger, so it still tells when that one was deleted.
+UNITS_SWITCHED_OFF = Path("/var/lib/caramos/units-switched-off")
+# The handover of a 1.x computer writes it last (seed.HANDOVER_DONE). In the same folder, so it tells as well.
+HANDED_OVER = Path("/var/lib/caramos/handover-done")
 
 
 class MigrationLedgerError(RuntimeError):
@@ -132,6 +143,55 @@ def replace_file(path: Path, data: bytes, suffix: str, mtime: float | None = Non
         raise
 
 
+def _built_from_packages() -> str | None:
+    """Since when this computer runs on the packages that it was built from, None for one of 1.x."""
+
+    try:
+        lines = UNITS_SWITCHED_OFF.read_text(encoding="utf-8").splitlines()
+        if lines[-1:] != ["# done"]:
+            return None
+        return datetime.fromtimestamp(UNITS_SWITCHED_OFF.stat().st_mtime).astimezone().isoformat()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _made_again(installed_version: str, descriptors: list[MigrationDescriptor]) -> dict[str, Any] | None:
+    """The ledger of a computer that lost it (somebody deleted /var/lib/caramos-ota), None when it cannot be told.
+
+    CaramOS's version rises only when every step up to it is done (runner.run), so each step that came with the
+    installed release or an earlier one ran, or had nothing to do here: none of them may run again. A step that came
+    later stays out and runs. On a computer built from packages the record of the seed comes back too (seed.py), with
+    the day it was built: without it the handover from 1.x would start there. The handover's own step counts as done where
+    the computer runs on the packages, and only there: on a 1.x computer it has yet to run."""
+
+    from caramos_ota.handover import STEP   # not above: handover imports this module
+
+    reached = [stamp for release, stamp in RELEASED_STEPS if version_le(release, installed_version)]
+    if not reached:
+        return None
+    newest = max(reached)
+    built = _built_from_packages()
+    records: list[dict[str, Any]] = []
+    for item in descriptors:
+        if item.legacy:
+            if built is None:
+                records.append({"id": item.migration_id, "release": item.release, "applied_at": None,
+                                "source": "legacy-version-bootstrap"})
+        elif item.migration_id.endswith(STEP):
+            if built is not None or os.path.lexists(HANDED_OVER):
+                records.append({"id": item.migration_id, "applied_at": None, "source": item.source})
+        elif item.migration_id[:14] <= newest:
+            records.append({"id": item.migration_id, "applied_at": None, "source": item.source})
+    ledger = {**_default_ledger(), "applied_migrations": records, "made_again": now_iso()}
+    if built is not None:
+        from .seed import SEED_SOURCE   # not above: seed imports this module
+
+        for record in records:
+            record["source"] = SEED_SOURCE
+        ledger["seeded"] = {"at": built, "by": "caramos-ota", "version": installed_version}
+    return ledger
+
+
 def bootstrap_ledger(
     installed_version: str,
     descriptors: list[MigrationDescriptor],
@@ -139,7 +199,8 @@ def bootstrap_ledger(
     path: Path | None = None,
     persist: bool = True,
 ) -> dict[str, Any]:
-    """Create initial history from legacy version metadata only."""
+    """Create initial history from legacy version metadata only; on a newer computer whose ledger is gone, the one it
+    must have had (_made_again), or an error: a step that runs a second time can undo what a person changed since."""
 
     existing = load_ledger(path)
     if existing is not None:
@@ -161,6 +222,13 @@ def bootstrap_ledger(
         except MigrationRegistryError as exc:
             raise MigrationLedgerError(str(exc)) from exc
         if beyond_legacy:
+            again = _made_again(installed_version, descriptors)
+            if again is not None:
+                if persist:
+                    save_ledger(again, path)
+                    log("WARN", f"The list of applied changes was gone and is made again for CaramOS {installed_version}: "
+                                f"{len(again['applied_migrations'])} of them count as done")
+                return again
             raise MigrationLedgerError(
                 "migration ledger is missing on a post-legacy installation; "
                 "restore /var/lib/caramos-ota/migrations.json before continuing"

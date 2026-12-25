@@ -257,6 +257,8 @@ class HelperTests(unittest.TestCase):
         self.assertIn(["authkeys", "import", "giaovien/public", str(key)], calls)
         self.assertLess(calls.index(["authkeys", "delete", "giaovien/public"]),
                         calls.index(["authkeys", "import", "giaovien/public", str(key)]))
+        self.assertIn(["config", "set", "FileTransfer/DestinationDirectory", "%DOCUMENTS%"], calls,
+                      "Collect takes files from Documents: files handed out elsewhere were never collected")
         self.assertIn(["apt", "veyon-service", "libqca-qt5-2-plugins"], self.fake.calls)
         self.assertIn(["systemctl", "enable", "--now", "caramos-lab-veyon-check.timer"], self.fake.calls)
         state = json.loads((self.root / "state.json").read_text(encoding="utf-8"))
@@ -436,6 +438,7 @@ class FakeDesktop:
         self.user: dict[tuple[str, str], str] = {}
         self.xfconf = xfconf  # None: no xfconf on this computer
         self.broken = broken  # commands that fail (no session bus)
+        self.blank_after: str | None = None  # the X server's screensaver, in seconds; None: no xset
         self.calls: list[list[str]] = []
 
     def __call__(self, command: list[str]) -> subprocess.CompletedProcess:
@@ -473,7 +476,20 @@ class FakeDesktop:
                 self.xfconf.pop(prop, None)
                 return ok()
             return ok(self.xfconf[prop] + "\n") if prop in self.xfconf else fail
+        if command[0] == "xset":
+            if self.blank_after is None:
+                return subprocess.CompletedProcess(command, 127, "", "not installed")
+            if command[1] == "q":
+                return ok("Screen Saver:\n  prefer blanking:  yes    allow exposures:  yes\n"
+                          f"  timeout:  {self.blank_after}    cycle:  600\nColors:\n")
+            self.assert_xset(command)
+            self.blank_after = command[2]
+            return ok()
         raise AssertionError(f"unexpected command {command}")
+
+    @staticmethod
+    def assert_xset(command: list[str]) -> None:
+        assert len(command) == 3 and command[1] == "s" and command[2].isdigit(), command
 
 
 CINNAMON_DEFAULTS = {(s.schema, s.key): v for s, v in zip(awake.CINNAMON_SETTINGS, (
@@ -534,6 +550,19 @@ class AwakeTests(unittest.TestCase):
         awake.restore(run=desktop, path=self.state)
         self.assertEqual(power, desktop.xfconf)
         self.assertEqual({}, desktop.user)
+
+    def test_xfce_screen_that_the_login_blanks_after_15_minutes(self) -> None:
+        # CaramOS 2.0: the power manager of Xfce 4.20 has no blank-on-ac, a login entry runs `xset s 900` instead.
+        desktop = FakeDesktop(LIGHT_LOCKER_DEFAULTS, xfconf={})
+        desktop.blank_after = "900"
+        self.assertEqual("xset s", awake.apply(awake.XFCE, run=desktop, path=self.state)[-1],
+                         "last, after that login entry has run")
+        self.assertEqual("0", desktop.blank_after)
+        desktop.blank_after = "900"  # the next login
+        self.assertEqual(["xset s"], awake.apply(awake.XFCE, run=desktop, path=self.state))
+        self.assertEqual("0", desktop.blank_after)
+        self.assertIn("xset s", awake.restore(run=desktop, path=self.state))
+        self.assertEqual("900", desktop.blank_after)
 
     def test_settings_this_computer_does_not_have_are_left_out(self) -> None:
         desktop = FakeDesktop({}, xfconf=None)  # light-locker removed, no xfconf
@@ -672,6 +701,54 @@ class WatchdogTests(unittest.TestCase):
 
 
 APP = LAB / "caramos_lab/app.py"
+
+
+class ConsoleTests(unittest.TestCase):
+    """LAB-7 of batch 1: "Mở Veyon Master" opened a second window when one was open, and the open one never showed a
+    student's computer that joined after its start."""
+
+    def setUp(self) -> None:
+        from caramos_lab import app
+
+        self.app = app
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.proc = self.root / "proc"
+        self.proc.mkdir()
+        (self.proc / "stat").write_text("cpu  1 2 3\nbtime 1000\n")
+        self.config = self.root / "Veyon.conf"
+        self.config.write_text("[NetworkObjects]\n")
+        os.utime(self.config, (1500, 1500))
+        self.started = self.enterContext(mock.patch.object(app.subprocess, "Popen"))
+
+    def process(self, pid: int, comm: str, ticks: int, state: str = "S") -> None:
+        folder = self.proc / str(pid)
+        folder.mkdir()
+        (folder / "comm").write_text(f"{comm}\n")
+        fields = [state] + ["0"] * 18 + [str(ticks)] + ["0"] * 10
+        (folder / "stat").write_text(f"{pid} ({comm} with) spaces) " + " ".join(fields) + "\n")
+
+    def open(self) -> str:
+        return self.app.open_console(VEYON, config=self.config, proc=self.proc)
+
+    def test_it_starts_when_none_runs(self) -> None:
+        self.process(41, "bash", 100)
+        self.assertEqual("", self.open())
+        self.started.assert_called_once()
+
+    def test_a_closed_one_is_opened_again(self) -> None:
+        """This window started it, so it stays in /proc as a zombie after the teacher has closed it."""
+        self.process(43, "veyon-master", 100, state="Z")
+        self.assertEqual("", self.open())
+        self.started.assert_called_once()
+
+    def test_an_open_one_is_not_opened_again(self) -> None:
+        ticks = os.sysconf("SC_CLK_TCK")
+        self.process(42, "veyon-master", 600 * ticks)      # started at 1600, after the room's last change
+        self.assertEqual(1600, self.app.master_started(self.proc))
+        self.assertIn("taskbar", self.open())
+        os.utime(self.config, (1700, 1700))                 # a student's computer joined after that
+        self.assertIn("Close Veyon Master", self.open())
+        self.started.assert_not_called()
 
 
 def lab_msgids() -> set[str]:

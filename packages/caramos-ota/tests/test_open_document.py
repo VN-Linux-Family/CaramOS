@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import configparser
 import importlib
+import importlib.util
 import os
+import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -94,7 +97,10 @@ class DefaultAppsTests(unittest.TestCase):
 
     def test_the_suites_come_first_and_this_program_last(self) -> None:
         for content_type, apps in opener.DEFAULTS.items():
-            self.assertEqual(opener.DESKTOP_ID, apps[-1], content_type)
+            if content_type == "text/csv":
+                self.assertNotIn(opener.DESKTOP_ID, apps)  # the text editor opens it when there is no suite
+            else:
+                self.assertEqual(opener.DESKTOP_ID, apps[-1], content_type)
             self.assertEqual(len(apps), len(set(apps)), content_type)
             self.assertIn("org.onlyoffice.desktopeditors.desktop", apps, content_type)
             self.assertTrue(any(app.startswith("wps-office-") for app in apps), content_type)
@@ -114,6 +120,30 @@ class DefaultAppsTests(unittest.TestCase):
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"])
         self.assertIn("wps-office-wpp.desktop", opener.DEFAULTS["application/vnd.ms-powerpoint"])
         self.assertIn("wps-office-wps.desktop", opener.DEFAULTS["application/msword"])
+
+    @unittest.skipUnless(importlib.util.find_spec("gi") and Path("/usr/share/mime/mime.cache").exists(), "no GIO here")
+    def test_a_csv_opens_in_the_office_suite_or_in_the_text_editor(self) -> None:
+        """Asked of GIO, as Files does: it was the text editor (text/plain of a new account) with a suite too."""
+        ask = ("from gi.repository import Gio; print(Gio.AppInfo.get_default_for_type('text/csv', False).get_id())")
+        with tempfile.TemporaryDirectory() as folder:
+            for desktop, path in zip(("X-Cinnamon", "XFCE"), SYSTEM_LISTS, strict=True):
+                home, apps = Path(folder, desktop), Path(folder, desktop, "share/applications")
+                apps.mkdir(parents=True)
+                shutil.copy(path, apps)
+                (home / "config").mkdir()
+                # As in the list of a new account.
+                (home / "config/mimeapps.list").write_text("[Default Applications]\ntext/plain=org.x.editor.desktop\n",
+                                                           encoding="utf-8")
+                (home / "share/mime").symlink_to("/usr/share/mime")
+                env = os.environ | {"HOME": str(home), "XDG_CONFIG_HOME": str(home / "config"),
+                                    "XDG_DATA_HOME": str(home / "data"), "XDG_CONFIG_DIRS": str(home / "none"),
+                                    "XDG_DATA_DIRS": str(home / "share"), "XDG_CURRENT_DESKTOP": desktop}
+                for name, types in (("org.x.editor", "text/plain;"), ("libreoffice-calc", "text/csv;")):
+                    (apps / f"{name}.desktop").write_text(
+                        f"[Desktop Entry]\nType=Application\nName=A\nExec=true %U\nMimeType={types}\n", encoding="utf-8")
+                    found = subprocess.run([sys.executable, "-c", ask], env=env, text=True, stdout=subprocess.PIPE,
+                                           check=True).stdout.strip()
+                    self.assertEqual(f"{name}.desktop", found, desktop)
 
     def test_archives_are_not_given_to_the_file_manager(self) -> None:
         for path in SYSTEM_LISTS:

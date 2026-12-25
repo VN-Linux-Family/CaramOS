@@ -8,6 +8,14 @@
   `preferences-system-power`. They are in hicolor, where a theme looks last, so a theme that has the icon (CaramOS's own
   does) shows its own. Drawn for CaramOS, under the package's licence.
 
+## Lines
+
+`series/<Ubuntu's code name>/append/` has the path of a file of the package with the lines that only that series' package
+gets, at the end of the file.
+
+- `resolute`: the Vietnamese names of CaramOS's own entries in the list of programs that start at login. The files are
+  shared with CaramOS 1.x, where nothing changes for them.
+
 ## Words
 
 `series/<Ubuntu's code name>/po/<domain>/<language>.po` holds messages of other programs that CaramOS changes for that
@@ -19,8 +27,12 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 
 | Domain | Program on `resolute` | What CaramOS changes |
 |---|---|---|
-| `nemo` | Files (Nemo) | The menu items that Mint's catalog "translates" as English: Cut, Copy, Pin, Move to Trash, and others |
+| `nemo` | Files (Nemo) | The menu items that Mint's catalog "translates" as English: Cut, Copy, Pin, Move to Trash, and others; the heading "My Computer", which was too long |
 | `nemo-extensions` | Files (Nemo) | The same in "Share this folder", "Resize", "Rename by tags" |
-| `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize |
+| `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize; the question after a change of the display, which was cut off |
 | `captain` | The installer behind apt: links | Its button "Install" |
 | `xfce4-panel` | The Xfce panel | "Đăng nhập" (log in) for "Log Out...", and English words |
+| `xfce4-terminal` | The terminal of Xfce | "Terminal" for "Trình dòng lệnh" in its title, menu and settings |
+| `xfce4-appfinder` | The app finder of Xfce | "Application Finder", its title |
+| `thunar-archive-plugin` | The archive lines in the menu of Xfce's Files | "thất bạn" for "Failed to create archive" |
+| `polkit-gnome-1` | The window that asks for the password on Xfce | "Một ứng dụng là cố gắng thực hiện một hành động đòi hỏi các đặc quyền", Ubuntu's word-for-word text |

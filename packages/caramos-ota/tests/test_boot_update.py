@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -715,12 +716,8 @@ class Dpkg:
         return [command[2:] for command in self.commands if command[:2] == ["apt-mark", "manual"]]
 
 
-class HandoverMarkTests(StateCase):
-    """apt unpacks caramos-desktop-<edition> last. A cut before it leaves the other packages of the handover marked as
-    automatically installed with nothing that needs them, the repair puts those marks back, and any autoremove takes
-    CaramOS away (vm-cin1, finding 1): first_repair() marks them as manually installed, with the real functions of
-    caramos-ota over a model of dpkg and apt-mark. The step's own install names every package, so apt gives none of
-    them an automatic mark: this is the guard for a handover that began in another way."""
+class MarkCase(StateCase):
+    """caramos-ota's real functions for the marks over a model of dpkg and apt-mark."""
 
     VERSION = "1.7.0-0caramos1"
     # The cut of vm-cin1 (G, cut 2): settings-cinnamon half-installed, branding and common unpacked.
@@ -740,6 +737,7 @@ class HandoverMarkTests(StateCase):
                 mock.patch.object(handover, "BEGUN", self.tmp / "handover-begun"),
                 mock.patch.object(handover.seed, "runs_on_packages", return_value=False),
                 mock.patch.object(handover, "edition", return_value="cinnamon"),
+                mock.patch.object(handover, "edition_here", return_value="cinnamon"),
                 mock.patch.object(handover, "run_command", self.dpkg.run),
                 mock.patch.object(own_apps, "run_command", self.dpkg.run),
                 mock.patch.object(own_apps, "log_warn"),
@@ -752,6 +750,26 @@ class HandoverMarkTests(StateCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         (self.tmp / "root").mkdir()
+
+    def repair(self) -> bool:
+        """What unfinished.repair() does with each package: dpkg finishes it, and the automatic marks it had come back
+        (own_apps.mark_auto), the last thing of the repair."""
+
+        self.repairs += 1
+        self.dpkg.journal.clear()
+        was_auto = sorted(own_apps.auto_installed(list(self.CUT)))
+        for name in self.CUT:
+            self.dpkg.packages[name][0] = "ii "
+        own_apps.mark_auto(was_auto)
+        return self.repair_ends
+
+
+class HandoverMarkTests(MarkCase):
+    """apt unpacks caramos-desktop-<edition> last. A cut before it leaves the other packages of the handover marked as
+    automatically installed with nothing that needs them, the repair puts those marks back, and any autoremove takes
+    CaramOS away (vm-cin1, finding 1): first_repair() marks them as manually installed, with the real functions of
+    caramos-ota over a model of dpkg and apt-mark. The step's own install names every package, so apt gives none of
+    them an automatic mark: this is the guard for a handover that began in another way."""
 
     def cut(self, without_meta: bool = False) -> None:
         """caramos-ota 1.7.0 installed by hand earlier; the handover's install, which named the metapackage alone, cut
@@ -769,18 +787,6 @@ class HandoverMarkTests(StateCase):
 
         return [call.args[0] for call in getattr(auto_update, f"log_{level}").call_args_list
                 if "marked as manually installed" in call.args[0]]
-
-    def repair(self) -> bool:
-        """What unfinished.repair() does with each package: dpkg finishes it, and the automatic marks it had come back
-        (own_apps.mark_auto), the last thing of the repair."""
-
-        self.repairs += 1
-        self.dpkg.journal.clear()
-        was_auto = sorted(own_apps.auto_installed(list(self.CUT)))
-        for name in self.CUT:
-            self.dpkg.packages[name][0] = "ii "
-        own_apps.mark_auto(was_auto)
-        return self.repair_ends
 
     def test_a_cut_before_the_metapackage_is_kept_after_the_repair(self) -> None:
         self.cut()
@@ -929,6 +935,61 @@ class HandoverMarkTests(StateCase):
             auto_update.keep_handover_packages()
         self.assertEqual([], self.told("info"))
         self.assertEqual(1, len(self.told("warn")))
+
+
+class DesktopMarkTests(MarkCase):
+    """`apt install caramos-desktop-cinnamon` after a purge: apt marks what came with it as automatic (gate 14)."""
+
+    ALL = sorted([*MarkCase.SET, "caramos-desktop-cinnamon"])
+
+    def setUp(self) -> None:
+        super().setUp()
+        handover.seed.runs_on_packages.return_value = True
+        self.dpkg.packages = {name: ["ii ", self.VERSION, name != "caramos-desktop-cinnamon"]
+                              for name in (*self.ALL, "caramos-artwork")}
+
+    def test_the_daily_check_marks_them_once(self) -> None:
+        auto_update.keep_desktop_packages()
+        self.assertEqual({"caramos-artwork"}, self.dpkg.auto())
+        self.assertEqual([self.SET], self.dpkg.marked_manual())
+        auto_update.keep_desktop_packages()
+        self.assertEqual([self.SET], self.dpkg.marked_manual(), "nothing left to mark")
+
+    def test_only_a_whole_desktop_is_marked(self) -> None:
+        for name in self.ALL:       # one that somebody took out, or that dpkg has not finished
+            for status in (None, "iU ", "rc "):
+                with self.subTest(name=name, status=status):
+                    before = dict(self.dpkg.packages)
+                    if status:
+                        self.dpkg.packages[name] = [status, self.VERSION, True]
+                    else:
+                        del self.dpkg.packages[name]
+                    auto_update.keep_desktop_packages()
+                    self.dpkg.packages = before
+                    self.assertEqual([], self.dpkg.marked_manual())
+
+    def test_a_module_that_ends_the_program_does_not_end_the_check(self) -> None:
+        for name in ("handover_begun", "_load_handover"):
+            with self.subTest(name=name), mock.patch.object(auto_update, name, side_effect=SystemExit(3)):
+                auto_update.keep_desktop_packages()
+                self.assertEqual([], self.dpkg.marked_manual())
+
+    def test_the_mark_that_somebody_gave_the_metapackage_stays(self) -> None:
+        self.dpkg.packages["caramos-desktop-cinnamon"][2] = True
+        auto_update.keep_desktop_packages()
+        self.assertEqual([], self.dpkg.marked_manual())
+
+    def test_not_before_the_handover_has_ended(self) -> None:
+        with mock.patch.object(auto_update, "handover_begun", return_value=True):
+            auto_update.keep_desktop_packages()
+        self.assertEqual([], self.dpkg.commands)
+
+    def test_it_never_stops_the_check(self) -> None:
+        self.dpkg.mark_fails = (100, "E: Write error\n")
+        auto_update.keep_desktop_packages()
+        with mock.patch.object(handover, "edition_here", side_effect=handover.HandoverError("LMDE")):
+            auto_update.keep_desktop_packages()
+        self.assertEqual(1, len(auto_update.log_warn.call_args_list))
 
 
 class RepairNoteTests(StateCase):
@@ -1363,6 +1424,39 @@ class HandoverStartTests(StateCase):
                 self.offer(self.HOTFIX, self.STEP, release="1.7.0.2")
                 self.assertIn("step", self.start())
                 self.assertEqual(1, self.flag()["tries"])
+
+    def gave_up(self, **ago: int) -> None:
+        when = datetime.now().astimezone() - timedelta(**ago)
+        (self.tmp / "boot-update-gave-up").write_text(json.dumps(
+            {"update": auto_update.update_key(self.state["available_update"]), "at": when.isoformat()}), encoding="utf-8")
+
+    def test_a_week_later_one_start_tries_again(self) -> None:
+        # A school where only pupils log in: nobody could press Update, and the computer stayed there for good.
+        self.cut()
+        self.gave_up(days=6)
+        self.assertEqual(["message", "repair"], self.start())
+        self.gave_up(days=8)
+        self.step_ends = 1
+        self.assertIn("step", self.start())
+        for _start in range(2):   # once, then another week of quiet starts
+            self.assertEqual(["message", "repair"], self.start())
+            self.assertEqual(auto_update.GAVE_UP, self.reason())
+        self.gave_up(days=8)
+        self.step_ends = 0
+        self.assertIn("step", self.start())
+        self.assertTrue(self.done)
+        self.assertIsNone(self.flag())
+
+    def test_a_week_later_an_open_desktop_leaves_it_for_a_start_again(self) -> None:
+        self.offer(self.HOTFIX, self.STEP)
+        self.gave_up(days=6)
+        self.assertFalse(auto_update.leave_for_start(self.state["available_update"]))
+        self.gave_up(days=8)
+        self.assertTrue(auto_update.leave_for_start(self.state["available_update"]))
+        self.assertEqual(2, self.flag()["tries"])
+        # A clock that was set back, or a file without a time, as before: starts leave it alone.
+        self.gave_up(days=-8)
+        self.assertFalse(auto_update.leave_for_start(self.state["available_update"]))
 
     def test_what_a_later_start_leaves_alone(self) -> None:
         # The daily check goes on trying; a start does not write over what it found.

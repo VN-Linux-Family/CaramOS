@@ -48,7 +48,7 @@ class TargetConfigStdoutTests(unittest.TestCase):
 
     def hooks(self) -> list[Path]:
         found = sorted(path for path in HOOK_DIR.iterdir() if "." not in path.name and os.access(path, os.X_OK))
-        self.assertEqual(["50caramos_root_label", "60caramos_language", "90caramos_leftovers"], [path.name for path in found])
+        self.assertEqual(["50caramos_root_label", "60caramos_language", "70caramos_old_kernels", "90caramos_leftovers"], [path.name for path in found])
         return found
 
     def test_the_first_command_of_every_hook_is_exec_to_stderr(self) -> None:

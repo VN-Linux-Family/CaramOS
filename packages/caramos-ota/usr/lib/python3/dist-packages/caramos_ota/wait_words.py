@@ -37,7 +37,7 @@ def _disk(detail: str) -> str:
 
 
 def _half_installed(detail: str) -> str:
-    """detail: the day since when, then the packages that dpkg --audit names (handover_download.others_half_installed);
+    """detail: the day since when, then the half-installed packages (handover_download.others_half_installed);
     without one, only apt's check is not content."""
 
     if not detail.partition(" ")[2]:

@@ -24,11 +24,14 @@ KERNEL_FILES = 64 * MIB
 
 @dataclass(frozen=True)
 class Needs:
-    """What an install takes, as APT resolves it: bytes to download, bytes unpacked, and the kernels it adds."""
+    """What an install takes, as APT resolves it: bytes to download, bytes unpacked, the kernels it adds, the most that
+    one package has on the disk twice while dpkg unpacks it, and whether it brings a driver that DKMS builds."""
 
     download: int
     installed: int
     kernels: tuple[str, ...] = ()
+    twice: int = 0
+    drivers: bool = False
 
 
 @dataclass(frozen=True)
@@ -54,12 +57,14 @@ def mount_point(path: str, stat: Callable = os.stat) -> str:
 
 
 def shortages(need: Needs, archives: str, initramfs: int, *, stat: Callable = os.stat,
-              statvfs: Callable = os.statvfs, margin: int = ROOT_MARGIN) -> list[Shortage]:
+              statvfs: Callable = os.statvfs, margin: int = ROOT_MARGIN,
+              archives_margin: int = 0) -> list[Shortage]:
     """The file systems that lack room for the install.
 
     / takes the unpacked files, the archive cache the download, and /boot an initramfs for each new kernel plus
     the rebuilt one of the running kernel (the NVIDIA and DKMS packages rebuild it). When they share a file
-    system, their needs add up there. margin: the room to keep on / beyond that.
+    system, their needs add up there. margin: the room to keep on / beyond that. archives_margin: the same on the
+    file system of the archive cache, when that is another one: dpkg writes its own files there too (/var).
     """
 
     wanted = (
@@ -76,7 +81,7 @@ def shortages(need: Needs, archives: str, initramfs: int, *, stat: Callable = os
         if device in totals:
             totals[device][1] += size
         else:
-            totals[device] = [path, size]
+            totals[device] = [path, size + (archives_margin if path == archives else 0)]
     found = []
     for path, size in totals.values():
         info = statvfs(path)

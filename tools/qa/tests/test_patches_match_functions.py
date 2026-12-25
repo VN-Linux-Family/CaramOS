@@ -5,6 +5,7 @@ patch files. Until the last machine is handed over the two must be the same, so 
 of Mint's files (packages/caramos-desktop/tests/data/mint-22.3) and compares every file. The two patches of mintreport
 are not in restore(): the one-time migrations v1_0_2 (the name) and v1_0_4 (the logo) made those changes. A patch that
 does more since the packages came (cinnamon_patch_check.FURTHER) has the form of 1.x next to it; that one is compared.
+The patches that came after 1.x (cinnamon_patch_check.PACKAGES_ONLY) have no function in restore().
 """
 
 from __future__ import annotations
@@ -84,7 +85,7 @@ class PatchesMatchFunctionsTest(unittest.TestCase):
 
     def test_the_same_bytes(self) -> None:
         for item in realfiles.PRISTINE:
-            if item.patch is None or item.package not in PACKAGES:
+            if item.patch is None or item.package not in PACKAGES or item.patch in cinnamon_patch_check.PACKAGES_ONLY:
                 continue
             with self.subTest(patch=item.patch, path=item.path):
                 self.assertIn(item.path, self.restored, self.log)
@@ -94,7 +95,11 @@ class PatchesMatchFunctionsTest(unittest.TestCase):
                 self.assertEqual(self.restored[item.path], patched)
 
     def test_every_restored_file_has_a_patch(self) -> None:
-        patches = {item.path for item in realfiles.PRISTINE if item.patch is not None and item.package in PACKAGES}
+        patches = {
+            item.path
+            for item in realfiles.PRISTINE
+            if item.patch is not None and item.package in PACKAGES and item.patch not in cinnamon_patch_check.PACKAGES_ONLY
+        }
         self.assertEqual(len(patches), 8)
         self.assertEqual(set(self.restored), patches, self.log)
         # A file restore() reads but this test has no copy of would be missing from restored without a word.

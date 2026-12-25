@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Check CaramOS's patches to Cinnamon's, Nemo's and mintreport's files against Mint's newest packages (CIN-01).
 
-The packages caramos-settings-cinnamon (cinnamon-common, nemo-data) and caramos-settings-common (mintreport) patch files
+The packages caramos-settings-cinnamon (cinnamon-common, cinnamon-screensaver, nemo-data) and caramos-settings-common (mintreport) patch files
 of these Mint packages with the patch files in packages/caramos-desktop/patches, again after each update of them, and
 use Mint's file as it is when a patch no longer fits (design 4.4). Until every 1.x machine is handed over to the
 packages, caramos-ota's caramos_ota_update.cinnamon_patches makes the same changes on those machines with its own
-functions, and skips a change whose lines are no longer in Mint's new file. This check downloads the newest three
+functions, and skips a change whose lines are no longer in Mint's new file. This check downloads the newest four
 packages of a Mint dist, unpacks them, applies every patch file to their files exactly as the packages do, and runs
 caramos-ota's function for each of the eight files restore() changes, so CI shows a change that no longer fits, or a
 patch and a function that no longer give the same file, before users' machines lose it.
@@ -22,8 +22,8 @@ It also runs as `python3 -I tools/qa/cinnamon_patch_check.py` from a checkout: i
 folder and caramos-ota from the checkout it lies in.
 
 It prints "Release signed by <fingerprint>", one line "not checked here: <name>" per patch of a package that is not
-Mint's (the Xfce plugins: Ubuntu's packages), then "10 patched files apply to cinnamon-common <v>, nemo-data <v>,
-mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints one line per problem and exits 1:
+Mint's (the Xfce plugins: Ubuntu's packages), then "12 patched files apply to cinnamon-common <v>, cinnamon-screensaver
+<v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints one line per problem and exits 1:
 
     <name>: <path>                                          the patch does not apply (each file of its group is named)
     <name>: caramos-ota's change does not apply: <path>     1.x machines would lose the change
@@ -82,7 +82,9 @@ import mint_archive  # noqa: E402
 from caramos_ota_update import cinnamon_patches  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
-PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
+PACKAGES = ("cinnamon-common", "cinnamon-screensaver", "nemo-data", "mintreport")
+# Patches that came with the packages, after 1.x: caramos-ota has no function for them, so only the patch is checked.
+PACKAGES_ONLY = ("shown-password", "lock-screen-password")
 USER_AGENT = "cinnamon-patch-check/1"
 # The options the packages call patch with (B-PATCHCMD, plan-phase-2b.md Task 13), on a temporary copy. With
 # --forward a file that already has the patch is refused (exit 1); --fuzz=0: a patch applies exactly or not at all.
@@ -224,7 +226,7 @@ def apply(patch: Path, text: str) -> str | None:
 
 
 def not_checked(patches: list[Patch]) -> list[str]:
-    """One line per patch name whose files belong to none of the three packages."""
+    """One line per patch name whose files belong to none of the four packages."""
 
     names = dict.fromkeys(patch.name for patch in patches if patch.owner not in PACKAGES)
     return [f"not checked here: {name}" for name in names]
@@ -323,7 +325,7 @@ def _packaged_file(root: Path, path: str) -> Path | None:
 
 class Result(NamedTuple):
     lines: list[str]  # one per problem, as check() returns them
-    files: int  # patched files of the three packages
+    files: int  # patched files of the four packages
     applied: int  # of them, the ones whose group of patches applies
     compared: int  # files that caramos-ota changes too (FUNCTIONS)
     equal: int  # of them, the ones where the patch gives the function's bytes
@@ -346,7 +348,7 @@ def _apply_group(group: list[Patch], texts: dict[str, str | None], version: str)
 
 
 def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch]) -> Result:
-    """Every patch of the three packages on their unpacked files (package -> root), with the owner's version
+    """Every patch of the four packages on their unpacked files (package -> root), with the owner's version
     (package -> version) choosing the series, and caramos-ota's function on the same file."""
 
     lines: list[str] = []

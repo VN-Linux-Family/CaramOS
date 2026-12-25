@@ -6,7 +6,7 @@
 
 - Máy Cinnamon và máy Xfce là bản sao của máy cài từ ISO 1.6.0. Tài khoản `caram` tự đăng nhập. Các bảng của lần mở máy đầu tiên đã được trả lời: "Xong" ở bảng chọn giao diện và ở App Center.
 - Mỗi máy lên 1.6.0.1, rồi lên `caramos-ota` 1.7.0 bằng một lần kiểm hằng ngày và một lần khởi động lại. `caramos-ota` 1.7.0 dựng từ tag v1.7.0. Mỗi mốc có một bản chụp để quay lại.
-- Gói thử: 1.7.0.1 từ 066ce9c9, và 1.7.0.2 từ nhánh bàn giao cộng bước bàn giao cộng việc đóng số. `~test185` là aff90992. `~test187` là ee2cbbce, có thêm ba bản sửa ở mục "Lỗi thấy trong lúc chạy". `~test190` có cả bốn bản sửa. `~test192` là 3d9a8fcb, có thêm main tới 463b99fc và bốn bản sửa của lần xem lại độc lập. `~test193` là c599991d, có thêm main tới ca36e05e. `~test194` là 59e1cf62, có thêm ba bản sửa của phiên ho-old. Không gói nào được tải lên đâu.
+- Gói thử: 1.7.0.1 từ 066ce9c9, và 1.7.0.2 từ nhánh bàn giao cộng bước bàn giao cộng việc đóng số. `~test185` là aff90992. `~test187` là ee2cbbce, có thêm ba bản sửa ở mục "Lỗi thấy trong lúc chạy". `~test190` có cả bốn bản sửa. `~test192` là 3d9a8fcb, có thêm main tới 463b99fc và bốn bản sửa của lần xem lại độc lập. `~test193` là c599991d, có thêm main tới ca36e05e. `~test194` là 59e1cf62, có thêm ba bản sửa của phiên ho-old. `~test195` là 33e0a00d, đủ năm bản sửa của phiên đó. `~test196` là 230858a6, có thêm bản sửa mật khẩu đang hiện. Không gói nào được tải lên đâu.
 - Kho PPA và trang CaramOS là bản giả lập trong phòng thử, dưới đúng tên thật. Nguồn của Ubuntu và Mint là nguồn thật.
 
 ## Kết quả
@@ -32,6 +32,7 @@
 | 06:15 | TC-HO-20, so hai máy đã bàn giao | Xfce, máy từ 1.5.2 với máy từ 1.6.0 | So toàn bộ trạng thái, bỏ các khác biệt đã có trong danh sách cho phép | **Đạt phần này.** Phần hệ thống chỉ khác những gì [phase-4b.md](phase-4b.md) đã ghi cho máy 1.5.4: bản cập nhật Ubuntu, gói tiếng Việt và slide của bộ cài, thư mục `.git` còn sót trong hai theme, tên máy. Phần tài khoản khác vì mỗi máy giữ một giao diện. |
 | 10:18 tới 10:48 | **TC-HO-20, so với máy cài từ ISO**, và 1.7.0 cài từ ISO lên thẳng 1.7.0.2 (TC-HO-03) | Xfce, máy cài từ ISO 1.7.0 đã phát hành, `~test194` | Năm lần kiểm và khởi động lại, gõ thử, rồi so toàn bộ trạng thái với máy 1.6.0 đã bàn giao | **Đạt.** Máy từ ISO không có gì để bàn giao: lên 1.7.0.2 ngay ở lần kiểm đầu, `dpkg --audit` trống, gõ "tiếng việt" đúng. Phần hệ thống khác nhau ở những chỗ giải thích được: bản cập nhật Ubuntu và Firefox; file mà ISO cũ chép thêm (72 file của các mục chuột phải Nemo, `caramos-fetch.sh`, `.gitkeep`); chữ "Linux Mint" mà 1.x đã đổi thành "CaramOS" ngay trong chương trình của Mint, và sẽ về bản gốc khi Mint cập nhật gói đó; phần "CaramOS (English)" chỉ ISO mới có; tên máy và khóa riêng của từng máy |
 | 11:24 tới 11:36 | **TC-HO-20, so với máy cài từ ISO** (TC-HO-03) | Cinnamon, máy cài từ ISO 1.7.0 đã phát hành, `~test195` | Như máy Xfce | **Đạt.** Lên 1.7.0.2 ngay ở lần kiểm đầu, không có gì để bàn giao, desktop lên ở giây 5 tới 8, gõ "tiếng việt" đúng, không có gì bị chết. Khác máy 1.6.0 ở đúng những chỗ của bản Xfce, thêm: các applet, extension và theme cũ mà ISO 1.6.0 chép thêm, con trỏ Bibata của Mint mà 1.x đã chép đè, và những thiết lập tài khoản đã lưu từ 1.6.0 |
+| 11:46 tới 11:56 | **1.6.0.1 lên thẳng 1.7.0.2, rồi đổi mật khẩu và khóa màn hình** (TC-HO-01) | Cinnamon, `~test196` | Bàn giao; Lotus đang bật thì vào Chi tiết tài khoản, chọn "Hiện mật khẩu", gõ mật khẩu mới "dduongw 2026"; khóa màn hình, bấm con mắt, gõ lại mật khẩu đó | **Đạt.** Ô mật khẩu giữ đúng "dduongw 2026", không thành "đương 2026". Màn hình khóa cũng giữ đúng khi con mắt mở, và mở khóa được. Sau đó gõ "tiếng việt" trong cửa sổ thường vẫn đúng |
 
 ## Lỗi thấy trong lúc chạy
 
@@ -74,5 +75,14 @@ Gõ tiếng Việt, tìm app, âm thanh và mạng đều chạy. File người 
 
 1. **Nặng: thanh 32 điểm của 1.0.12 nằm dưới các đảo cao 48 điểm,** nên icon bị cắt ở dưới. Migration cũ chỉ sửa cho tài khoản đang đăng nhập. Nay một bước đăng nhập sửa cho từng tài khoản (fbd38851). Đã thấy trên máy trước và sau bản sửa.
 2. **Nặng: một nguồn phần mềm bên ngoài báo lỗi thì máy cũ hơn 1.0.18 đứng lại mãi** (d6f88cb7). Bản sửa đã chạy trên chính máy bị đứng.
-3. **Nhẹ: máy từ ISO trước 10/10/2026 không nhận gói `caramos-desktop-<bản>`,** vì ISO đó thiếu `fcitx5-frontend-gtk2` và bàn giao tưởng người dùng đã gỡ (d931d4a3). @GTK2@
+3. **Nhẹ: máy từ ISO trước 10/10/2026 không nhận gói `caramos-desktop-<bản>`,** vì ISO đó thiếu `fcitx5-frontend-gtk2` và bàn giao tưởng người dùng đã gỡ (d931d4a3). Thấy trên máy lúc 11:47: gỡ `fcitx5-frontend-gtk2` khỏi một máy 1.6.0.1 rồi bàn giao, `caramos-desktop-cinnamon` vẫn vào đủ.
 4. **Nhẹ: một file giao diện do 1.4.0 ghi bị cất riêng như của người dùng** (33e0a00d). Chỉ có test, chưa thấy lại trên máy.
+
+## Còn lại
+
+Mọi P0 không cần bản cuối của GĐ4b đã đạt. Còn hai case, cả hai chờ chính việc phát hành:
+
+- **TC-HO-03:** log của bản dựng ISO đầu tiên của main sau khi bước bàn giao được nhập.
+- **TC-REL-02:** lần tải 1.7.0.2 đã đóng số lên PPA thử.
+
+Ngoài ra máy có nhân Linux được giữ lại vì driver do phiên field-1702 chạy, chưa có trong bản ghi này.

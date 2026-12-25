@@ -1,0 +1,410 @@
+# catfish 4.20.0 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2007-2012 Christian Dywan, 2012-2024 Sean Davis (https://gitlab.xfce.org/apps/catfish), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: catfish 4.20.0\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "\"%s\" - results | Catfish"
+msgstr "\"%s\" - kết quả | Catfish"
+
+msgid "\"%s\" - searching | Catfish"
+msgstr "\"%s\" - đang tìm | Catfish"
+
+msgid "\"%s\" could not be deleted."
+msgstr "Không xóa được \"%s\"."
+
+msgid "\"%s\" could not be opened."
+msgstr "Không mở được \"%s\"."
+
+msgid "\"%s\" could not be saved."
+msgstr "Không lưu được \"%s\"."
+
+msgid "%i files found."
+msgstr "Tìm thấy %i tệp."
+
+msgid "%s (invalid encoding)"
+msgstr "%s (tên tệp sai bảng mã)"
+
+msgid "1 file found."
+msgstr "Tìm thấy 1 tệp."
+
+msgid "<b>Database:</b>"
+msgstr "<b>Dữ liệu tìm kiếm:</b>"
+
+msgid "<b>End Date</b>"
+msgstr "<b>Đến ngày</b>"
+
+msgid "<b>Start Date</b>"
+msgstr "<b>Từ ngày</b>"
+
+msgid "<b>Updated:</b>"
+msgstr "<b>Cập nhật lúc:</b>"
+
+msgid "<big><b>Update Search Database</b></big>"
+msgstr "<big><b>Cập nhật dữ liệu tìm kiếm</b></big>"
+
+msgid "Add Directory..."
+msgstr "Thêm thư mục..."
+
+msgid "Advanced"
+msgstr "Nâng cao"
+
+msgid "An error occurred while updating the database."
+msgstr "Có lỗi khi cập nhật dữ liệu."
+
+msgid "Any time"
+msgstr "Bất kỳ lúc nào"
+
+msgid "Appearance"
+msgstr "Giao diện"
+
+msgid "Applications"
+msgstr "Ứng dụng"
+
+msgid "Archives"
+msgstr "Tệp nén"
+
+msgid "Are you sure that you want to \npermanently delete \"%s\"?"
+msgstr "Bạn có chắc muốn \nxóa hẳn \"%s\" không?"
+
+msgid "Are you sure that you want to \npermanently delete the %i selected files?"
+msgstr "Bạn có chắc muốn \nxóa hẳn %i tệp đã chọn không?"
+
+msgid "Authentication cancelled."
+msgstr "Bạn đã hủy xác thực."
+
+msgid "Authentication failed."
+msgstr "Xác thực không được."
+
+msgid "Begin Search"
+msgstr "Bắt đầu tìm"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Catfish"
+msgstr "Catfish"
+
+msgid "Catfish File Search"
+msgstr "Catfish - tìm tệp"
+
+msgid "Catfish Preferences"
+msgstr "Tùy chỉnh Catfish"
+
+msgid "Catfish is a versatile file searching tool."
+msgstr "Tìm tệp theo nhiều cách."
+
+msgid "Classic (_Titlebar)"
+msgstr "Kiểu cũ (có _thanh tiêu đề)"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Close after selecting a file"
+msgstr "Đóng sau khi chọn một tệp"
+
+msgid "Close the search _window after opening a file"
+msgstr "Đóng _cửa sổ tìm sau khi mở tệp"
+
+msgid "Compact List"
+msgstr "Danh sách gọn"
+
+msgid "Custom..."
+msgstr "Tự chọn..."
+
+msgid "Details"
+msgstr "Chi tiết"
+
+msgid "Display Options"
+msgstr "Hiển thị"
+
+msgid "Display time in ISO format"
+msgstr "Hiện giờ theo dạng ISO"
+
+msgid "Do not close after selecting a file"
+msgstr "Không đóng sau khi chọn một tệp"
+
+msgid "Documents"
+msgstr "Tài liệu"
+
+msgid "Enter a comma-separated list of file extensions (e.g. odt, png, txt)"
+msgstr "Nhập các đuôi tệp, cách nhau bằng dấu phẩy (như odt, png, txt)"
+
+msgid "Enter your password to\nperform administrative tasks."
+msgstr "Nhập mật khẩu của bạn để\nlàm việc cần quyền quản trị."
+
+msgid "Enter your query above to find your files\nor click the %s icon for more options."
+msgstr "Nhập tên cần tìm ở trên\nhoặc bấm vào biểu tượng %s để xem thêm tùy chọn."
+
+msgid "Exclude Directories"
+msgstr "Bỏ qua các thư mục"
+
+msgid "Extension..."
+msgstr "Đuôi tệp..."
+
+msgid "File Extensions"
+msgstr "Đuôi tệp"
+
+msgid "File Type"
+msgstr "Loại tệp"
+
+msgid "File search"
+msgstr "Tìm tệp"
+
+msgid "Filename"
+msgstr "Tên tệp"
+
+msgid "Folder not found!"
+msgstr "Không tìm thấy thư mục!"
+
+msgid "Folder not found."
+msgstr "Không tìm thấy thư mục."
+
+msgid "Folders"
+msgstr "Thư mục"
+
+msgid "For faster search results, the search database needs to be refreshed.\nThis action requires administrative rights."
+msgstr "Muốn tìm nhanh hơn, cần cập nhật dữ liệu tìm kiếm.\nViệc này cần quyền quản trị."
+
+msgid "Go to Today"
+msgstr "Về hôm nay"
+
+msgid "If you delete a file, it is permanently lost."
+msgstr "Tệp đã xóa thì mất hẳn."
+
+msgid "Images"
+msgstr "Hình ảnh"
+
+msgid "Include hidden files"
+msgstr "Tìm cả tệp ẩn"
+
+msgid "Incorrect password... try again."
+msgstr "Mật khẩu không đúng, bạn nhập lại nhé."
+
+msgid "Location"
+msgstr "Nơi lưu"
+
+msgid "Miscellaneous"
+msgstr "Khác"
+
+msgid "Modified"
+msgstr "Ngày sửa"
+
+msgid "Music"
+msgstr "Nhạc"
+
+msgid "Never"
+msgstr "Chưa bao giờ"
+
+msgid "No files found."
+msgstr "Không tìm thấy tệp nào."
+
+msgid "No folder selected."
+msgstr "Bạn chưa chọn thư mục."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Open with"
+msgstr "Mở bằng"
+
+msgid "Open with default applications"
+msgstr "Mở bằng ứng dụng mặc định"
+
+msgid "Other"
+msgstr "Khác"
+
+msgid "Password Required"
+msgstr "Cần mật khẩu"
+
+msgid "Password:"
+msgstr "Mật khẩu:"
+
+msgid "Path"
+msgstr "Đường dẫn"
+
+msgid "Perform exact match"
+msgstr "Tìm đúng từng chữ"
+
+msgid "Perform fulltext search"
+msgstr "Tìm trong nội dung tệp"
+
+msgid "Preview"
+msgstr "Xem trước"
+
+msgid "Remove Directory"
+msgstr "Bỏ thư mục"
+
+msgid "Results will be displayed as soon as they are found."
+msgstr "Kết quả hiện ra ngay khi tìm thấy."
+
+msgid "Save \"%s\" as..."
+msgstr "Lưu \"%s\" thành..."
+
+msgid "Search database updated successfully."
+msgstr "Đã cập nhật dữ liệu tìm kiếm."
+
+msgid "Search file _contents"
+msgstr "Tìm trong nội d_ung tệp"
+
+msgid "Search for files"
+msgstr "Tìm tệp"
+
+msgid "Search is in progress...\nPress the cancel button or the Escape key to stop."
+msgstr "Đang tìm...\nBấm nút Hủy hoặc phím Esc để dừng."
+
+msgid "Search the file system"
+msgstr "Tìm trên máy"
+
+msgid "Search within compressed files (.zip, .odt, .docx)"
+msgstr "Tìm trong tệp nén (.zip, .odt, .docx)"
+
+msgid "Searching..."
+msgstr "Đang tìm..."
+
+msgid "Select Folder"
+msgstr "Chọn thư mục"
+
+msgid "Select a Folder"
+msgstr "Chọn một thư mục"
+
+msgid "Show _hidden files"
+msgstr "Hiện tệp ẩ_n"
+
+msgid "Show _hidden files in the results"
+msgstr "Hiện tệp ẩ_n trong kết quả"
+
+msgid "Show _sidebar"
+msgstr "Hiện cột _bên"
+
+msgid "Show file sizes in binary format"
+msgstr "Hiện dung lượng tệp theo hệ nhị phân"
+
+msgid "Show filter _sidebar"
+msgstr "Hiện cột bộ _lọc"
+
+msgid "Show in _File Manager"
+msgstr "Mở trong Quản lý _tệp"
+
+msgid "Size"
+msgstr "Dung lượng"
+
+msgid "Stop Search"
+msgstr "Dừng tìm"
+
+msgid "The application '%s' lets you\nmodify essential parts of your system."
+msgstr "Ứng dụng '%s' cho phép bạn\nsửa những phần quan trọng của hệ thống."
+
+msgid "The search database is more than 7 days old.  Update now?"
+msgstr "Dữ liệu tìm kiếm đã cũ hơn 7 ngày. Cập nhật luôn không?"
+
+msgid "This month"
+msgstr "Tháng này"
+
+msgid "This week"
+msgstr "Tuần này"
+
+msgid "Thumbnails"
+msgstr "Ảnh thu nhỏ"
+
+msgid "Today"
+msgstr "Hôm nay"
+
+msgid "Try making your search less specific\nor try another directory."
+msgstr "Bạn thử nhập ngắn hơn\nhoặc tìm ở thư mục khác."
+
+msgid "Uncheck to show file size in decimal format"
+msgstr "Bỏ chọn thì dung lượng hiện theo hệ thập phân"
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Unlock"
+msgstr "Mở khóa"
+
+msgid "Update"
+msgstr "Cập nhật"
+
+msgid "Update Search Database"
+msgstr "Cập nhật dữ liệu tìm kiếm"
+
+msgid "Updating..."
+msgstr "Đang cập nhật..."
+
+msgid "Use large icons"
+msgstr "Dùng biểu tượng lớn"
+
+msgid "Use thumbnails"
+msgstr "Dùng ảnh thu nhỏ"
+
+msgid "Versatile file searching tool"
+msgstr "Tìm tệp theo nhiều cách"
+
+msgid "Videos"
+msgstr "Phim"
+
+msgid "Window Layout"
+msgstr "Kiểu cửa sổ"
+
+msgid "Yesterday"
+msgstr "Hôm qua"
+
+msgid "Your new window layout will be applied after restarting Catfish."
+msgstr "Mở lại Catfish để dùng kiểu cửa sổ mới."
+
+msgid "_About"
+msgstr "_Giới thiệu"
+
+msgid "_Add"
+msgstr "_Thêm"
+
+msgid "_Close"
+msgstr "Đón_g"
+
+msgid "_Copy Location"
+msgstr "_Sao chép đường dẫn"
+
+msgid "_Delete..."
+msgstr "_Xóa..."
+
+msgid "_Match results exactly"
+msgstr "Tì_m đúng từng chữ"
+
+msgid "_Modern (CSD)"
+msgstr "Kiểu _mới (nút trên thanh tiêu đề)"
+
+msgid "_Open"
+msgstr "_Mở"
+
+msgid "_Open with..."
+msgstr "Mở _bằng..."
+
+msgid "_Preferences"
+msgstr "_Tùy chỉnh"
+
+msgid "_Refresh search index..."
+msgstr "_Cập nhật dữ liệu tìm kiếm..."
+
+msgid "_Remove"
+msgstr "_Bỏ"
+
+msgid "_Save as..."
+msgstr "_Lưu thành..."
+
+msgid "bytes"
+msgstr "byte"
+
+msgid "files;find;locate;lookup;search;"
+msgstr "tìm tệp;tìm kiếm;tìm thư mục;tập tin;files;find;search;"
+
+msgid "translator-credits"
+msgstr "Vietnam Linux Family"

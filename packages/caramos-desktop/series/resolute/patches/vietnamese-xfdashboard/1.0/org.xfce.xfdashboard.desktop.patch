@@ -1,0 +1,13 @@
+--- a/usr/share/applications/org.xfce.xfdashboard.desktop
++++ b/usr/share/applications/org.xfce.xfdashboard.desktop
+@@ -33,2 +33,3 @@
+ Name[tr]=Xfdashboard
++Name[vi]=Xfdashboard
+ Name[zh_CN]=Xfdashboard
+@@ -63,4 +64,6 @@
+ Comment[tr]=Xfce için belki Gnome shell'e benzeyen kumanda paneli
++Comment[vi]=Màn hình tổng quan các cửa sổ và ứng dụng
+ Comment[zh_CN]=也许是一个适用于 Xfce，像仪表板的 Gnome shell
+ GenericName=Xfdashboard
++GenericName[vi]=Xfdashboard
+ TryExec=/usr/bin/xfdashboard

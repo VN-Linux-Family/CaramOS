@@ -33,6 +33,8 @@ import series  # noqa: E402
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 DATA = PACKAGE_DIR / "tests/data"
 FRAGMENTS = PACKAGE_DIR / "gschema"
+# What only caramos-settings-cinnamon has: a computer without that package does not get it (test_cinnamon_beside_xfce).
+CINNAMON_FRAGMENTS = PACKAGE_DIR / "gschema-cinnamon"
 TABLES = DATA / "effective-defaults"
 TOOL = PACKAGE_DIR / "tools/join_schemas.py"
 OTA_OVERRIDES = PACKAGE_DIR.parent / "caramos-ota/usr/share/glib-2.0/schemas"
@@ -41,6 +43,7 @@ AREA = PACKAGE_DIR / "debian/caramos-settings-common.d"
 PACKAGE = "caramos-settings-common"
 SCHEMAS = "usr/share/glib-2.0/schemas"
 OVERRIDE = "zz_caramos.gschema.override"
+CINNAMON_OVERRIDE = "zz_caramos_cinnamon.gschema.override"
 GREETER = "x.dm.slick-greeter"
 DESKTOPS = {"cinnamon": "X-Cinnamon", "xfce": "XFCE"}
 # The 1.5.4 ISO's /etc/dconf/profile/user.
@@ -80,7 +83,7 @@ def expected(desktop: str) -> dict[Key, str]:
     return {
         (schema, key): value
         for table in sorted(TABLES.glob("*.tsv"))
-        if table.stem in built_fragments()
+        if table.stem in built_fragments() or (CINNAMON_FRAGMENTS / f"{table.stem}.override").exists()
         for row_desktop, schema, key, value in rows(table)
         if row_desktop == desktop
     }
@@ -137,6 +140,12 @@ class DefaultsCase(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
         return out
 
+    def joined_of_cinnamon(self) -> Path:
+        out = self.tmp / CINNAMON_OVERRIDE
+        result = join(CINNAMON_FRAGMENTS, out)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        return out
+
     def schemas(self, edition: str, *more: Path, leave_out: Iterable[str] = ()) -> Path:
         """A folder with what /usr/share/glib-2.0/schemas of that edition holds, and the files of `more`."""
         folder = Path(tempfile.mkdtemp(prefix=f"{edition}-", dir=self.tmp))
@@ -144,6 +153,8 @@ class DefaultsCase(unittest.TestCase):
             shutil.copytree(source, folder, dirs_exist_ok=True)
         for file in more:
             shutil.copy(file, folder)
+        if more and edition == "cinnamon":
+            shutil.copy(self.joined_of_cinnamon(), folder)
         for name in leave_out:
             (folder / name).unlink()
         return folder
@@ -195,6 +206,20 @@ class ValuesTests(DefaultsCase):
                 with self.subTest(edition=edition, key=key, desktop=None):
                     self.assertEqual(values.get(key), value)
 
+    def test_cinnamon_beside_xfce(self) -> None:
+        # Cinnamon installed on CaramOS Xfce: no caramos-settings-cinnamon, so the bar is Linux Mint's, and every applet
+        # in it is one that Cinnamon brings.
+        folder = self.schemas("cinnamon")
+        self.compile(folder)
+        before = self.values(folder, "X-Cinnamon")
+        shutil.copy(self.joined(), folder)
+        self.compile(folder)
+        after = self.values(folder, "X-Cinnamon")
+        applets = after["org.cinnamon", "enabled-applets"]
+        self.assertEqual(applets, before["org.cinnamon", "enabled-applets"])
+        self.assertIn(":menu@cinnamon.org", applets)
+        self.assertNotRegex(applets, "@json|@caramos")
+
     def test_nothing_else_changes(self) -> None:
         # TC-DEF-02.
         joined = self.joined()
@@ -218,8 +243,9 @@ class ValuesTests(DefaultsCase):
             folder = self.schemas(edition)
             self.compile(folder)
             known |= self.values(folder, desktop).keys()
-        fragments = built_fragments()
-        self.assertEqual(sorted(every_fragment()), sorted(path.stem for path in TABLES.iterdir()))
+        bar = {path.stem: path for path in CINNAMON_FRAGMENTS.iterdir()}  # Cinnamon's bar, for both series
+        fragments = {**built_fragments(), **bar}
+        self.assertEqual(sorted(every_fragment() | bar.keys()), sorted(path.stem for path in TABLES.iterdir()))
         for name, fragment in sorted(fragments.items()):
             in_table = {(schema, key) for _, schema, key, _ in rows(TABLES / f"{name}.tsv")}
             keys = fragment_keys(fragment)
@@ -278,11 +304,12 @@ class ValuesTests(DefaultsCase):
 
     def test_file_name_sorts_last(self) -> None:
         # glib reads the overrides in the byte order of their names, and the last value wins.
-        names = {OVERRIDE}
+        names = set()
         for folder in (*(self.shared / "mint").iterdir(), OTA_OVERRIDES):
             names |= {path.name for path in folder.glob("*.gschema.override")}
         self.assertLessEqual({"mint-artwork.gschema.override", "zz_caramos-ota.gschema.override"}, names)
-        self.assertEqual(max(names, key=str.encode), OVERRIDE)
+        for name in (OVERRIDE, CINNAMON_OVERRIDE):
+            self.assertEqual(max(names | {name}, key=str.encode), name)
 
 
 class SchemasCopyrightTests(unittest.TestCase):
@@ -482,16 +509,19 @@ class PackageTests(DefaultsCase):
         root.extract(ota_deb())
         return root
 
-    def test_joined_file_is_in_common_only(self) -> None:
+    def test_who_ships_the_joined_files(self) -> None:
         for package, deb in sorted(self.debs.items()):
             tree = self.tmp / package
             subprocess.run(["dpkg-deb", "-x", str(deb), str(tree)], check=True)
             found = sorted(path.name for path in tree.rglob("*.gschema.override"))
             with self.subTest(package=package):
-                self.assertEqual(found, [OVERRIDE] if package == PACKAGE else [])
+                wanted = {PACKAGE: [OVERRIDE], "caramos-settings-cinnamon": [CINNAMON_OVERRIDE]}
+                self.assertEqual(found, wanted.get(package, []))
         shipped = self.tmp / PACKAGE / SCHEMAS / OVERRIDE
         self.assertEqual(shipped.read_text(encoding="utf-8"), self.joined().read_text(encoding="utf-8"))
         self.assertEqual(shipped.stat().st_mode & 0o7777, 0o644)
+        cinnamon = self.tmp / "caramos-settings-cinnamon" / SCHEMAS / CINNAMON_OVERRIDE
+        self.assertEqual(cinnamon.read_text(encoding="utf-8"), self.joined_of_cinnamon().read_text(encoding="utf-8"))
 
     def test_profile_adopted(self) -> None:
         lab = PROFILE + "system-db:lab\n"

@@ -88,7 +88,9 @@ EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**"
              "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps",
              "/usr/share/locale-langpack/vi/LC_MESSAGES/*.mo",
              # resolute only, no path of 1.x: caramos-ota's GTK 4 rule before Mint 27's 01mint (test_mint_27_cures.py)
-             "/etc/X11/Xsession.d/00caramos-gtk4-renderer")
+             "/etc/X11/Xsession.d/00caramos-gtk4-renderer",
+             # no path of 1.x: the words of the question for the passphrase of an encrypted disk (test_passphrase.py)
+             "/usr/share/initramfs-tools/hooks/caramos-passphrase")
 
 # Records of the golden comparison (`kind:key`, tools/qa/README.md, section 5) that are the same on the old and the new
 # ISO, or that a person sees: a rule that matches one of them can hide a loss. The second kind are the bold lines of

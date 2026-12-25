@@ -1,0 +1,9 @@
+--- a/usr/share/desktop-directories/xfce-system.directory
++++ b/usr/share/desktop-directories/xfce-system.directory
+@@ -68,2 +68,3 @@
+ Name=System
++Name[vi]=Hệ thống
+ Comment[am]=የ ስርአት መሳሪያዎች እና መገልገያዎች
+@@ -131 +132,2 @@
+ Comment=System tools and utilities
++Comment[vi]=Công cụ và tiện ích của hệ thống

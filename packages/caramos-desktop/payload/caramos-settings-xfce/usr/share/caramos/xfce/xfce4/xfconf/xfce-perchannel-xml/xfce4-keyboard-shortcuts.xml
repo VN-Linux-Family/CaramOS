@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- CaramOS Xfce: Mint's shortcuts, with those of Windows, as on CaramOS Cinnamon. Print Screen copies the whole
-     screen to the clipboard (caramos-print-screen), and Super+Shift+S starts Flameshot to pick a part of it.
+     screen to the clipboard (caramos-print-screen), and Super+Shift+S picks a part of it
+     (caramos-screenshot-area, with Flameshot).
      Ctrl+Print copies it 5 seconds later, with a tick each second and a shutter sound, so that an open menu, which
      holds the keyboard and keeps Print Screen away, can be taken too (ticket H-1250). The
      sound keys run caramos-volume: PipeWire changes the sound (no more than 100 %, by the Control Center's volume
@@ -26,7 +27,7 @@
       <property name="&lt;Primary&gt;Escape" type="string" value="xfdesktop --menu"/>
       <property name="Print" type="string" value="caramos-print-screen"/>
       <property name="&lt;Primary&gt;Print" type="string" value="caramos-print-screen --delay 5"/>
-      <property name="&lt;Shift&gt;&lt;Super&gt;s" type="string" value="flameshot gui"/>
+      <property name="&lt;Shift&gt;&lt;Super&gt;s" type="string" value="caramos-screenshot-area"/>
       <property name="XF86AudioRaiseVolume" type="string" value="/usr/share/caramos-ota/xfce/caramos-volume up"/>
       <property name="XF86AudioLowerVolume" type="string" value="/usr/share/caramos-ota/xfce/caramos-volume down"/>
       <property name="XF86AudioMute" type="string" value="/usr/share/caramos-ota/xfce/caramos-volume mute"/>

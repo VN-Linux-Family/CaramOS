@@ -74,6 +74,7 @@ Comment: CaramOS's changes to files of Linux Mint's package mintreport.
 
 Files: payload/*/usr/share/caramos/originals/*/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json
        tests/data/mint-22.3/cinnamon-common/*
+       tests/data/mint-27/cinnamon-common/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.

@@ -9,8 +9,11 @@ Two of Cinnamon's boxes lose both when the person shows the text:
 - The lock screen (cinnamon-screensaver, passwordEntry.py): its eye sets the purpose FREE_FORM on purpose, and the
   right password typed with the eye open is refused.
 
-The patches (patches/shown-password, patches/lock-screen-password) are applied here to the packages' own files of
-tests/data/mint-22.3, and the changed code runs against a stand-in for Gtk that records what the boxes are told:
+In Mint 27 the account details are a program of their own (settings_user.py of mintsysadm) with the same fault, and
+Cinnamon 6.8 locks the screen itself, with a box that hidden-password-fcitx knows (patches/callers.tsv watches it).
+
+The patches (patches/shown-password, patches/lock-screen-password, account-password in series/resolute/) are applied here
+to the packages' own files of tests/data/mint-22.3 and mint-27, and the changed code runs against a stand-in for Gtk that records what the boxes are told:
 GitHub's runners have no GTK of Cinnamon's. That the purpose keeps Lotus out was seen on the public 1.7.0 in the lab
 (plan-small/shown-passwords-report.md of the 1.7.0 work).
 """
@@ -22,19 +25,20 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from realfiles import PRISTINE, MintFile, apply_patch
+from realfiles import PRISTINE, PRISTINE_27, MintFile, apply_patch
 
 ACCOUNT = "/usr/share/cinnamon/cinnamon-settings/modules/cs_user.py"
+ACCOUNT_27 = "/usr/lib/linuxmint/mintsysadm/settings_user.py"
 LOCK_SCREEN = "/usr/share/cinnamon-screensaver/passwordEntry.py"
 PASSWORD, FREE_FORM = "PASSWORD", "FREE_FORM"
 
 
-def item(path: str) -> MintFile:
-    return next(item for item in PRISTINE if item.path == path)
+def item(path: str, among: list[MintFile] = PRISTINE) -> MintFile:
+    return next(item for item in among if item.path == path)
 
 
-def patched_source(path: str) -> str:
-    mint = item(path)
+def patched_source(path: str, among: list[MintFile] = PRISTINE) -> str:
+    mint = item(path, among)
     result = apply_patch(mint.patch_file, mint.file.read_bytes())
     if result is None:
         raise AssertionError(f"{mint.patch_file} does not apply to the package's {path}")
@@ -130,6 +134,31 @@ class AccountDetailsTests(unittest.TestCase):
         self.assertEqual(dialog.current_password.purposes, [])
 
 
+class AccountDetailsOf27Tests(unittest.TestCase):
+    """settings_user.py of mintsysadm, PasswordDialog: the same dialog in Mint 27, where an eye in the box shows both."""
+
+    def dialog(self, source: str) -> Recorder:
+        namespace: dict[str, object] = {"Gtk": fake_gtk(), "_": lambda text: text, "DimmedTable": Recorder,
+                                        "AccountsService": Namespace(UserPasswordMode=Namespace(NONE="none"))}
+        exec(compile(a_class(source, "PasswordDialog"), ACCOUNT_27, "exec"), namespace)  # noqa: S102 - Mint's code
+        dialog = namespace["PasswordDialog"](Recorder(), Recorder())  # type: ignore[operator]
+        dialog._on_new_password_icon_released(None, None, None)  # the eye
+        return dialog
+
+    def test_mint_file_lets_lotus_in(self) -> None:
+        dialog = self.dialog(item(ACCOUNT_27, PRISTINE_27).file.read_text(encoding="utf-8"))
+        for box in (dialog.new_password, dialog.confirm_password):
+            self.assertTrue(box.get_visibility())
+            self.assertNotEqual(box.get_input_purpose(), PASSWORD)
+
+    def test_shown_password_stays_a_password(self) -> None:
+        dialog = self.dialog(patched_source(ACCOUNT_27, PRISTINE_27))
+        for box in (dialog.new_password, dialog.confirm_password):
+            self.assertTrue(box.get_visibility())
+            self.assertEqual(box.purposes, [PASSWORD])
+        self.assertFalse(dialog.current_password.get_visibility())
+
+
 class LockScreenTests(unittest.TestCase):
     """passwordEntry.py of cinnamon-screensaver: the eye at the end of the lock screen's password box."""
 
@@ -149,8 +178,9 @@ class LockScreenTests(unittest.TestCase):
         self.assertEqual(self.press(Path(item(LOCK_SCREEN).file).read_text(encoding="utf-8"), 1), [(True, FREE_FORM)])
 
     def test_eye_shows_and_hides_a_password(self) -> None:
-        self.assertEqual(self.press(patched_source(LOCK_SCREEN), 4),
-                         [(True, PASSWORD), (False, PASSWORD), (True, PASSWORD), (False, PASSWORD)])
+        for among in (PRISTINE, PRISTINE_27):
+            self.assertEqual(self.press(patched_source(LOCK_SCREEN, among), 4),
+                             [(True, PASSWORD), (False, PASSWORD), (True, PASSWORD), (False, PASSWORD)])
 
 
 if __name__ == "__main__":

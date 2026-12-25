@@ -1,5 +1,6 @@
 # CaramOS's logo in System Reports, on a grey that suits it (design 4.4), and CaramOS's name beside CaramOS's version:
-# "CaramOS 1.7.0" (design 4.1). Both editions have mintreport. Migrations of 1.x changed the two files themselves, so
+# "CaramOS 1.7.0" (design 4.1). Cinnamon's version is asked of Cinnamon where the session has not said it: only programs
+# that Cinnamon itself started have CINNAMON_VERSION, from the tray's icon the page said "Cinnamon None". Both editions have mintreport. Migrations of 1.x changed the two files themselves, so
 # there is no old diversion to take over.
 mintreport-look /usr/lib/linuxmint/mintreport/app.py mintreport
 mintreport-look /usr/share/linuxmint/mintreport/mintreport.ui mintreport

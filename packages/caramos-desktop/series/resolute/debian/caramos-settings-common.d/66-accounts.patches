@@ -1,3 +1,6 @@
 # Every new account gets a password: Mint 27's form asks for one only with an encrypted home, and an account without one
 # is open to anybody at the login screen. The form's words in Vietnamese while Mint has none.
 mintsysadm-password /usr/lib/linuxmint/mintsysadm/page_users.py mintsysadm
+# "Account details" is a program of its own in Mint 27: Lotus stays out of the new password also while the eye shows it, as
+# shown-password (20-code.patches) does for the page that Cinnamon 6.6 has.
+account-password /usr/lib/linuxmint/mintsysadm/settings_user.py mintsysadm

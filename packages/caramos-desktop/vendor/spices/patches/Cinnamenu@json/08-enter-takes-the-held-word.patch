@@ -1,0 +1,86 @@
+Lotus holds the last word of a search until Enter. The box had it twice then, so Enter found "nguoi dungdung" and
+opened nothing; it opens the first result of what is typed now. The same on Cinnamon 6.6 and 6.8.
+
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -281,6 +281,10 @@
+             return;
+         }
+         this.appletSettings.finalize();
++        if (this._heldWordId) {
++            Mainloop.source_remove(this._heldWordId);
++            this._heldWordId = 0;
++        }
+         this.signals.disconnectAllSignals();
+         this.display.destroy();
+         this.menu.destroy();
+@@ -560,6 +564,10 @@
+         }
+         this.lastKeyEventTime = now;
+ 
++        if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
++            this._searchBeforeEnter();
++        }
++
+         const contextMenuButtons = this.display.contextMenu.contextMenuButtons;
+         const appButtons = this.display.appsView.getActiveButtons();
+         const sidebarButtons = this.display.sidebar.getButtons();
+@@ -1040,9 +1048,47 @@
+         return text.slice(0, at) + preedit + text.slice(at);
+     }
+ 
++    // CaramOS: when an input method puts the word it holds into the box, the box has it twice for a moment: as text
++    // and still as preedit. What is there a turn later is searched.
++    _onSearchBoxChanged() {
++        if (!this.display.searchView.searchEntryText.has_preedit()) {
++            this._onSearchTextChanged();
++        } else if (!this._heldWordId) {
++            this._heldWordId = Mainloop.idle_add(() => {
++                this._heldWordId = 0;
++                this._onSearchTextChanged();
++                return false;
++            });
++        }
++    }
++
++    // CaramOS: Enter comes right behind the last word, before its search and before the first result has the focus.
++    _searchBeforeEnter() {
++        if (this._heldWordId) {
++            Mainloop.source_remove(this._heldWordId);
++            this._heldWordId = 0;
++            this._onSearchTextChanged();
++        }
++        if (!this.searchActive) {
++            return;
++        }
++        this._doSearch(this._searchText, this.currentSearchId);
++        const buttons = [...this.display.appsView.getActiveButtons(), ...this.display.sidebar.getButtons(),
++            ...this.display.categoriesView.buttons];
++        if (!this.display.contextMenu.isOpen && !buttons.some(button => button.has_focus)) {
++            this.display.appsView.focusFirstItem();
++        }
++    }
++
+     _onSearchTextChanged() {
+         const searchText = this._withPreedit(this.display.searchView.searchEntryText.get_text());
+ 
++        // CaramOS: the same word, now in the box instead of held: its results and the chosen one stay.
++        if (this.searchActive && searchText === this._searchText && searchText === this.previousSearchPattern) {
++            return;
++        }
++        this._searchText = searchText;
++
+         if (searchText.length === 0) { // search text deleted, cancel search mode
+             if (!this.searchActive) { // search mode already ended
+                 return;
+--- a/5.8/display.js
++++ b/5.8/display.js
+@@ -35,7 +35,7 @@
+         this.displaySignals.connect(
+             this.searchView.searchEntryText,
+             'text-changed',
+-            (...args) => this.applet._onSearchTextChanged(...args)
++            () => this.applet._onSearchBoxChanged()
+         );
+         // CaramOS: an input method changes its preedit (a word still being composed) without text-changed.
+         let composing = false;

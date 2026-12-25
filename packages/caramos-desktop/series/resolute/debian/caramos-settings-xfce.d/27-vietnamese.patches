@@ -1,3 +1,14 @@
 # The terminal's name in the menu, as on Cinnamon 2.0 and 1.7.0: "Trình dòng lệnh". xfce4-terminal has no Vietnamese
 # name of its own; xfce4-caramos-plugin, which 1.x shares, gives "Dòng lệnh" only to an entry without one.
 vietnamese-xfce4-terminal /usr/share/applications/xfce4-terminal.desktop xfce4-terminal
+# The headings of the settings window, and the entries of Xfce's own programs that have no Vietnamese name there. The
+# Start menu has names of its own for the entries of 1.x (xfce4-caramos-plugin); these are the same words.
+vietnamese-garcon /usr/share/desktop-directories/xfce-personal.directory libgarcon-common
+vietnamese-garcon /usr/share/desktop-directories/xfce-hardware.directory libgarcon-common
+vietnamese-garcon /usr/share/desktop-directories/xfce-system.directory libgarcon-common
+vietnamese-garcon /usr/share/desktop-directories/xfce-other.directory libgarcon-common
+vietnamese-thunar-volman /usr/share/applications/thunar-volman-settings.desktop thunar-volman
+vietnamese-pavucontrol /usr/share/applications/org.pulseaudio.pavucontrol.desktop pavucontrol
+vietnamese-xfdashboard /usr/share/applications/org.xfce.xfdashboard-settings.desktop xfdashboard
+vietnamese-xfdashboard /usr/share/applications/org.xfce.xfdashboard.desktop xfdashboard
+vietnamese-mugshot /usr/share/applications/org.bluesabre.Mugshot.desktop mugshot

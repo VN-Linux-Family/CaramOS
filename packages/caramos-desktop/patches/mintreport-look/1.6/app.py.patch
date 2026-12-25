@@ -6,3 +6,6 @@
 @@ -364 +364 @@
 -        distribution = "Linux Mint"
 +        distribution = "CaramOS"
+@@ -395 +395 @@
+-            desktop = f"Cinnamon {os.getenv("CINNAMON_VERSION")}"
++            desktop = f"Cinnamon {os.getenv("CINNAMON_VERSION") or subprocess.getoutput("cinnamon --version").removeprefix("Cinnamon ")}"

@@ -1,4 +1,0 @@
-# CaramOS 2.0 Xfce: nm-applet of Linux Mint 27 says "You are now connected" at the first login, over the button of the
-# welcome window; CaramOS 1.7.0 says nothing.
-[org.gnome.nm-applet:XFCE]
-disable-connected-notifications=true

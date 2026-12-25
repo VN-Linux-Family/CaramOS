@@ -1,6 +1,6 @@
 """The defaults of the Cinnamon session (plan-phase-2d Task 6; TC-MS-07, the package's part of TC-DEF-05): login entries,
 pinned apps, shortcuts, and what happens to them on a machine that has CaramOS 1.x. The values of
-gschema/50-cinnamon.override are tested by test_defaults.py, with data/effective-defaults/50-cinnamon.tsv.
+gschema/50-cinnamon.override and gschema-cinnamon/ are tested by test_defaults.py, with data/effective-defaults/.
 
 data/session-1.x/ holds what 1.x wrote where the package ships something else; the other login entries are the same.
 
@@ -337,10 +337,12 @@ class DconfCase(unittest.TestCase):
 
 
 SHIPPED_SHORTCUTS = {
-    "custom0": {"name": "'Flameshot'", "command": "'flameshot gui'", "binding": "['<Super><Shift>s']"},
+    "custom0": {"name": "'Flameshot'", "command": "'caramos-screenshot-area'", "binding": "['<Super><Shift>s']"},
     "custom1": {"name": "'Screenshot to clipboard'", "command": "'caramos-print-screen'", "binding": "['Print']"},
     "custom2": {"name": "'CopyQ'", "command": "'caramos-clipboard'", "binding": "['<Super>v']"},
 }
+# 1.x named the program itself, which only the Flameshot from Ubuntu has (test_screenshot_area.py).
+SHORTCUTS_1X = SHIPPED_SHORTCUTS | {"custom0": SHIPPED_SHORTCUTS["custom0"] | {"command": "'flameshot gui'"}}
 
 
 class ShortcutTests(DconfCase):
@@ -369,8 +371,8 @@ class ShortcutTests(DconfCase):
         # Between the installation and the handover, which deletes them, all three are there.
         files = {path.name: path.read_text(encoding="utf-8") for path in OLD.glob("0*")}
         self.assertEqual(sorted(files), ["02-caramos-screenshot-keys", "03-caramos-clipboard-key"])
-        self.assertEqual(self.compiled(files), SHIPPED_SHORTCUTS)
-        self.assertEqual(self.compiled(files | {Path(SHORTCUTS).name: shipped(SHORTCUTS).decode()}), SHIPPED_SHORTCUTS)
+        self.assertEqual(self.compiled(files), SHORTCUTS_1X)
+        self.assertEqual(self.compiled(files | {Path(SHORTCUTS).name: shipped(SHORTCUTS).decode()}), SHORTCUTS_1X)
 
     def test_1x_keyfiles_are_the_known_ones(self) -> None:
         table = (PACKAGE_DIR / maintscripts.CHECKSUMS).read_text(encoding="utf-8").splitlines()
@@ -490,7 +492,7 @@ class BarHeightTests(RunnerCase):
                          {self.THEME: self.OLD[self.THEME], self.SIZES: own_sizes})
 
     def test_the_new_height_is_the_default(self) -> None:
-        defaults = (PACKAGE_DIR / "gschema/50-cinnamon.override").read_text(encoding="utf-8")
+        defaults = (PACKAGE_DIR / "gschema-cinnamon/50-bar.override").read_text(encoding="utf-8")
         self.assertRegex(defaults, r"(?m)^panels-height=\['1:48'\]$")
 
 

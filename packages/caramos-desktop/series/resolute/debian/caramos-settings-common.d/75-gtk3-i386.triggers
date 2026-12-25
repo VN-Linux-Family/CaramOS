@@ -1,0 +1,2 @@
+# GTK 3 for 32-bit programs comes or goes: 75-gtk3-i386.postinst writes its pin or takes it away.
+interest-noawait /usr/lib/i386-linux-gnu/libgtk-3.so.0

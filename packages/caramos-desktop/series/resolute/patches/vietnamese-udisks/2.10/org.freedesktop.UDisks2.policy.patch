@@ -1,0 +1,66 @@
+--- a/usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy
++++ b/usr/share/polkit-1/actions/org.freedesktop.UDisks2.policy
+@@ -49,6 +49,7 @@
+     <description xml:lang="ca">Munta un sistema de fitxers</description>
+     <description xml:lang="af">Heg ’n lêerstelsel</description>
+     <message>Authentication is required to mount the filesystem</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở ổ đĩa này</message>
+     <message xml:lang="zh-Hant-TW">要掛載檔案系統需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">挂载文件系统需要身份验证</message>
+     <message xml:lang="uk">Щоб змонтувати файлову систему, слід пройти розпізнавання</message>
+@@ -139,6 +140,7 @@
+     <description xml:lang="ca">Munta un sistema de fitxers en un dispositiu de sistema</description>
+     <description xml:lang="af">Heg ’n lêerstelsel op ’n stelseltoestel</description>
+     <message>Authentication is required to mount the filesystem</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở ổ đĩa này</message>
+     <message xml:lang="zh-Hant-TW">要掛載檔案系統需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">挂载文件系统需要身份验证</message>
+     <message xml:lang="uk">Щоб змонтувати файлову систему, слід пройти розпізнавання</message>
+@@ -225,6 +227,7 @@
+     <description xml:lang="cs">Připojit souborový systém ze zařízení připojeného do jiného terminálu</description>
+     <description xml:lang="ca">Munta un sistema de fitxers des d'un dispositiu endollat a un altre assentament</description>
+     <message>Authentication is required to mount the filesystem</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở ổ đĩa này</message>
+     <message xml:lang="zh-Hant-TW">要掛載檔案系統需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">挂载文件系统需要身份验证</message>
+     <message xml:lang="uk">Щоб змонтувати файлову систему, слід пройти розпізнавання</message>
+@@ -286,6 +289,7 @@
+     <description xml:lang="fr">Monter un système de fichiers au nom d’un autre utilisateur</description>
+     <description xml:lang="de">Ein Dateisystem im Auftrag eines anderen Benutzers einhängen</description>
+     <message>Authentication is required to mount the filesystem</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở ổ đĩa này</message>
+     <message xml:lang="zh-Hant-TW">要掛載檔案系統需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">挂载文件系统需要身份验证</message>
+     <message xml:lang="uk">Щоб змонтувати файлову систему, слід пройти розпізнавання</message>
+@@ -612,6 +616,7 @@
+     <description xml:lang="ca">Desbloqueja un dispositiu xifrat</description>
+     <description xml:lang="af">Ontsluit ’n geënkripteerde toestel</description>
+     <message>Authentication is required to unlock an encrypted device</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở khóa ổ đĩa đã mã hóa này</message>
+     <message xml:lang="zh-Hant-TW">要解鎖加密裝置需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">解锁加密设备需要身份验证</message>
+     <message xml:lang="uk">Щоб отримати доступ до розблокування зашифрованого пристрою, слід пройти розпізнавання</message>
+@@ -699,6 +704,7 @@
+     <description xml:lang="ca">Desbloqueja un dispositiu xifrat de sistema</description>
+     <description xml:lang="af">Ontsluit ’n geënkripteerde stelseltoestel</description>
+     <message>Authentication is required to unlock an encrypted device</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở khóa ổ đĩa đã mã hóa này</message>
+     <message xml:lang="zh-Hant-TW">要解鎖加密裝置需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">解锁加密设备需要身份验证</message>
+     <message xml:lang="uk">Щоб отримати доступ до розблокування зашифрованого пристрою, слід пройти розпізнавання</message>
+@@ -783,6 +789,7 @@
+     <description xml:lang="cs">Odemknout šifrované zařízení připojené do jiného terminálu</description>
+     <description xml:lang="ca">Desmunta un dispositiu xifrat endollat a un altre assentament</description>
+     <message>Authentication is required to unlock an encrypted device</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở khóa ổ đĩa đã mã hóa này</message>
+     <message xml:lang="zh-Hant-TW">要解鎖加密裝置需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">解锁加密设备需要身份验证</message>
+     <message xml:lang="uk">Щоб отримати доступ до розблокування зашифрованого пристрою, слід пройти розпізнавання</message>
+@@ -866,6 +873,7 @@
+     <description xml:lang="cs">Odemknout šifrované zařízení definované v souboru crypttab s volbou x-udisks-auth</description>
+     <description xml:lang="ca">Desbloqueja un dispositiu xifrat especificat al fitxer crypttab amb l'opció x-udisks-auth</description>
+     <message>Authentication is required to unlock an encrypted device</message>
++    <message xml:lang="vi">Bạn nhập mật khẩu để mở khóa ổ đĩa đã mã hóa này</message>
+     <message xml:lang="zh-Hant-TW">要解鎖加密裝置需要先核對身分</message>
+     <message xml:lang="zh-Hans-CN">解锁加密设备需要身份验证</message>
+     <message xml:lang="uk">Щоб отримати доступ до розблокування зашифрованого пристрою, слід пройти розпізнавання</message>

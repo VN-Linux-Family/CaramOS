@@ -104,6 +104,20 @@ class SourceTests(unittest.TestCase):
     def test_every_file_was_compared_with_the_one_it_stands_for(self) -> None:
         self.assertEqual(forgotten(PACKAGE_DIR), [])
 
+    def test_a_preference_of_apt_is_said_to_lintian(self) -> None:
+        """lintian calls the file an error, and the check of a pull request (pr-checks.yml, launchpad) then stops. It
+        builds the series of the changelog only, so a file of the other one would be found on the day of its release."""
+        shipped = [path for path in (*PACKAGE_DIR.glob("payload/*/etc/apt/preferences.d/*"),
+                                     *PACKAGE_DIR.glob("series/*/payload/*/etc/apt/preferences.d/*"))]
+        self.assertTrue(shipped)
+        for path in shipped:
+            package, target = path.parents[3].name, path.relative_to(path.parents[3]).as_posix()
+            own = path.parents[5]   # the source, or series/<name>
+            lines = {line for folder in {own, PACKAGE_DIR} for file in
+                     folder.glob(f"debian/{package}.d/*.lintian-overrides") for line in file.read_text().splitlines()}
+            with self.subTest(file=path.relative_to(PACKAGE_DIR).as_posix()):
+                self.assertIn(f"package-installs-apt-preferences [{target}]", lines)
+
 
 class ToolTests(unittest.TestCase):
     """tools/series.py on a small source."""

@@ -1,0 +1,128 @@
+# thunar-volman 4.20.0 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2007 Benedikt Meurer, 2010 Jannis Pohlmann (https://gitlab.xfce.org/xfce/thunar-volman), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: thunar-volman 4.20.0\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Auto-Open capability detected"
+msgstr "Ổ đĩa có nội dung tự mở"
+
+msgid "Auto-Run capability detected"
+msgstr "Ổ đĩa có chương trình tự chạy"
+
+msgid "Auto-open files on new drives and media"
+msgstr "Tự mở tệp trên ổ đĩa vừa cắm"
+
+msgid "Automatically run a program when a USB _keyboard is connected"
+msgstr "Tự chạy một chương trình khi cắm _bàn phím USB"
+
+msgid "Automatically run a program when a USB _mouse is connected"
+msgstr "Tự chạy một chương trình khi cắm _chuột USB"
+
+msgid "Automatically run a program when a _printer is connected"
+msgstr "Tự chạy một chương trình khi cắm máy _in"
+
+msgid "Automatically run a program when a _tablet is connected"
+msgstr "Tự chạy một chương trình khi cắm bảng _vẽ"
+
+msgid "B_rowse removable media when inserted"
+msgstr "_Mở cửa sổ tệp khi cắm USB, thẻ nhớ hay đĩa"
+
+msgid "Blu-ray mounted"
+msgstr "Đã mở đĩa Blu-ray"
+
+msgid "Burn _Audio CD"
+msgstr "Ghi đĩa CD _nhạc"
+
+msgid "Burn _DVD"
+msgstr "Ghi đĩa _DVD"
+
+msgid "Burn _Data CD"
+msgstr "Ghi đĩa CD dữ _liệu"
+
+msgid "C_ommand:"
+msgstr "_Lệnh:"
+
+msgid "Com_mand:"
+msgstr "Lện_h:"
+
+msgid "Configure management of removable drives and media"
+msgstr "Chọn việc cần làm khi cắm USB, thẻ nhớ hay đĩa"
+
+msgid "Could not detect the volume corresponding to the device"
+msgstr "Không tìm thấy ổ đĩa của thiết bị này"
+
+msgid "Help"
+msgstr "Trợ giúp"
+
+msgid "Ig_nore"
+msgstr "_Bỏ qua"
+
+msgid "Import _Photos"
+msgstr "Nhập _ảnh"
+
+msgid "Manage _Music"
+msgstr "Quản lý _nhạc"
+
+msgid "Mount removable media when _inserted"
+msgstr "Dùng được _ngay khi cắm"
+
+msgid "Must specify the sysfs path of new devices with --device-added"
+msgstr "Cần đường dẫn sysfs của thiết bị mới đi cùng --device-added"
+
+msgid "Play _audio CDs when inserted"
+msgstr "Phát CD _nhạc khi cho đĩa vào"
+
+msgid "Play _music files when connected"
+msgstr "Phát nhạc khi cắm _máy nghe nhạc"
+
+msgid "Play _video CDs, DVDs, and Blu-rays when inserted"
+msgstr "Phát đĩa _phim (CD, DVD, Blu-ray) khi cho đĩa vào"
+
+msgid "Portable Music Players"
+msgstr "Máy nghe nhạc"
+
+msgid "Removable Drives and Media"
+msgstr "USB và ổ đĩa rời"
+
+msgid "Select Application"
+msgstr "Chọn ứng dụng"
+
+msgid "The Blu-ray was mounted automatically"
+msgstr "Đĩa Blu-ray đã được mở tự động"
+
+msgid "The CD player command is undefined"
+msgstr "Chưa chọn lệnh phát CD"
+
+msgid "The burn command may not be empty"
+msgstr "Chưa nhập lệnh ghi đĩa"
+
+msgid "The sysfs path of the newly added device"
+msgstr "Đường dẫn sysfs của thiết bị vừa cắm"
+
+msgid "There is no device with the sysfs path \"%s\""
+msgstr "Không có thiết bị nào ở đường dẫn sysfs \"%s\""
+
+msgid "Video CDs/DVDs/Blu-rays"
+msgstr "Đĩa phim CD, DVD, Blu-ray"
+
+msgid "_Allow Auto-Run"
+msgstr "Cho _chạy"
+
+msgid "_Auto-run programs on new drives and media"
+msgstr "Tự chạy chương trình trên ổ đĩa vừ_a cắm"
+
+msgid "_Browse Files"
+msgstr "_Xem tệp"
+
+msgid "_Play CD"
+msgstr "_Phát CD"

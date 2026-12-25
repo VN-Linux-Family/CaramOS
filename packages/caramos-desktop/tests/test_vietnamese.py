@@ -19,9 +19,9 @@ PROGRAMS = ("clockenstein", "superlight", "unfold", "velocitty", "xepub")  # the
 LANGPACK = "usr/share/locale-langpack/vi/LC_MESSAGES"
 # %d, %s, %(name)s, {text}, and %% as it is.
 PLACE_RE = re.compile(r"%(?:\(\w+\))?[ds%]|\{\w+\}")
-NAMES = [item for item in PRISTINE_27 if (item.patch or "").startswith("vietnamese-")]
+NAMES = [item for item in PRISTINE_27 if (item.patch or "").startswith("vietnamese-") and item.package != "udisks2"]
 TERMINAL = "Trình dòng lệnh"  # the terminal's one name in 2.0, as 1.7.0 calls it
-# Words a review settled (plan-m27/gaps-review.md, I2, I3, M1, M2): the program, the English and the Vietnamese.
+# Words a review settled: the program, the English and the Vietnamese.
 SETTLED = (
     ("unfold", "Show", "Hiện"),  # the checkbox beside a password, not "open and look"
     ("unfold", "%d file already exists", "%d tệp đã có sẵn"),
@@ -77,7 +77,7 @@ class CatalogTests(unittest.TestCase):
                     self.assertNotRegex(text, r"(?i)\bterminal\b")
 
     def test_the_menu_says_what_the_window_says(self) -> None:
-        self.assertEqual(len(NAMES), 13)
+        self.assertEqual(len(NAMES), 22)
         for item in NAMES:
             before = item.file.read_text("utf-8")
             after = apply_patch(item.patch_file, before.encode()).decode().splitlines()
@@ -95,6 +95,8 @@ class CatalogTests(unittest.TestCase):
                 continue
             words = catalog(item.package.split("-")[0])
             for one, ours in zip(english, added):
+                if one.startswith("Keywords=") and words.gettext(one[9:]) == one[9:]:  # Ubuntu's own, not the program's
+                    continue
                 with self.subTest(path=item.path, line=one):
                     self.assertEqual(ours.split("=", 1)[1], words.gettext(one.split("=", 1)[1]))
 

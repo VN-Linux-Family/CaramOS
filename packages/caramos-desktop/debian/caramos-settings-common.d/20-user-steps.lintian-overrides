@@ -1,2 +1,4 @@
 # caramos-restore-mint-look: one command with two options, and --help explains them in Vietnamese and English.
 no-manual-page [usr/bin/caramos-restore-mint-look]
+# caramos-screenshot-area: a shortcut runs it, without options.
+no-manual-page [usr/bin/caramos-screenshot-area]

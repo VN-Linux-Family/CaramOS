@@ -1,0 +1,18 @@
+#!/bin/sh
+# Super+Shift+S: pick a part of the screen, draw on it, copy or save it (the shortcut of both editions).
+#
+# Flameshot does it. Ubuntu's package has the command `flameshot`; the one from Flathub, which App Center offers too, has
+# none, and the shortcut did nothing. Without any Flameshot the desktop's own program takes the part of the screen.
+id=org.flameshot.Flameshot
+if command -v flameshot >/dev/null 2>&1; then
+    exec flameshot gui
+fi
+for apps in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app" /var/lib/flatpak/app; do
+    if [ -d "$apps/$id/current" ] && command -v flatpak >/dev/null 2>&1; then
+        exec flatpak run "$id" gui
+    fi
+done
+if command -v gnome-screenshot >/dev/null 2>&1; then
+    exec gnome-screenshot --area --interactive
+fi
+exec xfce4-screenshooter --region

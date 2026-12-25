@@ -1,0 +1,269 @@
+# pavucontrol 6.1 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2006-2008 Lennart Poettering (https://gitlab.freedesktop.org/pulseaudio/pavucontrol), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: pavucontrol 6.1\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid " (plugged in)"
+msgstr " (đang cắm)"
+
+msgid " (unavailable)"
+msgstr " (không dùng được)"
+
+msgid " (unplugged)"
+msgstr " (chưa cắm)"
+
+msgid "%0.0f%%"
+msgstr "%0.0f%%"
+
+msgid "<b>Codec:</b>"
+msgstr "<b>Bộ mã hóa:</b>"
+
+msgid "<b>Latency offset:</b>"
+msgstr "<b>Bù độ trễ:</b>"
+
+msgid "<b>Port:</b>"
+msgstr "<b>Cổng:</b>"
+
+msgid "<b>Profile:</b>"
+msgstr "<b>Cấu hình:</b>"
+
+msgid "<b>Rename device to:</b>"
+msgstr "<b>Đổi tên thiết bị thành:</b>"
+
+msgid "<b>S_how:</b>"
+msgstr "<b>_Hiện:</b>"
+
+msgid "<b>Sho_w:</b>"
+msgstr "<b>_Hiện:</b>"
+
+msgid "<b>_Show:</b>"
+msgstr "<b>_Hiện:</b>"
+
+msgid "<b>left-front</b>"
+msgstr "<b>trước trái</b>"
+
+msgid "<i>No application is currently playing audio.</i>"
+msgstr "<i>Chưa có ứng dụng nào đang phát âm thanh.</i>"
+
+msgid "<i>No application is currently recording audio.</i>"
+msgstr "<i>Chưa có ứng dụng nào đang thu âm.</i>"
+
+msgid "<i>No cards available for configuration</i>"
+msgstr "<i>Không có card âm thanh nào để cài đặt</i>"
+
+msgid "<i>No input devices available</i>"
+msgstr "<i>Không có thiết bị thu âm nào</i>"
+
+msgid "<i>No output devices available</i>"
+msgstr "<i>Không có loa hay tai nghe nào</i>"
+
+msgid "<small>%0.0f%% (%0.2f dB)</small>"
+msgstr "<small>%0.0f%% (%0.2f dB)</small>"
+
+msgid "<small>%0.0f%% (-&#8734; dB)</small>"
+msgstr "<small>%0.0f%% (-&#8734; dB)</small>"
+
+msgid "<small>100% (0 dB)</small>"
+msgstr "<small>100% (0 dB)</small>"
+
+msgid "<small>50%</small>"
+msgstr "<small>50%</small>"
+
+msgid "<small><i>Base</i></small>"
+msgstr "<small><i>Gốc</i></small>"
+
+msgid "<small>Min</small>"
+msgstr "<small>Nhỏ nhất</small>"
+
+msgid "<small>Silence</small>"
+msgstr "<small>Im lặng</small>"
+
+msgid "AAC"
+msgstr "AAC"
+
+msgid "AC-3"
+msgstr "AC-3"
+
+msgid "Adjust the volume level"
+msgstr "Chỉnh âm lượng, chọn loa và mic"
+
+msgid "Advanced"
+msgstr "Nâng cao"
+
+msgid "All Except Monitors"
+msgstr "Tất cả, trừ kênh nghe lại"
+
+msgid "All Input Devices"
+msgstr "Mọi thiết bị vào"
+
+msgid "All Output Devices"
+msgstr "Mọi thiết bị ra"
+
+msgid "All Streams"
+msgstr "Mọi luồng"
+
+msgid "Applications"
+msgstr "Ứng dụng"
+
+msgid "Card Name"
+msgstr "Tên card"
+
+msgid "Connection failed, attempting reconnect"
+msgstr "Mất kết nối, đang kết nối lại"
+
+msgid "Connection to PulseAudio failed. Automatic retry in 5s\n\nIn this case this is likely because PULSE_SERVER in the Environment/X11 Root Window Properties\nor default-server in client.conf is misconfigured.\nThis situation can also arise when PulseAudio crashed and left stale details in the X11 Root Window.\nIf this is the case, then PulseAudio should autospawn again, or if this is not configured you should\nrun start-pulseaudio-x11 manually."
+msgstr "Không kết nối được với PulseAudio. 5 giây nữa sẽ thử lại\n\nCó thể PULSE_SERVER trong biến môi trường hay thuộc tính cửa sổ gốc X11,\nhoặc default-server trong client.conf đặt sai.\nCũng có thể PulseAudio đã dừng đột ngột và để lại thông tin cũ trong cửa sổ gốc X11.\nKhi đó PulseAudio thường tự chạy lại. Nếu không, bạn hãy\ntự chạy start-pulseaudio-x11."
+
+msgid "DTS"
+msgstr "DTS"
+
+msgid "DTS-HD"
+msgstr "DTS-HD"
+
+msgid "Device Title"
+msgstr "Tên thiết bị"
+
+msgid "E-AC-3"
+msgstr "E-AC-3"
+
+msgid "Error reading config file %s: %s"
+msgstr "Không đọc được tệp cài đặt %s: %s"
+
+msgid "Error saving preferences"
+msgstr "Không lưu được cài đặt"
+
+msgid "Error writing config file %s"
+msgstr "Không ghi được tệp cài đặt %s"
+
+msgid "Establishing connection to PulseAudio. Please wait..."
+msgstr "Đang kết nối với PulseAudio..."
+
+msgid "Hardware Input Devices"
+msgstr "Thiết bị vào trên máy"
+
+msgid "Hardware Output Devices"
+msgstr "Thiết bị ra trên máy"
+
+msgid "Lock card to this profile"
+msgstr "Giữ nguyên cấu hình này cho card"
+
+msgid "Lock channels together"
+msgstr "Chỉnh các kênh cùng nhau"
+
+msgid "MPEG"
+msgstr "MPEG"
+
+msgid "Maximize the window."
+msgstr "Mở cửa sổ ở kích thước tối đa."
+
+msgid "Monitors"
+msgstr "Kênh nghe lại"
+
+msgid "Mute audio"
+msgstr "Tắt tiếng"
+
+msgid "PCM"
+msgstr "PCM"
+
+msgid "Peak detect"
+msgstr "Đo mức âm"
+
+msgid "PulseAudio Volume Control"
+msgstr "Âm thanh (PulseAudio)"
+
+msgid "Rename Device..."
+msgstr "Đổi tên thiết bị..."
+
+msgid "Set as default"
+msgstr "Đặt làm mặc định"
+
+msgid "Show volume meters"
+msgstr "Hiện vạch âm lượng"
+
+msgid "Sorry, but device renaming is not supported."
+msgstr "Thiết bị này không đổi tên được."
+
+msgid "Stream Title"
+msgstr "Tên luồng"
+
+msgid "System Sounds"
+msgstr "Âm thanh hệ thống"
+
+msgid "Terminate Playback"
+msgstr "Dừng phát"
+
+msgid "Terminate Recording"
+msgstr "Dừng thu"
+
+msgid "TrueHD"
+msgstr "TrueHD"
+
+msgid "Unknown input"
+msgstr "Nguồn vào không rõ"
+
+msgid "Unknown output"
+msgstr "Nguồn ra không rõ"
+
+msgid "Virtual Input Devices"
+msgstr "Thiết bị vào ảo"
+
+msgid "Virtual Output Devices"
+msgstr "Thiết bị ra ảo"
+
+msgid "Virtual Streams"
+msgstr "Luồng ảo"
+
+msgid "Volume Control"
+msgstr "Âm thanh"
+
+msgid "Volume Control Feedback Sound"
+msgstr "Tiếng báo khi chỉnh âm lượng"
+
+msgid "You need to load module-device-manager in the PulseAudio server in order to rename devices"
+msgstr "Muốn đổi tên thiết bị thì máy chủ PulseAudio phải có module-device-manager"
+
+msgid "_Cancel"
+msgstr "_Hủy"
+
+msgid "_Configuration"
+msgstr "_Cấu hình"
+
+msgid "_Input Devices"
+msgstr "Thiết bị _vào"
+
+msgid "_Output Devices"
+msgstr "Thiết bị _ra"
+
+msgid "_Playback"
+msgstr "_Phát"
+
+msgid "_Recording"
+msgstr "_Thu âm"
+
+msgid "direction"
+msgstr "hướng"
+
+msgid "from"
+msgstr "từ"
+
+msgid "ms"
+msgstr "ms"
+
+msgid "number"
+msgstr "số"
+
+msgid "on"
+msgstr "ra"
+
+msgid "pavucontrol;Microphone;Volume;Fade;Balance;Headset;Speakers;Headphones;Audio;Mixer;Output;Input;Devices;Playback;Recording;System Sounds;Sound Card;Settings;Preferences;"
+msgstr "âm thanh;âm lượng;loa;tai nghe;mic;micro;thu âm;card âm thanh;pavucontrol;volume;audio;sound;"

@@ -1,0 +1,17 @@
+--- a/usr/share/cinnamon/js/ui/keyringPrompt.js
++++ b/usr/share/cinnamon/js/ui/keyringPrompt.js
+@@ -8,12 +8,13 @@
+ 
+ const Dialog = imports.ui.dialog;
+ const PopupDialog = imports.ui.popupDialog;
++const ModalDialog = imports.ui.modalDialog;  // CaramOS
+ const CinnamonEntry = imports.ui.cinnamonEntry;
+ const CheckBox = imports.ui.checkBox;
+ const Util = imports.misc.util;
+ 
+ var KeyringDialog = GObject.registerClass(
+-class KeyringDialog extends PopupDialog.PopupDialog {
++class KeyringDialog extends ModalDialog.ModalDialog {  // CaramOS: Mint has PopupDialog.PopupDialog here
+     _init() {
+         super._init({ styleClass: 'prompt-dialog' });
+ 

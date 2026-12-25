@@ -1,0 +1,9 @@
+# Cinnamon 6.8 made the windows for the administrator's password, a Wi-Fi password and the keyring, and the question before
+# a shutdown, ordinary popups: after a click beside them the letters of a password go to the window below, in clear, and
+# another window can cover them. They are again what they were in Cinnamon 6.6: they hold the keyboard and darken the rest.
+modal-dialogs /usr/share/cinnamon/js/ui/polkitAuthenticationAgent.js cinnamon-common
+modal-dialogs /usr/share/cinnamon/js/ui/networkAgent.js cinnamon-common
+modal-dialogs /usr/share/cinnamon/js/ui/keyringPrompt.js cinnamon-common
+modal-dialogs /usr/share/cinnamon/js/ui/endSessionDialog.js cinnamon-common
+# A new terminal opens in the home folder and was called "~" in its title and on the taskbar.
+home-title /usr/lib/python3/dist-packages/velocitty/tab.py velocitty

@@ -1,0 +1,47 @@
+# After a purge no account's desktop keeps an icon that starts nothing: "App Center CaramOS" (S4 of gate 14's review of
+# 1.7.0). New accounts got it from /etc/skel/Desktop, those of 1.x from a migration, so it belongs to the account and
+# dpkg does not know it. It goes when nothing in it starts anything but the App Center: a launcher of the person's that
+# has the same name stays, and one of a program of theirs in another folder. It also stays while the App Center does: that
+# is a package of its own, also where dpkg has not finished it. dpkg knows beforehand what else the same command takes away
+# (Status-Want), so an App Center that goes with us counts as gone.
+#
+# Only at a purge, as the account, whose own links it may follow, and never for longer than 30 seconds. Nothing here can
+# make the purge fail.
+if [ "$1" = purge ]; then
+    app_center=$(dpkg-query "--admindir=$DPKG_ADMINDIR" -W -f '${db:Status-Want} ${db:Status-Status}' \
+        caramos-app-center 2> /dev/null) || app_center=
+    case $app_center in
+        '' | 'deinstall '* | 'purge '* | *' not-installed' | *' config-files')
+            accounts=$(caramos_people) || {
+                caramos_log "launcher: the accounts cannot be read, their desktops stay as they are"
+                accounts=
+            }
+            ;;
+        *) accounts= ;;
+    esac
+    program=$(cat <<'PROGRAM'
+name=caramos-app-center.desktop
+desktop=$(sed -n 's/^XDG_DESKTOP_DIR="$HOME\/\(..*\)"$/\1/p' "$CARAMOS_HOME/.config/user-dirs.dirs" 2> /dev/null | tail -n 1)
+gone=
+for file in "$CARAMOS_HOME/Desktop/$name" ${desktop:+"$CARAMOS_HOME/$desktop/$name"}; do
+    [ -f "$file" ] && [ ! -L "$file" ] && [ -r "$file" ] || continue
+    grep -q '^Exec=' "$file" || continue
+    ! grep '^Exec=' "$file" | grep -Evq '^Exec=([/]usr/bin/)?caramos-app-center( |$)' || continue
+    rm -f -- "$file" || exit 11
+    gone=yes
+done
+[ -z "$gone" ] || exit 10
+PROGRAM
+)
+    printf '%s\n' "$accounts" | while IFS=: read -r name uid home; do
+        [ -n "$name" ] || continue
+        status=0
+        timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_HOME=$DPKG_ROOT$home" sh -c "$program" \
+            < /dev/null || status=$?
+        case $status in
+            0) ;;
+            10) caramos_log "launcher: the App Center's icon is off the desktop of $name" ;;
+            *) caramos_log "launcher: the App Center's icon could not be taken off the desktop of $name (exit status $status)" ;;
+        esac
+    done || true
+fi

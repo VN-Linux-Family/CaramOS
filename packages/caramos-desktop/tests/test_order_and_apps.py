@@ -45,6 +45,10 @@ if SERIES == "resolute":
     XFCE_APPS = ("nemo", "unfold", "cinnamon-l10n", "xcape")
     EXTRA_APPS += ("baobab", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
     XFCE_EXTRA_APPS += ("mugshot",)
+# Ubuntu's Vietnamese for its own programs: without them a computer installed without a network had Printers in English.
+LANGUAGE_PACKS = ("language-pack-vi", "language-pack-gnome-vi")
+# Typing with IBus on Xfce; Mint's Cinnamon edition has them.
+IBUS_GTK = ("ibus-gtk3", "ibus-gtk4")
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
 
@@ -141,6 +145,15 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(set(FRONTENDS) - depends, set())
                 self.assertNotIn(GTK2, depends)
                 self.assertIn(GTK2, names_in(field(found[package], "Recommends")))
+
+    def test_ubuntus_vietnamese_comes_along(self) -> None:
+        recommends = names_in(field(by_name()["caramos-settings-common"], "Recommends"))
+        self.assertEqual(set(LANGUAGE_PACKS) - recommends, set())
+
+    def test_ibus_types_in_gtk_programs_on_xfce(self) -> None:
+        found = by_name()
+        self.assertEqual(set(IBUS_GTK) - names_in(field(found["caramos-desktop-xfce"], "Recommends")), set())
+        self.assertFalse(set(IBUS_GTK) & names_in(field(found["caramos-desktop-cinnamon"], "Recommends")))
 
     def test_a_unit_with_install_is_enabled_by_the_package_that_ships_it(self) -> None:
         self.assertEqual({deb.name: units for deb in debs() if (units := units_not_enabled(deb))}, {})

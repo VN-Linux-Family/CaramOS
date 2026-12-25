@@ -11,7 +11,7 @@
          }
  
          if (xlet_startup_error)
-@@ -727,6 +729,58 @@
+@@ -727,6 +729,69 @@
      notification.source.notify(notification);
  }
  
@@ -19,9 +19,16 @@
 +// The processor draws the screen: a person is told once, not at every login, and never in a virtual machine, which has no
 +// driver to look for. The button opens CaramOS's Driver Check. The file is what says that it was told.
 +const CARAMOS_TOLD = GLib.build_filenamev([GLib.get_user_state_dir(), 'caramos', 'graphics-card-not-in-use']);
++const CARAMOS_CHECKED = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos-driver-check', 'state.json']);
++const CARAMOS_DRIVER_CHECK = '/usr/bin/caramos-driver-check';
 +
 +function caramosTellSoftwareRendering() {
 +    if (GLib.file_test(CARAMOS_TOLD, GLib.FileTest.EXISTS)) return;
++    // The first login: Driver Check comes by itself and shows the graphics card among the rest.
++    if (GLib.file_test(CARAMOS_DRIVER_CHECK, GLib.FileTest.EXISTS) && !GLib.file_test(CARAMOS_CHECKED, GLib.FileTest.EXISTS)) {
++        caramosRememberTold();
++        return;
++    }
 +    try {
 +        let proc = Gio.Subprocess.new(['systemd-detect-virt', '--vm', '--quiet'], Gio.SubprocessFlags.NONE);
 +        proc.wait_async(null, (source, result) => {
@@ -41,7 +48,7 @@
 +}
 +
 +function caramosNotifySoftwareRendering() {
-+    if (!GLib.file_test('/usr/bin/caramos-driver-check', GLib.FileTest.EXISTS)) {
++    if (!GLib.file_test(CARAMOS_DRIVER_CHECK, GLib.FileTest.EXISTS)) {
 +        notifyCinnamon2d();
 +        return;
 +    }
@@ -58,6 +65,10 @@
 +    notification.addButton('driver-check', vi ? 'Mở Kiểm tra driver' : 'Open Driver Check');
 +    notification.connect('action-invoked', () => Util.spawnCommandLineAsync('caramos-driver-check', null, null));
 +    notification.source.notify(notification);
++    caramosRememberTold();
++}
++
++function caramosRememberTold() {
 +    try {
 +        GLib.mkdir_with_parents(GLib.path_get_dirname(CARAMOS_TOLD), 0o755);
 +        GLib.file_set_contents(CARAMOS_TOLD, '');

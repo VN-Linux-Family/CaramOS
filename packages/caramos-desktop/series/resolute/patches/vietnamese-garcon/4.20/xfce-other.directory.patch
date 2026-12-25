@@ -1,0 +1,9 @@
+--- a/usr/share/desktop-directories/xfce-other.directory
++++ b/usr/share/desktop-directories/xfce-other.directory
+@@ -68,2 +68,3 @@
+ Name=Other
++Name[vi]=Khác
+ Comment[am]=በ ሌሎች ምድቦች ውስጥ ልክ የማይሆኑ መተግበሪያዎች
+@@ -132 +133,2 @@
+ Comment=Applications that don't fit into other categories
++Comment[vi]=Những ứng dụng không thuộc nhóm nào

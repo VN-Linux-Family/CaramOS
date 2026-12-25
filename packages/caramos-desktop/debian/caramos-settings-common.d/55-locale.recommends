@@ -1,0 +1,4 @@
+# Ubuntu keeps the Vietnamese of its own programs (Printers, Calculator, GTK's buttons, the Wi-Fi windows) in these two. Mint's
+# image has neither, and the installer fetches them only when there is a network. About 2.5 MB to download.
+language-pack-vi
+language-pack-gnome-vi

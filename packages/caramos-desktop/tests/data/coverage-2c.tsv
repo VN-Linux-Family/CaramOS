@@ -103,6 +103,7 @@
 /etc/X11/Xsession.d/55caramos-desktop-session	ship	same path, new in 1.7: the desktop of a session without its name (xrdp)	12+
 /usr/bin/caramos-restore-mint-look	ship	same path, new in 1.7: Linux Mint's look back for an account that was converted	12+
 /usr/bin/mintupgrade	replace	/usr/libexec/caramos/mintupgrade, new in 1.7: Linux Mint's upgrade tool only says why not to use it	12+
+/usr/bin/caramos-screenshot-area	ship	same path, new in 1.7: Super+Shift+S, also with the Flameshot from Flathub	12+
 /etc/apt/preferences.d/caramos-mintupgrade	ship	same path, new in 1.7: apt does not install that tool	12+
 /etc/skel/{.icons,.themes}/.gitkeep	drop	empty	12
 /etc/skel/.config/dconf/user	drop	the hook only deletes it	12

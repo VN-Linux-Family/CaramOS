@@ -1,0 +1,113 @@
+# xfce4-appfinder 4.20.0 of Ubuntu 26.04: the texts that the program leaves in English, in Vietnamese.
+# The English texts: Copyright 2011-2013 Nick Schermer (https://gitlab.xfce.org/xfce/xfce4-appfinder), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-appfinder 4.20.0\n"
+"PO-Revision-Date: 2026-12-25 02:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Application or action has no command"
+msgstr "Mục này không có lệnh để chạy"
+
+msgid "Application to quickly run applications and commands"
+msgstr "Mở nhanh ứng dụng và chạy lệnh"
+
+msgid "Are you sure you want to revert \"%s\"?"
+msgstr "Bạn có chắc muốn đưa \"%s\" về như cũ không?"
+
+msgid "Behaviour"
+msgstr "Hoạt động"
+
+msgid "Categ_ory icon size:"
+msgstr "Cỡ biểu tượng _nhóm:"
+
+msgid "Close window when _focus is lost"
+msgstr "Đóng khi chuyển _sang cửa sổ khác"
+
+msgid "Confirm"
+msgstr "Xác nhận"
+
+msgid "Custom actions are only available in collapsed mode."
+msgstr "Lệnh riêng chỉ dùng được khi cửa sổ thu gọn."
+
+msgid "Enter a command you want to launch"
+msgstr "Nhập lệnh cần chạy"
+
+msgid "Hide category pane"
+msgstr "Ẩn cột nhóm"
+
+msgid "Hide category panel and show all applications."
+msgstr "Ẩn cột nhóm và hiện mọi ứng dụng."
+
+msgid "Hide window decorations"
+msgstr "Ẩn khung cửa sổ"
+
+msgid "Hide window decorations such as title bar and borders."
+msgstr "Ẩn thanh tiêu đề và viền của cửa sổ."
+
+msgid "If the type is set to prefix, %s will be replaced with the string after the pattern, %S with the complete entry text. For regular expressions you can use \\0 and \\<num>."
+msgstr "Với kiểu tiền tố, %s là phần chữ sau mẫu, %S là toàn bộ chữ đã nhập. Với biểu thức chính quy, bạn dùng được \\0 và \\<số>."
+
+msgid "Instead of quitting the application when the last window is closed, keep a running instance to speed up opening new windows. You might want to disable this to reduce memory usage."
+msgstr "Đóng cửa sổ cuối cùng thì chương trình vẫn chạy ngầm, để lần sau mở nhanh hơn. Tắt mục này nếu muốn đỡ tốn bộ nhớ."
+
+msgid "Items are selected and launched with only a single-click."
+msgstr "Bấm một lần là chọn và mở luôn."
+
+msgid "Keep running _instance in the background"
+msgstr "Giữ chương trình chạ_y ngầm"
+
+msgid "Order items, such that items that are most recently used are always on the top."
+msgstr "Đưa những mục dùng gần đây nhất lên đầu."
+
+msgid "Prefix"
+msgstr "Tiền tố"
+
+msgid "Regular Expression"
+msgstr "Biểu thức chính quy"
+
+msgid "Show generic application _names"
+msgstr "H_iện tên chung của ứng dụng"
+
+msgid "Single window"
+msgstr "Chỉ một cửa sổ"
+
+msgid "Single-click selects and launches items"
+msgstr "Bấm một lần để mở"
+
+msgid "Sort recently used items first"
+msgstr "Mục dùng gần đây lên đầu"
+
+msgid "To unhide the item you have to manually remove the desktop file from \"%s\" or open the file in the same directory and remove the line \"%s\"."
+msgstr "Muốn hiện lại mục này, bạn xóa tệp desktop trong \"%s\", hoặc mở tệp trong thư mục đó và xóa dòng \"%s\"."
+
+msgid "Toggle window visibility of background service"
+msgstr "Hiện hoặc ẩn cửa sổ của chương trình chạy ngầm"
+
+msgid "When an instance is running in the background, only open one window at a time."
+msgstr "Khi chương trình chạy ngầm, mỗi lúc chỉ mở một cửa sổ."
+
+msgid "When the focus is lost to another window, appfinder should be closed."
+msgstr "Đóng cửa sổ này khi bạn chuyển sang cửa sổ khác."
+
+msgid "_Preferences"
+msgstr "_Tùy chỉnh"
+
+msgid "_Revert"
+msgstr "Đưa về như _cũ"
+
+msgid "_View items as icons"
+msgstr "Xem dạng _biểu tượng"
+
+msgid "program;applications;bookmarks;"
+msgstr "ứng dụng;chương trình;dấu trang;"
+
+msgid "run;command;application;program;finder;search;launcher;everything;spotlight;sherlock;applesearch;unity dash;krunner;synapse;ulauncher;launchy;gnome do;pie;apwal;recoll;alfred;quicksilver;tracker;beagle;kupfer;"
+msgstr "run;chạy;lệnh;ứng dụng;chương trình;tìm;mở;spotlight;search;launcher;"

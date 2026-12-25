@@ -253,8 +253,10 @@ class BuiltPackagesTests(unittest.TestCase):
         return [name for name, deb in self.debs.items() if deb.has(f"/usr/share/caramos/originals/22.3{path}")]
 
     def override(self) -> dict[str, set[str]]:
-        """Section -> keys of the joined gschema override of caramos-settings-common."""
-        text = self.debs["caramos-settings-common"].read("/usr/share/glib-2.0/schemas/zz_caramos.gschema.override")
+        """Section -> keys of the two joined gschema overrides."""
+        folder = "/usr/share/glib-2.0/schemas"
+        text = (self.debs["caramos-settings-common"].read(f"{folder}/zz_caramos.gschema.override")
+                + self.debs["caramos-settings-cinnamon"].read(f"{folder}/zz_caramos_cinnamon.gschema.override"))
         sections: dict[str, set[str]] = {}
         section = ""
         for line in text.splitlines():

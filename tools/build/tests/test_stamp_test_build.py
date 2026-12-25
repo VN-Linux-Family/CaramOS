@@ -220,6 +220,16 @@ class StampTests(TreeTestCase):
                 self.assertTrue(self.ota.read_text(encoding="utf-8").endswith(ota_text))
                 self.assertTrue(self.desktop.read_text(encoding="utf-8").endswith(rebuilt))
 
+    def test_auto_goes_on_for_a_series_on_trial(self) -> None:
+        for folder in ("resolute", "noble"):   # another series' trial version changes nothing here; its own does
+            self.write(DESKTOP, changelog("caramos-desktop", "1.7.0-0caramos1"))
+            self.write(OTA, changelog("caramos-ota", "1.7.0-0caramos1"))
+            self.write(f"packages/caramos-ota/series/{folder}/TRIAL", "")
+            with self.subTest(folder):
+                self.assertEqual({} if folder == "resolute" else {"caramos-ota": "1.7.0~test2-0caramos1",
+                                                                  "caramos-desktop": "1.7.0~test2-0caramos1"},
+                                 stamp.stamp_tree(self.tree, 2, auto=True))
+
     def test_auto_needs_the_caramos_ota_changelog(self) -> None:
         self.ota.unlink()
         with self.assertRaises(ValueError):

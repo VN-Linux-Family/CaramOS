@@ -860,6 +860,10 @@ class _Checks:
                            f"upstream number of {' and '.join(UPSTREAM_TILDE)} may have one)")
         if early := not_for_main(job.ppa, job.series, self.world.main_takes):
             self.refuse(1, early)
+        trial = f"packages/caramos-ota/series/{job.series.ubuntu}/TRIAL"
+        if self.stamped and self.main and self.show(trial) is not None:
+            self.refuse(1, f"{trial} is still there: the computers with the trial version would stay on the test PPA. Delete it, "
+                           "then make upload-test with the next number and this command again")
         if self.stamped and self.main and (wrong := two_series.wrong_release(job.version, job.series)):
             self.refuse(1, wrong)
         paths = [f"packages/{job.folder}/debian/changelog"]

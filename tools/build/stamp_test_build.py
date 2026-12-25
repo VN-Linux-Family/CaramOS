@@ -11,7 +11,8 @@ today). A build with no upload uses N=0; tools/release/upload.py refuses N=0, so
 
 Stamping prepends one entry to each changelog and changes no existing byte. --auto takes N from CARAMOS_TEST_N
 (default 0) and stamps only while caramos-ota's newest real version is below <base>~, so it stops by itself once
-1.7.0 is released. --series is the Ubuntu series the packages are built for, the distribution of the new entry: the one
+1.7.0 is released. A series with a trial version (caramos-ota's series/<name>/TRIAL) is always stamped by --auto: people
+install its ISO, and one with the number of the release itself would take no later test build. --series is the Ubuntu series the packages are built for, the distribution of the new entry: the one
 of caramos-desktop's newest entry unless it is given, there or in $UBUNTU_SERIES (scripts/config.sh sets it). The version gets what caramos_ota/series.py puts at the end of
 every version for that series (nothing for noble). With --series another than the changelog's, --auto always stamps: a
 package of one series is never built with the entry of another. Exit 0, or 2 on a bad N, a missing or bad changelog, or
@@ -133,6 +134,11 @@ def should_stamp(ota_version: str, base: str) -> bool:
     return result.returncode == 0
 
 
+def in_trial(tree: Path, series: str) -> bool:
+    """The test builds for this series are the trial version that people install."""
+    return (Path(tree) / f"packages/caramos-ota/series/{series}/TRIAL").is_file()
+
+
 def changelog_series(changelog: Path) -> str:
     """The distribution of the first entry."""
     match = DISTRIBUTION_RE.match(changelog.read_text(encoding="utf-8"))
@@ -235,7 +241,7 @@ def stamp_tree(
     if auto and series == ours:
         if not ota.is_file():
             raise ValueError(f"{OTA_CHANGELOG} is missing: with --auto it decides whether to stamp")
-        if not should_stamp(real_version(ota), base):
+        if not in_trial(tree, series) and not should_stamp(real_version(ota), base):
             return {}
     plan = []
     for package, path in (("caramos-ota", ota), ("caramos-desktop", desktop)):

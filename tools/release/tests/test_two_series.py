@@ -421,6 +421,13 @@ class ReleaseTwo(Case):
         self.assertEqual(("2.0.0-0caramos1", RESOLUTE, True), (job.version, job.series, job.own))
         self.assert_good()
 
+    def test_a_trial_version_ends_first(self) -> None:
+        change(self.repo, {"packages/caramos-ota/series/resolute/TRIAL": "On trial.\n"})
+        checks = upload._Checks(self.job(), self.world, contextlib.ExitStack(), None)
+        checks.check_version()
+        self.assertEqual(1, len(checks.refusals))
+        self.assertIn("would stay on the test PPA", checks.refusals[0].text)
+
     def test_the_number_and_the_series_disagree(self) -> None:
         change(self.repo, {"packages/caramos-ota/debian/changelog":
                            changelog("caramos-ota", "2.0.0-0caramos1", "noble")})

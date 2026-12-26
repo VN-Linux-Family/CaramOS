@@ -1150,22 +1150,21 @@ def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retr
 
 
 def build_checking_page(on_close):
-    """Build the page shown while the Update Center checks for new versions, a few seconds to a minute."""
+    """Build the page shown while the Update Center checks for new versions."""
 
     Gtk, Adw, _glib = import_gtk()
     return _status_page(Gtk, Adw, "", _("Checking for updates…"), "\n".join((
         _("The Update Center is asking the CaramOS update server for new versions."),
-        _("This usually takes a few seconds. If the Update Center itself has a new version, that is installed first, "
-          "which takes about a minute."),
+        _("This usually takes a few seconds. When there is something new to install, it takes a few minutes."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
 def build_still_installing_page(on_close):
-    """Build the page that takes the place of the one above after CHECK_TIMEOUT_SECONDS; the check goes on."""
+    """Build the page that takes the place of the one above once the check installs, or takes long; the check goes on."""
 
     Gtk, Adw, _glib = import_gtk()
-    return _status_page(Gtk, Adw, "", _("Still installing"), "\n".join((
-        _("There is more to download and install than usual, so this takes a while."),
+    return _status_page(Gtk, Adw, "", _("Downloading and installing what is new…"), "\n".join((
+        _("This can take a few minutes."),
         _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
         _("Please leave the computer on."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])

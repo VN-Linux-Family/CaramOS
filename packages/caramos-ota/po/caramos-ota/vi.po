@@ -745,20 +745,18 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1147
 msgid ""
-"This usually takes a few seconds. If the Update Center itself has a new "
-"version, that is installed first, which takes about a minute."
+"This usually takes a few seconds. When there is something new to install, it "
+"takes a few minutes."
 msgstr ""
-"Thường chỉ mất vài giây. Nếu chính Trung tâm cập nhật có bản mới thì máy cài "
-"bản đó trước, mất khoảng một phút."
+"Thường chỉ mất vài giây. Khi có bản mới cần cài, việc này mất vài phút."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1156
-msgid "Still installing"
-msgstr "Máy vẫn đang cài"
+msgid "Downloading and installing what is new…"
+msgstr "Đang tải và cài bản mới…"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1157
-msgid ""
-"There is more to download and install than usual, so this takes a while."
-msgstr "Lần này có nhiều thứ phải tải và cài nên lâu hơn mọi khi."
+msgid "This can take a few minutes."
+msgstr "Việc này có thể mất vài phút."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1158
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1169

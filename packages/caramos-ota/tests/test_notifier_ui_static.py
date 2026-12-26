@@ -109,7 +109,7 @@ class UpdatePageTextTests(unittest.TestCase):
                              ui.no_update_text({"current_version": "2.0.0"}))
 
     def test_the_check_page_says_how_long_it_takes_in_both_languages(self) -> None:
-        """A few seconds, and about a minute when the Update Center itself updates first."""
+        """A few seconds, and a few minutes when there is something to install."""
 
         from unittest import mock
 
@@ -123,13 +123,12 @@ class UpdatePageTextTests(unittest.TestCase):
         lines = text.split("\n")
         self.assertEqual(2, len(lines))
         self.assertIn("a few seconds", lines[1])
-        self.assertIn("If the Update Center itself has a new version, that is installed first, which takes about a "
-                      "minute.", lines[1])
+        self.assertIn("When there is something new to install, it takes a few minutes.", lines[1])
         catalog = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
         entries = {re.sub(r'"\n"', "", match.group(1)): re.sub(r'"\n"', "", match.group(2))
                    for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
         vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
-        self.assertIn("mất khoảng một phút", vietnamese.get(lines[1], ""))
+        self.assertIn("mất vài phút", vietnamese.get(lines[1], ""))
 
     def test_an_update_stopped_at_the_gate_says_nothing_went_in_in_both_languages(self) -> None:
         """Automatic updates off, nothing of the update went in: "not updated yet", no "part of",

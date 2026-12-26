@@ -83,6 +83,7 @@ class SeriesWordsTests(unittest.TestCase):
         for english, word in portal.items():
             self.assertNotRegex(word, "quyền riêng tư|cài đặt ứng dụng", english)
         self.assertIn("nhớ câu trả lời", portal["This permission can be changed at any time from the privacy settings"])
+        self.assertIn("sẽ hỏi lại", portal["The ‘run in background’ permission can be changed at any time from the app settings"])
 
     def test_the_folders_of_a_new_account(self) -> None:
         folders = self.catalog("xdg-user-dirs")

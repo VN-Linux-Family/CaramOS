@@ -446,9 +446,11 @@ class UpdateWindowController:
 
     def look_again(self) -> None:
         """The Update Center was opened from the menu while this window was open: an answer from hours or days ago is
-        asked for anew, as a new window would. A page that waits for the person or shows work going on stays."""
+        asked for anew, as a new window would (check_first). A page that waits for the person or shows work going on
+        stays."""
 
-        if self.stack.get_visible_child_name() in ANSWERS and now() - self.answered_at >= OLD_ANSWER_SECONDS:
+        if self.stack.get_visible_child_name() in ANSWERS and now() - self.answered_at >= OLD_ANSWER_SECONDS and \
+                check_first():
             self.start_check()
 
     def _do_check(self) -> None:

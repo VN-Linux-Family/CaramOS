@@ -272,7 +272,11 @@ class CheckingControllerTests(unittest.TestCase):
             controller.look_again()
             self.assertEqual("no-update", self.stack.visible)
             clock.return_value += 1
-            controller.look_again()
+            with mock.patch.object(app, "check_first", return_value=False):   # a live USB, a frozen system drive
+                controller.look_again()
+            self.assertEqual("no-update", self.stack.visible)
+            with mock.patch.object(app, "check_first", return_value=True):
+                controller.look_again()
         self.assertEqual("checking", self.stack.visible)
         self.assertEqual(2, FakeThread.started.count(controller._do_check))
 

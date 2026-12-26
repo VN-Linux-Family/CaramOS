@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -238,9 +239,18 @@ class NotificationAndButtonTests(RebootNoticeTestCase):
         self.write_notice(f"{NEW_KERNEL}\n")
         with mock.patch.object(reboot_notice.session_restart, "restart_computer") as restart:
             _note, run, loop = self.show_with_fake_notify("cinnamon", click_button=True)
-        restart.assert_called_once_with()
+        restart.assert_called_once()
         run.assert_not_called()
         self.assertGreaterEqual(loop.quits, 1)
+
+    def test_the_restart_on_xfce_is_waited_for(self) -> None:
+        """This program ends after the click, and systemd then stops all that its service started."""
+        done = self.root / "asked-the-session"
+        command = ("sh", "-c", f"sleep 0.3; touch '{done}'")
+        with mock.patch.object(reboot_notice.session_restart.restart_computer, "__defaults__",
+                               (subprocess.Popen, lambda: False, lambda: command)):
+            reboot_notice.reboot()
+        self.assertTrue(done.exists())
 
 
 class LoginAndAppWiringTests(RebootNoticeTestCase):

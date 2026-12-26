@@ -105,8 +105,9 @@ msgstr "%s muốn tự mở khi bạn đăng nhập và chạy ngầm."
 msgid "%s wants to run in the background"
 msgstr "%s muốn chạy tiếp khi bạn đã đóng cửa sổ."
 
+# This one the portal does not keep (background.c: it asks only where "ask" is set, and leaves that as it is).
 msgid "The ‘run in background’ permission can be changed at any time from the app settings"
-msgstr "Máy sẽ nhớ câu trả lời này và lần sau không hỏi lại."
+msgstr "Lần sau ứng dụng cần, máy sẽ hỏi lại bạn."
 
 #, c-format
 msgid "Allow %s to Set Backgrounds?"

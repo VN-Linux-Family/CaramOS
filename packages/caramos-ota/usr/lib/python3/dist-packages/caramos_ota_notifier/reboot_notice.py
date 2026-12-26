@@ -110,7 +110,17 @@ def reboot() -> None:
     """The notification's button. Through the session, not `systemctl reboot`: that goes past the session manager, and
     unsaved text was lost without a question."""
 
-    session_restart.restart_computer()
+    session_restart.restart_computer(popen=_run_to_the_end)
+
+
+def _run_to_the_end(command: list[str], **options) -> None:
+    """Xfce's restart command, waited for: systemd stops what caramos-ota-reboot-notice.service started as soon as this
+    program ends, which it does after the click, and xfce4-session-logout could be gone before it had asked."""
+
+    try:
+        subprocess.run(command, timeout=30, check=False, **options)
+    except subprocess.TimeoutExpired:
+        pass
 
 
 def old_kernel(seen_path: Path | None = None) -> tuple[str, str]:

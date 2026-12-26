@@ -141,6 +141,7 @@ class InstallerHookTests(unittest.TestCase):
               "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
               "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
+              "components-install.py": "usr/lib/ubiquity/ubiquity/components/install.py",
               "resize.sh": "usr/lib/partman/lib/resize.sh",
               "25replace/choices": "usr/lib/partman/automatically_partition/25replace/choices"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
@@ -1379,17 +1380,18 @@ cat {fake}/$file
             self.assertEqual(names["grub_options"]()[-1], ["/dev/sda1", "Windows"])
 
     def words_about(self, function: str, locale: str, *, holds: bool = True, fs: str = "ntfs", esp: str = "Windows", disks: int = 1,
-                    erase: bool = True):
+                    erase: bool = True, more: str = ""):
         """What caramos_resize_words or caramos_erase_words says about a disk with this Windows."""
         names = self.windows_functions()
-        found = {"/dev/sda1": esp, "/dev/sda4": "Windows Recovery Environment"}
+        found = {"/dev/sda1": esp, "/dev/sda4": "Windows Recovery Environment", "/dev/sda5": more}
         names["misc"].os_prober = lambda: (found if esp else {}, {})
         names["misc"].find_in_os_prober = lambda device: found.get(device, "")
         names["misc"].format_size = lambda size: f"{size / 10 ** 9:.1f} GB"
         names["caramos_ntfs_read"] = lambda path, size, *what: b"regf" if holds and path == "/dev/sda3" else b""
         part = types.SimpleNamespace
         layout = [part(device="/dev/sda1", filesystem="fat32"), part(device="/dev/sda3", filesystem=fs),
-                  part(device="/dev/sda4", filesystem="ntfs"), part(device="free", filesystem="free")]
+                  part(device="/dev/sda4", filesystem="ntfs"),
+                  part(device="/dev/sda5", filesystem="ext4"), part(device="free", filesystem="free")]
         use_device = {f"disk {n}": (f"/var/lib/partman/devices/=dev=sd{'ab'[n]}", 68719476736) for n in range(disks)}
         ui = part(get_current_disk_partman_id=lambda: "=dev=sda", disk_layout={"=dev=sda": layout, "=dev=sdb": []},
                   extra_options={"use_device": ("x", use_device), "resize": {"=dev=sda": ("key", 1, 3, 2, "/dev/sda3", 9, fs)}},
@@ -1424,6 +1426,34 @@ cat {fake}/$file
         for how in ({"esp": ""}, {"erase": False}, {"locale": "de_DE.UTF-8"}):  # no system, not the whole disk, another language
             with self.subTest(**how):
                 self.assertIsNone(self.words_about(erase, **{"locale": "vi", **how}))
+
+    def test_several_systems_are_named_in_one_sentence(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        names = self.windows_functions()["caramos_names"]
+        for systems, wanted in ((["Windows"], "Windows"), (["Windows", "Ubuntu"], "Windows và Ubuntu"),
+                                (["Windows", "Ubuntu", "CaramOS 1.7.0"], "Windows, Ubuntu và CaramOS 1.7.0")):
+            self.assertEqual(names(systems), wanted)
+        layout = {"esp": "Windows", "more": "CaramOS 1.7.0"}
+        self.assertIn("Windows và CaramOS 1.7.0 cùng mọi tệp", self.words_about("caramos_erase_words", "vi", **layout)[1])
+        self.assertIn("Windows, CaramOS 1.7.0 and every file", self.words_about("caramos_erase_words", "en", **layout)[1])
+
+    def test_a_damaged_medium_asks_in_vietnamese(self) -> None:
+        """The three buttons were English in every language. What the installer gets as the answer stays."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["components-install.py"])
+        run = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "run")
+        names: dict = {"FilteredCommand": None}
+        exec(compile(ast.Module(body=[run], type_ignores=[]), "install.py", "exec"), names)  # pylint: disable=exec-used
+        vietnamese, english = ("Dừng cài đặt", "Thử lại", "Bỏ qua tệp này"), ("Abort", "Retry", "Skip")
+        for locale, words in (("vi_VN.UTF-8", vietnamese), ("en_US.UTF-8", english), ("de_DE.UTF-8", english)):
+            for pressed, answer in ((0, "abort"), (1, "retry"), (2, "skip"), (None, "abort")):
+                with self.subTest(locale=locale, pressed=pressed):
+                    dialog = mock.Mock(side_effect=lambda _title, _text, options, use_templates, pressed=pressed:
+                                       None if pressed is None else options[pressed])
+                    page = mock.Mock(frontend=types.SimpleNamespace(locale=locale, question_dialog=dialog))
+                    self.assertTrue(names["run"](page, "critical", "ubiquity/install/copying_error/md5"))
+                    self.assertEqual(dialog.call_args.args[2], words)
+                    page.preseed.assert_called_once_with("ubiquity/install/copying_error/md5", answer)
 
     def test_the_words_reach_the_questions(self) -> None:
         """Both questions are asked with our words, and with those of the installer where there are none of ours."""
@@ -1581,6 +1611,7 @@ cat {fake}/$file
                            ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),
                            ("stepPartCrypto.ui", '<attribute name="foreground"', "#e5484d"),
+                           ("components-install.py", "('Abort', 'Retry', 'Skip'),"),
                            ("resize.sh", "\tlocal backupdev num"), ("resize.sh", "\t\tif ! do_ntfsresize -f -i $bdev; then"),
                            ("ubi-partman.py", "grub_bootdev = self.ui.get_grub_choice()", "# CaramOS: an empty disk"),
                            ("ubi-partman.py", "cell.set_property('text', '%d MB' % size_mb)", "# CaramOS: the dialog is made once"),
@@ -1607,7 +1638,7 @@ cat {fake}/$file
                         path.unlink()
                     result = self.run_hook()
                     self.assertEqual(result.returncode, 1, result.stdout)
-                    self.assertIn(name, result.stdout)
+                    self.assertIn(name.replace("components-", "components/"), result.stdout)
                     if change == "changed":
                         # Patches before this one may have gone into the same file.
                         self.assertNotIn(mine[0] if mine else "CaramOS", path.read_text(encoding="utf-8"))

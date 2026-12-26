@@ -33,7 +33,7 @@ msgid ""
 "Authentication as the super user is required to perform this action."
 msgstr ""
 "Một ứng dụng cần quyền quản trị để làm việc này. Bạn nhập mật khẩu của tài "
-"khoản root."
+"khoản quản trị."
 
 msgid "Your authentication attempt was unsuccessful. Please try again."
 msgstr "Mật khẩu chưa đúng. Bạn thử lại nhé."

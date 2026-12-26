@@ -245,6 +245,8 @@ fi
 # máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
 # Ô tên thành phố trên trang bản đồ: đang gõ dở một chữ (chữ còn gạch chân) mà bấm vào bản đồ hay một gợi ý thì bộ gõ trả chữ đó ra sau khi trang đã điền tên
 # thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
+# Chữ đó có khi ra muộn hơn, hoặc trang điền tên khi người dùng chọn gợi ý bằng phím mũi tên. Vì vậy, bất cứ lúc nào chữ vừa gõ
+# đứng hai lần liền nhau ở cuối ô, không có dấu cách ở giữa, thì cũng bỏ bớt một.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -254,6 +256,7 @@ path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
 bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
+twice = "# CaramOS: the word typed last stands there twice"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -302,6 +305,31 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
             self.city_entry.set_position(-1)
             if word:
                 GLib.timeout_add(200, self.only_the_city, model[iterator][0], word)
+"""),
+), twice: (
+    ("""        self.half_typed = word
+
+""", """        self.half_typed = word
+        self.last_word = word or self.last_word
+
+    def note_twice(self, unused_entry):
+        if len(self.last_word) > 1 and self.city_entry.get_text().endswith(self.last_word * 2):
+            GLib.idle_add(self.not_twice)   # the entry is still taking the word in
+
+    def not_twice(self):
+        text = self.city_entry.get_text()
+        if text.endswith(self.last_word * 2):
+            self.city_entry.set_text(text[:-len(self.last_word)])
+            self.city_entry.set_position(-1)
+        return False
+
+"""),
+    ("""        self.half_typed = ''
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+""", f"""        self.half_typed = ''
+        self.last_word = ''   {twice}
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+        self.city_entry.connect('changed', self.note_twice)
 """),
 )}
 for marker, changes in fixes.items():
@@ -689,6 +717,36 @@ elif not path.exists():
     print("[BỎ QUA] không có gtk_ui.py")
 else:
     sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy đoạn bắt đầu chép hệ thống")
+PY
+
+# Đang cài thì màn hình tự khóa (Cinnamon sau 25 phút, Xfce sau 30 phút), và người ngồi trước máy không biết mật khẩu nào để mở. Ubiquity chỉ
+# tắt khóa của GNOME. Sửa: tắt cả khóa của Cinnamon và của Xfce (light-locker) khi trình cài đặt chạy, thoát ra thì trả lại như cũ.
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: the lock of Cinnamon and of Xfce too"
+old = "    def disable_screensaver(self):\n"
+new = old + f"""        {marker}
+        for schema, key, off in (('org.cinnamon.desktop.screensaver', 'lock-enabled', False),
+                                 ('apps.light-locker', 'lock-after-screensaver', 0)):
+            before = gsettings.get(schema, key)
+            if before:
+                gsettings.set(schema, key, off)
+                atexit.register(gsettings.set, schema, key, before)
+
+"""
+if marker in source:
+    print("[OK] gtk_ui.py đã được sửa từ trước: không khóa màn hình khi đang cài")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] gtk_ui.py: không khóa màn hình khi đang cài")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy chỗ tắt màn hình khóa")
 PY
 [ ! -e "$GTK_UI" ] || python3 -m py_compile "$GTK_UI"
 

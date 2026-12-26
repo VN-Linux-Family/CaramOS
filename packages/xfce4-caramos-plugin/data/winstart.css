@@ -186,6 +186,11 @@ window.caramos-ws-window {
   border-radius: 8px;
 }
 
+.caramos-ws-window .caramos-ws-flyout-note {
+  padding: 8px 12px;
+  font-size: 9.5pt;
+}
+
 .caramos-ws-window button.caramos-ws-flyout-item {
   border-radius: 4px;
   padding: 8px 12px;

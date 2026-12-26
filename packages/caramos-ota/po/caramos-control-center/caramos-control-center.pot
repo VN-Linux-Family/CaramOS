@@ -943,6 +943,10 @@ msgstr ""
 msgid "Shut down the computer?"
 msgstr ""
 
+#: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:704
+msgid "An app is busy or has unsaved work. What is not saved will be lost."
+msgstr ""
+
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:678
 msgid "Shut down"
 msgstr ""

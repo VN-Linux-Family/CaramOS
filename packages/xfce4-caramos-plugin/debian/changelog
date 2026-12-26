@@ -1,3 +1,18 @@
+xfce4-caramos-plugin (2.24.2) noble; urgency=medium
+
+  * Launchpad and the Windows Start: when an app's icon cannot be put on the
+    desktop, a notification says so, as the launcher of the CaramOS look
+    does. The menu stayed open and said nothing.
+  * Launcher: "term" puts Trình dòng lệnh before an app that only has
+    "terminal" among its keywords (Freesweep, a game).
+  * Control Center and Start menu on Xfce 4.20: the question before a log
+    out, a restart or a shutdown tells when an app is busy or has unsaved
+    work. xfce4-session-logout ends such an app without asking, and unsaved
+    text was lost. The power and account menus of the Windows Start, which
+    act at once, have the same line over their entries.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 12:30:00 +0700
+
 xfce4-caramos-plugin (2.24.1) noble; urgency=medium
 
   * Launcher: with Vietnamese typing on, "term" (it comes as "tẻm") puts

@@ -935,6 +935,8 @@ menu_text (Fixture *f)
     {
       const char *label = GTK_IS_LABEL (l->data) ? gtk_label_get_text (l->data) : NULL;
 
+      if (!gtk_widget_get_visible (l->data))
+        continue;
       if (label == NULL)
         {
           g_autoptr (GList) row = gtk_container_get_children (GTK_CONTAINER (gtk_bin_get_child (GTK_BIN (l->data))));
@@ -1053,7 +1055,12 @@ menu_click (Fixture *f, int n)
 {
   g_autoptr (GList) items = gtk_container_get_children (GTK_CONTAINER (ln_window_get_menu (f->window)));
 
-  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (items, n)));
+  for (GList *l = items; l != NULL; l = l->next)
+    if (gtk_widget_get_visible (l->data) && n-- == 0) /* the N-th one that is shown */
+      {
+        gtk_button_clicked (GTK_BUTTON (l->data));
+        break;
+      }
   flush ();
 }
 
@@ -1216,6 +1223,16 @@ test_power_menu (Fixture *f, gconstpointer data)
       flush ();
       menu_click (f, i);
       check_menu (f, asks[i]);
+      if (i == 1)
+        {
+          /* The session manager's answer that a program has something unsaved: a line more, and still all inside. */
+          g_autoptr (GList) items = gtk_container_get_children (GTK_CONTAINER (ln_window_get_menu (f->window)));
+
+          gtk_widget_show (g_list_nth_data (items, 1));
+          check_menu (f, "Restart now?\nAn app is busy or has unsaved work. What is not saved will be lost.\nRestart\nCancel");
+          check_menu_inside (f);
+          gtk_widget_hide (g_list_nth_data (items, 1));
+        }
       g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (ln_window_get_widget (f->window)),
                                                   "menu-open"));
       g_assert_null (ran);

@@ -458,6 +458,19 @@ class Stops(Case):
         self.assertEqual((code, self.sources()), (1, ["caramos-desktop"]), out)
         self.assertIn("N=5", out)
 
+    def test_the_next_try_counts_the_trials_of_this_release_only(self):
+        """Every release begins at ~test1: what another one used says nothing about the next number."""
+
+        for version in ("1.6.0~test16-0caramos1", "0.1.7.0~test9-0caramos1"):
+            for source in ("caramos-desktop", "caramos-ota"):
+                self.launchpad.entries[(ppa.TEST, source)].append(
+                    {**self.launchpad.entries[(ppa.TEST, source)][0], "version": version, "status": "Superseded",
+                     "offered": False, "number": 900 + len(version)})
+        self.launchpad.course = {"caramos-desktop": "fails"}
+        code, out = self.upload_test()
+        self.assertEqual((code, self.sources()), (1, ["caramos-desktop"]), out)
+        self.assertIn("make upload-test N=5\n", out + "\n")
+
     def test_never_accepted(self):
         self.launchpad.course["caramos-artwork"] = "never accepted"
         start = self.clock[0]

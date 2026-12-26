@@ -387,8 +387,11 @@ class Chain:
             print(f"warning: this trial is made without what is new in {finding.folder}: {finding.text}")
 
     def next_n(self, job: upload.Job) -> int:
+        """The first N that this release has not used: each release counts its trials from 1."""
+
+        release = re.escape(job.version.partition("~test")[0])
         used = [int(match[1]) for entry in ppa.sources(job.ppa, job.source, self.world.launchpad)
-                if (match := re.search(r"~test([1-9][0-9]*)-", entry.version))]
+                if (match := re.match(rf"{release}~test([1-9][0-9]*)-", entry.version))]
         return max([*used, int(self.n or 0)]) + 1
 
     def failed(self, job: upload.Job, text: str) -> str:

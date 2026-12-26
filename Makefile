@@ -63,7 +63,7 @@ upload-test:
 	$(RELEASE_TOOL) upload --ppa test --n '$(N)' --key '$(GPG_KEY)' $(if $(SERIES),--series '$(SERIES)') $(if $(filter 1,$(TOGETHER)),--together) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
 
 tag-release:
-	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)') $(if $(MAIN_TAKES),--main-takes '$(MAIN_TAKES)')
+	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)') $(if $(MAIN_TAKES),--main-takes '$(MAIN_TAKES)') $(if $(HOME_ISO),--home-iso '$(HOME_ISO)' --home-changes '$(or $(HOME_CHANGES),0)')
 
 upload-release:
 	$(RELEASE_TOOL) upload --ppa main --version '$(VERSION)' --key '$(GPG_KEY)' $(if $(MAIN_TAKES),--main-takes '$(MAIN_TAKES)') $(if $(filter 1,$(ANY_HOUR)),--any-hour) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')

@@ -40,7 +40,35 @@ permissions:
   contents: write
 
 jobs:
+  # Before anything is built or given to people: does the tag fit the number, the packages, the Ubuntu series, the Linux
+  # Mint and the branch, and who builds this release's ISOs? tools/release/iso_gate.py asks the one table of the series.
+  gate:
+    name: What this run may make
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      iso: ${{ steps.gate.outputs.iso }}
+      mint_version: ${{ steps.gate.outputs.mint_version }}
+      series: ${{ steps.gate.outputs.series }}
+      sha256_cinnamon: ${{ steps.gate.outputs.sha256_cinnamon }}
+      sha256_xfce: ${{ steps.gate.outputs.sha256_xfce }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The number, the branch and the Linux Mint fit together
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I -B tools/release/iso_gate.py
+
+  # With a tag that names two ISOs built on our own machine (tools/release/home_iso.py) this job builds nothing: it takes
+  # them from R2, compares them with the tag, and gives them to people like its own. When R2 does not have them yet it is
+  # red and nothing is out: put them there, then `gh run rerun <run> --failed`.
   build:
+    needs: gate
     name: Build ISO ${{ matrix.edition }} (${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'dev' }})
     runs-on: ubuntu-24.04
     # A dev build takes 13 to 18 minutes and a release build up to 30, plus up to 20 when the caramos-artwork .deb is not
@@ -55,6 +83,9 @@ jobs:
         edition: [cinnamon, xfce]
     env:
       MINT_EDITION: ${{ matrix.edition }}
+      MINT_VERSION: ${{ needs.gate.outputs.mint_version }}
+      CARAMOS_SERIES: ${{ needs.gate.outputs.series }}
+      ISO_FROM: ${{ needs.gate.outputs.iso }}
       CARAMOS_TEST_N: ${{ inputs.test_n || '0' }}
       COMPRESSION: ${{ inputs.compression || 'lz4' }}
       # Cinnamon keeps the SHA256SUMS name that the README and the landing link to.
@@ -81,6 +112,7 @@ jobs:
         run: python3 -I tools/unconfirmed_copyright.py
 
       - name: Free disk space
+        if: needs.gate.outputs.iso == 'build'
         run: |
           # GitHub runner có dung lượng giới hạn; ISO remaster cần nhiều disk.
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -88,6 +120,7 @@ jobs:
           df -h /
 
       - name: Install build tools
+        if: needs.gate.outputs.iso == 'build'
         # strace: the caramos-ota tests that run while build.sh builds its .deb (sudo -E keeps CI=true) trace
         # caramos-package-helper, and fail in CI without strace.
         run: |
@@ -98,6 +131,7 @@ jobs:
       # From scripts/config.sh: a new MINT_VERSION or a new hash changes nothing here.
       - name: Name and hash of Mint's ISO
         id: mint
+        if: needs.gate.outputs.iso == 'build'
         run: |
           source scripts/config.sh
           {
@@ -108,6 +142,7 @@ jobs:
 
       - name: Restore Mint's ISO
         id: mint-iso
+        if: needs.gate.outputs.iso == 'build'
         uses: actions/cache/restore@v5
         with:
           path: ${{ steps.mint.outputs.file }}
@@ -121,6 +156,7 @@ jobs:
       # deleted by hand. Without the file it downloads the right one, which is saved below.
       - name: Drop a wrong ISO from the cache
         id: mint-iso-check
+        if: needs.gate.outputs.iso == 'build'
         run: |
           source scripts/config.sh
           kept=no
@@ -150,19 +186,31 @@ jobs:
       # and the ISO must have the one of this commit (it stops on an older one). Released ones too: without its own .deb
       # the public 1.7.0 ISO took xfce4-docklike-plugin 0caramos2 from the PPA instead of 0caramos3.
       - name: Build the packages of the Xfce edition that change with it
-        if: matrix.edition == 'xfce'
+        if: matrix.edition == 'xfce' && needs.gate.outputs.iso == 'build'
         run: |
-          make -C packages/xfce4-caramos-plugin deb
-          make -C packages/caramos-gtk-trim deb
-          make -C packages/xfce4-docklike-plugin deb
-          make -C packages/xfce4-panel deb
-          make -C packages/xfdesktop4 deb
+          if [ "${CARAMOS_SERIES}" = noble ]; then
+            make -C packages/xfce4-caramos-plugin deb
+            make -C packages/caramos-gtk-trim deb
+            make -C packages/xfce4-docklike-plugin deb
+            make -C packages/xfce4-panel deb
+            make -C packages/xfdesktop4 deb
+          else  # the packages that take_xfce_debs (scripts/local_debs.sh) looks for on a newer Linux Mint
+            for package in xfce4-docklike-plugin xfce4-panel xfdesktop4; do  # Ubuntu's source with our patches comes first
+              make -C "packages/${package}" source "SERIES=${CARAMOS_SERIES}"
+            done
+            for package in xfce4-caramos-plugin caramos-gtk-trim xfce4-docklike-plugin xfce4-panel xfdesktop4 \
+                           xfce4-settings xfce4-taskmanager; do
+              make -C "packages/${package}" deb "SERIES=${CARAMOS_SERIES}"
+            done
+          fi
 
       - name: The caramos-artwork .deb of this commit
         id: artwork
+        if: needs.gate.outputs.iso == 'build'
         uses: ./.github/actions/artwork-deb
 
       - name: Build CaramOS ISO
+        if: needs.gate.outputs.iso == 'build'
         # sudo -E hands build.sh MINT_EDITION, CARAMOS_TEST_N and CARAMOS_ARTWORK_DEB.
         env:
           ARTWORK: ${{ steps.artwork.outputs.dir }}
@@ -191,10 +239,25 @@ jobs:
           path: ${{ steps.mint.outputs.file }}
           key: ${{ steps.mint-iso.outputs.cache-primary-key }}
 
+      # Straight from R2, not from a copy that Cloudflare kept: an answer "not there" of ten minutes ago would stay.
+      - name: Take the ISO that was built on our own machine
+        if: needs.gate.outputs.iso == 'home'
+        env:
+          SHA256: ${{ matrix.edition == 'cinnamon' && needs.gate.outputs.sha256_cinnamon || needs.gate.outputs.sha256_xfce }}
+        run: |
+          set -euo pipefail
+          iso="CaramOS-${GITHUB_REF_NAME#v}-${MINT_EDITION}-amd64.iso"
+          curl -fsSL --retry 3 -C - -o "${iso}" \
+            "https://download.caramos.vietnamlinuxfamily.net/${iso}?run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" ||
+            { echo "::error::${iso} is not on R2 yet: python3 -I tools/release/home_iso.py r2 <folder> ${GITHUB_REF_NAME#v}, then gh run rerun ${GITHUB_RUN_ID} --failed"; exit 1; }
+          sha256sum --check <<<"${SHA256}  ${iso}" ||
+            { echo "::error::the ${iso} on R2 is not the one that the tag names"; exit 1; }
+
       - name: Generate checksums
         run: sha256sum CaramOS-*.iso > "${CHECKSUMS}"
 
       - name: Upload ISO artifact
+        if: needs.gate.outputs.iso == 'build'
         uses: actions/upload-artifact@v5
         with:
           name: CaramOS-ISO-${{ matrix.edition }}
@@ -202,6 +265,23 @@ jobs:
             CaramOS-*.iso
             ${{ env.CHECKSUMS }}
           retention-days: 7
+
+      # append_body writes the download section under what is there. A second run of an ISO built at home leaves the page.
+      - name: Is this edition on the release page already
+        id: page
+        if: needs.gate.outputs.iso == 'home'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" --json body --jq .body > page.md 2> page.err; then
+            if grep -qF "[CaramOS-${GITHUB_REF_NAME#v}-${MINT_EDITION}-amd64.iso]" page.md; then
+              gh release upload "${GITHUB_REF_NAME}" "${CHECKSUMS}" -R "${GITHUB_REPOSITORY}" --clobber
+              echo "there=yes" >> "${GITHUB_OUTPUT}"
+            fi
+          elif ! grep -qi "not found" page.err; then
+            cat page.err; exit 1
+          fi
 
       # Cloudflare R2 (download.caramos.vietnamlinuxfamily.net), where the landing page's download buttons point;
       # SourceForge below stays as the backup link. The last step deletes the ISOs that R2 no longer needs
@@ -224,10 +304,18 @@ jobs:
           fi
           ISO_FILE="$(ls CaramOS-*.iso | head -n 1)"
           endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp "${ISO_FILE}" "s3://caramos-iso/${ISO_FILE}" --endpoint-url "${endpoint}" --only-show-errors \
-            --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO_FILE}"
-          aws s3 cp "${CHECKSUMS}" "s3://caramos-iso/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
-            --content-type "text/plain; charset=utf-8"
+          if [ "${ISO_FROM:-build}" = build ]; then  # one built at home was taken from there
+            aws s3 cp "${ISO_FILE}" "s3://caramos-iso/${ISO_FILE}" --endpoint-url "${endpoint}" --only-show-errors \
+              --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO_FILE}"
+          fi
+          # R2 has one folder for all releases. A name for each release, and the old names for CaramOS 1.x alone: a
+          # release of 2.x must not write over them.
+          names=("${ISO_FILE}.sha256")
+          case "${ISO_FILE}" in CaramOS-1.*) names+=("${CHECKSUMS}") ;; esac
+          for name in "${names[@]}"; do
+            aws s3 cp "${CHECKSUMS}" "s3://caramos-iso/${name}" --endpoint-url "${endpoint}" --only-show-errors \
+              --content-type "text/plain; charset=utf-8"
+          done
           echo "iso=${ISO_FILE}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload ISO to SourceForge
@@ -298,7 +386,7 @@ jobs:
           PY
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.page.outputs.there != 'yes'
         uses: softprops/action-gh-release@v3
         with:
           files: |

@@ -195,10 +195,11 @@ def parse_announcement(data: bytes, host: str) -> Teacher | None:
 
 
 def same_named(teacher: Teacher, teachers: list[Teacher]) -> Teacher | None:
-    """Another computer that calls itself by the same name, or its room by the same: nobody can tell which is meant."""
+    """Another computer that calls its room by the same name: nobody can tell which is meant. The same name of the computer
+    alone is no trouble: those of a school are often copies of one image, and people choose by the room."""
 
     return next((other for other in teachers if (other.host, other.port) != (teacher.host, teacher.port)
-                 and (other.room == teacher.room or other.name == teacher.name)
+                 and other.room == teacher.room
                  and not (teacher.page and other.page == teacher.page)), None)
 
 
@@ -266,6 +267,12 @@ def _registration_proof(secret: bytes, student: Student) -> str:
 # ---- teacher's side -------------------------------------------------------------------------------------------
 
 
+class _Http(ThreadingHTTPServer):
+    daemon_threads = True
+    # A whole class presses "Pair" at one moment. With the 5 of socketserver, a slow teacher's computer turned some away.
+    request_queue_size = 128
+
+
 class TeacherServer:
     """The discovery answer and the pairing, only while the teacher's pairing page is open. code is the page's.
 
@@ -292,8 +299,7 @@ class TeacherServer:
         self._udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._udp.bind((bind, udp_port))
         self._udp.settimeout(0.5)
-        self._http = ThreadingHTTPServer((bind, http_port), self._handler())
-        self._http.daemon_threads = True
+        self._http = _Http((bind, http_port), self._handler())
         self.http_port = self._http.server_address[1]
         self.udp_port = self._udp.getsockname()[1]
         self._stop = threading.Event()
@@ -559,12 +565,16 @@ def discover(timeout: float = 2.5, port: int = UDP_PORT, targets: list[str] | No
     return sorted(found.values(), key=lambda item: (item.room, item.name, item.host))
 
 
+# The teacher's computer is in the same network: never through the proxy of the school, whose address is not the student's.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _ask(teacher: Teacher, path: str, message: dict, timeout: float) -> dict:
     request = urllib.request.Request(f"http://{teacher.host}:{teacher.port}{path}",
                                      data=json.dumps(message).encode("utf-8"),
                                      headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _DIRECT.open(request, timeout=timeout) as response:
             return parse_object(response.read(2 * MAX_KEY))
     except urllib.error.HTTPError as error:
         try:

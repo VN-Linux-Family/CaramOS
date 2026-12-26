@@ -201,6 +201,19 @@ class LanTests(unittest.TestCase):
             keys = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60).key, range(40)))
         self.assertEqual([KEY] * 40, keys)
 
+    def test_a_class_that_presses_at_one_moment_waits_in_the_queue(self) -> None:
+        self.assertGreaterEqual(self.serve()._http.request_queue_size, 64)
+
+    def test_the_proxy_of_the_school_is_not_asked(self) -> None:
+        server = self.serve()
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "no_proxy": ""}):
+            self.assertEqual(KEY, pairing.pair(self.found(server), server.code).key)
+
+    def test_the_secret_covers_the_numbers_and_not_their_sign(self) -> None:
+        self.assertEqual(pairing._power("5", 7), pairing._power(f"{pairing.PRIME - 5:x}", 7))
+        secrets = {pairing._secret(9, "about", x, y) for x, y in (("1", "2"), ("1", "3"), ("12", ""), ("2", "1"))}
+        self.assertEqual(4, len(secrets))
+
     def test_a_page_opened_again_knows_who_was_still_installing(self) -> None:
         registered: list[pairing.Student] = []
         known: dict[str, bytes] = {}
@@ -239,9 +252,9 @@ class LanTests(unittest.TestCase):
         one = pairing.Teacher("192.168.1.2", "gv1", "P1", VEYON, page="a")
         other_room = pairing.Teacher("192.168.1.3", "gv2", "P2", VEYON, page="b")
         its_wifi = pairing.Teacher("192.168.1.4", "gv1", "P1", VEYON, page="a")
-        self.assertIsNone(pairing.same_named(one, [one, other_room, its_wifi]))
+        same_image = pairing.Teacher("192.168.1.6", "gv1", "P6", VEYON, page="d")
+        self.assertIsNone(pairing.same_named(one, [one, other_room, its_wifi, same_image]))
         for other in (pairing.Teacher("192.168.1.5", "gv5", "P1", VEYON, page="c"),
-                      pairing.Teacher("192.168.1.5", "gv1", "P5", VEYON, page="c"),
                       pairing.Teacher("192.168.1.5", "gv5", "P1", VEYON, pairing=1)):
             self.assertEqual(other, pairing.same_named(one, [one, other_room, other]))
             self.assertEqual(one, pairing.same_named(other, [one, other_room, other]))

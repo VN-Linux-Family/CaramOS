@@ -842,10 +842,6 @@ def build_window(app):
             self.push(self.page(_("Student's computer"), status, "student-find"))
 
         def student_code(self, teacher: pairing.Teacher, teachers: list[pairing.Teacher] = []) -> None:
-            other = pairing.same_named(teacher, teachers)
-            if other is not None:
-                self.student_cannot(_("Two teachers' computers look the same"), same_named_line(teacher, other))
-                return
             if teacher.pairing < pairing.PAIRING:
                 self.student_cannot(_("The teacher's computer needs an update"),
                                     _("It has an older CaramOS, which pairs in another way. Update CaramOS on the "
@@ -856,6 +852,10 @@ def build_window(app):
                 self.student_cannot(_("This computer needs an update"),
                                     _("The teacher's computer has a newer CaramOS, which pairs in another way. Update "
                                       "CaramOS on this computer, then search again."))
+                return
+            other = pairing.same_named(teacher, teachers)
+            if other is not None:
+                self.student_cannot(_("Two teachers' computers look the same"), same_named_line(teacher, other))
                 return
             if teacher.backend == EPOPTES and self.epoptes_gone:
                 self.student_cannot(_("This lab still uses Epoptes"),

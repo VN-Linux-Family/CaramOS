@@ -49,6 +49,7 @@ import pwd
 import tempfile
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Lighten the desktop session and prevent freezes when memory runs out"
@@ -309,18 +310,10 @@ def _flameshot_without_gl(context: MigrationContext, base: Path, owner: tuple[in
         return
     content = "\n".join(FLAMESHOT_EXEC_WITHOUT_GL if line == FLAMESHOT_EXEC else line for line in lines) + "\n"
     mode = path.stat().st_mode & 0o777
-    # mkstemp creates a new file and os.replace renames over the name without following it.
-    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        os.chmod(staging, mode)
-        if owner is not None:
-            os.chown(staging, *owner)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(base, FLAMESHOT_AUTOSTART, content, mode, owner)
+    except home_files.NotUsable as exc:
+        context.log(f"skip {path}: {exc}")
 
 
 def _update_flameshot_autostart(context: MigrationContext) -> None:

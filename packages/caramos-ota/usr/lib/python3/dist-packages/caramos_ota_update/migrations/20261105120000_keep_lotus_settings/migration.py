@@ -31,11 +31,10 @@ import os
 import pwd
 import re
 import signal
-import tempfile
 import time
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, home_files
 from caramos_ota_update.context import MigrationContext
 
 start_fcitx = importlib.import_module("caramos_ota_update.migrations.20261022120000_start_fcitx_at_login.migration")
@@ -131,20 +130,10 @@ def reordered_profile(text: str) -> str | None:
             f"[GroupOrder]\n0={name}\n")
 
 
-def _write_file(path: Path, content: str, owner: tuple[int, int] | None) -> None:
+def _write_profile(home: Path, content: str, owner: tuple[int, int] | None) -> None:
+    path = home / PROFILE
     mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
-    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        os.chmod(staging, mode)
-        if owner is not None:
-            os.chown(staging, *owner)
-        # os.replace renames over the name without following it.
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+    home_files.write(home, PROFILE, content, mode, owner)
 
 
 def _owned_file(base: Path, path: Path, uid: int) -> bool:
@@ -220,8 +209,11 @@ def _update_user(context: MigrationContext, user: pwd.struct_passwd, systemd: bo
     if content is None:
         context.log(f"the input methods of {user.pw_name} are their own; leave them as they are")
     else:
-        _write_file(path, content, (user.pw_uid, user.pw_gid))
-        context.log(f"{user.pw_name} starts typing Vietnamese: keyboard layout before Lotus in {path}")
+        try:
+            _write_profile(home, content, (user.pw_uid, user.pw_gid))
+            context.log(f"{user.pw_name} starts typing Vietnamese: keyboard layout before Lotus in {path}")
+        except home_files.NotUsable as exc:
+            context.log(f"warning: {user.pw_name} keeps their input methods: {exc}")
     if pids and environment is not None:
         start_fcitx.start_in_session(context, user.pw_name, environment)
 
@@ -233,7 +225,7 @@ def run(context: MigrationContext) -> None:
     if content is not None:
         context.log(f"put the keyboard layout before Lotus in {skel_profile}")
         if not context.dry_run:
-            _write_file(skel_profile, content, None)
+            _write_profile(SKEL, content, None)
     systemd = SYSTEMD_RUNTIME.is_dir()
     for user in start_fcitx._desktop_users():
         _update_user(context, user, systemd)
@@ -257,7 +249,7 @@ def vietnamese_first_at_login(session: deferred.Session) -> None:
         raise RuntimeError("Fcitx did not quit")
     content = new_profile(path) if _owned_file(session.home, path, session.uid) else None
     if content is not None:
-        _write_file(path, content, None)
+        _write_profile(session.home, content, None)
         session.log(f"{session.username} starts typing Vietnamese: keyboard layout before Lotus in {path}")
     if pids:
         session.run(["fcitx5", "-d"])

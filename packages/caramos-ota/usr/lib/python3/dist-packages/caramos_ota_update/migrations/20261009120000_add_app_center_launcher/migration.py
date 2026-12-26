@@ -19,13 +19,11 @@ Update Center, get it at once as before.
 
 from __future__ import annotations
 
-import os
 import pwd
-import tempfile
 from pathlib import Path
 
 from caramos_ota.app_center import AppCenterUpdateError, update_app_center
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Install the App Center and put its launcher on the Desktop"
@@ -76,8 +74,8 @@ def _safe_user_dir(directory: Path, home: Path, uid: int) -> bool:
     return home.resolve() in resolved.parents and resolved.stat().st_uid == uid
 
 
-def _place(context, content: str, directory: Path, owner: tuple[int, int] | None) -> bool:
-    """The launcher in the folder; context is a MigrationContext, or the deferred.Session of a login."""
+def _place(context, content: str, directory: Path, owner: tuple[int, int] | None, home: Path) -> bool:
+    """The launcher in the folder, which is in home (or /etc/skel); context is a MigrationContext, or the deferred.Session of a login."""
 
     target = directory / LAUNCHER_NAME
     if target.exists() or target.is_symlink():
@@ -86,19 +84,11 @@ def _place(context, content: str, directory: Path, owner: tuple[int, int] | None
     context.log(f"add App Center launcher {target}")
     if getattr(context, "dry_run", False):
         return True
-    # mkstemp creates a new file (O_EXCL) and os.replace renames over the name without following it,
-    # so nothing the user put in their folder can redirect this root write.
-    fd, staging = tempfile.mkstemp(prefix=f".{LAUNCHER_NAME}.", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-            os.fchmod(handle.fileno(), 0o755)
-            if owner is not None:
-                os.fchown(handle.fileno(), *owner)
-        os.replace(staging, target)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(home, target.relative_to(home), content, 0o755, owner)
+    except home_files.NotUsable as exc:
+        context.log(f"skip {target}: {exc}")
+        return False
     return True
 
 
@@ -119,7 +109,7 @@ def run(context: MigrationContext) -> None:
     if not context.dry_run:
         SKEL_DESKTOP.mkdir(parents=True, exist_ok=True)
     if SKEL_DESKTOP.is_dir() or context.dry_run:
-        _place(context, content, SKEL_DESKTOP, None)
+        _place(context, content, SKEL_DESKTOP, None, SKEL_DESKTOP.parent)
 
     for info in _desktop_users():
         if not context.dry_run and deferred.wait_for_login(context, MIGRATION, LOGIN_STEP, info.pw_name, info.pw_uid):
@@ -129,7 +119,7 @@ def run(context: MigrationContext) -> None:
         if not _safe_user_dir(directory, home, info.pw_uid):
             context.log(f"skip {info.pw_name}: no usable Desktop folder at {directory}")
             continue
-        _place(context, content, directory, (info.pw_uid, info.pw_gid))
+        _place(context, content, directory, (info.pw_uid, info.pw_gid), home)
 
 
 # The next login, after an automatic update ----------------------------------------------------------------------
@@ -144,7 +134,7 @@ def launcher_at_login(session: deferred.Session) -> None:
     if not _safe_user_dir(directory, session.home, session.uid):
         session.log(f"no usable Desktop folder at {directory}")
         return
-    _place(session, SYSTEM_LAUNCHER.read_text(encoding="utf-8"), directory, None)
+    _place(session, SYSTEM_LAUNCHER.read_text(encoding="utf-8"), directory, None, session.home)
 
 
 LOGIN_ACTIONS = {LOGIN_STEP: launcher_at_login}

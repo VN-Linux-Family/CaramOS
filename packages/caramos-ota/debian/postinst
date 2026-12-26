@@ -12,6 +12,13 @@ case "$1" in
         chmod 0755 /var/lib/caramos-ota
         chown root:root /var/log/caramos-ota
         chmod 0755 /var/log/caramos-ota
+        # What apt said is for root and the administrators, also in the files of an older caramos-ota: its logs, and the
+        # result of its last automatic update (the next one is written without that, caramos_ota/auto_update.py).
+        find /var/log/caramos-ota -maxdepth 1 -type f -exec chown root:adm {} + -exec chmod 0640 {} + || true
+        if grep -qs '^  "output":' /var/lib/caramos-ota/auto-update.json; then
+            chown root:adm /var/lib/caramos-ota/auto-update.json || true
+            chmod 0640 /var/lib/caramos-ota/auto-update.json || true
+        fi
 
         # Enable and start the daily check timer
         if command -v systemctl >/dev/null 2>&1; then

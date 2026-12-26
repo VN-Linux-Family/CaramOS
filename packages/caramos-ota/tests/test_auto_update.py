@@ -473,9 +473,17 @@ class RunTests(unittest.TestCase):
         self.assertTrue(result["restart"])
         self.assertEqual(UPDATE, result["update"])
         self.assertEqual(auto_update.update_key(UPDATE), result["update_key"])
-        self.assertEqual("Update complete.\n", result["output"])
         self.assertTrue(result["id"])
         self.assertEqual(0o644, (self.tmp / "auto-update.json").stat().st_mode & 0o777)
+        # What the update said is beside it, for the administrators.
+        self.assertNotIn("output", result)
+        self.assertEqual(0o640, (self.tmp / auto_update.OUTPUT_NAME).stat().st_mode & 0o777)
+        self.assertEqual({**result, "output": "Update complete.\n"}, auto_update.read_result())
+        for other in ("", "another-id\nThe output of another update\n"):
+            (self.tmp / auto_update.OUTPUT_NAME).write_text(other, encoding="utf-8")
+            self.assertEqual(result, auto_update.read_result())
+        (self.tmp / auto_update.OUTPUT_NAME).unlink()
+        self.assertEqual(result, auto_update.read_result())
         self.assertEqual([auto_update.RUNNING, auto_update.DONE], [state[auto_update.STATUS_KEY]["outcome"]
                                                                   for state in self.saved])
 
@@ -491,7 +499,7 @@ class RunTests(unittest.TestCase):
         result = json.loads((self.tmp / "auto-update.json").read_text(encoding="utf-8"))
         self.assertEqual(auto_update.FAILED, result["outcome"])
         self.assertEqual(1, result["exit_code"])
-        self.assertEqual(auto_update.OUTPUT_LIMIT, len(result["output"]))
+        self.assertEqual(auto_update.OUTPUT_LIMIT, len(auto_update.read_result()["output"]))
         self.assertEqual(auto_update.FAILED, self.last_try()["outcome"])
 
     def test_a_manual_update_that_took_the_lock_first_means_try_again(self) -> None:

@@ -4,10 +4,10 @@
 GRUB marks each boot as unfinished (recordfail=1 in /boot/grub/grubenv) and shows its menu, for 30 seconds, after
 a boot that was never marked as done: the menu with "Advanced options for CaramOS" and the recovery mode, which
 the hidden menu (GRUB_TIMEOUT_STYLE=hidden, GRUB_TIMEOUT=0) otherwise keeps out of reach. Ubuntu marks the boot as
-done as soon as the system is up (grub-common.service), even when the screen stays black. CaramOS waits for a
-graphical session of a user that has lasted MIN_SESSION_SECONDS, then clears the mark; until then
-grub-common.service waits (its drop-in caramos-boot-success.conf), so a boot that never reached the desktop
-brings the menu back. caramos-boot-success.timer runs this every 30 seconds until it succeeds.
+done as soon as the system is up (grub-common.service; grub2-common.service from 26.04 on), even when the screen
+stays black. CaramOS waits for a graphical session of a user that has lasted MIN_SESSION_SECONDS, then clears the
+mark; until then Ubuntu's service waits (its drop-in caramos-boot-success.conf), so a boot that never reached the
+desktop brings the menu back. caramos-boot-success.timer runs this every 30 seconds until it succeeds.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def main() -> int:
     uptime = float(UPTIME.read_text(encoding="ascii").split()[0])
     if not desktop_reached(uptime, sessions()):
         return 0
-    # grub-common.service would have (re)created an empty or missing grubenv; GRUB can only save to one that exists.
+    # Ubuntu's service would have (re)created an empty or missing grubenv; GRUB can only save to one that exists.
     if not GRUBENV.is_file() or GRUBENV.stat().st_size == 0:
         GRUBENV.unlink(missing_ok=True)
         run("grub-editenv", str(GRUBENV), "create")

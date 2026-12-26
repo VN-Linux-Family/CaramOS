@@ -524,6 +524,19 @@ test_search_telex (void)
     g_assert_true (has_app (found, "xfce4-taskmanager.desktop"));
     g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce4-terminal.desktop");
   }
+  /* Its Vietnamese name does not say "terminal", its file does: before a game that only has the word among its keywords
+   * (Freesweep, by the alphabet). */
+  {
+    const char *const typed[] = { "term", "tẻm", "terminal" };
+
+    for (guint i = 0; i < G_N_ELEMENTS (typed); i++)
+      {
+        g_autoptr (GPtrArray) found = ln_model_search (model, typed[i]);
+
+        g_assert_true (has_app (found, "freesweep.desktop"));
+        g_assert_cmpstr (((LnApp *) found->pdata[0])->id, ==, "xfce4-terminal.desktop");
+      }
+  }
 }
 
 /* What the file said when it was marked: Xfce's mark is a checksum, a change after it brings its question back. */

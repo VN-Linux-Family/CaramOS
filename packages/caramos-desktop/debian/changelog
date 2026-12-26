@@ -9,6 +9,16 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     in its own bar, in the language of the session.
   * Suspend is "Ngủ" in the power pages of the System Settings, of the
     system administration and of Xfce's Power Manager, as in the menus.
+  * The 115 names of the basic commands (rust-coreutils) are one file again
+    on computers where the installer made a file of its own of each: 1.27 GB
+    less. Updates of rust-coreutils are looked after too.
+  * The service for alarms and calendar reminders starts at login only for an
+    account that has an alarm, an event or an online calendar, and as soon as
+    one is made: 73 to 87 MB less memory for everybody else.
+  * The weekly check of XFS drives runs only on a computer that has one.
+  * GRUB's menu after a start that did not end waits 10 seconds, not 30.
+  * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
+    "Screenshot aborted." in English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

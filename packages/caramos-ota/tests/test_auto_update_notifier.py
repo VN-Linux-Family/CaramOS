@@ -1257,6 +1257,8 @@ class MainTests(unittest.TestCase):
         stack += [mock.patch.object(app.auto_update_ui.auto_update, name, return_value=False)
                   for name in ("live_session", "overlay_root")]
         stack.append(mock.patch.object(app.reboot_notice, "at_login"))
+        stack.append(mock.patch.object(app.one_window, "raise_open_window", return_value=False))
+        stack.append(mock.patch.object(app.one_window, "answer_for"))
         stack.append(mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())))
         controller = mock.patch.object(app, "UpdateWindowController")
         for patcher in stack:

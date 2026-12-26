@@ -17,7 +17,9 @@
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
 #include <string.h>
+#include <unistd.h>
 
+#include "ln-desktop.h"
 #include "ln-window.h"
 #include "test-app-menu.h"
 #include "ln-winstart.h"
@@ -725,6 +727,45 @@ test_flyouts (Fixture *f, gconstpointer data)
   g_assert_cmpstr (f->command, ==, "xflock4");
 }
 
+/* The line over the entries of both menus, for when a program has something unsaved: not there otherwise, and with it
+ * the menu is still inside the card and acts at one click. */
+static void
+test_flyout_tells_of_unsaved_work (Fixture *f, gconstpointer data)
+{
+  open_it (f);
+  for (int i = 0; i < 2; i++)
+    {
+      GtkWidget *card = ln_winstart_get_card (f->ws), *fly, *line;
+      GPtrArray *items;
+      g_autoptr (GList) children = NULL;
+      int y = -1;
+
+      gtk_button_clicked (GTK_BUTTON (i == 0 ? ln_winstart_get_user (f->ws) : ln_winstart_get_power (f->ws)));
+      items = ln_winstart_get_flyout (f->ws);
+      g_assert_cmpuint (items->len, ==, 3);
+      fly = gtk_widget_get_parent (items->pdata[0]);
+      children = gtk_container_get_children (GTK_CONTAINER (fly));
+      line = children->data;
+      g_assert_true (GTK_IS_LABEL (line));
+      g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (line)), ==,
+                       "An app is busy or has unsaved work. What is not saved will be lost.");
+      g_assert_false (gtk_widget_get_visible (line));
+      gtk_widget_show (line); /* the session manager's answer (test-plugin has a whole one) */
+      for (int n = 0; n < 20; n++)
+        {
+          flush ();
+          g_usleep (5000);
+        }
+      g_assert_true (gtk_widget_translate_coordinates (line, card, 0, 0, NULL, &y));
+      g_assert_cmpint (y, >=, 0);
+      g_assert_true (gtk_widget_translate_coordinates (items->pdata[2], card, 0, 0, NULL, &y));
+      g_assert_cmpint (y + gtk_widget_get_allocated_height (items->pdata[2]), <=, gtk_widget_get_allocated_height (card));
+      if (i == 1)
+        gtk_button_clicked (GTK_BUTTON (items->pdata[2]));
+    }
+  g_assert_cmpstr (f->command, ==, "xfce4-session-logout --reboot");
+}
+
 /* The menu's shadow is gone where its window ends (24/12/2026: a faint straight edge 32 px from the menu). GTK 3 blurs
  * twice as wide as CSS and Cinnamon for the same number, so the numbers here are half of Cinnamon's. */
 static void
@@ -764,6 +805,7 @@ test_app_menu (Fixture *f, gconstpointer data)
 {
   GtkWidget *card = ln_winstart_get_card (f->ws), *tile;
   g_autofree char *want = g_strdup_printf ("mint-remove-application %s", ln_model_lookup (f->model, "firefox.desktop")->path);
+  g_autofree char *icon = NULL;
   Account a;
 
   account_init (&a);
@@ -812,6 +854,22 @@ test_app_menu (Fixture *f, gconstpointer data)
   check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
   ln_winstart_hide (f->ws);
   g_assert_null (ln_winstart_get_flyout (f->ws));
+
+  /* An icon that cannot be written is told, and the Start closes: a broken link has taken its name after the menu
+   * offered it (as in test-launcher-window). */
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  icon = ln_desktop_icon (ln_model_lookup (f->model, "firefox.desktop")->path);
+  g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
+  g_clear_pointer (&f->command, g_free);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_flyout (f->ws)->pdata[0]));
+  g_assert_nonnull (f->command);
+  g_assert_true (g_str_has_prefix (f->command,
+                                   "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_false (ln_winstart_is_open (f->ws));
+  g_assert_cmpint (g_unlink (icon), ==, 0);
   account_clear (&a);
 }
 
@@ -980,6 +1038,7 @@ main (int argc, char **argv)
       ADD ("keys", test_keys);
       ADD ("recommended", test_recommended);
       ADD ("flyouts", test_flyouts);
+      ADD ("flyout-tells-of-unsaved-work", test_flyout_tells_of_unsaved_work);
       ADD ("shadow", test_shadow);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);

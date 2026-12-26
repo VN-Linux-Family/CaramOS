@@ -102,6 +102,25 @@ msgstr "_Hỏi chọn phiên khi đăng nhập"
 
 # Suspend is "Ngủ" everywhere, as on Windows and in the Control Center; "Ngủ đông" is only hibernate. Xfce's own says
 # "Tạm _dừng", Cinnamon's "Ngưng". The n of "_Ngủ" belongs to "Chuyển _người dùng".
+msgid "Failed to hybrid sleep session"
+msgstr "Không cho máy ngủ kết hợp được"
+
+msgid "Failed to suspend session"
+msgstr "Không cho máy ngủ được"
+
+msgid "Suspend without displaying the logout dialog"
+msgstr "Cho máy ngủ mà không hiện hộp thoại đăng xuất"
+
+msgid "on hybrid sleep"
+msgstr "khi máy ngủ kết hợp"
+
+msgid "on suspend"
+msgstr "khi máy ngủ"
+
+# xfce4-session 4.20 writes "_Suspend" so.
+msgid "Sus_pend"
+msgstr "N_gủ"
+
 msgid "_Suspend"
 msgstr "N_gủ"
 

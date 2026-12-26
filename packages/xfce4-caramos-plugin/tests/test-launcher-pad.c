@@ -14,10 +14,12 @@
 #include <garcon/garcon.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <unistd.h>
 #include <utime.h>
 #include <gtk/gtk.h>
 #include <string.h>
 
+#include "ln-desktop.h"
 #include "ln-pad.h"
 #include "ln-window.h"
 #include "test-app-menu.h"
@@ -604,6 +606,7 @@ test_app_menu (Fixture *f, gconstpointer data)
 {
   GtkWidget *frame = gtk_bin_get_child (GTK_BIN (ln_pad_get_widget (f->pad)));
   g_autofree char *want = g_strdup_printf ("mint-remove-application %s", ln_model_lookup (f->model, "calc.desktop")->path);
+  g_autofree char *icon = NULL;
   Account a;
 
   account_init (&a);
@@ -638,6 +641,22 @@ test_app_menu (Fixture *f, gconstpointer data)
   gtk_button_clicked (GTK_BUTTON (ln_pad_get_menu (f->pad)->pdata[0]));
   g_assert_cmpstr (ran, ==, want);
   g_assert_false (ln_pad_is_open (f->pad));
+  g_clear_pointer (&ran, g_free);
+
+  /* An icon that cannot be written is told, and Launchpad closes, or it would hide the notification: a broken link has
+   * taken its name after the menu offered it (as in test-launcher-window). */
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (f->pad)), "calc");
+  ln_pad_flush_search (f->pad);
+  key (f, GDK_KEY_Menu, 0);
+  check_app_menu (ln_pad_get_menu (f->pad), "Add to the desktop\nUninstall", frame);
+  icon = ln_desktop_icon (ln_model_lookup (f->model, "calc.desktop")->path);
+  g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
+  gtk_button_clicked (GTK_BUTTON (ln_pad_get_menu (f->pad)->pdata[0]));
+  g_assert_nonnull (ran);
+  g_assert_true (g_str_has_prefix (ran, "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_false (ln_pad_is_open (f->pad));
+  g_assert_cmpint (g_unlink (icon), ==, 0);
   g_clear_pointer (&ran, g_free);
   account_clear (&a);
 }

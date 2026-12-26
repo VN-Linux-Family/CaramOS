@@ -1,0 +1,7 @@
+--- a/usr/bin/clockenstein-calendar
++++ b/usr/bin/clockenstein-calendar
+@@ -1,2 +1,4 @@
+ #!/bin/sh
++# CaramOS: the clock service runs only when somebody needs it (caramos-clock-service). This app does.
++/usr/bin/systemctl --user --no-block start clockenstein-daemon.service 2>/dev/null
+ exec /usr/bin/python3 /usr/share/clockenstein/calendar/calendar_app.py "$@"

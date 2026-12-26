@@ -390,6 +390,30 @@ class SecondStartTests(CliCase):
         self.run_cli(["--window"], None, env={"PKEXEC_UID": "0"})
         self.assertFalse((self.root / cli.ASKED_BY).exists())
 
+    def test_other_accounts_read_how_far_it_is_and_nothing_more(self) -> None:
+        self.status("ask", OFFER)
+        cli._restore(self.root, (self.root / cli.STATUS).read_text(encoding="utf-8"))
+        modes = [oct((self.root / name).stat().st_mode & 0o777) for name in (cli.STATUS, cli.STAGE)]
+        self.assertEqual(modes, ["0o600", "0o644"])
+        self.assertEqual(json.loads((self.root / cli.STAGE).read_text(encoding="utf-8")), {"stage": "ask", "type": "offer"})
+        self.assertEqual(cli.read_status(self.root)["removes"], OFFER["removes"])
+        self.status("fetch", {"type": "progress", "done": 3, "total": 10, "detail": "a package"})
+        real = Path.read_text
+
+        def as_another_account(path: Path, *args: object, **more: object) -> str:
+            if path == self.root / cli.STATUS:
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        self.hold_lock()
+        out = io.StringIO()
+        with mock.patch.object(Path, "read_text", as_another_account):
+            self.assertEqual(cli.read_status(self.root), {"stage": "fetch", "type": "progress", "done": 3, "total": 10})
+            code = cli.main(["--status"], root=self.root, euid=1000, env=VI, stdout=out)
+        self.assertEqual((code, "30%" in out.getvalue()), (cli.RUNNING, True))
+        cli._restore(self.root, None)
+        self.assertEqual([(self.root / name).exists() for name in (cli.STATUS, cli.STAGE)], [False, False])
+
     def test_status_while_it_works(self) -> None:
         self.hold_lock()
         self.status("fetch", {"type": "progress", "done": 3, "total": 10})

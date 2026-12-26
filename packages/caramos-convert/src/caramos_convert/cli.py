@@ -39,6 +39,9 @@ UNIT = "caramos-convert.service"
 RESUME_UNIT = "caramos-convert-resume.service"
 RUN = "run/caramos-convert"
 STATUS = f"{RUN}/status.json"
+# The same for the other accounts of the computer, without what root found out about programs and accounts.
+STAGE = f"{RUN}/stage.json"
+FOR_EVERYBODY = ("type", "done", "total", "ok", "code", "changed", "by_itself")
 ANSWER = f"{RUN}/answer.json"
 LOCK = f"{RUN}/lock"
 ASKED_BY = f"{RUN}/asked-by"
@@ -103,14 +106,30 @@ def _write(path: Path, text: str, mode: int) -> None:
 
 
 def write_status(root: Path, stage: str, message: Mapping) -> None:
-    """/run/caramos-convert/status.json, 0644 in a folder of 0755."""
+    """/run/caramos-convert/status.json, for root alone, and stage.json for everybody, in a folder of 0755."""
     _run_folder(root)
-    _write(root / STATUS, status_text(stage, message), 0o644)
+    _write_both(root, status_text(stage, message))
+
+
+def _write_both(root: Path, status: str) -> None:
+    _write(root / STATUS, status, 0o600)
+    said = json.loads(status)
+    _write(root / STAGE, status_text(said.get("stage", ""), {key: said[key] for key in FOR_EVERYBODY if key in said}), 0o644)
+
+
+def remove_status(root: Path) -> None:
+    for name in (STATUS, STAGE):
+        (root / name).unlink(missing_ok=True)
 
 
 def read_status(root: Path) -> dict | None:
+    """All of it for root, and what is for everybody for another account."""
     try:
-        value = json.loads((root / STATUS).read_text(encoding="utf-8"))
+        try:
+            text = (root / STATUS).read_text(encoding="utf-8")
+        except PermissionError:
+            text = (root / STAGE).read_text(encoding="utf-8")
+        value = json.loads(text)
     except (OSError, ValueError):
         return None
     return value if isinstance(value, dict) else None
@@ -264,11 +283,10 @@ def _engine_look(root: Path) -> dict:
 
 def _restore(root: Path, before: str | None) -> None:
     """Put status.json back as it was before this program looked (a `--check`, or "Để sau")."""
-    path = root / STATUS
     if before is None:
-        path.unlink(missing_ok=True)
+        remove_status(root)
     else:
-        _write(path, before, 0o644)
+        _write_both(root, before)
 
 
 def unfinished(root: Path) -> dict:

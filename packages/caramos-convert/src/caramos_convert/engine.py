@@ -232,7 +232,7 @@ class Engine:
         """Nothing was changed, and nothing stays but the package."""
         log.info("not now")
         shutil.rmtree(self.view.work, ignore_errors=True)
-        (self.root / cli.STATUS).unlink(missing_ok=True)
+        cli.remove_status(self.root)
         return cli.NOT_FINISHED
 
     def _show(self, outcome: dict) -> bool:

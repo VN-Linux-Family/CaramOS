@@ -67,8 +67,11 @@ class EngineTests(test_arm.ArmTests):
         return list(dict.fromkeys(one["type"] + (f":{one['code']}" if one["type"] == "result" else "") for one in self.came()))
 
     def test_yes_and_restart(self) -> None:
-        self.assertEqual(self.window(offer=["start"], result_armed=["restart"]), cli.CAN)
+        with mock.patch.object(engine.convert_cli, "_write", wraps=engine.convert_cli._write) as written:
+            self.assertEqual(self.window(offer=["start"], result_armed=["restart"]), cli.CAN)
         self.assertEqual(self.kinds(), ["looking", "offer", "progress", "result:armed"])
+        # What it found about the programs and accounts of this computer is for root, and for the person at the window.
+        self.assertEqual({call.args[2] for call in written.call_args_list if call.args[0] == self.root / engine.STATUS}, {0o600})
         offer = next(one for one in self.came() if one["type"] == "offer")
         self.assertTrue(offer["can"])
         self.assertEqual(offer["edition"], "cinnamon")

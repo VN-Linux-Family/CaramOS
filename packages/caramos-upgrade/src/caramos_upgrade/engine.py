@@ -61,7 +61,7 @@ class Dialogue(dialogue.Dialogue):
 
     def say(self, stage: str, message: Mapping) -> None:
         try:
-            convert_cli._write(self.root / STATUS, convert_cli.status_text(stage, message), 0o644)
+            convert_cli._write(self.root / STATUS, convert_cli.status_text(stage, message), 0o600)
         except OSError:
             log.exception("status.json")
         if not self.closed:

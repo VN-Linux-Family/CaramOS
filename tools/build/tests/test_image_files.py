@@ -136,6 +136,7 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
               "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py",
               "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
+              "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
@@ -182,6 +183,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
                              ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
+                             ("ubi-language.py", "# CaramOS: LANGUAGE of the image"),
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
                              ("ubi-partman.py", self.EMPTY_KEY)):
             self.assertNotIn("CaramOS", before[name])
@@ -717,6 +719,10 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         path.write_text("""class Wizard:
     installing, installing_no_return, went_back = True, False, 0
 
+    def __init__(self):
+        self.language_questions = ('live_installer', 'quit', 'back', 'next',
+                                   'restart_to_continue')
+
     def return_to_partitioning(self):
         if self.installing and not self.installing_no_return:
             self.went_back += 1
@@ -732,12 +738,44 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         names: dict = {"install": mock.MagicMock()}
         exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
         wizard = names["Wizard"]()
+        self.assertEqual(wizard.language_questions,  # "Skip" beside the progress speaks the language that was chosen
+                         ("live_installer", "progress_cancel_button", "quit", "back", "next", "restart_to_continue"))
         wizard.parallel_db = None
         wizard.return_to_partitioning()
         self.assertEqual(wizard.went_back, 1)  # partitioning itself failed: back is right
         wizard.maybe_start_installing()
         wizard.return_to_partitioning()
         self.assertEqual(wizard.went_back, 1)
+
+    def test_apt_speaks_the_chosen_language(self) -> None:
+        """An English installation showed "Đang chạy dpkg", 25 December 2026: the image's LANGUAGE=vi_VN:vi came back in."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        plugin = types.ModuleType("plugin")
+        plugin.InstallPlugin = type("InstallPlugin", (), {"install": lambda *_args, **_kwargs: 0})
+        ubiquity = types.ModuleType("ubiquity")
+        ubiquity.plugin = plugin
+        names: dict = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": ubiquity, "ubiquity.plugin": plugin}):
+            exec(self.files()["ubi-language.py"], names)  # pylint: disable=exec-used
+        target = self.root / "target/etc/default/locale"
+        target.parent.mkdir(parents=True)
+        step = names["Install"]()
+        parse = step._pam_env_parse_file
+        step._pam_env_parse_file = lambda path: parse(f"{self.root}{path}")
+        names["locale"] = mock.Mock(Error=ValueError)
+        for text, before, wanted in (
+                ('LANG="en_US.UTF-8"\nLANGUAGE=vi_VN:vi\nLC_TIME="vi_VN"\n', "en_US.UTF-8", "en_US.UTF-8"),
+                ("LANGUAGE=vi_VN:vi\nLANG=en_US.UTF-8\n", None, None),
+                ("LANG=vi_VN\nLANGUAGE=vi_VN:vi\n", "vi_VN", "vi_VN:vi"),
+                ("LANG=vi_VN\n", "vi_VN", "vi_VN")):
+            with self.subTest(text), mock.patch.dict(os.environ, {"LANGUAGE": before} if before else {}, clear=True):
+                target.write_text(text, encoding="utf-8")
+                self.assertEqual(step.install(None, mock.Mock()), 0)
+                self.assertEqual(os.environ.get("LANGUAGE"), wanted)
+                self.assertEqual(os.environ["LANG"], re.search('LANG="?([^"\n]*)', text)[1])
+                self.assertEqual(os.environ.get("LC_TIME", ""), "vi_VN" if "LC_TIME" in text else "")
 
     def test_dev_stays_until_the_account_with_an_encrypted_home_is_made(self) -> None:
         """Without /dev/random ecryptfs asked for a passphrase where nobody could see it: the installation stood still, 25 December 2026."""
@@ -799,6 +837,7 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
                            ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY),
                            ("install.py", "install_misc.record_installed(['adcli', 'realmd', 'sssd'])"),
+                           ("ubi-language.py", "for key, value in self._pam_env_parse_file(locale_file):"),
                            ("07efi", "if [ -e /var/lib/partman/efi ]", "/sys/firmware/efi"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),

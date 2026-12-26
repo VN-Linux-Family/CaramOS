@@ -690,7 +690,57 @@ elif not path.exists():
 else:
     sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy đoạn bắt đầu chép hệ thống")
 PY
+
+# Nút "Skip" cạnh dòng tiến trình (hiện khi mở phần chi tiết lúc đang cài) giữ tiếng của phiên chạy thử, không theo tiếng người cài chọn: chọn tiếng
+# Việt trên bản Xfce thì vẫn là "Skip", chọn tiếng Anh trên bản Cinnamon thì lại là "Bỏ qua". Đổi ngôn ngữ thì ubiquity chỉ dịch lại các trang, các hộp
+# và những nút có tên trong language_questions, còn nút này nằm ngoài trang nào. Sửa: thêm tên nút vào danh sách đó.
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+name = "'progress_cancel_button',"
+old = "        self.language_questions = ('live_installer', "
+if old + name in source:
+    print("[OK] gtk_ui.py: nút Bỏ qua đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, f"{old}{name}\n                                   "), encoding="utf-8")
+    print("[OK] gtk_ui.py: nút Bỏ qua theo ngôn ngữ người cài chọn")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py, nút Bỏ qua để nguyên")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy danh sách language_questions")
+PY
 [ ! -e "$GTK_UI" ] || python3 -m py_compile "$GTK_UI"
+
+# Cài bằng tiếng Anh mà vài dòng tiến trình vẫn là tiếng Việt ("Đang chạy dpkg"): ảnh Cinnamon có LANGUAGE=vi_VN:vi, tệp đó được chép sang máy mới, rồi
+# ubiquity đọc lại nó để dùng cho phần cài còn lại, và với apt thì LANGUAGE thắng LANG. 60caramos_language bỏ dòng đó khỏi máy mới, nhưng chạy sau bước
+# này. Sửa: LANGUAGE không cùng ngôn ngữ với LANG vừa chọn thì không lấy.
+LANGUAGE_PAGE=/usr/lib/ubiquity/plugins/ubi-language.py
+python3 - "$LANGUAGE_PAGE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: LANGUAGE of the image"
+old = "            for key, value in self._pam_env_parse_file(locale_file):\n"
+new = f"""            words = dict(self._pam_env_parse_file(locale_file))
+            {marker} is not the language that was chosen
+            if words.get("LANGUAGE", "")[:2] != words.get("LANG", "")[:2]:
+                words.pop("LANGUAGE", None)
+            for key, value in words.items():
+"""
+if marker in source:
+    print("[OK] ubi-language.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] ubi-language.py: các dòng tiến trình theo ngôn ngữ người cài chọn")
+else:
+    sys.exit("[LỖI] ubi-language.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$LANGUAGE_PAGE"
 
 # Có mạng thì ubiquity tải và cài adcli, realmd, sssd (hơn 20 gói, để đăng nhập bằng tài khoản công ty) rồi gỡ ngay vì không ai chọn: trang
 # người dùng của Mint không có ô chọn đó. Mỗi lần cài mất thêm vài phút. Sửa: không cài nữa.

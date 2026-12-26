@@ -9,6 +9,7 @@ import datetime
 import json
 import os
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from .. import AGENT_BOX_KEY, AGENT_STATE, ENROLL_ON_BOOT, OS_MACHINE_ID, client, protocol, role, summaries, text, \
     transparency  # noqa: E402
 from ..i18n import _  # noqa: E402
+from ..restart import restart_computer  # noqa: E402
 from . import common  # noqa: E402
 from .helper import in_thread, run_helper  # noqa: E402
 
@@ -78,15 +80,18 @@ def read_enrolment_file(path: Path) -> dict[str, Any]:
     return protocol.validate_enroll_file(data)
 
 
-def reboot_dialog(window: Any, heading: str, body: str, action: str, command: list[str]) -> None:
+def power_off() -> None:
+    Gio.Subprocess.new(["systemctl", "poweroff"], Gio.SubprocessFlags.NONE)
+
+
+def reboot_dialog(window: Any, heading: str, body: str, action: str, go: Callable[[], Any]) -> None:
     dialog = Adw.AlertDialog(heading=heading, body=body)
     dialog.add_response("later", _("Later"))
     dialog.add_response("now", action)
     dialog.set_response_appearance("now", Adw.ResponseAppearance.SUGGESTED)
     dialog.set_default_response("now")
     dialog.set_close_response("later")
-    dialog.connect("response", lambda _dialog, answer: answer == "now" and Gio.Subprocess.new(
-        command, Gio.SubprocessFlags.NONE))
+    dialog.connect("response", lambda _dialog, answer: answer == "now" and go())
     dialog.present(window)
 
 
@@ -159,8 +164,7 @@ class EmployeeView(Adw.Bin):
     def ready_page(self) -> Gtk.Widget:
         shut = Gtk.Button(label=_("Shut down"))
         shut.add_css_class("suggested-action")
-        shut.connect("clicked", lambda _button: Gio.Subprocess.new(["systemctl", "poweroff"],
-                                                                   Gio.SubprocessFlags.NONE))
+        shut.connect("clicked", lambda _button: power_off())
         return common.status_page("drive-harddisk-symbolic", _("Ready for its disk to be copied"),
                                   _("Shut your machine down and copy its disk. Do not start it again before: started "
                                     "once, it would join the company itself."), shut)
@@ -307,7 +311,7 @@ class EmployeeView(Adw.Bin):
             if result.get("reboot"):
                 reboot_dialog(self.window, _("Restart to finish"),
                               _("The machine needs a restart to remove the company's settings for good."),
-                              _("Restart"), ["systemctl", "reboot"])
+                              _("Restart"), restart_computer)
 
         def go() -> None:
             run_helper(["leave"], done)
@@ -351,7 +355,7 @@ class EmployeeView(Adw.Bin):
                               _("Do not start your machine again before its disk is copied: started once, it would "
                                 "join the company itself, and its copies would share its place.") if result.get(
                                   "enroll") else _("Do not start your machine again before its disk is copied."),
-                              _("Shut down"), ["systemctl", "poweroff"])
+                              _("Shut down"), power_off)
                 left_dialog(self.window, result)  # on top: read before the disk is copied
 
             stdin = json.dumps({"enroll_file": str(choice["file"]) if choice["file"] else None})
@@ -400,7 +404,7 @@ class EmployeeView(Adw.Bin):
                 notice.set_header_suffix(common.button(_("Restart"), lambda: reboot_dialog(
                     self.window, _("Restart to finish"),
                     _("The machine needs a restart to remove the company's settings for good."), _("Restart"),
-                    ["systemctl", "reboot"])))
+                    restart_computer)))
             else:
                 text = _("The company removed your machine from the admin machine %(admin)s at %(hour)s on %(day)s. "
                          "The company's settings have been taken off it.") % values

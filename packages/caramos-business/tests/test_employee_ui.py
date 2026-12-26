@@ -9,15 +9,41 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 from pathlib import Path
 
-from caramos_business import protocol, summaries, transparency
+from caramos_business import protocol, restart, summaries, transparency
 from caramos_business.ui import prompts
 
 ROOT = Path(__file__).parents[1]
 V2 = Path(__file__).parent / "protocol-examples" / "v2"
+
+
+class RestartTests(unittest.TestCase):
+    """The restart after leaving the company goes through the session, so that programs can still ask about unsaved work."""
+
+    def restart(self, answer: bool | None) -> list:
+        """What is run when caramos-ota's restart answers so; None: a caramos-ota without it."""
+        session = types.SimpleNamespace(restart_computer=mock.Mock(return_value=answer))
+        package = types.ModuleType("caramos_ota")
+        if answer is not None:
+            package.session_restart = session
+        with mock.patch.dict(sys.modules, {"caramos_ota": package}), mock.patch.object(restart.subprocess, "Popen") as popen:
+            restart.restart_computer()
+        self.assertEqual(0 if answer is None else 1, session.restart_computer.call_count)
+        return [call.args[0] for call in popen.call_args_list]
+
+    def test_the_session_is_asked_first(self) -> None:
+        self.assertEqual([], self.restart(True))
+        self.assertEqual([["systemctl", "reboot"]], self.restart(False))
+        self.assertEqual([["systemctl", "reboot"]], self.restart(None))
+
+    def test_the_window_uses_it(self) -> None:
+        source = (Path(restart.__file__).parent / "ui/employee.py").read_text(encoding="utf-8")
+        self.assertNotIn('"reboot"]', source)
+        self.assertEqual(2, source.count(" restart_computer)"))
 
 
 class PromptContractTests(unittest.TestCase):

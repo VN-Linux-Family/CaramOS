@@ -1,0 +1,4 @@
+# Mint 27 starts its clock service and the agent of it at every login. caramos-clock-service.desktop does it instead, for
+# an account that has an alarm, an event or an online calendar.
+/etc/xdg/autostart/clockenstein-daemon.desktop clockenstein-daemon
+/etc/xdg/autostart/clockenstein-notification-agent.desktop clockenstein-notification-agent

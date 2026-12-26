@@ -3,7 +3,10 @@ both editions of 2.0 found."""
 
 from __future__ import annotations
 
+import ast
 import os
+import runpy
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -260,6 +263,154 @@ class CoreutilsLinksTests(unittest.TestCase):
         with unittest.mock.patch.object(harness, "PATH", f"{tools}:{harness.PATH}"):
             self.root.install(composed_deb(self.folder, "ours", areas=self.areas))
         self.assertEqual(self.inodes(), 3)
+
+
+class ClockServiceTests(unittest.TestCase):
+    """Mint 27 starts clockenstein-daemon and its agent (73 to 87 MB) at every login. On 2.0 they start for an account that
+    has an alarm, an event or an online calendar, and as soon as one is made; whoever has one never misses it."""
+
+    PROGRAM = "/usr/libexec/caramos/caramos-clock-service"
+    PAYLOAD = PACKAGE_DIR / "series/resolute/payload/caramos-settings-common"
+    # The tables of clockenstein 2.0.9, with the columns that count here.
+    ALARMS = "CREATE TABLE alarms (id TEXT PRIMARY KEY NOT NULL, enabled INTEGER NOT NULL)"
+    CALENDARS = ("CREATE TABLE accounts (provider TEXT NOT NULL, id TEXT NOT NULL);"
+                 "CREATE TABLE calendars (provider TEXT NOT NULL, id TEXT NOT NULL);"
+                 "CREATE TABLE events (provider TEXT NOT NULL, uid TEXT NOT NULL);"
+                 "INSERT INTO accounts VALUES ('local', 'local'); INSERT INTO calendars VALUES ('local', 'personal')")
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.data = self.home / ".local/share/clockenstein"
+
+    def database(self, name: str, *scripts: str) -> Path:
+        self.data.mkdir(parents=True, exist_ok=True)
+        (self.data / name).unlink(missing_ok=True)
+        connection = sqlite3.connect(self.data / name)
+        for script in scripts:
+            connection.executescript(script)
+        connection.close()
+        return self.data / name
+
+    def needed(self, **variables: str) -> bool:
+        # XDG_DATA_HOME: clockenstein does not follow it.
+        done = subprocess.run([sys.executable, "-IS", str(self.PAYLOAD / self.PROGRAM.lstrip("/")), "needed"], check=False,
+                              env={"HOME": str(self.home), "XDG_DATA_HOME": "/nowhere", **variables}, capture_output=True, text=True)
+        self.assertEqual((done.stdout, done.stderr), ("", ""))
+        self.assertIn(done.returncode, (0, 1))
+        return done.returncode == 0
+
+    def test_nothing_to_be_reminded_of(self) -> None:
+        self.assertFalse(self.needed())
+        self.database("alarms.db", self.ALARMS)  # both apps were opened, and nothing was made
+        self.database("calendars.db", self.CALENDARS)
+        self.assertFalse(self.needed())
+        self.database("alarms.db", self.ALARMS, "INSERT INTO alarms VALUES ('a', 0)")
+        self.assertFalse(self.needed())
+
+    def test_everything_that_counts(self) -> None:
+        for name, script in (("alarms.db", "INSERT INTO alarms VALUES ('off', 0), ('on', 1)"),
+                             ("calendars.db", "INSERT INTO events VALUES ('local', 'e')"),
+                             ("calendars.db", "INSERT INTO accounts VALUES ('google', 'g')"),
+                             ("calendars.db", "INSERT INTO accounts VALUES ('caldav', 'c')")):
+            with self.subTest(script):
+                self.database("alarms.db", self.ALARMS)
+                self.database("calendars.db", self.CALENDARS)
+                self.assertFalse(self.needed())
+                self.database(name, self.ALARMS if name == "alarms.db" else self.CALENDARS, script)
+                self.assertTrue(self.needed())
+        other = self.home / "a % folder?#"
+        self.data.rename(other)
+        self.assertFalse(self.needed())
+        self.assertTrue(self.needed(CLOCKENSTEIN_DATA_DIR=str(other)))
+
+    def test_in_doubt_it_starts(self) -> None:
+        for name, script in (("alarms.db", self.ALARMS), ("calendars.db", self.CALENDARS)):
+            with self.subTest(name, what="damaged"):
+                self.database(name, script).write_bytes(b"not a database, but somebody's alarms\n" * 200)
+                self.assertTrue(self.needed())
+            with self.subTest(name, what="empty file"):
+                (self.data / name).write_bytes(b"")
+                self.assertTrue(self.needed())
+            with self.subTest(name, what="another form"):
+                self.database(name, "CREATE TABLE something_new (id TEXT)")
+                self.assertTrue(self.needed())
+            with self.subTest(name, what="a link to nowhere"):
+                (self.data / name).unlink()
+                (self.data / name).symlink_to("/nowhere/data.db")
+                self.assertTrue(self.needed())
+            with self.subTest(name, what="locked"):
+                holder = sqlite3.connect(self.database(name, script), isolation_level=None)
+                holder.execute("BEGIN EXCLUSIVE")
+                self.assertTrue(self.needed())
+                holder.close()
+            (self.data / name).unlink()
+        self.assertFalse(self.needed())
+
+    def test_the_login_starts_it(self) -> None:
+        entry = (self.PAYLOAD / "etc/xdg/autostart/caramos-clock-service.desktop").read_text(encoding="utf-8")
+        self.assertIn(f"\nExec={self.PROGRAM}\n", entry)
+        self.assertNotIn("OnlyShowIn", entry)  # both editions
+        for name in ("daemon", "notification-agent"):
+            self.assertEqual(hidden("caramos-settings-common")[f"/etc/xdg/autostart/clockenstein-{name}.desktop"],
+                             f"clockenstein-{name}")
+        dropin = (self.PAYLOAD / "usr/lib/systemd/user/clockenstein-daemon.service.d/caramos.conf").read_text(encoding="utf-8")
+        self.assertIn("\n[Unit]\nWants=clockenstein-notification-agent.service\n", dropin)
+        for alarms, calls in ((0, []), (1, [("/usr/bin/systemctl", ["systemctl", "--user", "start", "clockenstein-daemon.service"])])):
+            with self.subTest(alarms=alarms):
+                self.database("alarms.db", self.ALARMS, f"INSERT INTO alarms VALUES ('a', {alarms})")
+                with (unittest.mock.patch.dict(os.environ, {"CLOCKENSTEIN_DATA_DIR": str(self.data)}),
+                      unittest.mock.patch.object(os, "execv") as execv, unittest.mock.patch.object(sys, "argv", ["program"])):
+                    runpy.run_path(str(self.PAYLOAD / self.PROGRAM.lstrip("/")), run_name="__main__")
+                self.assertEqual([call.args for call in execv.call_args_list], calls)
+
+    def test_the_apps_start_it(self) -> None:
+        """Without the service they say in red that "the daemon is not running". Its start must never keep the app away."""
+        for name in ("clocks", "calendar"):
+            with self.subTest(name):
+                script = in_use(f"/usr/bin/clockenstein-{name}")
+                log = self.home / name
+                for old, new in (("/usr/bin/systemctl", f"{log}.d/systemctl"), ("/usr/bin/python3", f"{log}.d/python3")):
+                    self.assertEqual(script.count(old), 1)
+                    script = script.replace(old, new)
+                Path(f"{log}.d").mkdir()
+                for program in ("systemctl", "python3"):
+                    fake = Path(f"{log}.d", program)
+                    fake.write_text(f'#!/bin/sh\necho {program} "$@" >> {log}\nexit {int(program == "systemctl")}\n')
+                    fake.chmod(0o755)
+                subprocess.run(["sh", "-c", script, "app", "--date", "a b"], check=True)
+                self.assertEqual(log.read_text().splitlines(), [
+                    "systemctl --user --no-block start clockenstein-daemon.service",
+                    f"python3 /usr/share/clockenstein/{name}/{name}_app.py --date a b"])
+
+    def test_the_bar_does_not_start_it_for_nothing(self) -> None:
+        """The calendar applet's server connected to the service at every login and so started it. The applet needs that server
+        also without events: an activation that fails would leave it without events until the next login."""
+        self.assertNotIn("org.cinnamon.CalendarServer", "\n".join(
+            lines("caramos-settings-cinnamon", "replace") + lines("caramos-settings-cinnamon", "hide")))
+        tree = ast.parse(in_use("/usr/libexec/cinnamon/cinnamon-calendar-server.py"))
+        server = next(node for node in tree.body if getattr(node, "name", "") == "CalendarServer")
+        parts = [next(node for node in tree.body if getattr(node, "name", "") == "caramos_clock_needed"),
+                 next(node for node in server.body if getattr(node, "name", "") == "start_clockenstein")]
+        for status, flag in ((0, "NONE"), (1, "DO_NOT_AUTO_START"), (2, "NONE"), (OSError(), "NONE")):
+            with self.subTest(status=status):
+                gio, run = unittest.mock.MagicMock(), unittest.mock.MagicMock()
+                run.run.side_effect = [status if isinstance(status, OSError) else types.SimpleNamespace(returncode=status)]
+                run.SubprocessError = subprocess.SubprocessError
+                space = dict.fromkeys(("CLOCKENSTEIN_BUS_NAME", "CLOCKENSTEIN_BUS_PATH", "CLOCKENSTEIN_BUS_INTERFACE"), "x")
+                space.update(Gio=gio, subprocess=run)
+                exec(compile(ast.Module(parts, []), "server", "exec"), space)  # noqa: S102
+                space["start_clockenstein"](unittest.mock.MagicMock())
+                self.assertEqual(run.run.call_args.args[0], [self.PROGRAM, "needed"])
+                self.assertIs(gio.DBusProxy.new_for_bus.call_args.args[1], getattr(gio.DBusProxyFlags, flag))
+
+
+class TimersTests(unittest.TestCase):
+    def test_the_check_of_xfs_drives_only_where_there_is_one(self) -> None:
+        dropin = PACKAGE_DIR / ("series/resolute/payload/caramos-settings-common/usr/lib/systemd/system/"
+                                "xfs_scrub_all.timer.d/caramos.conf")
+        self.assertIn("\n[Unit]\nConditionPathExistsGlob=/sys/fs/xfs/*/log\n", dropin.read_text(encoding="utf-8"))
 
 
 class TerminalTests(unittest.TestCase):

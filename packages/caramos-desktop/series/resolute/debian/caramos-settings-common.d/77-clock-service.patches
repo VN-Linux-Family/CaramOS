@@ -1,0 +1,3 @@
+# Clocks and Calendar start the clock service when they open. Without it they say that "the daemon is not running", in red.
+clocks-start-service /usr/bin/clockenstein-clocks clockenstein-clocks
+calendar-start-service /usr/bin/clockenstein-calendar clockenstein-calendar

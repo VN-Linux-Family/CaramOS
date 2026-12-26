@@ -1,0 +1,2 @@
+# The calendar in the bar has a server of its own, which started the clock service for an account without any event.
+calendar-server-quiet /usr/libexec/cinnamon/cinnamon-calendar-server.py cinnamon

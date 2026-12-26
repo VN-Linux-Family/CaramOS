@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Alarms and calendar reminders
+Name[vi]=Báo thức và nhắc lịch
+Comment=Starts at login when there is an alarm, an event or an online calendar
+Comment[vi]=Chạy khi đăng nhập nếu bạn có báo thức, sự kiện hay lịch trực tuyến
+# Takes the place of clockenstein-daemon.desktop and clockenstein-notification-agent.desktop, which start both for
+# everybody (77-clock-service.hide).
+Exec=/usr/libexec/caramos/caramos-clock-service
+Icon=clockenstein-clocks
+Terminal=false
+NoDisplay=true

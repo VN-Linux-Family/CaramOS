@@ -92,10 +92,10 @@ class SessionLogLimitTests(unittest.TestCase):
         big = self.home / "a picture"
         self.log.rename(big)
         self.fill(big, 60)
-        size = big.stat().st_blocks
+        before = big.read_bytes()   # not its blocks: ext4 settles their number a while after the writing
         self.log.symlink_to(big)
         self.assertEqual("", self.run_it())
-        self.assertEqual(size, big.stat().st_blocks, "a link is not followed")
+        self.assertTrue(before == big.read_bytes(), "a link is not followed")
         self.log.unlink()
         os.mkfifo(self.log)
         self.assertEqual("", self.run_it())

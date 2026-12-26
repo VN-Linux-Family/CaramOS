@@ -32,6 +32,15 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server
     has time for, and raises its window only when another one came above it.
+  * Control Center on Cinnamon: the power card reads the
+    longer answer of Cinnamon 6.8: "Ngủ" and "Đăng xuất" are there, and "Ngủ
+    đông" only where the computer can do it.
+  * Update Center: it names the trial version a computer runs, looks for
+    updates again as soon as the CaramOS source is back on, and a second
+    start raises the window that is open.
+  * The questions of Flatpak apps (screenshot, camera, location) are in
+    Vietnamese, Xfce's log out window says "Ngủ", and the password question
+    on Xfce asks for that of an administrator, not of "root".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

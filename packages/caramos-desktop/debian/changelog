@@ -9,6 +9,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     in its own bar, in the language of the session.
   * Suspend is "Ngủ" in the power pages of the System Settings, of the
     system administration and of Xfce's Power Manager, as in the menus.
+  * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
+    "Screenshot aborted." in English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

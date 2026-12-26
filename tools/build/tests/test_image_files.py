@@ -1525,25 +1525,34 @@ cat {fake}/$file
     def test_what_is_offered_beside_an_older_caramos(self) -> None:
         self.assertEqual(self.run_hook().returncode, 0)
         methods = [node for node in ast.walk(ast.parse(self.files()["ubi-partman.py"])) if isinstance(node, ast.FunctionDef)
-                   and node.name in ("calculate_operating_systems", "calculate_autopartitioning_options")]
+                   and node.name in ("calculate_operating_systems", "calculate_autopartitioning_options", "caramos_can_replace")]
         part = types.SimpleNamespace
-        for systems, extra, wanted in (
+        old = "CaramOS 1.7.0 Xfce"
+        no_replace = {"manual": "advanced", "use_device": "multiple_os_format"}
+        for systems, extra, wanted, *paths in (
                 (["CaramOS 1.7.0 Cinnamon"], {"resize"}, {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Cinnamon",
                                                           "use_device": "multiple_os_format", "resize": "ubuntu_resize CaramOS 1.7.0 Cinnamon"}),
                 (["Windows", "CaramOS 1.7.0 Xfce"], {"resize"}, {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Xfce",
                                                                  "use_device": "multiple_os_format", "resize": "multiple_os_resize"}),
                 (["Windows", "CaramOS 1.7.0 Xfce"], set(), {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Xfce",
                                                             "use_device": "multiple_os_format"}),
-                (["Windows"], {"resize"}, {"manual": "advanced", "use_device": "multiple_os_format", "resize": "single_os_resize"})):
+                (["Windows"], {"resize"}, {"manual": "advanced", "use_device": "multiple_os_format", "resize": "single_os_resize"}),
+                # partman found another partition than the one with this name, or a second one: nothing is offered for it.
+                ([old], set(), no_replace, "CaramOS 1.6.0 Xfce"),
+                (["Windows", old], set(), no_replace, "Windows"),
+                (["Windows", old], set(), no_replace, old, "CaramOS 1.6.0 Xfce"),
+                ([old, "CaramOS 1.6.0 Xfce"], {"resize"}, {**no_replace, "resize": "multiple_os_resize"}, old, "CaramOS 1.6.0 Xfce")):
             with self.subTest(systems=systems, extra=extra):
                 words: dict = {}
                 said = lambda q, words=words: (q.rpartition("/")[2] + " " + words.get((q, "CURDISTRO"), "")).strip()  # noqa: E731
-                page = part(extra_options={**dict.fromkeys(extra), "use_device": (), "replace": ["key"]}, debug=print, description=said,
+                page = part(extra_options={**dict.fromkeys(extra), "use_device": (), "replace": ["key"],
+                                           "replace_paths": paths or [x for x in systems if x.startswith("CaramOS")]}, debug=print, description=said,
                             extended_description=said, calculate_reuse_option=lambda: None,
                             db=part(subst=lambda q, key, value, words=words: words.__setitem__((q, key), value)))
                 names: dict = {"PartitioningOption": lambda title, _desc: title,
                                "misc": part(get_release=lambda: part(name="CaramOS", version="2.0.0"), find_in_os_prober=lambda device: device)}
                 exec(compile(ast.Module(body=methods, type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+                page.caramos_can_replace = lambda name, names=names, page=page: names["caramos_can_replace"](page, name)
                 found = names["calculate_operating_systems"](page, {"=dev=sda": [part(device=system) for system in systems]})
                 self.assertEqual(names["calculate_autopartitioning_options"](page, *found), wanted)
 
@@ -1582,6 +1591,7 @@ cat {fake}/$file
                            ("misc.py", "            oslist[res[0]] = res[1]", "# CaramOS: Windows by its name"),
                            ("ubi-partman.py", "        title = misc.find_in_os_prober(resize_path)", "# CaramOS: Windows by its name"),
                            ("ubi-partman.py", "x.lower().find('linux mint') != -1]", "# CaramOS: an older CaramOS"),
+                           ("ubi-partman.py", "self.extra_options['replace'].append(option[2])", "# CaramOS: an older CaramOS"),
                            ("25replace/choices", '[ -e "$path" ] || continue'),
                            ("25replace/choices", '= "LinuxMint" ]; then')):
             for change in ("changed", "missing"):

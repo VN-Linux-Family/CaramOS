@@ -1577,6 +1577,14 @@ reuse_old = """            reuse = self.calculate_reuse_option()
                 options['reuse'] = reuse
         else:
 """
+one_old = """                if 'replace' in self.extra_options:
+                    q = 'ubiquity/partitioner/ubuntu_format'
+"""
+two_old = one_old.replace("\n    ", "\n")[4:]
+found_old = """                    for option in replace:
+                        self.extra_options['replace'].append(option[2])
+"""
+options_old = "    def calculate_autopartitioning_options(self, operating_systems,\n"
 path_old = '\t\t[ -e "$path" ] || continue\n'
 mint_old = 'if [ "${release##DISTRIB_ID=}" = "LinuxMint" ]; then\n'
 PATCHES = {
@@ -1594,6 +1602,20 @@ PATCHES = {
                 options['resize'] = PartitioningOption(self.description(q), self.extended_description(q))
         else:
 """)),
+        # The name comes from os-prober, the partition from partman: offered only when both mean the same one.
+        (found_old, found_old + """                    self.extra_options['replace_paths'] = []
+                    for option in replace:
+                        dev, p_id = self.split_devpart(option[1])
+                        parted.select_disk(dev)
+                        self.extra_options['replace_paths'].append(parted.partition_info(p_id)[5])
+"""),
+        (one_old, one_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(system):")),
+        (two_old, two_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(ubuntu):")),
+        (options_old, """    def caramos_can_replace(self, name):
+        paths = self.extra_options.get('replace_paths', [])
+        return len(paths) == 1 and misc.find_in_os_prober(paths[0]) == name
+
+""" + options_old),
     ),
     # Not inside LVM or an opened LUKS: Ubiquity has no name for it, and without /etc/crypttab the new system would not start.
     sys.argv[3]: ((path_old, path_old + '\t\tcase "$path" in /dev/mapper/*|/dev/dm-*) continue ;; esac\n'),

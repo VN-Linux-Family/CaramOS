@@ -13,6 +13,7 @@ import unittest.mock
 import xml.etree.ElementTree
 from pathlib import Path
 
+import harness
 from fakepkg import PACKAGE_DIR, composed_deb, make_deb
 from harness import FakeRoot
 from realfiles import PRISTINE_27, apply_patch
@@ -199,6 +200,66 @@ class GtkForBothTests(unittest.TestCase):
             root.purge("ours")
             self.assertFalse(pin.exists())
             self.assertEqual(sorted(path.name for path in (root.base / "etc/apt").iterdir() if path.is_file()), [])
+
+
+class CoreutilsLinksTests(unittest.TestCase):
+    """The installer made a file of its own of each of the 115 names of coreutils: 1.3 GB on every computer that has
+    been installed with one of the first images of 2.0."""
+
+    FOLDER = "usr/lib/cargo/bin/coreutils"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        area = PACKAGE_DIR / "series/resolute/debian/caramos-settings-common.d"
+        self.areas = {name: (area / name).read_text(encoding="utf-8")
+                      for name in ("76-coreutils-links.postinst", "76-coreutils-links.triggers")}
+        self.root = FakeRoot(self.folder / "root")
+        self.addCleanup(self.root.close)
+        self.root.mint()
+        self.commands = self.root.base / self.FOLDER
+
+    def coreutils(self, version: str) -> Path:
+        return make_deb(self.folder, "rust-coreutils", {f"/{self.FOLDER}/{name}": f"program {version}\n" for name in ("cat", "ls", "sleep")},
+                        version=version)
+
+    def alone(self) -> None:
+        """What the installer left: the same names, each with a file of its own, of the same time."""
+        for path in self.commands.iterdir():
+            content = path.read_bytes()
+            path.unlink()
+            path.write_bytes(content)
+            path.chmod(0o644)
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+
+    def inodes(self) -> int:
+        self.assertEqual({path.name for path in self.commands.iterdir()}, {"cat", "ls", "sleep"})
+        self.assertEqual(len({path.read_text() for path in self.commands.iterdir()}), 1)
+        return len({path.stat().st_ino for path in self.commands.iterdir()})
+
+    def test_the_names_are_one_file_again(self) -> None:
+        self.root.install(composed_deb(self.folder, "ours", areas=self.areas))  # a computer without them: nothing to do
+        self.root.install(self.coreutils("1"))
+        self.alone()
+        self.assertEqual(self.inodes(), 3)
+        (self.commands / "ls.hardlink-temporary").write_text("a power cut came in between\n")
+        self.root.install(composed_deb(self.folder, "ours", areas=self.areas, version="2"))
+        self.assertEqual(self.inodes(), 1)
+        self.root.install(self.coreutils("2"))  # an update: the trigger looks again
+        self.assertEqual(self.inodes(), 1)
+        self.assertEqual((self.commands / "ls").read_text(), "program 2\n")
+
+    def test_it_never_fails_a_package(self) -> None:
+        self.root.install(self.coreutils("1"))
+        self.alone()
+        tools = self.folder / "bin"
+        tools.mkdir()
+        (tools / "hardlink").write_text("#!/bin/sh\nexit 1\n")
+        (tools / "hardlink").chmod(0o755)
+        with unittest.mock.patch.object(harness, "PATH", f"{tools}:{harness.PATH}"):
+            self.root.install(composed_deb(self.folder, "ours", areas=self.areas))
+        self.assertEqual(self.inodes(), 3)
 
 
 class TerminalTests(unittest.TestCase):

@@ -1149,6 +1149,8 @@ exit 3
                     found = re.compile(re.escape(line) + r"(?!\d)").search(said, place)
                     self.assertIsNotNone(found, f"not there, or not in its place: {line}\n{said}")
                     place = found.end()
+                    if line.startswith("a line of the script"):
+                        self.assertIsNone(found.re.search(said, place), f"twice: {line}")
 
 
 class RealHookTests(RealCase):

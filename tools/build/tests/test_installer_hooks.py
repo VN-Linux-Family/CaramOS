@@ -128,6 +128,9 @@ EOF
         before = self.grub_entries()
         self.run_hook("80caramos_windows_name")
         self.assertEqual(self.grub_entries(), before.replace("'Windows Boot Manager (trên /dev/sda1)'", "'Windows'"))
+        # Windows stays where GRUB has it, before the entry for the firmware's settings (30_uefi-firmware).
+        names = sorted(path.name for path in (self.target / "etc/grub.d").iterdir())
+        self.assertEqual(sorted([*names, "30_uefi-firmware"]), ["30_os-prober", "30_os-prober_caramos", "30_uefi-firmware"])
         # A newer GRUB brings a new 30_os-prober; dpkg keeps the mode of the old one.
         prober.write_text("#!/bin/sh\necho '# newer'\n" + self.OTHERS)
         self.assertIn("# newer\n", self.grub_entries())

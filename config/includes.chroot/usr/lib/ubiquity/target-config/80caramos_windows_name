@@ -1,6 +1,6 @@
 #!/bin/sh
 # The boot menu says "Windows" and not "Windows Boot Manager (on /dev/sda1)". GRUB writes that entry with
-# /etc/grub.d/30_os-prober. The new system gets a file of its own beside it, 31_caramos_os-prober, which runs that one and
+# /etc/grub.d/30_os-prober. The new system gets a file of its own beside it, 30_os-prober_caramos, which runs that one and
 # changes the name; 30_os-prober itself only loses its "executable" mark, which dpkg keeps when GRUB is updated. So every later
 # update-grub writes the same name. A computer that is already installed gets nothing of this.
 # With two Windows the entries keep "(on /dev/...)": the person has to tell them apart.
@@ -14,7 +14,7 @@ TARGET=${CARAMOS_TARGET:-/target}
 rm -f "$TARGET/usr/lib/ubiquity/target-config/80caramos_windows_name"
 [ -x "$TARGET/etc/grub.d/30_os-prober" ] || { echo "CaramOS: no 30_os-prober, the boot menu stays as it is"; exit 0; }
 
-cat > "$TARGET/etc/grub.d/31_caramos_os-prober" <<'SCRIPT' || { rm -f "$TARGET/etc/grub.d/31_caramos_os-prober"; exit 0; }
+cat > "$TARGET/etc/grub.d/30_os-prober_caramos" <<'SCRIPT' || { rm -f "$TARGET/etc/grub.d/30_os-prober_caramos"; exit 0; }
 #!/bin/sh
 # CaramOS: the other systems in the boot menu, with "Windows" instead of "Windows Boot Manager (on /dev/sda1)".
 # To have GRUB's own entries again: sudo chmod +x /etc/grub.d/30_os-prober && sudo update-grub
@@ -27,6 +27,6 @@ else
     printf '%s\n' "$entries" | sed "s/^menuentry 'Windows Boot Manager /menuentry 'Windows /"
 fi
 SCRIPT
-chmod 755 "$TARGET/etc/grub.d/31_caramos_os-prober" && chmod a-x "$TARGET/etc/grub.d/30_os-prober"
+chmod 755 "$TARGET/etc/grub.d/30_os-prober_caramos" && chmod a-x "$TARGET/etc/grub.d/30_os-prober"
 echo "CaramOS: the boot menu calls Windows by its name"
 exit 0

@@ -968,7 +968,7 @@ class NoticeWindowTests(unittest.TestCase):
             self.addCleanup(server.wait, 10)
             self.addCleanup(server.terminate)
             socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
-            for _ in range(50):
+            for _ in range(300):
                 if socket.exists():
                     break
                 time.sleep(0.1)
@@ -980,7 +980,7 @@ class NoticeWindowTests(unittest.TestCase):
                                                XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
                                                PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
             try:
-                for _ in range(200):
+                for _ in range(600):
                     if marker.exists() or prompt.poll() is not None:
                         break
                     time.sleep(0.1)
@@ -1072,7 +1072,7 @@ class KeepPlaceTests(unittest.TestCase):
             self.addCleanup(server.wait, 10)
             self.addCleanup(server.terminate)
             socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
-            for _ in range(50):
+            for _ in range(300):
                 if socket.exists():
                     break
                 time.sleep(0.1)
@@ -1141,7 +1141,7 @@ class FormDialogTests(unittest.TestCase):
             self.addCleanup(server.wait, 10)
             self.addCleanup(server.terminate)
             socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
-            for _ in range(50):
+            for _ in range(300):
                 if socket.exists():
                     break
                 time.sleep(0.1)

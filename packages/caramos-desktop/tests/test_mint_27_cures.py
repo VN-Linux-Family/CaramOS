@@ -47,6 +47,16 @@ class FirstLoginTests(unittest.TestCase):
                               joined)
 
 
+class FirefoxFirstStartTests(unittest.TestCase):
+    def test_the_welcome_page_stays_vietnamese(self) -> None:
+        """A few seconds after Firefox's first start Mozilla's privacy notice, an English page, opened in front of the
+        Vietnamese welcome page. With an empty address Firefox says it in its own bar, in the session's language."""
+        name = "payload/caramos-settings-common/usr/lib/firefox/defaults/pref/caramos.js"
+        text = (PACKAGE_DIR / "series/resolute" / name).read_text(encoding="utf-8")
+        prefs = [line for line in text.splitlines() if line and not line.startswith("//")]
+        self.assertEqual(['pref("datareporting.policy.firstRunURL", "");'], prefs)
+
+
 class FixedWidthFontTests(unittest.TestCase):
     def test_the_fixed_width_font_has_the_letters_of_vietnamese(self) -> None:
         """Ubuntu 26.04 draws DejaVu Sans Mono, the default of Mint 27, with the hook of "ể", "ổ" and "ử" beside the letter

@@ -5,6 +5,7 @@
 # 2c	how 1.7 does it	with what	task
 /etc/systemd/zram-generator.conf	nothing	systemd-zram-generator 1.2 has no such file; the drop-in 00-caramos.conf counts without it	10
 /etc/fonts/conf.d/56-caramos-monospace.conf	ship	same path, new in 2.0: Noto Sans Mono is the fixed-width font, as DejaVu Sans Mono has no ể, ổ or ử	12+
+/usr/lib/firefox/defaults/pref/caramos.js	ship	same path, new in 2.0: Firefox's first start stays on its Vietnamese welcome page; Mozilla's English privacy notice is told in Firefox's own bar	12+
 # 2d	how 1.7 does it	with what	task
 /usr/share/linuxmint/mintreport/mintreport.ui	-	nothing to change: mintreport 1.6.10 takes the logo and the background from the theme	4
 /etc/apt/preferences.d/caramos-xfdesktop4.pref	ship	same path	7+

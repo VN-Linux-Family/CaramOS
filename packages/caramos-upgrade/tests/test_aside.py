@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import tempfile
 import unittest
@@ -41,6 +42,22 @@ class AsideTests(unittest.TestCase):
         (self.root / "etc/link").unlink()
         self.write("/usr/bin/mine", "other")
         self.assertEqual(aside.different(self.root, names), ["/usr/bin/mine", "/etc/link"])
+
+    def test_a_full_disk(self) -> None:
+        """The result of this start has to be written to the same disk: no half copy may fill it."""
+        self.write("/etc/a", "a")
+        self.write("/etc/b", "b")
+        real, calls = aside.shutil.copyfileobj, []
+
+        def full(old: object, new: object) -> None:
+            calls.append(1)
+            if len(calls) == 2:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            real(old, new)
+
+        with mock.patch.object(aside.shutil, "copyfileobj", full), self.assertRaises(OSError):
+            aside.keep(self.root, ["/etc/a", "/etc/b"])
+        self.assertFalse(self.folder.exists())
 
     def test_which_can_be(self) -> None:
         for name in ("/etc/a", "/srv/a", "/usr/b", "/etc/two\nlines"):

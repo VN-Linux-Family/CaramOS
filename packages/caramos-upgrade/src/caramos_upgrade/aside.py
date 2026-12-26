@@ -48,7 +48,16 @@ def can_keep(root: Path, paths: Collection[Path]) -> bool:
 
 
 def keep(root: Path, paths: Iterable[str]) -> None:
-    """OSError when one cannot be copied: then nothing may begin. Can be done again after a cut."""
+    """OSError when one cannot be copied: then nothing may begin, and no half copy stays, for /var may be full of it. Can be done
+    again after a cut."""
+    try:
+        _keep(root, paths)
+    except OSError:
+        shutil.rmtree(root / FOLDER, ignore_errors=True)
+        raise
+
+
+def _keep(root: Path, paths: Iterable[str]) -> None:
     folder = root / FOLDER
     shutil.rmtree(folder, ignore_errors=True)
     for name in paths:

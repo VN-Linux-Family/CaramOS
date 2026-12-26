@@ -165,6 +165,24 @@ class LookTests(unittest.TestCase):
                       "for f in ${out%/*}/m*.dll $DPKG_ROOT/usr/local/lib/z*.dll $DPKG_ROOT/etc/z*.dll; do echo new > $f; done")
         self.assertEqual(self.look(), ["saved /etc/zlib1.dll", f"saved {mine}", "saved /usr/local/lib/zlib1.dll"])
 
+    def test_a_new_package_with_a_file_in_the_same_place(self) -> None:
+        """dpkg writes over a file that no package has, and says nothing. A link of ldconfig's and the same content are nobody's
+        work. Too many of them never stop the upgrade: they went without a word before."""
+        lib = "/usr/lib/x86_64-linux-gnu"
+        self.machine.write("/usr/share/fonts/truetype/mine/Mine.ttf", "of the person")
+        self.machine.write("/usr/share/same.txt", "same")
+        self.machine.write("/usr/lib/caramos-app.so", "of a package")
+        self.machine.installed("lib")
+        self.machine.write("/var/lib/dpkg/info/lib.list", "/.\n/usr/lib/caramos-app.so\n")
+        (self.machine.root / f"{lib}/libapp.so.1".lstrip("/")).parent.mkdir(parents=True, exist_ok=True)
+        (self.machine.root / f"{lib}/libapp.so.1".lstrip("/")).symlink_to("/usr/lib/caramos-app.so")
+        files = {"/usr/share/fonts/truetype/mine/Mine.ttf": "of the package", "/usr/share/same.txt": "same", f"{lib}/libapp.so.1": "new"}
+        self.scripted("exit 0", files)
+        self.assertEqual(self.look(), ["saved /usr/share/fonts/truetype/mine/Mine.ttf"])
+        shutil.rmtree(self.tmp / "two")
+        with mock.patch.object(rehearse.aside, "MOST_FILES", 0):
+            self.assertEqual(self.look(), [])
+
     def test_a_link_that_a_tool_of_a_package_has_made(self) -> None:
         """phpenmod makes one in /etc/php/8.3 for each module, 40 with Apache: more than can be put aside, so every such computer
         was refused. Nobody's work is in a link to a file of a package. One to somebody's own file is named, and so is a link

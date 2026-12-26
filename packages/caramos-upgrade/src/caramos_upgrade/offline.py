@@ -17,6 +17,7 @@ The exit status is what at-start does next: RESTART, or LOGIN to let the start o
 from __future__ import annotations
 
 import contextlib
+import errno
 import logging
 import os
 import select
@@ -156,7 +157,9 @@ class Start:
             aside.keep(self.root, made.saved)
         except OSError as error:
             log.exception("the person's files cannot be put aside")
-            self._do_not_begin("internal", str(error))
+            # /var can be a small file system of its own, which the look above asks nothing of any more.
+            full = error.errno in (errno.ENOSPC, errno.EDQUOT)
+            self._do_not_begin(*(("room", "") if full else ("internal", str(error))))
             self._restart("unchanged")
             return RESTART
         made.stage = OFFLINE

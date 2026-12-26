@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import re
 import tempfile
@@ -75,6 +76,17 @@ class StartTests(unittest.TestCase):
         self.assertEqual(self.computer.boot(), RESTART)
         self.assertEqual((self.computer.told()["code"], self.computer.journal()), ("internal", None))
         self.assertEqual(self.computer.boot(), LOGIN)
+        self.assertFalse(self.computer.is_new())
+
+    def test_no_room_to_put_them_aside(self) -> None:
+        """The person reads of the full disk, and not that the program has an error."""
+        self.computer.write("/etc/mine.conf", "mine")
+        self.keeping("/etc/mine.conf")
+        start = offline.Start(self.computer.root, offline=True)
+        with mock.patch.dict("os.environ", self.computer.around()), mock.patch.object(start, "_speaks_against", return_value=None), \
+                mock.patch.object(offline.aside, "keep", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            self.assertEqual(start.run(), offline.RESTART)
+        self.assertEqual((self.computer.told()["code"], self.computer.journal()), ("room", None))
         self.assertFalse(self.computer.is_new())
 
     def test_no_service_starts_meanwhile(self) -> None:

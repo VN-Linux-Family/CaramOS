@@ -262,7 +262,7 @@ của panel.
 | `away` | thư mục riêng nằm trên một ổ mà bản sao không đọc được | báo |
 | `lost-app`, `lost-program`, `lost-look`, `lost-applet`, `lost-plugin`, `lost-setting`, `lost-session` | thứ một tài khoản đang dùng mà bản mới không còn | báo |
 | `kept` | file cài đặt được giữ như người dùng đã sửa | báo |
-| `saved` | file không thuộc gói nào sẽ bị ghi đè hoặc mất. Bản cũ được cất vào `/var/backups/caramos-1.7` trước khi nâng (`aside.py`) | báo |
+| `saved` | file không thuộc gói nào sẽ bị ghi đè hoặc mất, cả khi một gói mới có file ở đúng chỗ đó. Bản cũ được cất vào `/var/backups/caramos-1.7` trước khi nâng (`aside.py`) | báo |
 
 File nằm trong `/usr` (trừ `/usr/local`) mà script của một gói có nhắc tên thì do chính script đó tạo ra: không dừng, cũng không
 báo. Không cất riêng được khi file nằm ngoài các thư mục của hệ thống (như `/srv`), khi có hơn 1000 file, hoặc khi tổng cộng hơn

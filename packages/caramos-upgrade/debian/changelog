@@ -23,7 +23,10 @@ caramos-upgrade (0.1.0) noble; urgency=medium
   * A file of nobody that the upgrade would overwrite does not stop it any
     more. It is put into /var/backups/caramos-1.7 before the upgrade, and the
     first login names it. Computers with Ubuntu's Wine were refused over a
-    file that Wine's own script had made.
+    file that Wine's own script had made. One in whose place a new package
+    has a file is kept as well: dpkg writes over it without a word.
+  * When the disk is full as these files are put aside, the upgrade does not
+    begin, says so, and leaves no half copy on that disk.
   * When more would go than the person has agreed to, that is said before the
     download and the trial run, with names. When less goes, nobody is asked.
   * The trial run says how many packages are unpacked and set up, and after a

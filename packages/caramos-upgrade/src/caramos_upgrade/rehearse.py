@@ -317,9 +317,10 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
     touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
+    taken = _taken(copy.real, outside, known.files)
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
-    other = [path for path in touched if path not in lost and not MADE_ANEW.fullmatch(str(path))
+    other = [path for path in (*touched, *taken) if path not in lost and not MADE_ANEW.fullmatch(str(path))
              and not (str(path) in notes and _as_it_came(copy.real, path, notes)) and not _is_the_same(copy.real, copy.root, path)]
     # Those of PHP go to files that only ucf knows.
     links = {path for path in lost if path.is_relative_to("/etc")
@@ -331,6 +332,10 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     if made:
         log.info("written by the scripts of packages: %s", " ".join(map(str, made)))
     lost, other = ([path for path in paths if path not in made] for paths in (lost, other))
+    if not aside.can_keep(copy.real, [*lost, *other]) and not set(taken).isdisjoint(other):
+        # They went without a word until 1.7.0.4, and the copy for the way back has them: no reason to refuse a computer.
+        log.warning("files of nobody in the places of new packages, not put aside: %s", " ".join(path for path in map(str, other) if Path(path) in taken))
+        other = [path for path in other if path not in taken]
     if aside.can_keep(copy.real, [*lost, *other]):
         saved, lost, other = sorted([*lost, *other]), [], []
     else:
@@ -369,6 +374,16 @@ OF_PACKAGES = Path("/usr")
 SCRIPTS = ("preinst", "postinst", "prerm", "postrm", "config")
 # A name with a wildcard, as libwine writes its `zlib*.dll`. One that begins with the wildcard fits everything and says nothing.
 WITH_WILDCARD = re.compile(r"(?<![\w.+*?-])[\w.+-]{3,}[*?][\w.+*?-]*")
+
+
+def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str]) -> list[Path]:
+    """Files that no package had, in places where a new one has a file: dpkg writes over them and says nothing. A link to a file
+    of a package is nobody's work, as ldconfig makes them."""
+    here = [change for change in outside if change.kind == changes.CHANGED and not change.folder and changes.merged(str(change.path)) in files]
+    before = changes.owners(real, real, ()).files if here else frozenset()
+    return [change.path for change in here if (path := changes.merged(str(change.path))) not in before
+            and not any(pattern.match(path) for pattern in changes.WRITTEN_BY_PROGRAMS)
+            and changes._target(real, str(change.path)) not in files]
 
 
 def _by_a_script(roots: Sequence[Path], paths: Sequence[Path]) -> set[Path]:

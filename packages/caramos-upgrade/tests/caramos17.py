@@ -165,6 +165,9 @@ class Caramos17(Machine):
             (self.root / place).unlink(missing_ok=True)
             (self.root / place).symlink_to(f"{'../' * place.count('/')}usr/share/caramos/{name}")
             self.write(f"/usr/share/caramos/{name}", "CODENAME=zena\nDISTRIB_CODENAME=zena\n")
+        # As on every computer, the files of the release's name are of packages.
+        self.write("/var/lib/dpkg/info/names-of-the-release.list", "/.\n/usr/lib/os-release\n"
+                   "/usr/share/caramos/lsb-release\n/usr/share/caramos/info\n")
         for name, text in PROGRAMS.items():
             self.program(name, text)
         return self

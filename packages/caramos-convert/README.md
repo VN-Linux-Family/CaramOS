@@ -70,7 +70,8 @@ với mã `mint-27`, y như trước. Biến môi trường cùng tên không c�
     /etc/caramos-convert.d/test-ppa.sources     PPA thử, kèm khóa ở `Signed-By`
     /etc/caramos-convert.d/test-ppa.pref        nếu cần: ưu tiên của `xfdesktop4` cho PPA thử, vì file có sẵn chỉ nói tới PPA chính
 
-File nào mà người khác root ghi được thì `view.py` bỏ qua. Máy chuyển xong vẫn cần PPA thử trong
+Thư mục và file phải của root, người khác không ghi được (0755 và 0644). Không đúng vậy thì coi như không có, kể cả file
+mở cho Mint 27. Máy chuyển xong vẫn cần PPA thử trong
 `/etc/apt/sources.list.d` thì mới có bản cập nhật, cho tới khi PPA chính có gói cho 26.04.
 
 Ngày CaramOS 2.0 ra, khi PPA chính đã có đủ gói cho `resolute`:

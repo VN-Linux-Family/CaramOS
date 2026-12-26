@@ -3,6 +3,7 @@ our tests, and what is taken from where then. The road of a Mint 22 has the othe
 
 from __future__ import annotations
 
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,9 @@ class SwitchTests(SupportCase):
     def open(self) -> None:
         (self.root / SWITCH).parent.mkdir(parents=True, exist_ok=True)
         (self.root / SWITCH).touch()
+        # Whatever umask the tests run with.
+        (self.root / EXTRA).chmod(0o755)
+        (self.root / SWITCH).chmod(0o644)
 
     def test_closed_for_people(self) -> None:
         """Until the day of the release. That day this test and the package's description change with the word."""
@@ -49,6 +53,26 @@ class SwitchTests(SupportCase):
             self.assertEqual(self.support(), "ok cinnamon")
         machines.mint(self.root, "21.3")
         self.assertEqual(self.support(), "mint-old -")
+
+    def test_a_file_that_somebody_else_could_have_made(self) -> None:
+        """A folder or a file that others can write, a link, a folder in the place of the file: as if there was nothing."""
+        machines.mint(self.root, "27")
+        folder, switch = self.root / EXTRA, self.root / SWITCH
+
+        def link() -> None:
+            switch.unlink()
+            switch.symlink_to("/etc/passwd")
+
+        def another() -> None:
+            switch.unlink()
+            switch.mkdir()
+
+        for change in (lambda: folder.chmod(0o777), lambda: folder.chmod(0o775), lambda: switch.chmod(0o666), link, another):
+            self.open()
+            self.assertEqual(self.support(), "ok cinnamon")
+            change()
+            self.assertEqual(self.support(), "mint-27 -")
+            shutil.rmtree(folder)
 
     def test_only_the_release_that_was_tried(self) -> None:
         self.open()
@@ -164,6 +188,8 @@ class ViewTests(Mint27Case):
         # Not what somebody else than root could have written.
         with mock.patch("caramos_convert.view._only_root_writes", return_value=False):
             self.assertNotIn(TEST_PPA, self._addresses("27"))
+            # Nor does the mark leave our own PPA out then.
+            self.assertIn(PPA, self._addresses("27"))
 
     def _addresses(self, release: str) -> list[str]:
         view = self.machine.view()

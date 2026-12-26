@@ -7,9 +7,17 @@
 CARAMOS_CONVERT_MINT_27=closed
 
 # caramos_convert_open_27 ROOT: whether a Linux Mint 27 may be converted. Before the release only where root has made this
-# file by hand, for our own tests.
+# file by hand, for our own tests: nobody else may own or write the file or its folder, as view.py asks of the sources there.
+# The preinst and the engine are root; the tests are whoever runs them.
 caramos_convert_open_27() {
-    [ "$CARAMOS_CONVERT_MINT_27" = open ] || [ -f "$1/etc/caramos-convert.d/caramos-2.0-test" ]
+    local folder me
+    if [ "$CARAMOS_CONVERT_MINT_27" = open ]; then
+        return 0
+    fi
+    folder="$1/etc/caramos-convert.d"
+    me=$(id -u)
+    [ -n "$(find "$folder" -prune -type d -user "$me" ! -perm /022 2>/dev/null)" ] &&
+        [ -n "$(find "$folder/caramos-2.0-test" -prune -type f -user "$me" ! -perm /022 2>/dev/null)" ]
 }
 
 # caramos_convert_support ROOT ARCH: print one line, `<code> <edition>`, and return 0 when the computer whose files are

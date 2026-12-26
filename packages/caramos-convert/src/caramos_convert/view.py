@@ -542,7 +542,8 @@ class View:
 
     def _add_ours(self) -> None:
         share = self._series().share
-        test = share != SHARE and (self.root / EXTRA / TEST_OF_2).exists()
+        mark = self.root / EXTRA / TEST_OF_2
+        test = share != SHARE and mark.exists() and _only_root_writes(mark) and _only_root_writes(mark.parent)
         for place in OUR_FILES:
             if place.suffix == ".gpg" or place.name == PPA_SOURCES and test:
                 continue

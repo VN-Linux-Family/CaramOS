@@ -209,9 +209,59 @@ class LanTests(unittest.TestCase):
     def test_a_whole_class_at_once(self) -> None:
         server = self.serve()
         teacher = self.found(server)
-        with mock.patch.object(pairing, "STARTED_PER_ADDRESS", 64), ThreadPoolExecutor(40) as pool:
-            keys = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60).key, range(40)))
-        self.assertEqual([KEY] * 40, keys)
+        with ThreadPoolExecutor(45) as pool:
+            keys = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60).key, range(45)))
+        self.assertEqual([KEY] * 45, keys)
+
+    def test_a_class_behind_one_address_pairs(self) -> None:
+        """A router between the class and the teacher's computer: all come from its address, which none of them has."""
+
+        registered: list[pairing.Student] = []
+        server = self.serve(registered.append)
+        teacher = self.found(server)
+        wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        with mock.patch.object(system, "local_ip", lambda *_args: "192.168.77.20"):
+            for _number in range(pairing.FAILURES_PER_ADDRESS - 1):  # some of them mistype
+                self.assertEqual("code", self.refused(teacher, wrong))
+            with ThreadPoolExecutor(45) as pool:
+                paired = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60), range(45)))
+        self.assertEqual([KEY] * 45, [one.key for one in paired])
+        # Veyon could not reach them there: they are not put into its room, and take nobody's place.
+        for number, one in enumerate(paired):
+            with self.assertRaises(pairing.PairingError):
+                pairing.register(teacher, one, pairing.Student(f"pc-{number}", "192.168.77.20", f"52:54:00:00:00:{number:02x}"))
+        here = pairing.Student("pc", "127.0.0.1", "52:54:00:00:01:00")
+        pairing.register(teacher, paired[0], here)
+        self.assertEqual([here], registered)
+
+    def test_connections_that_say_nothing_do_not_keep_the_others_out(self) -> None:
+        server = self.serve()
+        silent = []
+        for _number in range(pairing.CONNECTIONS_PER_ADDRESS + 12):
+            silent.append(socket.create_connection(("127.0.0.1", server.http_port), 5, source_address=("127.0.0.9", 0)))
+            self.addCleanup(silent[-1].close)
+        teacher = self.found(server)
+        self.assertEqual(KEY, pairing.pair(teacher, server.code).key)
+        self.assertEqual(pairing.CONNECTIONS_PER_ADDRESS, list(server._http._open.values()).count("127.0.0.9"))
+        for connection in silent:
+            connection.close()
+        for _wait in range(50):
+            if not server._http._open:
+                break
+            time.sleep(0.1)
+        self.assertEqual({}, server._http._open, "the places come back")
+
+    def test_one_paired_computer_does_not_fill_the_room(self) -> None:
+        registered: list[pairing.Student] = []
+        server = self.serve(registered.append)
+        teacher = self.found(server)
+        paired = pairing.pair(teacher, server.code)
+        students = [pairing.Student(f"pc-{number}", "127.0.0.1", f"52:54:00:00:00:{number:02x}") for number in range(1, 10)]
+        for student in students[:pairing.REGISTERED_PER_ADDRESS]:
+            pairing.register(teacher, paired, student)
+        with self.assertRaises(pairing.PairingError):
+            pairing.register(teacher, paired, students[-1])
+        self.assertEqual(students[:pairing.REGISTERED_PER_ADDRESS], registered)
 
     def test_a_class_that_presses_at_one_moment_waits_in_the_queue(self) -> None:
         self.assertGreaterEqual(self.serve()._http.request_queue_size, 64)

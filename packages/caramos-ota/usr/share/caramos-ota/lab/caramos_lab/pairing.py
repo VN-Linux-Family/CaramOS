@@ -13,7 +13,8 @@ picked by the 6-digit code typed on it: pair().
 The pairing code is made by chance each time the page opens, and never travels. Both computers turn it into the base
 of a Diffie-Hellman exchange (CPace, on the 3072-bit group of RFC 3526), so they come to the same secret only when
 both have the same code; each then proves that secret with an HMAC over everything that was said: the names, the room,
-the address, both random numbers. The student's computer proves first: a wrong code is counted on the teacher's
+the address of the teacher's computer, both random numbers. The student's own address is not in it: a router between
+the two may put its own in place. The student's computer proves first: a wrong code is counted on the teacher's
 computer. After FAILURES_PER_ADDRESS that student's computer is refused, and after MAX_FAILURES of all of them the page
 stops; a page opened again has a new code and counts anew. The key comes with the teacher's proof, and
 the registration with the student's. caramos-business does the same with python3-spake2, which a computer of a lab does
@@ -47,7 +48,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
-from . import BACKENDS, system
+from . import BACKENDS
 
 MAGIC = "CARAMOS-LAB/1"
 UDP_PORT = 47011
@@ -63,10 +64,13 @@ MAX_KEY = 64 * 1024
 SWEEP_MAX_HOSTS = 254  # a /24: the neighbours the search asks one by one
 NEIGHBOURS_PER_SOCKET = 100
 MAX_FAILURES = 30  # wrong codes until the pairing page stops: more than a class mistypes
-MAX_STARTED = 64  # exchanges that have started and are not finished, on the teacher's computer
-STARTED_PER_ADDRESS = 4
+# One address is one computer, or a whole class behind a router: there is room for both.
+MAX_STARTED = 512  # exchanges that have started and are not finished, on the teacher's computer
+STARTED_PER_ADDRESS = 64
 FAILURES_PER_ADDRESS = 6  # wrong codes until one computer is refused, so that it does not use up the tries of the class
 STARTED_SECONDS = 30
+CONNECTIONS_PER_ADDRESS = 96  # at once; a student's computer has one after the other. A program has room for 1024 files
+REGISTERED_PER_ADDRESS = 6  # while the page is open: a computer registers once, and again when it pairs again
 
 # The 3072-bit group of RFC 3526 (number 15): PRIME and (PRIME - 1) / 2 are both prime.
 PRIME = int(
@@ -275,6 +279,25 @@ class _Http(ThreadingHTTPServer):
     # A whole class presses "Pair" at one moment. With the 5 of socketserver, a slow teacher's computer turned some away.
     request_queue_size = 128
 
+    def __init__(self, *args) -> None:
+        self._lock = threading.Lock()
+        self._open: dict[socket.socket, str] = {}  # connection: address
+        super().__init__(*args)
+
+    def verify_request(self, request, client_address) -> bool:
+        """One computer that opens connections and says nothing does not keep the others out."""
+
+        with self._lock:
+            if sum(address == client_address[0] for address in self._open.values()) >= CONNECTIONS_PER_ADDRESS:
+                return False
+            self._open[request] = client_address[0]
+        return True
+
+    def shutdown_request(self, request) -> None:
+        with self._lock:
+            self._open.pop(request, None)
+        super().shutdown_request(request)
+
 
 class TeacherServer:
     """The discovery answer and the pairing, only while the teacher's pairing page is open. code is the page's.
@@ -300,6 +323,7 @@ class TeacherServer:
         self.code = new_code()
         self.failures = 0
         self._failures: dict[str, int] = {}  # address: wrong codes
+        self._registered: dict[str, int] = {}  # address: registrations
         self._started: dict[str, tuple[bytes, str, float]] = {}  # session: secret, address, when
         self._lock = threading.Lock()
         self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -368,7 +392,7 @@ class TeacherServer:
                     sum(value[1] == address for value in self._started.values()) >= STARTED_PER_ADDRESS:
                 raise PairingError("too many at once")
             self._started[session] = (b"", address, now)
-        about = (self.backend, self.room, self.name, here, address, nonce)
+        about = (self.backend, self.room, self.name, here, nonce)
         shared = _power(x, exponent)
         if shared is None:
             raise PairingError("bad start")
@@ -409,6 +433,10 @@ class TeacherServer:
             raise PairingError("not a paired computer")
         if student.ip != address:
             raise PairingError("another address")
+        with self._lock:
+            if self._registered.get(address, 0) >= REGISTERED_PER_ADDRESS:
+                raise PairingError("too many registrations from this computer")
+            self._registered[address] = self._registered.get(address, 0) + 1
         self.on_register(student)
         return {"ok": True}
 
@@ -607,8 +635,7 @@ def pair(teacher: Teacher, typed: str, timeout: float = 10) -> Paired:
     if teacher.pairing != PAIRING:
         raise PairingError("the teacher's computer pairs in another way", "older")
     nonce, exponent = secrets.token_hex(16), secrets.randbits(512)
-    address = system.local_ip(teacher.host) or ""
-    about = (teacher.backend, teacher.room, teacher.name, teacher.host, address, nonce)
+    about = (teacher.backend, teacher.room, teacher.name, teacher.host, nonce)
     x = f"{pow(_base(clean_code(typed), about), exponent, PRIME):x}"
     begun = _ask(teacher, START_PATH, {"x": x, "nonce": nonce}, timeout)
     session, y, other = begun.get("session"), begun.get("y"), begun.get("nonce")

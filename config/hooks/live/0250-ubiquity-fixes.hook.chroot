@@ -1329,3 +1329,55 @@ for name, (old, new) in PATCHES.items():
 PY
 python3 -m py_compile "$PARTMAN"
 [ ! -e /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py ] || python3 -m py_compile /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py
+
+# Mục "Cài CaramOS bên cạnh Windows" đôi khi không có, và "Xóa sạch đĩa" thành mục đầu, đã chọn sẵn. Partman mở ổ đĩa rồi đóng lại, nhân Linux đọc lại bảng phân
+# vùng, và trong khoảnh khắc đó /dev/sda3 không tồn tại; partman hỏi ntfsresize đúng lúc ấy, nhận lỗi và coi như Windows không thu nhỏ được. Sửa: đợi udev làm
+# xong (nhiều nhất 10 giây) rồi mới hỏi, và lần đầu lỗi thì đợi thêm một giây rồi hỏi lại. Chỉ hỏi (--info), không ghi gì vào ổ đĩa.
+python3 - /usr/lib/partman/lib/resize.sh <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: not while the kernel reads the partition table again"
+changes = (
+    ("get_real_device () {\n\tlocal backupdev num\n",
+     f"get_real_device () {{\n\tlocal backupdev num\n\t{marker}\n\tudevadm settle --timeout=10 || true\n"),
+    ("\t\tif ! do_ntfsresize -f -i $bdev; then\n",
+     "\t\tif ! do_ntfsresize -f -i $bdev &&\n"
+     "\t\t   ! { sleep 1; udevadm settle --timeout=10; do_ntfsresize -f -i $bdev; }; then\n"),
+)
+if marker in source:
+    print("[OK] resize.sh đã được sửa từ trước")
+elif all(source.count(old) == 1 for old, _new in changes):
+    for old, new in changes:
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] resize.sh: đợi đọc xong bảng phân vùng rồi mới hỏi phân vùng Windows thu nhỏ được bao nhiêu")
+else:
+    sys.exit("[LỖI] resize.sh khác bản đã biết, không sửa được: không thấy chỗ hỏi ntfsresize")
+PY
+sh -n /usr/lib/partman/lib/resize.sh
+
+# Nút "Lùi" ở trang "Bạn đang ở đâu?": lúc đó các phân vùng đã ghi xong và CaramOS đang được chép vào /target. Bấm "Lùi" thì trình cài đặt chạy lại bước chia ổ
+# đĩa, không tháo được /target và báo "ubi-partman failed with exit code 10": phải cài lại từ đầu. Ubiquity đã có ý tắt nút này sau bước chia ổ đĩa ("there is no
+# going back") nhưng tính thiếu một trang. Sửa: tắt nút ngay từ trang liền sau. Việc chia ổ đĩa gặp lỗi thì ubiquity vẫn tự quay về trang chia ổ như cũ.
+python3 - /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+old = "                           self.pages[:self.pagesindex - 1]]:\n"
+new = "                           self.pages[:self.pagesindex]]:  # CaramOS: the page right after it too\n"
+if new in source:
+    print("[OK] gtk_ui.py đã được sửa từ trước: không lùi được khi đang chép hệ thống")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] gtk_ui.py: không lùi được khi đang chép hệ thống")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy chỗ tắt nút Lùi")
+PY
+[ ! -e /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py ] || python3 -m py_compile /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py

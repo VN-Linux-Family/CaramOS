@@ -173,6 +173,8 @@ class StartTests(unittest.TestCase):
             self.assertEqual(self.computer.boot(), LOGIN)
             questions = self.computer.calls("plymouth watch-keystroke")[before:]
             self.assertTrue(questions and all(f"{asked} " in f"{line} " for line in questions), questions)
+            # Switching it on once more would not help then: the words on the text consoles say what does.
+            self.assertEqual("--go-on" in self.computer.read("/run/issue.d/caramos-upgrade.issue"), asked == "--keys=2")
 
     def test_the_number_goes_on_after_a_cut(self) -> None:
         """From 0 again it would look as if everything were done once more."""
@@ -257,13 +259,15 @@ class StartTests(unittest.TestCase):
         python.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
         python.chmod(0o755)
         for name in ("apt-get", "dpkg"):
-            self.computer.program(name, f'#!/bin/sh\necho "{name} $*" >> "$QA_COMPUTER/calls"\n')
+            # A script of a package can read what it is given: the names of the other torn packages are not for it.
+            self.computer.program(name, f'#!/bin/sh\necho "{name} $*" >> "$QA_COMPUTER/calls"\ncat > /dev/null\n')
         # Python itself was cut in two: apt would leave it alone (test_steps.py, ..._is_unpacked_once_more).
-        (work / "archives/python3_1%3a3.14_all.deb").touch()
-        self.computer.program("dpkg-query", "#!/bin/sh\necho 'ok fcitx5_5.1.19_all.deb'\necho 'reinstreq python3_1:3.14_all.deb'\necho 'reinstreq gone_1_all.deb'\n")
+        for file in ("python3_1%3a3.14_all.deb", "rsync_3_all.deb"):
+            (work / "archives" / file).touch()
+        self.computer.program("dpkg-query", "#!/bin/sh\necho 'ok fcitx5_5.1.19_all.deb'\necho 'reinstreq python3_1:3.14_all.deb'\necho 'reinstreq gone_1_all.deb'\necho 'reinstreq rsync_3_all.deb'\n")
         self.computer.boot()
         self.assertEqual([call for call in self.computer.calls("dpkg") if "--unpack" in call],
-                         [f"dpkg --force-confdef --force-confold --unpack {work}/archives/python3_1%3a3.14_all.deb"] * 2)
+                         [f"dpkg --force-confdef --force-confold --unpack {work}/archives/{file}" for file in ("python3_1%3a3.14_all.deb", "rsync_3_all.deb")] * 2)
         self.assertEqual(self.computer.calls("apt-get"), [f"apt-get -c {work}/apt.conf -c {work}/here.conf -f install --no-download --no-remove -y"])
 
     # -- the first start, and with a network
@@ -327,7 +331,7 @@ class WordsTests(unittest.TestCase):
         """Plymouth shows a letter with a hook above as a box. The text consoles have a font of their own."""
         for lang, words in endings.BOOT.items():
             for key, text in words.items():
-                if key != "issue":
+                if not key.startswith("issue"):
                     self.assertNotRegex(text, "[ảẳẩẻểỉỏổởủửỷẢẲẨẺỂỈỎỔỞỦỬỶ]", (lang, key))
 
     def test_both_languages(self) -> None:

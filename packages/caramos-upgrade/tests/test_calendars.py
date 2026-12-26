@@ -6,10 +6,11 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from caramos17 import MINT, UBUNTU, Caramos17
 
-from caramos_upgrade import calendars
+from caramos_upgrade import calendars, computer
 
 SHARE, CONFIG = ".local/share/evolution/calendar", ".config"
 EMPTY = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
@@ -47,6 +48,17 @@ class CalendarsTests(unittest.TestCase):
                 path = self.write(f"home/minh/{name}", text)
                 self.assertEqual(calendars.in_use(self.root), wanted)
                 path.unlink()
+
+    def test_an_account_of_a_domain(self) -> None:
+        """The server of an office or a school knows it, and this computer's own list does not: only its home is here."""
+        with mock.patch.object(computer, "_owner", lambda folder: 0 if folder.name == "SCHOOL" else 70000):
+            for home in ("home/minh@school.edu", "home/SCHOOL/minh"):
+                with self.subTest(home):
+                    path = self.write(f"{home}/{SHARE}/system/calendar.ics", EMPTY)
+                    self.assertFalse(calendars.in_use(self.root))
+                    path.write_text(MEETING, encoding="utf-8")
+                    self.assertTrue(calendars.in_use(self.root))
+                    path.unlink()
 
     def test_what_an_account_can_put_there(self) -> None:
         """Root reads it: neither a link to somebody else's file nor a pipe that nobody writes into."""

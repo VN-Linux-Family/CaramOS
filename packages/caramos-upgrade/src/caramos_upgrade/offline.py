@@ -128,6 +128,8 @@ class Start:
         self.root, self.offline = root, offline
         self.screen = Screen(root)
         self.view = UpgradeView(root, root / WORK.relative_to("/"))
+        # What the text consoles say when it is not finished (endings.BOOT).
+        self.issue = "issue"
 
     def run(self) -> int:
         made = journal.read(self.root)
@@ -266,6 +268,7 @@ class Start:
             return True
         if lacks:
             log.error("it cannot go on without these files: %s", " ".join(lacks))
+            self.issue = "issue-files"
         return not lacks
 
     def _leave(self) -> int:
@@ -273,8 +276,8 @@ class Start:
         self._tell(None, by_itself=False)
         with contextlib.suppress(OSError):
             (self.root / ISSUE).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / ISSUE).write_text(f"\n{endings.BOOT[self.screen.lang]['issue']}\n\n", encoding="utf-8")
-        print(endings.BOOT[self.screen.lang]["issue"], flush=True)
+            (self.root / ISSUE).write_text(f"\n{endings.BOOT[self.screen.lang][self.issue]}\n\n", encoding="utf-8")
+        print(endings.BOOT[self.screen.lang][self.issue], flush=True)
         return LOGIN
 
     def _tell(self, detail: str | None, *, by_itself: bool) -> None:

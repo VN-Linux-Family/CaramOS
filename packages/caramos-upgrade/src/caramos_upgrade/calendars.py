@@ -12,6 +12,8 @@ from pathlib import Path
 
 from caramos_convert import accounts
 
+from . import computer
+
 OLD, NEW = "gnome-calendar", "clockenstein-calendar"
 # From the home of an account. Each calendar on this computer has a folder of its own.
 APPOINTMENTS = ".local/share/evolution/calendar/*/calendar.ics"
@@ -27,7 +29,9 @@ CLOSED = "Access-Your-Private-Data.desktop"
 def in_use(root: Path) -> bool:
     silent: set[int] = set()
     people = accounts.people_at_home(root, silent=silent)
-    return any(uid not in silent and _has_any(root / home.lstrip("/")) for uid, (_, home, _) in people.items())
+    homes = [root / home.lstrip("/") for uid, (_, home, _) in people.items() if uid not in silent]
+    # An account of a domain is only in the list of its server, but its home is here.
+    return any(map(_has_any, [*homes, *computer.homes_of_strangers(root)]))
 
 
 def _has_any(home: Path) -> bool:

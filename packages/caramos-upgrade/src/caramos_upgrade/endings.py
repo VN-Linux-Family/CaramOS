@@ -134,6 +134,9 @@ BOOT = {
         "back": "Máy sẽ tự tắt rồi bật lại, sau đó quay về CaramOS 1.7.",
         "issue": "Máy chưa nâng cấp xong lên CaramOS 2. Hãy bật lại máy, rồi chọn làm tiếp hoặc quay về.\n"
                  "Nếu cần giúp: https://caramos.vietnamlinuxfamily.net",
+        "issue-files": "Máy chưa nâng cấp xong lên CaramOS 2, vì vài file đã tải bị mất hoặc hỏng.\n"
+                       "Bạn đăng nhập, nối mạng rồi chạy: sudo caramos-upgrade --go-on\n"
+                       "Nếu cần giúp: https://caramos.vietnamlinuxfamily.net",
     },
     "en": {
         "looking": "CaramOS is checking the computer before the upgrade. Please leave it on.",
@@ -147,6 +150,9 @@ BOOT = {
         "back": "The computer restarts, then goes back to CaramOS 1.7.",
         "issue": "The upgrade to CaramOS 2 is not finished. Restart the computer, then choose to go on or to go back.\n"
                  "Help: https://caramos.vietnamlinuxfamily.net",
+        "issue-files": "The upgrade to CaramOS 2 is not finished: some of the downloaded files are missing or damaged.\n"
+                       "Log in, connect to the network and run: sudo caramos-upgrade --go-on\n"
+                       "Help: https://caramos.vietnamlinuxfamily.net",
     },
 }
 

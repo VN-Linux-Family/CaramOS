@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from caramos_convert import view as convert_view
+from caramos_convert.journal import sync_folder
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
 from . import calendars, computer, drivers, kernel, mint, sources, support
@@ -332,11 +334,12 @@ class UpgradeView(View):
         """The files of the download as the one source of apt (HERE), and the names of the packages in them. Before the first
         package of the upgrade: from then on the programs that this takes can be half there. ViewError when it cannot be done."""
         self._configure()
-        here = self.work / "here"
+        here, ready = self.work / "here", self.work / "here.conf"
+        ready.unlink(missing_ok=True)
         shutil.rmtree(here, ignore_errors=True)
         for folder in ("sources.list.d", "preferences.d", "lists/partial"):
             (here / folder).mkdir(parents=True)
-        (self.work / "here.conf").write_text(HERE.format(work=self.work), encoding="utf-8")
+        (here / "apt.conf").write_text(HERE.format(work=self.work), encoding="utf-8")
         (here / "sources.list.d/here.list").write_text(f"deb [trusted=yes] copy:{self.work} here/\n", encoding="utf-8")
         found: dict[str, str] = {}
         there = {path.name for path in self.archives.glob("*.deb")}
@@ -351,14 +354,19 @@ class UpgradeView(View):
         if lost := sorted(there - set(found)):
             raise ViewError(f"no list has {', '.join(lost[:5])}" if shown is None or not shown.stderr else convert_view._words(shown))
         (here / "Packages").write_text("\n\n".join(found.values()) + "\n", encoding="utf-8")
-        done = self._run(["apt-get", *self._here(), "update"])
+        done = self._run(["apt-get", "-c", str(self.work / "apt.conf"), "-c", str(here / "apt.conf"), "update"])
         if done.returncode or not list((here / "lists").glob("*Packages*")):
             raise ViewError(convert_view._words(done))
         self.sync()
+        # Last of all, for this file says that the rest is whole. After a cut before it, all of it is made anew.
+        os.replace(here / "apt.conf", ready)
+        sync_folder(self.work)
         return self.in_the_files()
 
     def in_the_files(self) -> set[str]:
         """The names of those packages, as apt has them. Empty when only_the_files() has not come to its end."""
+        if not (self.work / "here.conf").exists():
+            return set()
         try:
             text = (self.work / "here/Packages").read_text(encoding="utf-8")
         except OSError:
@@ -369,7 +377,7 @@ class UpgradeView(View):
     def _here(self) -> list[str]:
         """The settings for a call of apt after a cut."""
         self._configure()
-        return ["-c", str(self.work / "apt.conf"), *(["-c", str(self.work / "here.conf")] if (self.work / "here/Packages").exists() else [])]
+        return ["-c", str(self.work / "apt.conf"), *(["-c", str(self.work / "here.conf")] if (self.work / "here.conf").exists() else [])]
 
     def repair_command(self) -> list[str]:
         """What is half there after a failed upgrade is made whole, from the same files."""

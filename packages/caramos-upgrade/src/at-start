@@ -55,13 +55,13 @@ if ! find_python; then
     for again in 1 2; do
         dpkg-query -W -f '${db:Status-Eflag} ${Package}_${Version}_${Architecture}.deb\n' | while read -r flag file; do
             file=$root$work/archives/$(echo "$file" | sed 's/:/%3a/g')
-            [ "$flag" = ok ] || [ ! -f "$file" ] || dpkg --force-confdef --force-confold --unpack "$file"
+            [ "$flag" = ok ] || [ ! -f "$file" ] || dpkg --force-confdef --force-confold --unpack "$file" < /dev/null
         done
         dpkg --force-confdef --force-confold --configure -a
     done
     # As steps.py: apt sees the files of the download and nothing else (view.only_the_files), for there is no network here.
     here=
-    [ ! -s "$root$work/here/Packages" ] || here="$root$work/here.conf"
+    [ ! -s "$root$work/here.conf" ] || here="$root$work/here.conf"
     apt-get -c "$root$work/apt.conf" ${here:+-c "$here"} -f install --no-download --no-remove -y
     dpkg --force-confdef --force-confold --configure -a
     if ! find_python; then

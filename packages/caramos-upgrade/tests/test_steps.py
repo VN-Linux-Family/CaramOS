@@ -134,6 +134,26 @@ class StepsTests(unittest.TestCase):
         self.assertRegex(extended, r"Package: helper\nArchitecture: \w+\nAuto-Installed: 1")
         self.assertEqual(finish_look(self.machine, task), [])
 
+    def test_a_cut_before_apt_has_read_the_files(self) -> None:
+        """The list of the files is written and apt has not read it yet: for apt the list is empty then, and no try would ever get
+        further. The same when the disk is full in the middle of the list."""
+        task, run = self.machine.task(), steps.UpgradeView._run
+        view = self.machine.view()
+
+        def cut(self, command, *more):
+            if command[-1] == "update":
+                raise KeyboardInterrupt
+            return run(self, command, *more)
+
+        with mock.patch.dict(os.environ, self.machine.environment()), mock.patch.object(steps.UpgradeView, "_run", cut), \
+                self.assertRaises(KeyboardInterrupt):
+            view.only_the_files()
+        self.assertTrue((view.work / "here/Packages").exists())
+        said = self.machine.upgrade(task, repair=True)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("repair number 1", said["log"])
+        self.assertEqual(finish_look(self.machine, task), [])
+
     def test_what_went_does_not_come_back_after_a_cut(self) -> None:
         """The driver is gone, and what recommends it is still the old one. With the lists of the whole release apt wants the
         driver again, which nobody has downloaded, and no start would ever get further."""

@@ -1,0 +1,3 @@
+# The video player starts with one option more where no graphics card has a driver (a film was black in full screen).
+# Only here: the player of Linux Mint 22 is a GTK 3 program and draws right there.
+/usr/bin/celluloid celluloid /usr/libexec/caramos/celluloid

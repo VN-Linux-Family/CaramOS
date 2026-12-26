@@ -65,6 +65,11 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the apps of the CaramOS look grow past 32 px too.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
+  * On a computer without a graphics card driver a GTK 4 program that plays
+    moving pictures no longer grows: the video player took 3.3 GB and went
+    black after about 50 seconds.
+  * Xfce: the apps in the middle of the taskbar no longer lie over a film, a
+    browser or any other window in full screen.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

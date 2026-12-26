@@ -86,6 +86,21 @@ class SessionTests(unittest.TestCase):
         self.assertEqual("ngl|unset|", sourced(self.drm, GSK_RENDERER="ngl"))
         self.assertEqual("|unset|", sourced(self.drm, GSK_RENDERER=""))
 
+    def test_no_picture_goes_through_a_dmabuf_where_cairo_draws(self) -> None:
+        """GTK's cairo renderer keeps the file of every OpenGL frame it gets as a dmabuf: Celluloid was black after
+        about 50 seconds, at the limit of 1024 files, and grew to 3.3 GB (GTK 4.22, 26/12)."""
+        def dmabuf(**environ: str) -> str:
+            text = SNIPPET.read_text(encoding="utf-8").replace("/sys/class/drm", str(self.drm))
+            return subprocess.run(["sh", "-ec", text + "\nsh -c 'printf %s \"${GDK_DISABLE-unset}\"'"],
+                                  env={"PATH": "/usr/bin:/bin", **environ}, capture_output=True, text=True,
+                                  check=True).stdout
+
+        self.assertEqual("dmabuf", dmabuf())
+        self.assertEqual("vulkan,dmabuf", dmabuf(GDK_DISABLE="vulkan"))   # a person's own flags stay
+        self.assertEqual("unset", dmabuf(GSK_RENDERER="ngl"))
+        card(self.drm, "card0", "i915")
+        self.assertEqual("unset", dmabuf())   # a graphics card with its driver: nothing changes
+
     def test_it_runs_before_the_session_variables_go_to_dbus(self) -> None:
         self.assertLess(SNIPPET.name, "95dbus_update-activation-env")
 

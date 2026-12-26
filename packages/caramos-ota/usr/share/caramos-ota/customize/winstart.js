@@ -20,6 +20,7 @@ const caramosSearch = require('./caramosSearch');
 const appmenu = require('./appmenu');   // a right click on an app
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
+const {Zoom, cells, keepPlace, resize, loosen, GRID, LIST} = require('./iconsize');   // Ctrl and the mouse wheel
 
 const COLS = 6;
 // Rows of pinned apps and recent files under "Đề xuất" (0: no such part): CaramOS Looks' options for this Start
@@ -42,8 +43,9 @@ function readOptions() {
 const px = n => n * (global.ui_scale || 1);
 const WIDTH = 640;
 const PAD = 32;                                // content inset from the panel's sides
-const CELL_W = (WIDTH - 2 * PAD) / COLS;       // 96, as in Windows 11
-const CELL_H = 86;
+const CELL_H = 86;                             // a pinned app's, 96 px wide, as in Windows 11
+const PIN = 32;                                // its icon, and a line's: the account may want them bigger (iconsize.js)
+const ROW = 24;
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
 const tr = (vi, en) => (VI ? vi : en);
@@ -118,6 +120,55 @@ var WinStart = class WinStart {
     constructor(applet) {
         this.applet = applet;
         this.actor = null;
+        this._zoom = new Zoom(() => (this.view === 'home' ? [PIN, GRID] : [ROW, LIST]), () => this._resize());
+        this._measure();
+    }
+
+    // The icons' sizes now, and the columns of pinned apps that fit with them.
+    _measure() {
+        this.pinIcon = this._zoom.size(PIN, GRID);
+        this.rowIcon = this._zoom.size(ROW, LIST);
+        const width = px(WIDTH - 2 * PAD);
+        this.cols = cells(width, COLS, px(PIN), px(this.pinIcon), px(44), px(88));
+        this.cellW = Math.floor(width / this.cols);
+        this.cellH = px(CELL_H + this.pinIcon - PIN);
+    }
+
+    // What the view shows at the size chosen now, as it is: nothing is built again.
+    _resize() {
+        this._closeFlyout();
+        const cols = this.cols, cellW = this.cellW;
+        this._measure();
+        keepPlace(this.scroll, () => {
+            if (this.view !== 'home') {
+                this.rows.forEach(row => resize(row._icon, this.rowIcon));
+                return;
+            }
+            for (const tile of this.rows) {
+                tile.set_size(this.cellW, this.cellH);
+                resize(tile._icon, this.pinIcon);
+                if (this.cellW !== cellW) {
+                    loosen(tile._name.lines);
+                    this._fit.push(tile._name);
+                }
+            }
+            if (this.cols !== cols) this._deal();
+            this._fitLabels();
+            this._fitHeight(this.panel.height);
+        });
+        if (this._picked && this.selected >= 0) this._select(this.selected);
+    }
+
+    // The pinned apps' tiles in rows of this.cols.
+    _deal() {
+        const old = this.pins.get_children();
+        this.rows.forEach((tile, i) => {
+            if (i % this.cols === 0) this.pins.add(new St.BoxLayout({}));
+            const had = tile.get_parent();
+            if (had) had.remove_child(tile);
+            this.pins.get_last_child().add(tile);
+        });
+        old.forEach(row => row.destroy());
     }
 
     get isOpen() {
@@ -164,6 +215,8 @@ var WinStart = class WinStart {
     open() {
         if (this.isOpen) return;
         readOptions();
+        this._zoom.read();
+        this._picked = false;
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.pool = this._pool();
@@ -207,8 +260,11 @@ var WinStart = class WinStart {
         // A flyout (power, account) closes on any click outside it; a click on its own button only closes it. So does
         // any click or turn of the wheel outside an app's menu, which has no button.
         this.actor.connect('captured-event', (a, e) => {
-            if (!this._fly) return Clutter.EVENT_PROPAGATE;
             const type = e.type(), wheel = type === Clutter.EventType.SCROLL;
+            if (!this._fly) {
+                return wheel && this.panel.contains(e.get_source()) && this._zoom.onScroll(e) ? Clutter.EVENT_STOP
+                    : Clutter.EVENT_PROPAGATE;
+            }
             if (type !== Clutter.EventType.BUTTON_PRESS && !(wheel && !this._flyAnchor)) return Clutter.EVENT_PROPAGATE;
             const src = e.get_source();
             if (this._fly.contains(src)) return Clutter.EVENT_PROPAGATE;
@@ -237,7 +293,9 @@ var WinStart = class WinStart {
 
         Main.uiGroup.add_child(this.actor);
         this._home();
-        this._fitHeight(barH, height);
+        this._barH = barH;
+        this._full = height;
+        this._fitHeight();
         if (!Main.pushModal(this.actor)) {
             this.actor.destroy();
             this.actor = null;
@@ -253,18 +311,21 @@ var WinStart = class WinStart {
     }
 
     // Fewer pinned rows or recent files than Windows' 3 + 3 (the look's options): the Start as tall as its first view
-    // needs, not empty below it; "Tất cả" and search scroll in that height.
-    _fitHeight(barH, full) {
+    // needs, not empty below it; "Tất cả" and search scroll in that height. least: not shorter than this, while it is
+    // open.
+    _fitHeight(least = 0) {
         if (ROWS === 3 && RECS === 6) return;
+        const barH = this._barH, full = this._full;
         this.panel.height = -1;
         const [, natural] = this.panel.get_preferred_height(px(WIDTH));
-        const height = Math.min(full, Math.ceil(natural) + px(24));  // the space under the last row, as above the first
+        const height = Math.min(full, Math.max(least, Math.ceil(natural) + px(24)));  // the space under the last row, as above the first
         this.panel.height = height;
         this.panel.y = this._atTop() ? barH + px(12) : this.mon.height - barH - px(12) - height;
     }
 
     close() {
         if (!this.isOpen) return;
+        this._zoom.rest();
         const actor = this.actor;
         this.actor = null;
         Main.popModal(actor);
@@ -299,23 +360,23 @@ var WinStart = class WinStart {
     _home() {
         this.view = 'home';
         this._clearBody();
+        this._measure();
         this.body.add(this._header(tr('Đã ghim', 'Pinned'), tr('Tất cả', 'All'), () => this._all()), {x_fill: true});
         const sys = Cinnamon.AppSystem.get_default();
         const pins = PINS.map(id => sys.lookup_app(id)).filter(app => app).slice(0, COLS * ROWS);
-        const grid = new St.BoxLayout({style_class: 'caramos-ws-grid', vertical: true});
-        for (let r = 0; r * COLS < pins.length; r++) {
-            const row = new St.BoxLayout({});
-            pins.slice(r * COLS, (r + 1) * COLS).forEach(app => row.add(this._tile(app)));
-            grid.add(row);
-        }
-        this.body.add(grid);
+        // Bigger icons may need more than the Start's height: the pinned apps and the files scroll then.
+        const home = this._scrolled('caramos-ws-home');
+        this.scroll.overlay_scrollbars = true;
+        this.pins = new St.BoxLayout({style_class: 'caramos-ws-grid', vertical: true});
+        home.add(this.pins, {x_fill: false, x_align: St.Align.START});
+        pins.forEach(app => this._tile(app));
+        this._deal();
 
         if (RECS === 0) {
             this._fitLabels();
             return;
         }
-        const above = [this.body.get_n_children(), this.rows.length, this._fit.length];
-        this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
+        home.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
         const recent = recentFiles(RECS);
         let rec = null;
         if (recent.length) {
@@ -325,20 +386,20 @@ var WinStart = class WinStart {
                 recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, px(WIDTH - 2 * PAD) / 2)));
                 rec.add(row);
             }
-            this.body.add(rec);
+            home.add(rec, {x_fill: true});
         } else {
-            this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
+            home.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
                 'Files you open will show up here.')}),
                           {x_fill: false, x_align: St.Align.START});
         }
         // A low screen: fewer files (2560 x 1440 at 200 % has room for four), and none of this part where not even two
         // fit (1920 x 1080 at 200 %), or the foot with the power button would lie on the taskbar.
-        const tooTall = () => this.body.get_preferred_height(px(WIDTH))[1] > this._room();
+        // With the look's own icons, that is: what bigger ones push down is scrolled to.
+        const taller = Math.ceil(pins.length / this.cols) * this.cellH - Math.ceil(pins.length / COLS) * px(CELL_H);
+        const tooTall = () => this.body.get_preferred_height(px(WIDTH))[1] - taller > this._room();
         while (rec && rec.get_n_children() > 1 && tooTall()) rec.get_last_child().destroy();
         if (tooTall()) {
-            this.body.get_children().slice(above[0]).forEach(child => child.destroy());
-            this.rows.length = above[1];
-            this._fit.length = above[2];
+            home.get_children().slice(1).forEach(child => child.destroy());
         }
         this._fitLabels();
     }
@@ -368,7 +429,7 @@ var WinStart = class WinStart {
                 'Files you open will show up here.')}));
         }
         for (const info of recent) {
-            list.add(this._row(this._fileIcon(info, 24), info.get_display_name(), () => this._openUri(info.get_uri()),
+            list.add(this._row(this._fileIcon(info, this.rowIcon), info.get_display_name(), () => this._openUri(info.get_uri()),
                                ago(info.get_modified())), {x_fill: true});
         }
     }
@@ -402,7 +463,7 @@ var WinStart = class WinStart {
         const app = e => this._appRow(e.app);
         this._group(list, tr('Ứng dụng', 'Apps'), apps, app);
         this._group(list, caramosSearch.appCenterTitle(more), more,
-                    a => this._row(a.create_icon_texture(24), a.get_name(), () => this._launchApp(a)));
+                    a => this._row(a.create_icon_texture(this.rowIcon), a.get_name(), () => this._launchApp(a)));
         this._group(list, tr('Cài đặt', 'Settings'), settings, app);
         this._none = null;
         if (!this.rows.length) {
@@ -435,7 +496,7 @@ var WinStart = class WinStart {
         if (file) this.selected = -1;
         this._fileParts.forEach(part => part.destroy());
         this._fileParts = this._group(this._resultList, tr('Tệp', 'Files'), files, i => {
-            const row = this._row(i.create_icon_texture(24), i.get_name(), () => {
+            const row = this._row(i.create_icon_texture(this.rowIcon), i.get_name(), () => {
                 this.close();
                 i.activate();
             }, ago(i.modified));
@@ -474,9 +535,10 @@ var WinStart = class WinStart {
 
     _tile(app) {
         const button = new St.Button({style_class: 'caramos-ws-tile', reactive: true, track_hover: true,
-                                      width: px(CELL_W), height: px(CELL_H)});
+                                      width: this.cellW, height: this.cellH});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ws-tile-box'});
-        box.add(app.create_icon_texture(32), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        button._icon = app.create_icon_texture(this.pinIcon);
+        box.add(button._icon, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         const lines = [0, 1].map(() => {
             const label = new St.Label({style_class: 'caramos-ws-tile-label', text: ''});
             label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
@@ -489,14 +551,15 @@ var WinStart = class WinStart {
         button._activate = () => this._launchApp(app);
         this._rightClick(button, app);
         this.rows.push(button);
-        this._fit.push({lines, text: app.get_name()});
+        button._name = {lines, text: app.get_name()};
+        this._fit.push(button._name);
         return button;
     }
 
     // Windows 11 lets a pinned name take two lines: break it after the last word that fits the first line and
     // ellipsize the rest on the second. Measured once the labels are on stage, where the theme's font applies.
     _fitLabels() {
-        const max = px(CELL_W - 10);
+        const max = this.cellW - px(10);
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
             // Pango measures directly: a label's preferred width stays cached until the next relayout.
@@ -559,13 +622,20 @@ var WinStart = class WinStart {
     }
 
     _list() {
-        const scroll = new St.ScrollView({style_class: 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
+        return this._scrolled('caramos-ws-list');
+    }
+
+    // The rest of the body, which scrolls: -> its box.
+    _scrolled(style) {
+        const home = style === 'caramos-ws-home';
+        const scroll = new St.ScrollView({style_class: home ? 'caramos-ws-home-scroll' : 'caramos-ws-scroll vfade', x_fill: true, y_fill: true});
         scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
-        const box = new St.BoxLayout({style_class: 'caramos-ws-list', vertical: true});
+        const box = new St.BoxLayout({style_class: style, vertical: true});
         scroll.add_actor(box);
         this.body.add(scroll, {expand: true, x_fill: true, y_fill: true});
         this.scroll = scroll;
+        this._box = box;
         return box;
     }
 
@@ -581,12 +651,13 @@ var WinStart = class WinStart {
         button.set_child(box);
         button.connect('clicked', callback);
         button._activate = callback;
+        button._icon = icon;
         this.rows.push(button);
         return button;
     }
 
     _appRow(app) {
-        const button = this._row(app.create_icon_texture(24), app.get_name(), () => this._launchApp(app));
+        const button = this._row(app.create_icon_texture(this.rowIcon), app.get_name(), () => this._launchApp(app));
         this._rightClick(button, app);
         return button;
     }
@@ -838,16 +909,18 @@ var WinStart = class WinStart {
         const bar = this.scroll.get_vscroll_bar();
         const adj = bar && bar.get_adjustment();
         if (!adj) return;
-        const box = item.get_allocation_box();
-        if (box.y1 < adj.value) adj.value = box.y1;
-        else if (box.y2 > adj.value + adj.page_size) adj.value = box.y2 - adj.page_size;
+        // Its place in the scrolled box: a line lies in it, a tile in a row of the pinned apps.
+        let y = 0;
+        for (let a = item; a && a !== this._box; a = a.get_parent()) y += a.get_allocation_box().y1;
+        if (y < adj.value) adj.value = y;
+        else if (y + item.height > adj.value + adj.page_size) adj.value = y + item.height - adj.page_size;
     }
 
     _onKey(event) {
         const sym = event.get_key_symbol();
         const inMenu = this._fly ? appmenu.menuKey(this._fly, sym) : '';
         if (inMenu === 'close') this._closeFlyout();
-        if (inMenu) return Clutter.EVENT_STOP;
+        if (inMenu || this._zoom.onKey(event)) return Clutter.EVENT_STOP;
         // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
         if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape) {
@@ -867,7 +940,7 @@ var WinStart = class WinStart {
         }
         const grid = this.view === 'home';
         const keys = grid
-            ? {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}
+            ? {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: this.cols, [Clutter.KEY_Up]: -this.cols}
             : {[Clutter.KEY_Down]: 1, [Clutter.KEY_Up]: -1};
         const move = keys[sym];
         if (move !== undefined && n) {

@@ -143,6 +143,7 @@
  "Xfce chưa có lựa chọn này": "Xfce can't do this yet",
  "{first} và {second} đang chung một chỗ nên dùng chung nền": "{first} and {second} share a place, so they share its background",
  "Dùng chung với khối {first}, vì đang chung một chỗ": "Shared with {first}, as they share a place",
+ "Đang bằng biểu tượng của khối {first}: chỉnh ở trang Thanh tác vụ": "The same as {first}: set it on the Taskbar page",
  "Phần này không có gì để chỉnh.": "Nothing to adjust in this part.",
  "Phần tải về không có chữ ký đúng của CaramOS, nên CaramOS Looks không cài.": "The download is not signed by CaramOS, so it was not installed.",
  "Quay lại ({seconds})": "Go back ({seconds})",

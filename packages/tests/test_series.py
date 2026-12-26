@@ -54,10 +54,10 @@ LEFT_BY_1X = {
     "opensc": ("0.25.0~rc1-1ubuntu0.2+caramos1",),
     "printer-driver-captdriver": ("0.2.1~git20260813.f2d2da8-0caramos1",),
     "veyon": ("4.11.7+repack1-0caramos1",),
-    "xfce4-caramos-plugin": ("2.22.0", "2.23.0", "2.23.1"),
+    "xfce4-caramos-plugin": ("2.22.0", "2.23.0", "2.23.1", "2.25.0"),
     "xfce4-docklike-plugin": ("0.4.2-0caramos3",),
     "xfce4-panel": ("4.18.4-1ubuntu0.1+caramos1", "4.18.4-1ubuntu0.1+caramos2"),
-    "xfdesktop4": ("4.18.1-1build3+caramos1", "4.18.1-1build3+caramos2"),
+    "xfdesktop4": ("4.18.1-1build3+caramos1", "4.18.1-1build3+caramos2", "4.18.1-1build3+caramos3"),
 }
 
 # Debian's source built again for resolute alone, because resolute's own does not build for Linux 7.3: what resolute has

@@ -15,6 +15,7 @@
 
 #include "ln-settings.h"
 #include "ln-window.h"
+#include "ln-zoom.h"
 
 const char *const ln_settings_names[] = { "view", "columns", "icon-size", "place", "size", "show-recent", "groups",
                                           "opacity", "select", "border", "select-color", "font", "layout",
@@ -361,6 +362,33 @@ ln_settings_css (const LnSettings *s)
 
 /* ---- sizes ---- */
 
+/* The cells for LAYOUT's icons and columns. */
+static void
+cells (const LnSettings *s, LnLayout *layout)
+{
+  layout->cell_width = MAX (layout->content / layout->columns, 1);
+  if (s->style == LN_STYLE_LIST)
+    /* A line: the icon (or a line of text) and 6 px above and below. */
+    layout->cell_height = MAX (layout->icon, 20) + 12;
+  else
+    /* An icon above two lines of its name: 112 for 48 px icons. */
+    layout->cell_height = layout->icon + (LN_CELL_H - LN_ICON);
+  /* 20 on a 48 px plate, as the launcher of 2.1.0. */
+  layout->folder_icon = MAX ((int) lround (layout->icon * (double) LN_FOLDER_ICON / LN_ICON), 4);
+}
+
+void
+ln_layout_zoom (const LnSettings *s, int level, LnLayout *layout)
+{
+  gboolean list = s->style == LN_STYLE_LIST;
+  int usual = layout->icon;
+
+  layout->icon = ln_zoom_size (usual, level, list ? &ln_zoom_list : &ln_zoom_grid);
+  if (!list)
+    layout->columns = ln_zoom_cells (layout->content, layout->columns, usual, layout->icon, 44, 88);
+  cells (s, layout);
+}
+
 void
 ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkRectangle *shelf, gboolean at_top,
                    int button_x, LnLayout *layout)
@@ -371,7 +399,6 @@ ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkR
   int free_top = at_top && shelf != NULL ? shelf->y + shelf->height : geometry->y;
   int free_bottom = !at_top ? (shelf != NULL ? shelf->y : geometry->y + geometry->height - bar)
                             : geometry->y + geometry->height;
-  int content;
 
   layout->width = MIN ((int) lround (LN_WIDTH * scale), geometry->width - 2 * LN_GAP);
   layout->height = MIN ((int) lround (LN_HEIGHT * scale), free_bottom - free_top - 2 * LN_GAP);
@@ -391,16 +418,9 @@ ln_layout_compute (const LnSettings *s, const GdkRectangle *geometry, const GdkR
   layout->columns = (int) ln_settings_columns (s);
   layout->icon = ln_settings_icon_size (s);
   /* The cells follow the setting, not the screen: a bubble cut down to a small screen scrolls, as in 2.1.0. */
-  content = (int) lround (LN_WIDTH * scale) - (s->groups == LN_GROUPS_SIDEBAR ? LN_SIDEBAR_WIDTH : 0) - LN_GRID_INSET;
-  layout->cell_width = MAX (content / layout->columns, 1);
-  if (s->style == LN_STYLE_LIST)
-    /* A line: the icon (or a line of text) and 6 px above and below. */
-    layout->cell_height = MAX (layout->icon, 20) + 12;
-  else
-    /* An icon above two lines of its name: 112 for 48 px icons. */
-    layout->cell_height = layout->icon + (LN_CELL_H - LN_ICON);
-  /* 20 on a 48 px plate, as the launcher of 2.1.0. */
-  layout->folder_icon = MAX ((int) lround (layout->icon * (double) LN_FOLDER_ICON / LN_ICON), 4);
+  layout->content = (int) lround (LN_WIDTH * scale)
+                    - (s->groups == LN_GROUPS_SIDEBAR ? LN_SIDEBAR_WIDTH : 0) - LN_GRID_INSET;
+  cells (s, layout);
 }
 
 void

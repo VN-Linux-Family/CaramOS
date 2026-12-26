@@ -26,6 +26,7 @@
 #include "ln-winstart.h"
 #include "ln-window.h"
 #include "../unsaved-work.h"
+#include "ln-zoom.h"
 
 #define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
 #define RADIUS 24
@@ -93,7 +94,10 @@ struct _LnWindow
 
   /* CaramOS Looks' settings (ln-settings.h) and the cells they give. */
   LnSettings settings;
-  LnLayout layout;
+  LnLayout layout;       /* with the account's own size of the icons (zoom) */
+  LnZoom *zoom;          /* Ctrl and the mouse wheel (ln-zoom.h) */
+  LnLayout tall;         /* the bubble as tall as it may be where it opened last, for icons that grow (grow) */
+  gboolean at_top;
   GtkCssProvider *alpha; /* the bubble's background, its glass and colour (update_glass), on the card alone */
   char *glass_key;       /* what that background was made of */
   GdkRectangle monitor;  /* the monitor the bubble last opened on */
@@ -193,6 +197,8 @@ static GtkWidget *grid_new (void);
 static void reset_content (LnWindow *w);
 static void gone (LnWindow *w);
 static void update_glass (LnWindow *w);
+static int icons_shown (const LnZoomRange **range, gpointer data);
+static void on_zoom (gpointer data);
 
 /* ---- small helpers ---- */
 
@@ -280,6 +286,7 @@ update_cells (LnWindow *w)
   GdkRectangle screen = { 0, 0, 8192, 8192 };
 
   ln_layout_compute (&w->settings, &screen, NULL, FALSE, -1, &w->layout);
+  ln_layout_zoom (&w->settings, ln_zoom_level (w->zoom), &w->layout);
 }
 
 static void on_tile_clicked (GtkButton *button, gpointer user_data);
@@ -328,6 +335,8 @@ tile_new (LnWindow *w, GtkWidget *top, const char *name)
     }
   gtk_container_add (GTK_CONTAINER (button), box);
   gtk_widget_set_tooltip_text (button, NULL);
+  g_object_set_data (G_OBJECT (button), "ln-top", top); /* for another size (resize_tile) */
+  g_object_set_data (G_OBJECT (button), "ln-label", label);
   gtk_widget_show_all (button);
   g_signal_connect (button, "clicked", G_CALLBACK (on_tile_clicked), w);
   ln_button_first_click (button);
@@ -348,6 +357,18 @@ app_tile_new (LnWindow *w, LnApp *app)
   return tile;
 }
 
+/* launcher.css keeps the plate 48 px (42 and 3 around); another icon size has a plate of its own size. */
+static void
+update_plate (LnWindow *w)
+{
+  int size = MAX (w->layout.icon, 16);
+  g_autofree char *css = size == LN_ICON ? g_strdup ("")
+                                         : g_strdup_printf (".caramos-ln-folder { min-width: %dpx; min-height: %dpx; }",
+                                                            MAX (size - 6, 0), MAX (size - 6, 0));
+
+  gtk_css_provider_load_from_data (w->plate, css, -1, NULL);
+}
+
 /* A folder: the first four icons of its apps on a round plate as big as an app's icon (48 px), two by two, and its
  * name. */
 static GtkWidget *
@@ -360,20 +381,13 @@ folder_tile_new (LnWindow *w, LnFolder *folder)
   gtk_grid_set_row_spacing (GTK_GRID (plate), 2);
   gtk_grid_set_column_spacing (GTK_GRID (plate), 2);
   gtk_widget_set_size_request (plate, size, size);
-  /* launcher.css keeps the plate 48 px (42 and 3 around); another icon size has a plate of its own size. */
-  if (size != LN_ICON)
+  if (w->plate == NULL)
     {
-      if (w->plate == NULL)
-        {
-          g_autofree char *css = g_strdup_printf (".caramos-ln-folder { min-width: %dpx; min-height: %dpx; }",
-                                                  MAX (size - 6, 0), MAX (size - 6, 0));
-
-          w->plate = gtk_css_provider_new ();
-          gtk_css_provider_load_from_data (w->plate, css, -1, NULL);
-        }
-      gtk_style_context_add_provider (gtk_widget_get_style_context (plate), GTK_STYLE_PROVIDER (w->plate),
-                                      GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
+      w->plate = gtk_css_provider_new ();
+      update_plate (w);
     }
+  gtk_style_context_add_provider (gtk_widget_get_style_context (plate), GTK_STYLE_PROVIDER (w->plate),
+                                  GTK_STYLE_PROVIDER_PRIORITY_USER + 2);
   for (guint i = 0; i < folder->apps->len && i < 4; i++)
     {
       LnApp *app = folder->apps->pdata[i];
@@ -642,7 +656,7 @@ read_pinned (LnWindow *w)
   ids = ln_pins_read ();
   if (ids == NULL)
     ids = ln_winstart_pins (w->model, w->settings.pins,
-                            sidebar_mode (w) ? PINNED_MAX : (guint) (PINNED_ROWS * w->layout.columns));
+                            sidebar_mode (w) ? PINNED_MAX : PINNED_ROWS * ln_settings_columns (&w->settings));
   w->pinned = ln_groups_pinned (w->model, (const char *const *) ids);
 }
 
@@ -1568,7 +1582,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   int n, move = 0;
   gboolean typing;
 
-  if (w->menu != NULL && menu_key (w, event->keyval))
+  if ((w->menu != NULL && menu_key (w, event->keyval)) || ln_zoom_key (w->zoom, event))
     return TRUE;
   if (w->search_id != 0 && ln_files_key_chooses (event->keyval))
     ln_window_flush_search (w);
@@ -2190,6 +2204,141 @@ home_height (LnWindow *w)
   return total + MAX (list, column);
 }
 
+/* ---- bigger and smaller icons (ln-zoom.h) ---- */
+
+static int
+icons_shown (const LnZoomRange **range, gpointer data)
+{
+  LnWindow *w = data;
+
+  *range = w->settings.style == LN_STYLE_LIST ? &ln_zoom_list : &ln_zoom_grid;
+  return ln_settings_icon_size (&w->settings);
+}
+
+static void
+resize_icon (GtkWidget *image, gpointer data)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (image), GPOINTER_TO_INT (data));
+}
+
+/* TILE at the size of w->layout, as it is: nothing in it is made again. */
+static void
+resize_tile (LnWindow *w, GtkWidget *tile)
+{
+  GtkWidget *top = g_object_get_data (G_OBJECT (tile), "ln-top");
+  GtkWidget *label = g_object_get_data (G_OBJECT (tile), "ln-label");
+
+  gtk_widget_set_size_request (tile, w->layout.cell_width, w->layout.cell_height);
+  if (w->settings.style != LN_STYLE_LIST)
+    gtk_widget_set_size_request (label, MAX (w->layout.cell_width - 12, 1), -1);
+  if (GTK_IS_IMAGE (top))
+    resize_icon (top, GINT_TO_POINTER (w->layout.icon));
+  else if (top != NULL)
+    {
+      gtk_widget_set_size_request (top, MAX (w->layout.icon, 16), MAX (w->layout.icon, 16));
+      gtk_container_foreach (GTK_CONTAINER (top), resize_icon, GINT_TO_POINTER (w->layout.folder_icon));
+    }
+}
+
+static void
+resize_tiles (LnWindow *w, GPtrArray *tiles)
+{
+  for (guint i = 0; tiles != NULL && i < tiles->len; i++)
+    resize_tile (w, tiles->pdata[i]);
+}
+
+/* GRID's tiles, which were COLUMNS to a row, to as many as there are now. */
+static void
+regrid (LnWindow *w, GtkWidget *grid, int columns)
+{
+  g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
+  GtkWidget *tile;
+
+  for (int i = 0; (tile = gtk_grid_get_child_at (GTK_GRID (grid), i % columns, i / columns)) != NULL; i++)
+    g_ptr_array_add (tiles, tile);
+  for (guint i = 0; i < tiles->len; i++)
+    {
+      int col = i % w->layout.columns, row = i / w->layout.columns;
+
+      tile = tiles->pdata[i];
+      gtk_container_child_set (GTK_CONTAINER (grid), tile, "left-attach", col, "top-attach", row, NULL);
+      g_object_set_data (G_OBJECT (tile), "ln-pos",
+                         POS (POS_GRID (g_object_get_data (G_OBJECT (tile), "ln-pos")), row, col));
+    }
+}
+
+/* The open bubble taller for a home view that needs it: never lower, or the tiles would run away from the pointer. */
+static void
+grow (LnWindow *w)
+{
+  LnLayout place = w->tall;
+  int height = 0;
+
+  gtk_widget_get_size_request (w->card, NULL, &height);
+  ln_layout_fit (&w->settings, w->at_top, MAX (home_height (w), height), &place);
+  if (place.height == height)
+    return;
+  gtk_widget_set_size_request (w->card, place.width, place.height);
+  gtk_window_resize (GTK_WINDOW (w->window), place.width, place.height);
+  w->y = place.y;
+  gtk_window_move (GTK_WINDOW (w->window), w->x, w->y);
+  update_glass (w);
+}
+
+/* Every tile at the size chosen now. */
+static void
+resize (LnWindow *w)
+{
+  GHashTable *const kept[] = { w->app_tiles, w->pinned_tiles, w->recent_tiles };
+  GtkWidget *const grids[] = { w->pinned_grid, w->recent_grid, w->folder_grid, w->folder_apps, w->search_grid,
+                               w->suggest_grid, w->files_grid };
+  GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (w->scroll));
+  double room = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
+  double part = room > 0 ? gtk_adjustment_get_value (adj) / room : 0;
+  int columns = w->layout.columns;
+
+  close_menu (w);
+  update_cells (w);
+  if (w->plate != NULL)
+    update_plate (w);
+  for (guint i = 0; i < G_N_ELEMENTS (kept); i++)
+    {
+      GHashTableIter iter;
+      gpointer tile;
+
+      g_hash_table_iter_init (&iter, kept[i]);
+      while (g_hash_table_iter_next (&iter, NULL, &tile))
+        resize_tile (w, tile);
+    }
+  resize_tiles (w, w->folder_tiles);
+  resize_tiles (w, w->group_tiles);
+  resize_tiles (w, w->file_tiles);
+  if (w->layout.columns != columns)
+    {
+      for (guint i = 0; i < G_N_ELEMENTS (grids); i++)
+        regrid (w, grids[i], columns);
+      for (guint i = 0; i < w->group_grids->len; i++)
+        regrid (w, w->group_grids->pdata[i], columns);
+    }
+  if (!w->open)
+    return;
+  if (w->view == LN_VIEW_HOME)
+    grow (w);
+  /* What was a third of the way down is there again, before anything is drawn. */
+  gtk_container_check_resize (GTK_CONTAINER (w->window));
+  room = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
+  if (part > 0)
+    gtk_adjustment_set_value (adj, round (part * MAX (room, 0)));
+  if (w->picked && w->selected >= 0)
+    scroll_to (w, w->rows->pdata[w->selected]);
+}
+
+static void
+on_zoom (gpointer data)
+{
+  resize (data);
+}
+
 void
 ln_window_show (LnWindow *w, const GdkRectangle *shelf, guint32 time)
 {
@@ -2216,6 +2365,8 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
     return;
   w->show_time = g_get_monotonic_time ();
   w->open_ms = -1;
+  if (ln_zoom_read (w->zoom)) /* the Windows 11 Start or Launchpad may have changed it */
+    resize (w);
   if (shelf != NULL)
     monitor = gdk_display_get_monitor_at_point (display, shelf->x + shelf->width / 2, shelf->y + shelf->height / 2);
   if (monitor == NULL)
@@ -2269,6 +2420,8 @@ ln_window_show_at (LnWindow *w, const GdkRectangle *shelf, int button_x, guint32
   /* The bubble's size for this screen and bar, as launcher.js: 624 x 656 at most (size), 8 px from everything; by
    * the Start button or in the middle (place). */
   ln_layout_compute (&w->settings, &geometry, shelf, at_top, button_x, &place);
+  w->tall = place;
+  w->at_top = at_top;
   /* As tall as what it opens on ("Co theo nội dung", owner 19/12); a search, a folder or another group scrolls in it. */
   if (w->model != NULL)
     ln_layout_fit (&w->settings, at_top, home_height (w), &place);
@@ -2345,6 +2498,7 @@ ln_window_hide (LnWindow *w)
   close_menu (w);
   if (!w->open)
     return;
+  ln_zoom_rest (w->zoom);
   w->open = FALSE;
   ungrab (w);
   send_focus (w, FALSE);
@@ -2406,6 +2560,7 @@ ln_window_new (void)
   w->groups_shown = GROUP_NONE;
   w->warm = g_ptr_array_new_with_free_func (g_object_unref);
   ln_settings_init (&w->settings);
+  w->zoom = ln_zoom_new (icons_shown, on_zoom, w);
   update_cells (w);
 
   w->window = gtk_window_new (GTK_WINDOW_POPUP);
@@ -2487,6 +2642,9 @@ ln_window_new (void)
     gtk_box_pack_start (GTK_BOX (w->card), middle, TRUE, TRUE, 0);
     w->middle = middle;
   }
+  ln_zoom_watch (w->zoom, w->scroll);
+  ln_zoom_watch (w->zoom, w->sidebar_scroll);
+  ln_zoom_watch (w->zoom, w->window);
   w->power = power_row_new (w);
   gtk_box_pack_start (GTK_BOX (w->card), w->power, FALSE, FALSE, 0);
 
@@ -2598,6 +2756,7 @@ ln_window_free (LnWindow *w)
   ln_pad_free (w->pad);
   ln_winstart_free (w->ws);
   ln_files_free (w->files);
+  ln_zoom_free (w->zoom);
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);

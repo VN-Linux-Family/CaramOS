@@ -670,7 +670,7 @@ class WholeRunTest(unittest.TestCase):
         shutil.copytree(DESKTOP / "series", self.temp / "series", symlinks=True)
         status, lines = self.run_main(patches)
         self.assertEqual(status, 0, lines)
-        self.assertRegex(lines[-1], "^35 patched files apply to .*mintsysadm 1.1.4")
+        self.assertRegex(lines[-1], "^38 patched files apply to .*mintsysadm 1.1.4")
         self.assertEqual([line for line in lines if line.startswith("not checked here: ")],
                          sorted([*NOT_CHECKED, *(f"not checked here: vietnamese-{name}" for name in (
                              "garcon", "mugshot", "pavucontrol", "thunar-volman", "udisks", "xfce4-terminal", "xfdashboard"))]))

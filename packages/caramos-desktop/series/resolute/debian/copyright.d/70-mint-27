@@ -1,5 +1,6 @@
 Files: series/resolute/patches/hidden-password-fcitx/*
        series/resolute/patches/modal-dialogs/*
+       series/resolute/patches/calendar-server-quiet/*
        series/resolute/patches/driver-notice/*
        series/resolute/patches/vietnamese-screenshot/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
@@ -86,6 +87,7 @@ License: GPL-2+
 Comment: Unchanged file of Linux Mint 27's package cinnamon-screensaver, which the tests patch.
 
 Files: tests/data/mint-27/cinnamon-common/*
+       tests/data/mint-27/cinnamon/usr/libexec/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.
@@ -153,6 +155,14 @@ Copyright: 2026 Clockenstein contributors
            2026 Vietnam Linux Family (the Vietnamese lines)
 License: GPL-3
 Comment: The names and texts of Linux Mint 27's packages of clockenstein, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/clockenstein
+
+Files: series/resolute/patches/calendar-start-service/*
+       series/resolute/patches/clocks-start-service/*
+Copyright: 2026 Clockenstein contributors
+           2026 Vietnam Linux Family (the added lines)
+License: GPL-3
+Comment: The lines with which two programs of Linux Mint 27's packages of clockenstein start their service.
  https://github.com/xapp-project/clockenstein
 
 Files: tests/data/mint-27/clockenstein-calendar/*

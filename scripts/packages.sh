@@ -13,6 +13,9 @@ BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
 
 # Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
 MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
+# Mint 27 thêm sysstat: nó ghi số liệu của máy vào đĩa mỗi 10 phút để người quản trị xem lại, không chương trình nào của máy đọc.
+# CaramOS 1.x không có.
+MINT_APPS+=(sysstat)
 
 # Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu (firefox: kho của Mint). Không gói nào của CaramOS đòi
 # bản mới, nên không ghi tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng

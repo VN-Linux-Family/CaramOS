@@ -48,3 +48,6 @@ patches/modal-dialogs/6.8/networkAgent.js.patch	tests/data/mint-27/cinnamon-comm
 patches/modal-dialogs/6.8/keyringPrompt.js.patch	tests/data/mint-27/cinnamon-common/usr/share/cinnamon/js/ui/keyringPrompt.js	44403850646d8c9199067db3ba55269ac9e3c86dc7fbb0e59924f2d2d2fc579e
 patches/modal-dialogs/6.8/endSessionDialog.js.patch	tests/data/mint-27/cinnamon-common/usr/share/cinnamon/js/ui/endSessionDialog.js	f20e227fc7e4df65149bf9bdb41270e6a1c3131e296aa20363d64395d1354933
 patches/home-title/1.1/tab.py.patch	tests/data/mint-27/velocitty/usr/lib/python3/dist-packages/velocitty/tab.py	55731cfccdc300cfd8714fc349667ca6ca93c9ec302b9eba58ee28dddbba98b3
+patches/clocks-start-service/2.0/clockenstein-clocks.patch	tests/data/mint-27/clockenstein-clocks/usr/bin/clockenstein-clocks	5b60c5ec5597e8ee14ff00f1ee7658b1307f43d332a3bc42afef4e1aa3344f73
+patches/calendar-start-service/2.0/clockenstein-calendar.patch	tests/data/mint-27/clockenstein-calendar/usr/bin/clockenstein-calendar	4711040f0fa4d626ab29fe79de763200c64aac36f2fe6cf83c0bfe9ffd387faf
+patches/calendar-server-quiet/6.8/cinnamon-calendar-server.py.patch	tests/data/mint-27/cinnamon/usr/libexec/cinnamon/cinnamon-calendar-server.py	4e5b4ad6251fc999870861af50fbcb813f54d67d1797465bdc6585fbe721ac6a

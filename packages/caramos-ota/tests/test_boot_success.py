@@ -1,7 +1,7 @@
 """caramos-boot-success: GRUB's menu comes back after a boot that never reached the desktop.
 
 GRUB shows its menu after a boot whose recordfail mark nobody cleared. Ubuntu clears it as soon as the system is
-up (grub-common.service); CaramOS holds that service back and clears the mark once a user's graphical session has
+up (grub-common.service, on 26.04 grub2-common.service); CaramOS holds that service back and clears the mark once a user's graphical session has
 lasted a minute."""
 
 from __future__ import annotations
@@ -9,6 +9,8 @@ from __future__ import annotations
 import configparser
 import importlib.machinery
 import importlib.util
+import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -132,6 +134,39 @@ class UnitTests(unittest.TestCase):
         dropin.optionxform = str
         dropin.read_string((UNITS / "grub-common.service.d/caramos-boot-success.conf").read_text(encoding="utf-8"))
         self.assertEqual(f"/usr/bin/test -e {boot.FLAG}", dropin["Service"]["ExecCondition"])
+
+    def built_dropins(self, suite: str) -> list[str]:
+        """The drop-ins for GRUB's units in the package that debian/rules makes for one series."""
+
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder) / "tree"
+            tree.mkdir()
+            for entry in ROOT.iterdir():
+                if entry.name != "debian":
+                    (tree / entry.name).symlink_to(entry)
+            shutil.copytree(ROOT / "debian", tree / "debian", ignore=shutil.ignore_patterns("caramos-ota", ".debhelper"))
+            changelog = tree / "debian/changelog"
+            changelog.write_text(f"caramos-ota (9.0-1) {suite}; urgency=medium\n\n  * Test.\n\n"
+                                 " -- A <a@example.org>  Sat, 26 Dec 2026 00:00:00 +0700\n", encoding="utf-8")
+            tools = Path(folder) / "bin"
+            tools.mkdir()
+            # dh_install without debhelper; themes, icons and programs are left out, no rule touches them.
+            (tools / "dh_install").write_text(
+                "#!/bin/sh\ngrep -E '^(etc|usr/lib/systemd)' debian/install | while read -r from to; do\n"
+                "  mkdir -p debian/caramos-ota/$to && cp -r $from debian/caramos-ota/$to || exit 1\ndone\n", encoding="utf-8")
+            (tools / "dh_install").chmod(0o755)
+            env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}
+            env.pop("MAKEFLAGS", None)
+            made = subprocess.run(["make", "-f", "debian/rules", "override_dh_install"], cwd=tree, env=env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(0, made.returncode, made.stdout[-2000:])
+            units = tree / "debian/caramos-ota/usr/lib/systemd/system"
+            return sorted(str(path.relative_to(units)) for path in units.glob("grub*/*"))
+
+    def test_the_dropin_has_the_name_of_the_series_unit_and_no_other(self) -> None:
+        # Ubuntu 26.04 renamed the unit: with the old name GRUB's menu never came back after a start on a black screen.
+        self.assertEqual(["grub-common.service.d/caramos-boot-success.conf"], self.built_dropins("noble"))
+        self.assertEqual(["grub2-common.service.d/caramos-boot-success.conf"], self.built_dropins("resolute"))
 
     def test_the_timer_runs_the_script_outside_live_sessions(self) -> None:
         service = unit("caramos-boot-success.service")

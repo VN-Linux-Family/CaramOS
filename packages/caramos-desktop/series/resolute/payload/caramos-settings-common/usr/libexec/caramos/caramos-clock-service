@@ -1,0 +1,56 @@
+#!/usr/bin/python3 -IS
+"""Mint 27's clock service (clockenstein-daemon and its notification agent, 73 to 87 MB) at login only for an account
+that has something to be reminded of: an alarm that is on, an event, or an online calendar.
+
+  caramos-clock-service          starts the service when the account needs it (login entry)
+  caramos-clock-service needed   exit status 1 when there is nothing, else 0 (cinnamon-calendar-server asks)
+
+It errs on the side of starting: only a database that is not there, or that says itself that it has nothing, is
+"nothing". One that is locked, damaged, not readable or of a newer form starts the service. Everything made during the
+session starts it by itself: the two apps start it when they open, and tell it over D-Bus of each change.
+"""
+
+import os
+import sqlite3
+import sys
+
+SERVICE = "clockenstein-daemon.service"
+AGENT = "clockenstein-notification-agent.service"
+WANTED = {
+    "alarms.db": "SELECT EXISTS (SELECT 1 FROM alarms WHERE enabled IS NOT 0)",
+    "calendars.db": "SELECT EXISTS (SELECT 1 FROM events) OR EXISTS (SELECT 1 FROM accounts WHERE provider IS NOT 'local')"
+                    " OR EXISTS (SELECT 1 FROM calendars WHERE provider IS NOT 'local')",
+}
+
+
+def has_something(path: str, query: str) -> bool:
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    try:
+        connection = sqlite3.connect(f"file:{path.replace('%', '%25').replace('?', '%3f').replace('#', '%23')}?mode=ro",
+                                     uri=True, timeout=1)
+        try:
+            return connection.execute(query).fetchone()[0] != 0
+        finally:
+            connection.close()
+    except Exception:  # whatever it is, nobody misses an alarm because of it
+        return True
+
+
+def needed() -> bool:
+    # The same folder as the service itself uses, which does not follow XDG_DATA_HOME.
+    folder = os.environ.get("CLOCKENSTEIN_DATA_DIR") or os.path.expanduser("~/.local/share/clockenstein")
+    return any(has_something(os.path.join(folder, name), query) for name, query in WANTED.items())
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["needed"]:
+        sys.exit(0 if needed() else 1)
+    if needed():
+        # The agent shows the reminder and rings. It comes with the service (clockenstein-daemon.service.d/caramos.conf), and is
+        # named here too: a user's systemd that has run since before an update of the packages does not know that file yet.
+        os.execv("/usr/bin/systemctl", ["systemctl", "--user", "start", SERVICE, AGENT])

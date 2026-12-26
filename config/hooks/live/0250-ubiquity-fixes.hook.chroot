@@ -1448,8 +1448,9 @@ def caramos_resize_words(ui, wizard):
             'Once started, this cannot be stopped. It may take a few minutes.')
 
 
-def caramos_erase_words(ui, wizard):
-    \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.\"\"\"
+def caramos_erase_words(ui, wizard, early=False):
+    \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.
+    early: also for a disk on which no system was found.\"\"\"
     lang = caramos_language(wizard)
     if not lang or not (ui.use_device.get_active() or ui.use_zfs.get_active()):
         return None
@@ -1463,15 +1464,15 @@ def caramos_erase_words(ui, wizard):
             systems.append(name)
     disks = ui.extra_options['use_device'][1]
     size = [misc.format_size(size) for partman_id, size in disks.values() if partman_id.rsplit('/', 1)[1] == disk]
-    if not systems or not size:
+    if not size or not (systems or early):
         return None
     if lang == 'vi':
         which = 'ổ' if len(disks) == 1 else 'ổ ' + disk.replace('=', '/')
-        return ('Xóa hết ổ đĩa này?', '%s cùng mọi tệp trên %s (%s) sẽ mất và không lấy lại được.' % (
-            ', '.join(systems), which, size[0].replace('.', ',')))
+        return ('Xóa hết ổ đĩa này?', '%s trên %s (%s) sẽ mất và không lấy lại được.' % (
+            ', '.join(systems) + ' cùng mọi tệp' if systems else 'Mọi thứ', which, size[0].replace('.', ',')))
     which = 'this disk' if len(disks) == 1 else disk.replace('=', '/')
-    return ('Erase this whole disk?', '%s and every file on %s (%s) will be gone for good.' % (
-        ', '.join(systems), which, size[0]))
+    return ('Erase this whole disk?', '%s on %s (%s) will be gone for good.' % (
+        ', '.join(systems) + ' and every file' if systems else 'Everything', which, size[0]))
 
 
 """
@@ -1610,7 +1611,8 @@ PATCHES = {
                     for option in replace:
                         dev, p_id = self.split_devpart(option[1])
                         parted.select_disk(dev)
-                        self.extra_options['replace_paths'].append(parted.partition_info(p_id)[5])
+                        info = parted.partition_info(p_id)  # one that is too small for the new system has no path here
+                        self.extra_options['replace_paths'].append(info[5] if int(info[2]) >= self.installation_size else '')
 """),
         (one_old, one_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(system):")),
         (two_old, two_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(ubuntu):")),
@@ -1642,3 +1644,179 @@ for name, changes in PATCHES.items():
 PY
 python3 -m py_compile "$MISC" "$PARTMAN"
 sh -n /usr/lib/partman/automatically_partition/25replace/choices
+
+# "Xóa sạch ổ đĩa" với LVM hay mã hóa, hoặc trên ổ đang có LVM: partman ghi bảng phân vùng mới (hay xóa các ổ LVM) trước hộp hỏi lần cuối, và trang này tự trả lời
+# "có" thay người dùng. Bấm "Quay lại" ở hộp hỏi lần cuối thì Windows đã mất rồi. Sửa: hỏi đúng lúc partman sắp ghi, "Quay lại" thì chưa có gì bị ghi, "Tiếp tục"
+# thì không hỏi lại lần nữa. Tự chia ổ đĩa cũng vậy, khi mã hóa một phân vùng hay tạo bảng phân vùng mới trên ổ có LVM. Cài tự động (preseed) đã trả lời sẵn
+# câu hỏi lần cuối thì không có thêm câu nào.
+# Quay lại thì cũng bỏ những gì partman ghi nhớ cho các phân vùng định tạo: phân vùng cũ nằm đúng chỗ đó sẽ bị định dạng khi sau đó chọn cài lên ổ khác.
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: asked before partman writes"
+page = "class PageBase(plugin.PluginUI):\n"
+functions = f"""{marker}
+def caramos_encrypt_words(wizard):
+    \"\"\"Title and text before a partition made by hand is encrypted; None: those of the installer.\"\"\"
+    lang = caramos_language(wizard)
+    if lang == 'vi':
+        return ('Mã hóa phân vùng này ngay bây giờ?',
+                'Mọi thứ trên phân vùng bạn vừa chọn mã hóa sẽ mất. Những thay đổi khác bạn đã làm ở trang này, như xóa hay định '
+                'dạng phân vùng, cũng được ghi vào ổ đĩa ngay bây giờ và không lấy lại được.')
+    return lang and (
+        'Encrypt this partition now?',
+        'Everything on the partition you chose to encrypt will be gone. Your other changes on this page, such as deleted or '
+        'formatted partitions, are written to the disk now too, and cannot be undone.')
+
+
+"""
+start_old = "            self.autopartition_question = question\n"
+start_new = start_old + "            self.caramos_agreed = self.caramos_refused = False\n"
+disk_old = """            else:
+                assert self.extra_choice is not None
+                self.preseed_as_c(question, self.extra_choice, seen=False)
+"""
+disk_new = """            elif self.caramos_refused:
+                # CaramOS: partman asks for the disk again; back to the page instead
+                self.succeeded = False
+                return False
+""" + disk_old
+manual_old = "            self.autopartition_question = None  # not autopartitioning any more\n"
+manual_new = manual_old + "            self.caramos_agreed = False\n"
+early_old = """              question == 'partman-lvm/device_remove_lvm'):
+            self.preseed_bool(question, True, seen=False)
+"""
+early_new = """              question == 'partman-lvm/device_remove_lvm'):
+            self.preseed_bool(question, self.caramos_may_write(question), seen=False)
+"""
+last_old = """            response = self.frontend.question_dialog(
+                title,
+                description,
+                ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+last_new = """            if self.caramos_agreed:  # CaramOS: the person has said yes before partman wrote
+                response = 'ubiquity/text/continue'
+            else:
+                response = self.frontend.question_dialog(
+                    title,
+                    description,
+                    ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+back = """                # CaramOS: nothing has begun yet, so the person can quit again
+                if (getattr(self.frontend, 'installing', False) and
+                        hasattr(self.frontend, 'unlock_environment')):
+                    self.frontend.installing = False
+                    self.frontend.unlock_environment()
+                if self.autopartition_question is not None:
+                    # Try autopartitioning again.
+                    with misc.raised_privileges():
+                        parted = parted_server.PartedServer()
+                        for disk in parted.disks():
+                            parted.select_disk(disk)
+                            parted.open_dialog('UNDO')
+                            parted.close_dialog()
+"""
+resize_old = """                        self.preseed(question, 'false', seen=False)
+                    return True
+            elif self.building_cache:
+"""
+resize_new = resize_old.replace("False)\n", "False)\n                        self.caramos_step_back()\n", 1)
+back_old = back + "                        osextras.unlink_force('/var/lib/partman/initial_auto')\n"
+back_new = """                self.caramos_step_back()
+                if self.autopartition_question is not None:
+                    with misc.raised_privileges():
+                        osextras.unlink_force('/var/lib/partman/initial_auto')
+"""
+methods_old = "    def update_zfs_description(self, description):\n"
+methods_new = """    def caramos_step_back(self):
+        \"\"\"The person said no and nothing is written yet: partman forgets what it had planned.\"\"\"
+""" + "".join(line[8:] for line in back.splitlines(True)) + """                # An old partition in the place of a planned one would be formatted later on.
+                for kept in glob.glob('/var/lib/partman/backup/*/[0-9]*-[0-9]*'):
+                    planned = kept.replace('/backup/', '/devices/', 1)
+                    if os.path.isdir(os.path.dirname(planned)):
+                        shutil.rmtree(planned, ignore_errors=True)
+                        shutil.copytree(kept, planned)
+
+    def caramos_may_write(self, question):
+        \"\"\"partman writes to the disk right after this question, before its last one: whether the person agrees.\"\"\"
+        if self.caramos_agreed:
+            return True
+        if self.is_automatic and any(self.db.fget(last, 'seen') == 'true'
+                                     for last in ('partman/confirm', 'partman/confirm_nooverwrite')):
+            return True  # the last question is answered beforehand, so nobody may be there
+        guided = self.autopartition_question is not None
+        words = None
+        if guided:
+            words = caramos_erase_words(self.ui, self.frontend, early=True)
+        elif question.startswith('partman-crypto/'):
+            words = caramos_encrypt_words(self.frontend)
+        title, text = words or (self.description(question), self.extended_description(question))
+        if self.frontend.question_dialog(
+                title, text, ('ubiquity/text/go_back', 'ubiquity/text/continue')) == 'ubiquity/text/continue':
+            # partman's own words about LVM name only its volumes, not the rest of the disk
+            self.caramos_agreed = guided and bool(words or question != 'partman-lvm/device_remove_lvm')
+            return True
+        self.caramos_refused = True
+        self.activating_crypto = False
+        self.caramos_step_back()
+        return False
+
+""" + methods_old
+begin_old = "        self.activating_crypto = False\n        self.bad_auto_size = False\n"
+begin_new = begin_old + "        self.caramos_agreed = self.caramos_refused = False\n"
+import_old = "import os\n"
+changes = ((import_old, "import glob\n" + import_old), (page, functions + page), (begin_old, begin_new), (start_old, start_new), (disk_old, disk_new),
+           (manual_old, manual_new), (early_old, early_new), (last_old, last_new), (back_old, back_new), (resize_old, resize_new), (methods_old, methods_new))
+if marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước: hỏi trước khi partman ghi")
+elif all(source.count(old) == 1 for old, _new in changes):
+    for old, new in changes:
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] ubi-partman.py: hỏi trước khi partman ghi vào ổ đĩa")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được: không thấy chỗ partman ghi trước câu hỏi lần cuối")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# USB cài đặt làm bằng Ventoy: hệ thống chạy thử nằm trên /dev/mapper/ventoy, nên trình cài đặt không nhận ra USB và mời xóa nó như một ổ đĩa thường, có khi còn
+# đứng đầu danh sách. Sửa: lần xuống tới ổ đĩa thật nằm dưới, cả khi tệp ISO được mở qua một thiết bị loop; ổ đó không còn trong danh sách ổ để xóa.
+python3 - /usr/lib/partman/init.d/30parted <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the disk below a stick made with Ventoy"
+old = """							installation_medium_block=/dev/$(basename $(dirname $i))
+						fi
+					done
+				fi
+"""
+new = old + f"""				{marker}
+				below=
+				case $dev in
+				    /dev/loop*)
+					below=$(findmnt -nvo SOURCE -T "$(cat /sys/block/$block/loop/backing_file)") || true ;;
+				    /dev/mapper/*|/dev/dm-*)
+					below=$dev ;;
+				esac
+				if [ "$below" ]; then
+					below=$(lsblk -nrpso NAME,TYPE "$below" 2>/dev/null | sed -n 's/ disk$//p' | head -n 1) || true
+				fi
+				if [ "$below" ]; then
+					installation_medium_block=$below
+				fi
+"""
+if marker in source:
+    print("[OK] 30parted đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] 30parted: không mời xóa USB cài đặt làm bằng Ventoy")
+else:
+    sys.exit("[LỖI] 30parted khác bản đã biết, không sửa được: không thấy chỗ tìm USB cài đặt")
+PY
+sh -n /usr/lib/partman/init.d/30parted

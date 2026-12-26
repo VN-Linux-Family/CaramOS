@@ -7,6 +7,7 @@ look since 1.6.0."""
 from __future__ import annotations
 
 import re
+import shutil
 import unittest
 
 from test_customize_packaging import APP
@@ -129,6 +130,7 @@ console.log(JSON.stringify(out));
 """
 
 
+@unittest.skipUnless(shutil.which("node"), "node is unavailable")
 class IconSizeTests(unittest.TestCase):
     def test_sizes_and_columns(self) -> None:
         out = node(PURE, str(APP / "iconsize.js"))

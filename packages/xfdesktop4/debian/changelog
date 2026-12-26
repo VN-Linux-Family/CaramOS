@@ -1,4 +1,4 @@
-xfdesktop4 (4.18.1-1build3+caramos3) UNRELEASED; urgency=medium
+xfdesktop4 (4.18.1-1build3+caramos3) noble; urgency=medium
 
   * Ctrl and the wheel over the desktop change the size of its icons, as in
     Files; Ctrl with +, - and 0 do the same after a click on the desktop.

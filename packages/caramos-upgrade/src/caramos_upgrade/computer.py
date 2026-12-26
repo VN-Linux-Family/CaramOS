@@ -64,8 +64,8 @@ def lab(root: Path) -> str | None:
     if _lab_program_unreadable(root):
         return "student"
     software, role = _lab_program(root)
-    if software == "veyon" and role:
-        return role
+    if role:   # a lab with Epoptes is none with Veyon, whatever keys an earlier one left: epoptes() tells it
+        return None if software == "epoptes" else role
     for role, folder in (("teacher", "private"), ("student", "public")):
         if any((root / VEYON_KEYS / folder).glob("*")):
             return role

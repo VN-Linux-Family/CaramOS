@@ -8,8 +8,8 @@ from caramos_convert.checks import Problem
 from caramos_convert.view import Simulation
 
 # With one of these the person may go on. Every other code stops. `veyon-lab` and `veyon-pupil` are the computers of a lab with
-# Veyon: 2.0 and 1.7 work together in one room, so the lab goes one computer at a time (tried in a real lab of
-# one teacher and two pupils on 2.0 and 1.7, December 2026); a pupil's computer goes when its administrator says so.
+# Veyon: 2.0 and 1.7 work together in one room, so the lab goes one computer at a time (tried with a teacher and
+# a pupil on virtual machines, 2.0 and 1.7 in both directions, December 2026); a pupil's computer goes when its administrator says so.
 NOTES = ("veyon-lab", "veyon-pupil", "untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
          "metered-unknown")
 # What is about one account. Its name comes before the other words.

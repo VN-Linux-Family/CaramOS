@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 import fnmatch
+import hashlib
 import os
 import re
 import shutil
@@ -828,6 +829,115 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         exec(compile(ast.Module([keep], []), "install.py", "exec"), space)  # install_misc is not here: a call to it is a NameError
         self.assertIsNone(space["keep_ad_tools"](None))
 
+    def copied(self, source: Path, target: Path, md5_check: str = "true", *, blacklist: tuple[str, ...] = (),
+               damage: list[str] | None = None, link: object = os.link, casper: str = "/nowhere") -> types.SimpleNamespace:
+        """copy_all of the patched installer, from one folder to another, with ubiquity's own functions that write a file.
+        damage: the md5 of a file with this name is wrong once, and the person presses "Try again"."""
+        ubiquity = types.ModuleType("ubiquity")
+        ubiquity.misc, ubiquity.osextras = mock.MagicMock(), types.SimpleNamespace(unlink_force=lambda path: Path(path).unlink(missing_ok=True))
+        ubiquity.install_misc = types.ModuleType("install_misc")
+        fakes = {"ubiquity": ubiquity, "apt_pkg": mock.MagicMock(), "apt": mock.MagicMock(), "apt.cache": mock.MagicMock(), "debconf": mock.MagicMock()}
+        asked, percent, written = [], [], []
+        with mock.patch.dict(sys.modules, fakes), mock.patch.object(sys, "path", list(sys.path)):
+            exec((UBIQUITY / "install_misc-27.py").read_text(encoding="utf-8"), ubiquity.install_misc.__dict__)  # pylint: disable=exec-used
+            ubiquity.install_misc.InstallBase = object
+            space: dict = {"__name__": "install"}
+            exec(self.files()["install.py"], space)  # pylint: disable=exec-used
+        copy_file, md5 = ubiquity.install_misc.copy_file, hashlib.md5
+        damaged = list(damage or [])
+
+        def one_file(database: object, sourcepath: str, targetpath: str, check: bool) -> None:
+            written.append(os.path.relpath(targetpath, target))
+            wrong = [Path(sourcepath).name in damaged and (damaged.remove(Path(sourcepath).name) or True), 0]
+
+            def hashed() -> object:
+                wrong[1] += 1
+                return md5(b"damaged") if wrong[0] and wrong[1] == 2 else md5()  # the second one reads the copy
+            with mock.patch.object(hashlib, "md5", hashed):
+                copy_file(database, sourcepath, targetpath, check)
+
+        def answer(question: str) -> str:
+            if question.endswith("/md5"):
+                asked.append(question)
+                return "retry"
+            return md5_check
+        ubiquity.install_misc.copy_file = one_file
+        install = object.__new__(space["Install"])
+        install.source, install.target, install.casper_path, install.blacklist = str(source), str(target), casper, set(blacklist)
+        install.find_cd_kernel = lambda: None
+        install.target_file = lambda *names: os.path.join(target, *names)
+        install.db = types.SimpleNamespace(
+            get=answer, subst=mock.Mock(), input=mock.Mock(), go=mock.Mock(),
+            progress=lambda what, *rest: percent.append(rest[0]) if what == "SET" else None)
+        exists = os.path.exists
+        with mock.patch.object(os.path, "exists", lambda path: not str(path).startswith("/proc/") and exists(path)), \
+                mock.patch.object(os, "link", link):
+            install.copy_all()
+        return types.SimpleNamespace(asked=asked, percent=percent, written=written)
+
+    def test_two_names_of_one_file_stay_one_file(self) -> None:
+        """The 115 names of Ubuntu 26.04's coreutils became 115 files of 11.8 MB each on every installed computer."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.root / "source"
+        (source / "usr/bin").mkdir(parents=True)
+        (source / "usr/lib/many").mkdir(parents=True)
+        whole = source / "usr/bin/coreutils"
+        whole.write_bytes(b"x" * 100_000)
+        whole.chmod(0o755)
+        os.utime(whole, (1_700_000_000, 1_700_000_000))
+        names = ["usr/bin/coreutils", *(f"usr/lib/many/{name}" for name in ("cat", "ls", "sleep"))]
+        for name in names[1:]:
+            os.link(whole, source / name)
+        (source / "usr/bin/alone").write_bytes(b"y" * 10)
+        (source / "usr/bin/same").write_bytes(b"y" * 10)  # the same content, but two files: they stay two
+
+        def inodes(target: Path) -> set[int]:
+            for name in names:
+                found = (target / name).stat()
+                self.assertEqual((found.st_size, found.st_mode & 0o7777, int(found.st_mtime)), (100_000, 0o755, 1_700_000_000), name)
+                self.assertEqual((target / name).read_bytes(), whole.read_bytes())
+            self.assertNotEqual((target / "usr/bin/alone").stat().st_ino, (target / "usr/bin/same").stat().st_ino)
+            return {(target / name).stat().st_ino for name in names}
+
+        def new(name: str) -> Path:
+            (self.root / name).mkdir()
+            return self.root / name
+
+        for check in ("true", "false"):
+            target = new(f"target-{check}")
+            done = self.copied(source, target, check)
+            self.assertEqual((len(inodes(target)), len(done.written)), (1, 3), check)
+        # Installed again without formatting: the old names go, and a file of the old system that had two names is not written through.
+        os.link(target / "usr/bin/alone", target / "usr/bin/kept-by-the-person")
+        (source / "usr/bin/alone").write_bytes(b"new")
+        self.copied(source, target)
+        self.assertEqual((target / "usr/bin/kept-by-the-person").read_bytes(), b"y" * 10)
+        self.assertEqual(len(inodes(target)), 1)
+        # A copy that is damaged once: the person is asked once, and all names have the good copy.
+        target = new("target-retry")
+        done = self.copied(source, target, damage=[Path(name).name for name in names])
+        self.assertEqual((len(done.asked), len(inodes(target))), (1, 1))
+        # A name that is not copied, and a partition that knows no links: every name is there all the same.
+        target = new("target-blacklist")
+        self.copied(source, target, blacklist=("/usr/bin/coreutils", "/usr/lib/many/cat"))
+        self.assertFalse((target / names[0]).exists() or (target / names[1]).exists())
+        self.assertEqual((target / names[2]).stat().st_ino, (target / names[3]).stat().st_ino)
+        target = new("target-fat")
+        self.copied(source, target, link=mock.Mock(side_effect=PermissionError(1, "no links here")))
+        self.assertEqual(len(inodes(target)), 4)
+
+    def test_the_bar_counts_a_file_with_many_names_once(self) -> None:
+        """filesystem.size comes from du, which counts it once: counted 115 times, the bar ran past its end."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source, target, casper = (self.root / name for name in ("source", "target", "casper"))
+        for folder in (source, target, casper):
+            folder.mkdir()
+        (source / "one").write_bytes(b"x" * 1_000_000)
+        for number in range(30):
+            os.link(source / "one", source / f"name{number}")
+        (casper / "filesystem.size").write_text(str(1_000_000), encoding="ascii")
+        self.assertLessEqual(max(self.copied(source, target, casper=str(casper)).percent), 100)
+
     def test_our_words_name_the_button_as_it_is_called(self) -> None:
         self.assertEqual(hook("0250").count('chọn "Tự chia ổ đĩa" để'), 2)
 
@@ -847,6 +957,7 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
                            ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY),
                            ("install.py", "install_misc.record_installed(['adcli', 'realmd', 'sssd'])"),
+                           ("install.py", "self.db, sourcepath, targetpath, md5_check)", "# CaramOS: two names of one file"),
                            ("07efi", "if [ -e /var/lib/partman/efi ]", "/sys/firmware/efi"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),
@@ -917,7 +1028,7 @@ class CustomizeTests(ScriptTests):
     """
     # What Mint has: two apps that go, one language package that stays, and a removed one.
     PACKAGES = {"libreoffice-core": "installed", "rhythmbox": "installed", "thunderbird-locale-vi": "installed",
-                "libreoffice-math": "config-files", "bash": "installed"}
+                "libreoffice-math": "config-files", "bash": "installed", "sysstat": "installed"}
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1032,10 +1143,11 @@ class CustomizeTests(ScriptTests):
 
     def test_only_what_is_installed_is_purged(self) -> None:
         self.assertEqual(self.customize().returncode, 0)
-        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox", self.calls())
+        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox sysstat", self.calls())
         status = self.build / "squashfs/var/lib/dpkg/status"
         status.write_text(status.read_text("utf-8").replace("Package: libreoffice-core", "Package: dash")
-                          .replace("Package: rhythmbox", "Package: sed"), encoding="utf-8")
+                          .replace("Package: rhythmbox", "Package: sed")
+                          .replace("Package: sysstat", "Package: tar"), encoding="utf-8")
         self.assertEqual(self.customize().returncode, 0)
         self.assertNotIn("purge", "\n".join(self.calls()))
         status.write_text("", encoding="utf-8")  # an image that cannot be read is not one without packages

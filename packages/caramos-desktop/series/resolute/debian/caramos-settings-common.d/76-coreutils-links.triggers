@@ -1,0 +1,2 @@
+# A new version of Ubuntu's coreutils: dpkg links its names itself, 76-coreutils-links.postinst looks whether they are.
+interest-noawait /usr/lib/cargo/bin/coreutils

@@ -32,6 +32,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server
     has time for, and raises its window only when another one came above it.
+  * GRUB's menu is shown again after a start that failed: on Ubuntu 26.04 the
+    unit that watches this has another name.
   * Control Center on Cinnamon: the power card reads the longer answer of
     Cinnamon 6.8: "Ngủ" and "Đăng xuất" are there, and "Ngủ đông" only where
     the computer can do it.

@@ -1,0 +1,37 @@
+--- a/usr/libexec/cinnamon/cinnamon-calendar-server.py
++++ b/usr/libexec/cinnamon/cinnamon-calendar-server.py
+@@ -6,6 +6,7 @@
+ import gettext
+ import functools
+ import logging
++import subprocess
+ import time
+ from setproctitle import setproctitle
+ import signal
+@@ -49,6 +50,12 @@
+     ICal = _ICal
+     ICalGLib = _ICalGLib
+ 
++def caramos_clock_needed():
++    try:
++        return subprocess.run(["/usr/libexec/caramos/caramos-clock-service", "needed"], timeout=5).returncode != 1
++    except (OSError, subprocess.SubprocessError):
++        return True
++
+ class CalendarInfo(GObject.Object):
+     __gsignals__ = {
+         "color-changed": (GObject.SignalFlags.RUN_LAST, None, ()),
+@@ -186,9 +193,12 @@
+         pass
+ 
+     def start_clockenstein(self):
++        # CaramOS: do not start the clock service for an account without events and online calendars. The applet asks
++        # again whenever its menu opens, and what the service says when it starts later arrives here.
++        flags = Gio.DBusProxyFlags.NONE if caramos_clock_needed() else Gio.DBusProxyFlags.DO_NOT_AUTO_START
+         Gio.DBusProxy.new_for_bus(
+             Gio.BusType.SESSION,
+-            Gio.DBusProxyFlags.NONE,
++            flags,
+             None,
+             CLOCKENSTEIN_BUS_NAME,
+             CLOCKENSTEIN_BUS_PATH,

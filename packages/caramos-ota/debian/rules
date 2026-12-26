@@ -22,6 +22,10 @@ PPA_SOURCES := debian/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources \
 	debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
 # series/<suite>/usr holds what only the package of that series carries, series/<suite>/append the lines that only it has
 # at the end of a file, series/<suite>/po the words that only it changes in other programs (series/README.md).
+# GRUB's unit that takes a start for a good one is grub-common.service up to 24.04 and grub2-common.service from 26.04 on. Our
+# drop-in has to lie at the name that the series has, and nowhere else.
+GRUB_UNIT = $(if $(filter resolute,$(SUITE)),grub2-common,grub-common)
+UNITS := debian/caramos-ota/usr/lib/systemd/system
 # No bytecode in the package: a __pycache__ that something left in the source folders during the build (a tool or
 # test run with python3 -I, which ignores PYTHONDONTWRITEBYTECODE) stops the build instead of being shipped.
 override_dh_install:
@@ -31,6 +35,7 @@ override_dh_install:
 	suite='$(SUITE)'; test -n "$$suite" && sed -i "s/^Suites: .*/Suites: $$suite/" $(PPA_SOURCES)
 	trial='$(TRIAL)'; if [ -n "$$trial" ]; then sed -i 's|/caram-os/ubuntu$$|/caram-os-test/ubuntu|' $(PPA_SOURCES); \
 		grep -q '/caram-os-test/ubuntu$$' $(PPA_SOURCES) && echo "$$trial" > debian/caramos-ota/usr/share/caramos-ota/trial; fi
+	if [ grub-common != '$(GRUB_UNIT)' ]; then mv $(UNITS)/grub-common.service.d '$(UNITS)/$(GRUB_UNIT).service.d'; fi
 	if [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi
 	if [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec sh -c 'cat "$$1" >> "$(CURDIR)/debian/caramos-ota/$$1"' - {} \;; fi
 	./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota

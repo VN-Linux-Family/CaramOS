@@ -53,6 +53,7 @@ ONLY_HERE = ("shown-password", "lock-screen-password")
 # The packages for resolute have more lines, for files that only a patch for Mint 27 changes: here they wait for it, diverted
 # and without a patch. The menu files are of programs that Mint 22.3 does not have. test_mint_27.py has the files of 6.8.
 WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-fcitx",
+           "/usr/libexec/cinnamon/cinnamon-calendar-server.py": "calendar-server-quiet",
            "/usr/share/cinnamon/js/ui/main.js": "driver-notice",
            "/usr/share/applications/cinnamon-screenshot.desktop": "vietnamese-screenshot",
            "/usr/share/applications/org.x.superlight.desktop": "vietnamese-superlight",

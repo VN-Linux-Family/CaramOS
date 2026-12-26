@@ -120,7 +120,8 @@ class HalfwayTests(Computers):
     computer that somebody upgraded without our update source."""
 
     # What only the packages for resolute change. Without them the file is Mint's own.
-    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "modal-dialogs", "home-title", "mintreport-name", "mintsysadm-password", "account-password", *VIETNAMESE)
+    ONLY_LATER = ("hidden-password-fcitx", "driver-notice", "modal-dialogs", "home-title", "mintreport-name", "mintsysadm-password", "account-password",
+                  "clocks-start-service", "calendar-start-service", "calendar-server-quiet", *VIETNAMESE)
     PANEL = "/usr/share/cinnamon/js/ui/panel.js"
 
     def assertGood(self, root: FakeRoot, edition: str) -> None:

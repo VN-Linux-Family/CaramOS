@@ -64,7 +64,8 @@ class StepsTests(unittest.TestCase):
 
     def test_the_bar_moves_in_a_repair_and_never_goes_back(self) -> None:
         view, codes = mock.MagicMock(), iter([1, 100, 0, 0])
-        view.repair_takes.return_value = ()
+        view.takes.return_value, view.torn.return_value = (), []
+        view.in_the_files.return_value = {"a"}
 
         def run(_command, _environment, bar=None, **_more):
             for percent in (0, 40, 80):
@@ -89,7 +90,8 @@ class StepsTests(unittest.TestCase):
         """A cut while GRUB's script ran leaves it half configured, also on a disk with room. Its disk is forgotten only when
         a repair of the upgrade's own has not brought it through."""
         view = mock.MagicMock()
-        view.repair_takes.return_value = ()
+        view.takes.return_value, view.torn.return_value = (), []
+        view.in_the_files.return_value = {"a"}
         view.states.return_value = {"grub-pc": ("install", "half-configured")}
         for repair, codes, forgotten in ((True, [0, 0], 0), (True, [1, 1, 0, 0], 1), (False, [1, 0, 0], 1)):
             answers = iter(codes)
@@ -120,9 +122,7 @@ class StepsTests(unittest.TestCase):
         task = self.machine.task()
         self.assertIn("helper", task.before.added)
         self.assertEqual(self.machine.upgrade(task)["code"], "")
-        status = self.machine.root / "var/lib/dpkg/status"
-        status.write_text("\n\n".join(one for one in status.read_text(encoding="utf-8").split("\n\n") if not one.startswith("Package: helper\n")),
-                          encoding="utf-8")
+        self.machine.forget("helper")
         self.assertNotIn("helper", self.machine.view().versions())
         self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
         fetched = self.machine.task()
@@ -133,6 +133,74 @@ class StepsTests(unittest.TestCase):
         extended = (self.machine.root / "var/lib/apt/extended_states").read_text(encoding="utf-8")
         self.assertRegex(extended, r"Package: helper\nArchitecture: \w+\nAuto-Installed: 1")
         self.assertEqual(finish_look(self.machine, task), [])
+
+    def test_what_went_does_not_come_back_after_a_cut(self) -> None:
+        """The driver is gone, and what recommends it is still the old one. With the lists of the whole release apt wants the
+        driver again, which nobody has downloaded, and no start would ever get further."""
+        task = self.machine.wants_what_goes()
+        self.machine.forget("driver")
+        said = self.machine.upgrade(task, repair=True)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("repair number 1", said["log"])
+        versions = self.machine.view().versions()
+        self.assertEqual((versions["app"], "driver" in versions), ("2", False))
+        self.assertEqual(finish_look(self.machine, task), [])
+
+    def test_a_repair_that_takes_too_much_is_no_dead_end(self) -> None:
+        """apt alone would put the state right by taking a program away. With the whole plan it finds what mends it."""
+        self.machine.installed("tool")
+        self.machine.new[UBUNTU].add("tool", "2", depends="helper")
+        self.machine.new[UBUNTU].add("helper")
+        self.machine.publish()
+        task = self.machine.task()
+        self.machine.forget("tool")
+        self.machine.installed("tool", "2", depends="helper")
+        with mock.patch.object(steps.UpgradeView, "repair_command", lambda view: ["apt-get", *view._here(), "remove", "-y", "tool"]):
+            view = self.machine.view()
+            with mock.patch.dict(os.environ, self.machine.environment()):
+                done = steps.packages(view, task.names, task.before.removals, lambda _percent: None, repair=True, added=task.before.added)
+        self.assertEqual(done.code, "", done.detail)
+        versions = self.machine.view().versions()
+        self.assertEqual((versions["tool"], "helper" in versions), ("2", True))
+
+    def test_a_package_that_was_cut_in_two_is_unpacked_once_more(self) -> None:
+        """dpkg has noted the new version already, but not all of its files are there: for apt nothing is left to do."""
+        task = self.machine.task()
+        self.machine.installed("fcitx5", "5.1.19", status="install reinstreq half-installed", fields="Installed-Size: 1\n")
+        said = self.machine.upgrade(task, repair=True)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("repair number 1", said["log"])
+        self.assertEqual(self.machine.view().states()["fcitx5"][1], "installed")
+
+    def test_a_torn_package_that_waits_for_another_one(self) -> None:
+        """dpkg refuses python3-minimal until python3.14-minimal is configured, and the power can tear both."""
+        view, calls = mock.MagicMock(), []
+        view.torn.side_effect = [["one.deb", "two.deb"], ["two.deb"], []]
+        with mock.patch.object(steps.locks, "dpkg", lambda _root, words: calls.append(words)):
+            steps._whole_again(view)
+        self.assertEqual(calls, [["--unpack", "one.deb", "two.deb"], ["--configure", "-a"], ["--unpack", "two.deb"], ["--configure", "-a"]])
+
+    def test_what_took_the_place_of_another_package_stays(self) -> None:
+        """apt hands the wish of the person on, from the empty package with the old name to the one that is new. Without that
+        `apt autoremove` takes the network symbol of the panel away."""
+        self.machine.installed("network-manager-gnome", "2", depends="network-manager-applet", fields="Section: universe/oldlibs\n")
+        self.machine.installed("network-manager-applet", "2")
+        self.machine.installed("helper", "2")
+        view = self.machine.view()
+        view.point_at_target()
+        with mock.patch.dict(os.environ, self.machine.environment()):
+            steps._nobody_asked(view, [], ["network-manager-applet", "helper"], {**os.environ, **view.environment()})
+        extended = (self.machine.root / "var/lib/apt/extended_states").read_text(encoding="utf-8")
+        self.assertIn("Package: helper\n", extended)
+        self.assertNotIn("network-manager-applet", extended)
+
+    def test_the_rest_goes_after_a_cut(self) -> None:
+        """The same, and the power went before the driver was taken away."""
+        task = self.machine.wants_what_goes()
+        said = self.machine.upgrade(task, repair=True)
+        self.assertEqual(said["code"], "", said["log"])
+        versions = self.machine.view().versions()
+        self.assertEqual((versions["app"], "driver" in versions), ("2", False))
 
     def test_a_repair_takes_nothing_else_away(self) -> None:
         """apt would put things right by removing a program that the person has read nothing about."""

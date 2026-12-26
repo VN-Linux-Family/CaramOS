@@ -304,7 +304,7 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
     other = [path for path in touched if path not in lost and not MADE_ANEW.fullmatch(str(path))
-             and not (str(path) in notes and _as_it_came(copy.real, path, notes))]
+             and not (str(path) in notes and _as_it_came(copy.real, path, notes)) and not _is_the_same(copy.real, copy.root, path)]
     kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name)
                   and not _of_the_installer(copy.real, change.path.with_suffix("")))
     return [*(Finding("system", texts.printable(str(path))) for path in lost[:LINES]),
@@ -316,8 +316,68 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
 # every computer: tzdata has the time zone in /etc/localtime alone, and Mint's codecs are installed with the upgrade.
 USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)|/etc/timezone|/usr/share/applications/mint-meta-codecs\.desktop")
 # What packages write anew from their own files, on a fresh computer too. It is only not worth a word: one that goes stops.
-MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/[^/]+\.gz|/etc/locale\.gen|/etc/profile|/root/\.(?:profile|bashrc)"
-                       r"|/usr/lib/cups/backend/[^/]+")
+# base-files and kmod write only over a file that is still as they made it, `.dpkg-old` is what a script keeps of the time
+# before, and /root/.cache is what programs of root can make again.
+MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/(?:[^/]+\.gz|[^/]+\.acm|cached_[^/]+(?<!\.sh))|/etc/locale\.gen|/etc/profile"
+                       r"|/etc/modules|/etc/.+\.dpkg-old|/root/\.(?:profile|bashrc|cache/.+)|/usr/lib/cups/backend/[^/]+"
+                       r"|/usr/share/fonts/X11/[^/]+/(?:encodings\.dir|fonts\.alias)")
+# setupcon writes these three from the settings of the keyboard and of the console. What it puts between the lines of its
+# template depends on the moment: without a console, as in an update, there is one call of kbd_mode, and else one for each
+# (seen on every computer that had an update of console-setup).
+OF_THE_CONSOLE = re.compile(r"/etc/console-setup/cached_setup_(?:keyboard|font|terminal)\.sh")
+CONSOLE_LINE = re.compile(r"\s*(?:kbd_mode '-[aksu]'|loadkeys '/(?:etc/console-setup|usr/share)/[^']+'"
+                          r"|setfont(?: '-\w'| '/(?:etc/console-setup|usr/share)/[^']+')+|printf '\\033%%[@G]')"
+                          r"(?: [<>] '?/dev/(?:null|tty\d*)'?)?\s*|\s*")
+# Settings `NAME=value` that the scripts of their packages write anew with the same values: with quotes or without, in the
+# order of the package, and those of the language in /etc/locale.conf with a link at the old place.
+OF_VALUES = re.compile(r"/etc/default/(?:keyboard|console-setup|locale)|/etc/locale\.conf")
+
+
+def _is_the_same(before: Path, after: Path, path: Path) -> bool:
+    """Whether a file of the computer says after the upgrade what it said before: nobody has lost anything by it."""
+    old, new = _content(before, path), _content(after, path)
+    if old is None:
+        # Gone from the computer since the copy was made, or no file at all.
+        return False
+    if old == new:
+        return True
+    if new is None:
+        return False
+    if OF_THE_CONSOLE.fullmatch(str(path)):
+        there = set(new.splitlines())
+        return all(line in there or CONSOLE_LINE.fullmatch(line) for line in old.splitlines())
+    if OF_VALUES.fullmatch(str(path)):
+        values, now = _assigned(old), _assigned(new)
+        # vi_VN becomes vi_VN.UTF-8, as in finish.look(): the same locale by its full name.
+        return values is not None and now is not None and all(now.get(key, "") in (value, f"{value}.UTF-8" if value else "") for key, value in values.items())
+    return False
+
+
+def _content(root: Path, path: Path) -> str | None:
+    """Of a file of that computer, also through a link, whose target is a path there."""
+    for _ in range(8):
+        file = root / path.relative_to("/")
+        try:
+            if file.is_symlink():
+                path = Path(os.path.normpath(path.parent / file.readlink()))
+                continue
+            return file.read_bytes().decode("utf-8", "surrogateescape") if file.is_file() else None
+        except OSError:
+            return None
+    return None
+
+
+def _assigned(text: str) -> dict[str, str] | None:
+    """The settings in it. None when it has something else, which somebody has written."""
+    found = {}
+    for line in text.splitlines():
+        name, equal, value = line.strip().partition("=")
+        if name.startswith("#") or not name and not equal:
+            continue
+        if not equal or not name.isidentifier():
+            return None
+        found[name] = value.strip().strip("\"'")
+    return found
 
 
 # cups' own list of the printers, for old programs. cups-bsd takes the link away with each of its versions, and cups-daemon makes

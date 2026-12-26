@@ -1047,6 +1047,12 @@ class ValueTests(RunnerCase):
         self.assertTrue(self.session().follow_dconf("/org/cinnamon/panels-height", look=False))
         self.assertEqual({}, self.user_dconf())
 
+    def test_a_shortcut_is_never_reset(self) -> None:
+        """Xfce runs only what stands under `custom`."""
+        for path in ("/commands/custom/Print", "/xfwm4/custom/<Super>d"):
+            with self.assertRaises(ValueError):
+                self.session().follow_xfconf("xfce4-keyboard-shortcuts", path)
+
     def test_follow_xfconf(self) -> None:
         session = self.session()
         channel = self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml", textwrap.dedent("""\

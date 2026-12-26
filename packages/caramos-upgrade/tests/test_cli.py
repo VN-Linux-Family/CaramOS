@@ -150,7 +150,7 @@ class CliTests(unittest.TestCase):
     def test_go_on(self) -> None:
         """After three starts it does nothing by itself, until the person says so."""
         root = self.machine.root
-        with mock.patch.object(cli.subprocess, "run") as run:
+        with mock.patch.object(cli.subprocess, "run") as run, mock.patch.object(cli.UpgradeView, "still_to_come", return_value=[]):
             self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=io.StringIO(), euid=0), cli.CANNOT)
             run.assert_not_called()
             for stage, then in ((journal.OFFLINE, journal.OFFLINE), (journal.FINISH, journal.FINISH), (journal.BACK, journal.OFFLINE)):
@@ -162,6 +162,26 @@ class CliTests(unittest.TestCase):
                 made = journal.read(root)
                 self.assertEqual((made.stage, made.starts, flag.exists()), (then, 0, False))
                 self.assertEqual(run.call_args.args[0], ["systemctl", "--no-block", "reboot"])
+
+    def test_going_on_brings_what_is_gone(self) -> None:
+        """The start has no network, so a file that the upgrade still needs has to come before it."""
+        task = self.machine.task()
+        view, root = self.machine.view(), self.machine.root
+        files = {name: [file.size, file.kind, file.digest] for name, file in view.files(task.names).items()}
+        lost = next(name for name in files if name.startswith("caramos-ota_"))
+        for code, starts in ((cli.NOT_DOWNLOADED, 3), (cli.CAN, 0)):
+            journal.write(root, journal.Journal(journal.OFFLINE, "cinnamon", task.names, [], {}, files=files, starts=3))
+            (view.archives / lost).unlink(missing_ok=True)
+            out = io.StringIO()
+            with self.subTest(code), mock.patch.object(cli.subprocess, "run", wraps=cli.subprocess.run) as run, \
+                    mock.patch.object(cli.UpgradeView, "bring_again", autospec=True,
+                                      side_effect=(lambda _view, _files, wrong: wrong) if code else cli.UpgradeView.bring_again):
+                run.side_effect = lambda command, **more: None if command[0] == "systemctl" else mock.DEFAULT
+                self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=out, euid=0), code)
+                restarts = [call for call in run.call_args_list if call.args[0][0] == "systemctl"]
+            self.assertEqual((journal.read(root).starts, len(restarts)), (starts, 0 if code else 1))
+            self.assertEqual((view.archives / lost).exists(), not code)
+            self.assertEqual(out.getvalue() != "", bool(code))
 
     def test_running_already(self) -> None:
         lock = self.machine.root / only_one.LOCK

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import hashlib
 import json
 import logging
@@ -166,9 +167,12 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
         return report
     report.stage = REHEARSE
 
+    # While the copy stands, no package may come at all, not even the same one once more: its files lie below the copy.
+    below = convert_rehearse.state(view.root)
+
     def go_on(done: int, whole: int) -> None:
         """With another computer below it, neither a good end nor a bad one says anything, and a rehearsal is long."""
-        if _state(view) != state:
+        if convert_rehearse.state(view.root) != below or _state(view) != state:
             raise _Changed
         say(REHEARSE, done, whole)
 
@@ -364,7 +368,19 @@ def _state(view: UpgradeView) -> str:
     for path in sorted(path for name in APT for path in view.root.glob(name)):
         with contextlib.suppress(OSError):
             settings[str(path.relative_to(view.root))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return json.dumps([convert_rehearse.state(view.root), settings], sort_keys=True)
+    # Not when dpkg wrote its list: it does so also when it had nothing to do (`dpkg --configure -a`, which `caramos-ota
+    # --repair` calls), and a computer that is ready for the upgrade would have to go through the trial run again.
+    *_, texts = convert_rehearse.state(view.root)
+    status = view.root / "var/lib/dpkg/status"
+    found = status.stat()
+    return json.dumps([_packages(status, found.st_mtime_ns, found.st_ino, found.st_size), texts, settings], sort_keys=True)
+
+
+@functools.lru_cache(maxsize=8)
+def _packages(status: Path, *_: int) -> str:
+    """What dpkg says of the packages, in whatever order. The trial run asks twice a second, and the file has megabytes: it is
+    read again only when it is another one."""
+    return hashlib.sha256(b"\n\n".join(sorted(one.strip(b"\n") for one in status.read_bytes().split(b"\n\n")))).hexdigest()
 
 
 # -- the files ---------------------------------------------------------------------------------------------------------

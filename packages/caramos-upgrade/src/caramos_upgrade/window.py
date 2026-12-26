@@ -199,7 +199,8 @@ class Controller(base.Controller):
         self.page = "back"
         self._status(ICONS["warning"], self.words.word(self.lang, "back-ask-title"), self.words.word(self.lang, "back-ask"))
         self._note()
-        self._button("back-stay", "back-stay", self._stay)
+        # A computer in the middle has not reached CaramOS 2, so nobody can stay there.
+        self._button("back-stay", "back-later" if self._is_half() else "back-stay", self._stay)
         self._button("back-go", "back-go", self._go_back, end=False).get_style_context().add_class("destructive-action")
 
     def _note(self) -> None:
@@ -214,6 +215,14 @@ class Controller(base.Controller):
         self._page_result()
 
     # -- the buttons -----------------------------------------------------------------------------------------------------
+    def _button(self, name: str, key: str, *args, **how):
+        """The copy of the trial run is taken down first, which can take half a minute: the button says that it was heard."""
+        return super()._button(name, "stop-asked" if name == "stop" and self.stopping else key, *args, **how)
+
+    def _stop(self) -> None:
+        super()._stop()
+        self.buttons["stop"].set_label(self.words.word(self.lang, "stop-asked"))
+
     def _on_delete(self, *args) -> bool:
         """Any start upgrades now, also one by somebody else: whoever closes the window is told so once, as with "Để lát
         nữa". The program hears nothing, and the computer stays as it is."""
@@ -278,6 +287,9 @@ class Controller(base.Controller):
         self.page = "back"
         self.render()
 
+    def _is_half(self) -> bool:
+        return self.message.get("code") == "half"
+
     def _stay(self) -> None:
         if self.message.get("code") == "ask-back":   # there is no other page behind this one
             self.quit()
@@ -293,7 +305,7 @@ class Controller(base.Controller):
         if status == 0:
             self.quit()
             return
-        self.note = self.words.word(self.lang, "not-back")
+        self.note = self.words.word(self.lang, "not-back-half" if self._is_half() else "not-back")
         self.page = "back"
         self.render()
 

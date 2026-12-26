@@ -410,7 +410,7 @@ class SourceTests(CheckCase):
         self.assertIn("dkms", [code for code, _ in self.found()])
         self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-29ubuntu1")
         self.machine.publish()
-        self.assertEqual(self.found(), [("dkms-kernel", "broadcom-sta-dkms")])
+        self.assertEqual(self.found(), [("dkms-kernel", "bcmwl-kernel-source")])
         self.machine.new[PPA].add("broadcom-sta-dkms", "6.30.223.271-33caramos1")
         self.machine.publish()
         result = self.examine()

@@ -47,7 +47,9 @@ from . import arm, computer, endings, journal, only_one, rehearse, reminder, sta
 from . import messages
 from . import report as written
 from . import support, texts
-from .view import WORK, UpgradeView
+from .view import WORK, File, UpgradeView
+
+log = logging.getLogger("caramos_upgrade")
 
 CAN, CANNOT, NOT_DOWNLOADED, RUNNING, FOUND, STOPPED = 0, 3, 4, 5, 6, 130
 RUN = Path("run/caramos-upgrade")
@@ -283,12 +285,26 @@ def go_back(root: Path, lang: str, say: Callable[..., None], yes: bool, out: Tex
     return wayback.main(["--restart"], root)
 
 
+def _all_is_here(root: Path, made: journal.Journal) -> bool:
+    """The start has no network. What it still needs and what is gone from the disk has to come now."""
+    view, files = UpgradeView(root, root / WORK.relative_to("/")), {name: File(*words) for name, words in made.files.items()}
+    try:
+        lacks = view.still_to_come(files)
+        return not lacks or not view.bring_again(files, lacks)
+    except ViewError:
+        log.exception("whether every file is here")
+        return True
+
+
 def go_on(root: Path, lang: str, say: Callable[..., None]) -> int:
     """After three starts the upgrade does nothing by itself any more. This is the person's word that it may."""
     made = journal.read(root)
     if made is None or made.stage == journal.ARM or not made.edition:
         say(endings.word(lang, "nothing-armed" if made is None else "armed" if made.stage == journal.ARM else "goes-on"))
         return CANNOT
+    if made.stage != journal.FINISH and not _all_is_here(root, made):
+        say(texts.end(lang, "fetch-offline"))
+        return NOT_DOWNLOADED
     arm.wayback.stay(root)
     if made.stage == journal.BACK:
         made.stage = journal.OFFLINE

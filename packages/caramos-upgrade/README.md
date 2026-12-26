@@ -64,6 +64,7 @@ Thêm `--yes` để không hỏi gì (vẫn tự khởi động lại bằng tay
 | `messages.py` | chương trình gửi gì cho cửa sổ; `stages.py` và `cli.py` gọi các hàm ở đây |
 | `texts.py` | mỗi điều tìm thấy có một câu nói là gì và một câu nói phải làm gì, dùng chung cho cửa sổ và dòng lệnh |
 | `names.py` | tên ứng dụng như trong menu, thay cho tên gói; đọc trước khi nâng |
+| `calendars.py` | có ai trên máy có lịch hẹn không. Lịch mới của Mint 27 không đọc chỗ của lịch cũ, nên máy có lịch hẹn thì giữ lịch cũ và không cài lịch mới |
 
 - Tiếng Việt viết trước, tiếng Anh viết riêng.
 - Trang nào cũng dùng được chỉ bằng bàn phím, và bắt đầu ở tiêu đề chứ không ở một nút.
@@ -294,7 +295,11 @@ các file đã tải. Script xóa `/system-update` trước mọi việc khác, 
 - **Trước gói đầu tiên**: pin còn dưới 20% mà không cắm sạc, máy đã đổi, một file tải về bị hỏng, hoặc ổ đĩa không còn đủ
   chỗ thì bỏ, ghi kết quả, khởi động lại vào CaramOS 1.7.
 - **Trong lúc nâng**: không dịch vụ nào được khởi động (`policy-rc.d`), giữ khóa của caramos-ota, màn hình ghi số phần trăm.
-- **Sau khi mất điện**: `dpkg --configure -a` và `apt -f install` trước, rồi làm tiếp.
+- **Sau khi mất điện**: `dpkg --configure -a` và `apt -f install` trước, rồi làm tiếp. Từ lúc đó apt chỉ thấy các file đã tải (kho
+  `here/` trong thư mục tạm của gói, `view.only_the_files()`, làm trước khi đổi gói đầu tiên) và nhận trọn danh sách của lần xem đầu: gói nào
+  vào, gói nào ra. Để apt tự tính lại từ máy đang dở với cả kho của bản mới thì nó đòi gói chưa ai tải, mà lúc đó chưa có mạng.
+- **File đã tải bị mất**: màn hình khởi động không mời "làm tiếp" nữa, chỉ còn đường quay về. Sau khi đăng nhập, "Thử lại" tải bù rồi
+  mới khởi động lại (`cli.go_on`).
 - **Script của gói không đợi ghi xuống đĩa** như dpkg. File chúng ghi trong nửa phút trước lúc mất điện có thể toàn số 0, mà dpkg vẫn ghi là
   gói đã cài xong. Vì vậy `again.py` chạy lại script của các gói vừa xong trong phút cuối trước đó,
   đúng như dpkg chạy. Không dùng `dpkg-reconfigure`: nó hỏi lại câu hỏi của gói, và với `locales` thì xóa mất `LANG` của máy.
@@ -373,7 +378,8 @@ Không chạy trong hệ thống đang bị thay: mất điện lúc `/usr` mớ
   Máy BIOS dùng btrfs, hoặc LVM mà `/boot` không có ổ riêng, thì GRUB không ghi lại được lần hỏng đó, nên khi còn đường quay về, menu hiện 5 giây
   mỗi lần bật máy.
 - Ổ đĩa có mã hóa: initrd hỏi mật khẩu bằng tiếng Anh, nên có thêm một câu tiếng Việt ở trên, kèm phông chữ của nó.
-- Menu cũng không lên thì khởi động từ USB CaramOS hay Linux Mint, mở ổ đĩa của máy trong trình quản lý file, rồi chạy:
+- Menu cũng không lên thì khởi động từ USB CaramOS hay Linux Mint, mở ổ đĩa của máy trong trình quản lý file, rồi chép và dán lệnh này vào cửa sổ
+  dòng lệnh. Nếu gõ tay thì tắt tiếng Việt trước (bấm chữ V trên thanh panel), không thì `var` thành `vả`:
 
   ```bash
   sudo sh /media/*/*/var/lib/caramos-upgrade/quay-ve.sh

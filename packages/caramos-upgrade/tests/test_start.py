@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -158,6 +159,43 @@ class StartTests(unittest.TestCase):
                 self.assertEqual(self.computer.boot(), LOGIN)
                 self.assertIn("--keys=2", self.computer.calls("plymouth watch-keystroke")[-1])
 
+    def test_a_file_that_is_gone(self) -> None:
+        """No try without it can end well, so only the way back is offered. Another file that nobody needs any more is none."""
+        self.scripted("exit 3")
+        self.computer.armed()
+        for _ in range(3):
+            self.computer.boot()
+        archives = self.computer.view().archives
+        for name, asked in (("caramos-ota_*", "--keys=12"), ("app_*", "--keys=2")):
+            [file] = archives.glob(name)
+            file.unlink()
+            before = len(self.computer.calls("plymouth watch-keystroke"))
+            self.assertEqual(self.computer.boot(), LOGIN)
+            questions = self.computer.calls("plymouth watch-keystroke")[before:]
+            self.assertTrue(questions and all(f"{asked} " in f"{line} " for line in questions), questions)
+
+    def test_the_number_goes_on_after_a_cut(self) -> None:
+        """From 0 again it would look as if everything were done once more."""
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        self.computer.armed()
+        self.computer.boot(cut_at="before-repair")
+        before = len(self.computer.calls("plymouth display-message"))
+        self.assertEqual(self.computer.boot(), RESTART, self.computer.output())
+        shown = [int(match[1]) for line in self.computer.calls("plymouth display-message")[before:] if (match := re.search(r"\((\d+)%\)", line))]
+        self.assertGreater(shown[0], 20)
+        self.assertEqual(shown, sorted(shown))
+        self.assertLessEqual(shown[-1], 99)
+
+    def test_the_status_is_written_anew(self) -> None:
+        """`dpkg --configure -a` writes the file anew each time, also when it has nothing to do."""
+        self.computer.armed()
+        status = self.computer.root / "var/lib/dpkg/status"
+        text = status.read_text(encoding="utf-8")
+        status.unlink()
+        status.write_text("\n\n".join(reversed(text.strip("\n").split("\n\n"))) + "\n\n", encoding="utf-8")
+        self.assertEqual(self.computer.boot(), RESTART, self.computer.output())
+        self.assertTrue(self.computer.is_new())
+
     def test_the_first_start_is_not_well(self) -> None:
         """What was whole before the restart is not any more: the packages are worked on again, and not without an end."""
         self.computer.armed().boot()
@@ -207,6 +245,26 @@ class StartTests(unittest.TestCase):
         (self.computer.root / "usr/bin/python3.12").symlink_to(target)
         self.assertEqual(self.computer.boot(), LOGIN)
         self.assertEqual(self.computer.told()["code"], "interrupted")
+
+    def test_apt_goes_first_with_the_files_that_are_here(self) -> None:
+        """No Python works, and there is no network: apt must not want what only the lists of the whole release have."""
+        self.computer.armed()
+        self.computer.boot(cut_at="before-apt")
+        work = self.computer.view().work
+        self.assertTrue((work / "here/Packages").exists(), self.computer.output())
+        python = self.computer.root / "usr/bin/python3"
+        python.unlink()
+        python.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        python.chmod(0o755)
+        for name in ("apt-get", "dpkg"):
+            self.computer.program(name, f'#!/bin/sh\necho "{name} $*" >> "$QA_COMPUTER/calls"\n')
+        # Python itself was cut in two: apt would leave it alone (test_steps.py, ..._is_unpacked_once_more).
+        (work / "archives/python3_1%3a3.14_all.deb").touch()
+        self.computer.program("dpkg-query", "#!/bin/sh\necho 'ok fcitx5_5.1.19_all.deb'\necho 'reinstreq python3_1:3.14_all.deb'\necho 'reinstreq gone_1_all.deb'\n")
+        self.computer.boot()
+        self.assertEqual([call for call in self.computer.calls("dpkg") if "--unpack" in call],
+                         [f"dpkg --force-confdef --force-confold --unpack {work}/archives/python3_1%3a3.14_all.deb"] * 2)
+        self.assertEqual(self.computer.calls("apt-get"), [f"apt-get -c {work}/apt.conf -c {work}/here.conf -f install --no-download --no-remove -y"])
 
     # -- the first start, and with a network
     def test_what_is_told(self) -> None:

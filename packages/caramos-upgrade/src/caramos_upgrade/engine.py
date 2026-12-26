@@ -33,7 +33,7 @@ from caramos_convert.checks import busy
 from caramos_convert.engine import inhibitor
 from caramos_convert.view import ViewError
 
-from . import arm, cli, endings, journal, only_one, pages, stages, support
+from . import arm, cli, endings, journal, messages, only_one, pages, stages, support
 from .offline import STARTS, _language, start_log
 from .view import WORK, UpgradeView
 
@@ -90,9 +90,14 @@ class Engine:
                     return self._restart()
                 half = endings.result("half", by_itself=made.stage != journal.BACK and made.starts < STARTS,
                                       way=endings.way(arm.wayback.exists(self.root)))
-                if self.talk.ask("offline", half, "retry") is not None:
-                    return cli.go_on(self.root, "vi", log.info)
-                return cli.RUNNING
+                if self.talk.ask("offline", half, "retry") is None:
+                    return cli.RUNNING
+                self.talk.say("offline", {"type": "looking"})
+                if (code := cli.go_on(self.root, "vi", log.info)) != cli.NOT_DOWNLOADED:
+                    return code
+                if self.talk.ask("offline", endings.result("fetch-offline"), "retry") is None:
+                    return cli.RUNNING
+                continue
             looked = self._guarded(self._look)
             if isinstance(looked, stages.Report):
                 offer = {"type": "offer", "code": again, "can": looked.looked_well and not looked.untried, **dataclasses.asdict(looked)}
@@ -105,7 +110,10 @@ class Engine:
                 if given["answer"] == "check" or not offer["can"]:
                     continue
                 self.done = 0
+                # Should the power go in the next hour, the next login says that this was not finished.
+                self._keep(endings.result("gone"))
                 ended = self._guarded(self._upgrade, looked, given.get("metered") is True)
+                (self.root / endings.RESULT).unlink(missing_ok=True)
                 if ended is None:
                     return self._restart()
                 if ended["code"] == "other-offer":
@@ -189,6 +197,8 @@ class Engine:
         """Armed. The next start upgrades, whenever it comes, unless the person presses the button that calls it off."""
         report = stages.last_report(self.view) or stages.Report()
         message = endings.result("armed", way=report.way) | {"report": dataclasses.asdict(report)}
+        # The next login says the same time as this page.
+        self._keep(endings.result("armed", minutes=messages.minutes(report)))
         given = self.talk.ask("ask", message, "restart", "later", "disarm") if self.talk.open() else None
         if given and given["answer"] == "restart":
             subprocess.run(["systemctl", "--no-block", "reboot"], check=False)
@@ -198,7 +208,7 @@ class Engine:
         return cli.CAN
 
     def _keep(self, ended: dict) -> None:
-        """For the next login: nobody has seen it."""
+        """For the next login."""
         try:
             endings.keep(self.root, {name: value for name, value in ended.items() if name != "report"})
         except OSError:

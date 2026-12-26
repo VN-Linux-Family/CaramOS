@@ -40,6 +40,13 @@ class TextTests(unittest.TestCase):
         for name in texts.REFUSALS["vi"]:
             self.assertIn(f'"{name}"', code)
 
+    def test_where_a_driver_is_taken_away(self) -> None:
+        """A person knows neither the package nor the place: the page has the command."""
+        for lang, known in (("vi", "driver Wi-Fi Broadcom (bcmwl-kernel-source), evdi-dkms"), ("en", "Broadcom's Wi-Fi driver (bcmwl-kernel-source), evdi-dkms")):
+            sentence, command, _ = texts.problem(lang, "dkms-kernel", "bcmwl-kernel-source evdi-dkms", window=True)
+            self.assertIn(known, sentence)
+            self.assertEqual(command, "sudo apt remove bcmwl-kernel-source evdi-dkms")
+
     def test_every_problem_can_be_said(self) -> None:
         for lang in ("vi", "en"):
             for code in texts.PROBLEMS[lang]:

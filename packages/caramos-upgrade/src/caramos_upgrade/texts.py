@@ -205,7 +205,7 @@ PROBLEMS = {
                 "dành cho Ubuntu 26.04, rồi {again}.",
         "dkms-kernel": "CaramOS 2 dùng nhân Linux mới mà các driver này chưa chạy được: {names}. Nếu đó là driver Wi-Fi hay "
                        "màn hình bạn đang cần, bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029. "
-                       "Không dùng tới nữa thì bạn gỡ đi rồi {again}.",
+                       "Không dùng tới nữa thì bạn chạy dòng lệnh dưới đây để gỡ, rồi {again}.",
         "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa, nên chưa xem được cài đặt trong đó. Dữ liệu vẫn "
                           "để nguyên. Muốn xem trước cho chắc thì người đó đăng nhập, rồi bạn {again}.",
@@ -291,7 +291,7 @@ PROBLEMS = {
                 "versions for Ubuntu 26.04, then {again}.",
         "dkms-kernel": "These drivers do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi or your "
                        "screen needs one of them, please stay on CaramOS 1.7; it gets updates until April 2029. If nothing "
-                       "needs them any more, remove them, then {again}.",
+                       "needs them any more, remove them with the command below, then {again}.",
         "home": "Some accounts have trouble with their home folder:",
         "encrypted-home": "The home folders of {names} are encrypted and closed now, so nobody could look at the settings in "
                           "them. The data stays as it is. To have them looked at first, let the owner log in, then {again}.",
@@ -493,7 +493,11 @@ VARIANTS = {
 COMMANDS = {
     "dpkg-broken": "sudo dpkg --configure -a && sudo apt --fix-broken install",
     "held": "sudo apt-mark unhold {detail}",
+    "dkms-kernel": "sudo apt remove {detail}",
 }
+# Drivers that no menu shows, as people speak of them.
+BROADCOM = {"vi": "driver Wi-Fi Broadcom ({name})", "en": "Broadcom's Wi-Fi driver ({name})"}
+DRIVERS = {"broadcom-sta-dkms": BROADCOM, "bcmwl-kernel-source": BROADCOM}
 # What rehearse.py says of an account whose settings are others afterwards. Everything else is a program's own words.
 OTHER_SETTINGS = re.compile(r"(\d+) settings are not what they were")
 PPA = re.compile(r"ppa\.launchpad(?:content)?\.net")
@@ -561,6 +565,8 @@ def problem(lang: str, code: str, detail: str, *, names: Names | None = None, wi
         values |= {"folder": word(lang, "system") if words[0] == "/" else words[0], "needed": plain_size(lang, needed), "free": plain_size(lang, free)}
     elif code in ("encrypted-home", "unseen-home"):
         values["names"] = joined(lang, words)
+    elif code == "dkms-kernel":
+        values["names"] = ", ".join(DRIVERS[one][lang].format(name=one) if one in DRIVERS else named(lang, one, names) for one in words)
     elif code == "dkms":
         # card/1.0
         values["names"] = ", ".join(re.sub("/(.+)", r" (\1)", one) for one in words)

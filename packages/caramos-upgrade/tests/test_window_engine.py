@@ -77,6 +77,24 @@ class EngineTests(test_arm.ArmTests):
         self.assertTrue(arm.is_armed(self.root))
         self.assertEqual(self.computer.calls("systemctl"), ["systemctl --no-block reboot"])
 
+    def told(self) -> dict | None:
+        path = self.root / endings.RESULT
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def test_what_the_next_login_says(self) -> None:
+        """While it prepares, that it was not finished; ready, how long it takes; and nothing when all was said here."""
+        during = []
+
+        def trial(*_: object, **__: object) -> rehearse.Result:
+            during.append(self.told()["code"])
+            return rehearse.Result(["room"], {})
+
+        with mock.patch.object(rehearse, "run", trial):
+            self.window(offer=["start"], result_rehearsal=["close"])
+        self.assertEqual((during, self.told()), (["gone"], None))
+        self.window(offer=["start"], result_armed=["close"])
+        self.assertEqual((self.told()["code"], self.told()["minutes"]), ("armed", 15))
+
     def test_later_and_a_closed_window(self) -> None:
         for answer in ("later", "close"):
             self.assertEqual(self.window(offer=[answer]), cli.CAN)
@@ -186,6 +204,13 @@ class EngineTests(test_arm.ArmTests):
         [half] = [one for one in self.came() if one.get("code") == "half"]
         self.assertEqual((half["by_itself"], half["way"]["kind"]), (False, "copy"))
         self.assertEqual((journal.read(self.root).starts, self.computer.calls("systemctl")), (0, ["systemctl --no-block reboot"]))
+
+    def test_once_more_without_a_network(self) -> None:
+        """A file is gone from the disk. The page says what is the matter, and then the question is there again."""
+        journal.write(self.root, journal.Journal(journal.OFFLINE, "cinnamon", ["x"], [], {}, starts=3, files={"x_1_all.deb": [1, "sha256", "0"]}))
+        self.assertEqual(self.window(result_half=["retry", "close"], result_fetch_offline=["retry"]), cli.RUNNING)
+        self.assertEqual([one.get("code") or one["type"] for one in self.came()], ["half", "looking", "fetch-offline", "half"])
+        self.assertEqual((journal.read(self.root).starts, self.computer.calls("systemctl")), (3, []))
 
     def test_a_closed_window_comes_back(self) -> None:
         """Whoever starts the program again while it works gets its window, and no second program."""

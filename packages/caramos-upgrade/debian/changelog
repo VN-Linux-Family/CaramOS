@@ -1,4 +1,4 @@
-caramos-upgrade (0.1.0) UNRELEASED; urgency=medium
+caramos-upgrade (0.1.0) noble; urgency=medium
 
   * First version: `caramos-upgrade --check` says whether a CaramOS 1.7
     computer can go to CaramOS 2, from the package sources of the new release
@@ -11,5 +11,12 @@ caramos-upgrade (0.1.0) UNRELEASED; urgency=medium
     upgrade at the next start of the computer, before the login. It goes on
     after a power cut, and after three starts it asks whether to go back.
     `--disarm` calls it off before the restart.
+  * After a power cut it goes on with the files that were downloaded and with
+    nothing else, so that it needs no network. A file that is gone is brought
+    again after the login, and until then only the way back is offered.
+  * The trial run says nothing about files that the scripts of packages write
+    anew by themselves with the same settings, such as the ones of the console.
+  * A repair that changes no package does not call off an upgrade that waits
+    for the restart.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

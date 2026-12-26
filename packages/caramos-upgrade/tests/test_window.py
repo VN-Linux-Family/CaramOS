@@ -356,6 +356,27 @@ class WindowTests(unittest.TestCase):
         watch.call_args.args[-1](Process.pid, 0)
         self.assertTrue(one.closed)
 
+    def test_the_stop_was_heard(self) -> None:
+        one = self.make({"type": "progress", "stage": "rehearse", "done": 60, "total": 100})
+        one.press("stop")
+        self.assertEqual(one.buttons["stop"].get_label(), "Đang dừng…")
+        one.handle({"type": "progress", "stage": "rehearse", "done": 61, "total": 100})
+        self.assertEqual((one.buttons["stop"].get_label(), one.buttons["stop"].get_sensitive()), ("Đang dừng…", False))
+        one.lang_buttons["en"].set_active(True)
+        self.assertEqual(one.buttons["stop"].get_label(), "Stopping…")
+
+    def test_the_way_back_from_the_middle(self) -> None:
+        """The computer has never reached CaramOS 2, so no word says that it has."""
+        one = self.make(messages.result("half", by_itself=False, way={"kind": "copy"}), press="back")
+        for lang, stay, failed in (("vi", "Để sau", "vẫn đang nâng dở"), ("en", "Not now", "still unfinished")):
+            one.lang_buttons[lang].set_active(True)
+            self.assertEqual(one.buttons["back-stay"].get_label(), stay)
+            one._go_back_ended(127 << 8)
+            self.assertIn(failed, self.shown(one))
+            one.note = ""
+        one.press("back-stay")
+        self.assertEqual(one.page, "half")
+
     def test_the_question_alone(self) -> None:
         """From the Update Center: no other page is behind it."""
         one = self.make(messages.result("ask-back"))

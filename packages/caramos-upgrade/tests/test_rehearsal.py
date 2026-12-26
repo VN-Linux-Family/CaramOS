@@ -164,6 +164,52 @@ class LookTests(unittest.TestCase):
         self.scripted("rm $DPKG_ROOT/usr/lib/cups/backend/lpd $DPKG_ROOT/etc/samba/smb.conf")
         self.assertEqual(self.look(), ["system /etc/samba/smb.conf", "system /usr/lib/cups/backend/lpd"])
 
+    def test_the_scripts_of_the_console(self) -> None:
+        """setupcon makes them, in an update another way than at the installation: every computer that had an update of
+        console-setup was refused over one. A line that somebody has put there is seen."""
+        path, head = "/etc/console-setup/cached_setup_keyboard.sh", "#!/bin/sh\n\nif [ -f /run/console-setup/keymap_loaded ]; then\n    exit 0\nfi\n"
+        load = "loadkeys '/etc/console-setup/cached_UTF-8_del.kmap.gz' > '/dev/null' \n"
+        self.machine.write(path, head + "".join(f"kbd_mode '-u' < '/dev/tty{number}' \n" for number in range(1, 7)) + load)
+        self.machine.write("/etc/new", f"{head}kbd_mode '-u' \n{load}")
+        self.scripted(f"cp $DPKG_ROOT/etc/new $DPKG_ROOT{path}")
+        self.assertEqual(self.look(), [])
+        for mine in ("setleds +num\n", "loadkeys '/home/lan/mine.kmap' > '/dev/null' \n", "kbd_mode '-u'; setleds +num\n"):
+            with self.subTest(mine=mine):
+                shutil.rmtree(self.tmp / "two")
+                self.machine.write(path, f"{head}kbd_mode '-u' \n{load}{mine}")
+                self.assertEqual(self.look(), [f"rewritten {path}"])
+
+    def test_what_scripts_write_with_the_same_values(self) -> None:
+        """The settings of the keyboard get their quotes, and those of the language go to another file with a link at the old
+        place."""
+        keyboard, language = "/etc/default/keyboard", "/etc/default/locale"
+        self.machine.write(keyboard, "# mine\nXKBMODEL=pc105\nXKBLAYOUT=us\n")
+        self.machine.write(language, "LANG=vi_VN\nLC_TIME=vi_VN.UTF-8\n")
+        script = (f"printf 'XKBLAYOUT=\"us\"\\nXKBMODEL=\"pc105\"\\nBACKSPACE=\"guess\"\\n' > $DPKG_ROOT{keyboard}; "
+                  f"printf 'LANG=vi_VN.UTF-8\\nLC_TIME=vi_VN.UTF-8\\n' > $DPKG_ROOT/etc/locale.conf; ln -sf ../locale.conf $DPKG_ROOT{language}")
+        self.scripted(script)
+        self.assertEqual(self.look(), [])
+        for path, mine in ((keyboard, "XKBLAYOUT=vn\n"), (keyboard, "XKBLAYOUT=us\nsetleds +num\n"), (language, "LANG=en_US.UTF-8\n"), (language, "LC_PAPER=vi_VN\n")):
+            with self.subTest(path=path, mine=mine):
+                shutil.rmtree(self.tmp / "two")
+                before = self.machine.root.joinpath(path[1:]).read_text(encoding="utf-8")
+                self.machine.write(path, mine)
+                self.assertIn(f"rewritten {path}", self.look())
+                self.machine.write(path, before)
+
+    def test_the_same_content(self) -> None:
+        """Written once more, or with other rights: nobody has lost a word of it."""
+        self.scripted("cp $DPKG_ROOT/etc/mine.conf $DPKG_ROOT/etc/x; mv $DPKG_ROOT/etc/x $DPKG_ROOT/etc/mine.conf; chmod 600 $DPKG_ROOT/etc/mine.conf")
+        self.assertEqual(self.look(), [])
+
+    def test_what_is_made_anew(self) -> None:
+        for path in ("/etc/console-setup/cached_ISO-8859-1.acm.gz", "/etc/console-setup/ISO-8859-1.acm", "/etc/ca-certificates.conf.dpkg-old",
+                     "/etc/modules", "/root/.cache/fontconfig/x", "/usr/share/fonts/X11/misc/fonts.alias"):
+            self.assertTrue(rehearse.MADE_ANEW.fullmatch(path), path)
+        for path in ("/etc/console-setup/mine.sh", "/etc/console-setup/cached_setup_keyboard.sh", "/root/.ssh/config", "/etc/modules-load.d/mine.conf",
+                     "/usr/share/fonts/mine/fonts.alias"):
+            self.assertFalse(rehearse.MADE_ANEW.fullmatch(path), path)
+
     def test_a_home(self) -> None:
         self.scripted("rm $DPKG_ROOT/home/lan/Documents/thesis.odt")
         self.assertEqual(self.look(), ["place lan /home/lan/Documents/thesis.odt"])

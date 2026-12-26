@@ -201,7 +201,8 @@ def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
     # Also when it is built for no kernel here: the package itself would not install.
     offered = {name: one.get("Version", "") for name, one in view.candidates([one for one in dkms.TOO_OLD if one in then or one in brought]).items()}
     if waits := dkms.too_old(offered, version):
-        found.add("dkms-kernel", " ".join(sorted(waits)))
+        # By the name that is on this computer: that is what a person can take away.
+        found.add("dkms-kernel", " ".join(sorted(name if name in then else others[name] for name in waits)))
     if alone:
         found.add("dkms", " ".join(f"{module.name}/{module.version}".rstrip("/") for module in alone))
 

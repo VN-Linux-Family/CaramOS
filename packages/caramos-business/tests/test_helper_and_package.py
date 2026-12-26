@@ -4,6 +4,7 @@ translations, dependencies)."""
 from __future__ import annotations
 
 import configparser
+import contextlib
 import datetime
 import json
 import os
@@ -325,6 +326,38 @@ class HelperTests(HelperFixture):
         for pictures in ({"new:1": "relative.jpg"}, {"new:1": str(self.root / "missing.jpg")}, {}, "nope"):
             with self.subTest(pictures=pictures), self.assertRaises(helper.HelperError):
                 helper.with_pictures({"settings": {"wallpaper": {"default": "new:1"}}}, pictures)
+
+    def test_a_picture_is_read_as_the_user_of_the_window(self) -> None:
+        picture, asked = self.picture(), []
+
+        @contextlib.contextmanager
+        def as_invoker():
+            asked.append("in")
+            yield
+            asked.append("out")
+
+        with mock.patch.object(helper, "as_invoker", as_invoker), \
+                mock.patch.object(helper.os, "open", side_effect=lambda *a: asked.append("open") or os.dup(source.fileno())), \
+                picture.open("rb") as source:
+            self.assertEqual(JPEG, helper.read_picture(str(picture)))
+        self.assertEqual(["in", "open", "out"], asked)
+        os.mkfifo(self.root / "pipe")
+        for path in (self.root / "pipe", self.root, self.root / "missing.jpg"):
+            with self.subTest(path=path.name), self.assertRaises(helper.HelperError):
+                helper.read_picture(str(path))
+        with mock.patch.object(helper.protocol, "MAX_FILE", 5), self.assertRaisesRegex(protocol.ProtocolError, "20 MB"):
+            admin.add_image(helper.read_picture(str(picture)), self.state)
+
+    @unittest.skipUnless(os.geteuid() == 0, "needs root")
+    def test_a_picture_that_user_cannot_read(self) -> None:
+        picture = self.picture()
+        self.root.chmod(0o755)
+        picture.chmod(0o600)
+        with mock.patch.dict(os.environ, {"PKEXEC_UID": "65534"}):
+            with self.assertRaises(helper.HelperError):
+                helper.read_picture(str(picture))
+            picture.chmod(0o644)
+            self.assertEqual(JPEG, helper.read_picture(str(picture)))
 
     def test_remote_help(self) -> None:
         self.become_admin()

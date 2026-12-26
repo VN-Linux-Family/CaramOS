@@ -10,6 +10,7 @@ import hashlib
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -97,6 +98,61 @@ class MintIsoTests(ScriptTests):
                 result = self.bash(f'python3 -IB {shlex.quote(str(table))} mint_name "$UBUNTU_SERIES"', MINT_VERSION=version)
                 self.assertEqual(result.stdout, f"Linux Mint {version}\n")
         self.assertEqual(self.bash('echo "$MINT_VERSION $UBUNTU_SERIES"').stdout, "22.3 noble\n")
+
+    def test_without_the_table_nothing_is_guessed(self) -> None:
+        """scripts/config.sh alone, or no python3: not one step may take that for noble."""
+
+        shutil.copytree(REPO / "scripts", self.folder / "scripts")
+        done = subprocess.run(["bash", "-c", '. scripts/config.sh; echo "$UBUNTU_SERIES"'], cwd=self.folder, text=True,
+                              capture_output=True, check=False, env={"PATH": os.environ["PATH"], "MINT_VERSION": "27"})
+        self.assertEqual("unknown\n", done.stdout)
+        self.assertIn("series.py", done.stderr)
+
+    def test_a_release_only_on_its_own_mint(self) -> None:
+        for number, mint, right in (("1.7.0.4", "22.3", None), ("2.0.0", "27", None), ("2.0.0", "22.3", "27"),
+                                    ("1.7.0.4", "27", "22.3"), ("3.0.0", "27", "")):
+            with self.subTest(number=number, mint=mint):
+                result = self.bash(f"CARAMOS_VERSION={number}\ncheck_release_series\necho went on", MINT_VERSION=mint)
+                self.assertEqual(right is None, "went on" in result.stdout, result.stdout)
+                self.assertIn(f"MINT_VERSION={right}" if right else "", result.stdout)
+        script = (REPO / "build.sh").read_text(encoding="utf-8")
+        self.assertRegex(script, r'(?s)\n        --release\).*?\n            RELEASE=true\n.*?\n            ;;')
+        self.assertIn('\n[ "$RELEASE" = false ] || check_release_series\ncheck_build_ppa\ncheck_root\n', script)
+
+    def test_the_packages_of_a_release_that_the_main_ppa_has_not_yet(self) -> None:
+        """The pair of 2.x is built before the tag, and the main PPA takes nothing before it: its suite may not even be there.
+        CARAMOS_BUILD_PPA=test reads the test PPA, for the time of the build alone."""
+
+        script = f"SCRIPT_DIR={shlex.quote(str(REPO))}" + r"""
+        mkdir -p "$WORK_DIR/debs" "$WORK_DIR/squashfs/etc/apt/sources.list.d" "$WORK_DIR/squashfs/var/lib/apt/lists"
+        touch "$WORK_DIR/debs/Packages"
+        image_files_of() { printf 'FILES %s\n' "$*"; }
+        chroot_apt() { :; }
+        lists="$WORK_DIR/squashfs/etc/apt/sources.list.d"
+        check_build_ppa
+        add_apt_sources
+        cat "$lists"/*test-ppa.list 2>/dev/null || echo no test PPA
+        touch "$WORK_DIR/squashfs/var/lib/apt/lists/x_caram-os-test_ubuntu_InRelease"
+        remove_build_sources
+        find "$WORK_DIR/squashfs" -name '*test*'
+        echo end
+        """
+        main = "FILES caramos-ota etc/apt/sources.list.d/caramos-ppa.sources usr/share/keyrings/caramos-archive-keyring.gpg\n"
+        line = ("deb [signed-by=/usr/share/keyrings/caramos-archive-keyring.gpg] "
+                "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu resolute main\nend\n")
+        for mint in ("22.3", "27"):
+            result = self.bash(script, MINT_VERSION=mint)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(main, result.stdout)
+            self.assertTrue(result.stdout.endswith("no test PPA\nend\n"), result.stdout)
+        result = self.bash(script, MINT_VERSION="27", CARAMOS_BUILD_PPA="test")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("caramos-ppa.sources", result.stdout)
+        self.assertTrue(result.stdout.endswith(line), result.stdout)
+        for mint, value in (("22.3", "test"), ("27", "main")):
+            result = self.bash(script, MINT_VERSION=mint, CARAMOS_BUILD_PPA=value)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("FILES", result.stdout)
 
     def test_edition_without_a_hash_stops(self) -> None:
         (self.folder / "mate.iso").write_bytes(ISO)
@@ -393,6 +449,44 @@ class IsoNameTests(ScriptTests):
         self.assertEqual(notes.read_text(encoding="utf-8"), "https://caramos.vietnamlinuxfamily.net/\n")
         self.assertIn(f"{hashlib.md5(notes.read_bytes()).hexdigest()}  ./.disk/release_notes_url\n",
                       (self.folder / "build/custom/md5sum.txt").read_text(encoding="utf-8"))
+
+    def build_record(self) -> dict[str, str]:
+        text = (self.folder / "build/custom/.disk/caramos-build").read_text(encoding="utf-8")
+        return dict(line.split("=", 1) for line in text.splitlines())
+
+    def test_the_iso_says_which_commit_it_is_of(self) -> None:
+        def git(*args: str) -> str:
+            return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args], cwd=self.folder,
+                                  check=True, capture_output=True, text=True, env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null"}
+                                  ).stdout.strip()
+
+        def repack() -> dict[str, str]:
+            result = self.bash(f"{self.TOOLS}\nCARAMOS_VERSION=2.0.0\nstep_repack", MINT_VERSION="27")
+            self.assertEqual(result.returncode, 0, result.stdout)
+            return self.build_record()
+
+        def customize() -> None:   # the line of step_customize
+            self.assertEqual(0, self.bash('source_state > "$WORK_DIR/source-state"').returncode)
+        rest = {"VERSION": "2.0.0", "MINT_VERSION": "27", "EDITION": "cinnamon"}
+        self.assertEqual({"COMMIT": "unknown", "LOCAL_CHANGES": "unknown", **rest}, repack(), "a folder without .git")
+        (self.folder / ".gitignore").write_text("build/\n*.args\n*.iso\n", encoding="utf-8")
+        (self.folder / "source").write_text("x\n", encoding="utf-8")
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-q", "-m", "x")
+        commit = git("rev-parse", "HEAD")
+        customize()
+        self.assertEqual({"COMMIT": commit, "LOCAL_CHANGES": "0", **rest}, repack())
+        self.assertIn("  ./.disk/caramos-build\n", (self.folder / "build/custom/md5sum.txt").read_text(encoding="utf-8"))
+        (self.folder / "source").write_text("y\n", encoding="utf-8")
+        self.assertEqual("unknown", repack()["COMMIT"], "changed between the packages and the ISO")
+        (self.folder / "new").mkdir()
+        for name in ("one", "two"):
+            (self.folder / "new" / name).touch()
+        customize()
+        self.assertEqual({"COMMIT": commit, "LOCAL_CHANGES": "3", **rest}, repack())
+        script = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
+        self.assertLess(script.index('source_state > "$WORK_DIR/source-state"'), script.index("\n    step_install_packages\n"))
 
     def test_block_size_is_128k(self) -> None:
         result = self.bash(f"{self.TOOLS}\nstep_repack")

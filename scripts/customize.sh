@@ -39,6 +39,8 @@ clean_image() {
 step_customize() {
     # Xem work tree có đúng phiên bản và đúng ISO không, trước khi đổi gì trong đó.
     ensure_work_tree
+    # Các gói trong ảnh sẽ được dựng từ đúng mã nguồn này: repack.sh ghi nó vào ISO.
+    source_state > "$WORK_DIR/source-state" || error "Không ghi được $WORK_DIR/source-state"
     # filesystem.squashfs của lần đóng gói trước cũng đi, để make iso-only không đóng nó vào ISO mới.
     rm -f "$WORK_DIR/customized" "$WORK_DIR/custom/casper/filesystem.squashfs" ||
         error "Không xóa được dấu của lần dựng trước trong $WORK_DIR"

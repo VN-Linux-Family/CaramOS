@@ -1,17 +1,22 @@
 name: CaramOS 2.0 (resolute)
 
-# A draft, for CaramOS 2.0: the suites of pr-checks.yml on Ubuntu 26.04 "resolute", which Mint 27 is made of. One source
+# For CaramOS 2.x: the suites of pr-checks.yml on Ubuntu 26.04 "resolute", which Mint 27 is made of. One source
 # serves both series (packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py), so the same tests must
 # pass there and on noble.
 #
-# It runs for pull requests into a caramos-2.0 branch and when it is started by hand. The pull requests of CaramOS 1.7 do
-# not wait for it, and no release asks for it: none of its jobs is in tools/release/upload.py's lists. When 2.0 goes into
-# main, add main to `branches` and the names of the jobs to those lists.
+# It runs for pull requests into a caramos-2.0 branch, after every merge there, and when it is started by hand. The pull
+# requests of CaramOS 1.7 do not wait for it. A release of 2.x does: all its jobs are in tools/release/upload.py
+# (NEWER_CHECKS), and what counts is the run of the commit itself, not that of a pull request. When 2.0 goes into main, add
+# main to both `branches`.
 #
 # In a container, because GitHub's own 26.04 machines bring many programs that Launchpad's do not have.
 on:
   pull_request:
     branches: ['caramos-2.0*']
+  push:
+    branches: ['caramos-2.0*']
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 
 permissions:

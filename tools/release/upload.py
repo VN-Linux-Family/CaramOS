@@ -38,7 +38,9 @@ refused for every other upload. The checks, T: test PPA, M: main PPA (the table 
    3  T M  HEAD is on GitHub: T on caramos-1.7-packages or main, for resolute also on caramos-2.0; M what the release's
            tag points to
    4  T M  every required check run on HEAD ended with success (the last run of a name counts); T: also every
-           path-filtered one that ever ran on it. The runs of a pull request do not count: they checked its merge
+           path-filtered one that ever ran on it. The runs of a pull request do not count: they checked its merge.
+           M for resolute: the suites and the package builds on Ubuntu 26.04 as well (NEWER_CHECKS); and instead of the
+           ISO builds of GitHub the release's tag names two ISOs built from HEAD (home_iso.py)
    5    M  tools/unconfirmed_copyright.py exits 0 in the exported tree
    6  T M  caramos-artwork: tools/vendor.py check vendor exits 0 in the exported tree
    7  T M  caramos-desktop needs caramos-artwork of this tree PUBLISHED; caramos-ota needs caramos-desktop of its
@@ -83,6 +85,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
 
+import home_pair  # noqa: E402
 import ppa  # noqa: E402
 import rollout_row  # noqa: E402
 import two_series  # noqa: E402
@@ -127,11 +130,9 @@ OTA_CONSTANTS = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/
 TABLES = frozenset(f"packages/caramos-desktop/data/{name}"
                    for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json"))
 TEST_BRANCHES = ("caramos-1.7-packages", "main")
-# 2.x is made on a branch of its own until it comes into main. What is there goes to the computers of resolute only:
-# noble's packages on that branch are those of 1.x with changes that no release of 1.x has.
-NEWER_BRANCH = "caramos-2.0"
-NEWER_TEST_BRANCHES = (NEWER_BRANCH, *TEST_BRANCHES)
-MAIN_BRANCH = "main"
+# 2.x is made on a branch of its own (`branch` in caramos_ota/series.py) until it comes into main. What is there goes to
+# the computers of resolute only: noble's packages on that branch are those of 1.x with changes that no release of 1.x has.
+MAIN_BRANCH = ppa.OLDEST.branch
 
 # The check runs that must be green, by the names GitHub gives them (test_required_names_are_in_the_workflows reads
 # the workflows). PR_CHECKS: every job of pr-checks.yml, the matrix included. A pull request has no check for a small
@@ -156,6 +157,8 @@ PR_CHECKS = (
     "tools/qa tests",
     "Build scripts syntax, and which small packages to build",
 )
+# For the main PPA, where GitHub builds the ISOs of that series; where it does not, the release's tag has to name a pair
+# that was built on our own machine from this commit (check 4, home_iso.py).
 ISO_BUILDS = ("Build ISO cinnamon (dev)", "Build ISO xfce (dev)")
 # The workflows that run only when a commit touches their paths: file -> the name of its one job.
 PATH_FILTERED = {
@@ -166,10 +169,28 @@ PATH_FILTERED = {
     "diversion-sweeps.yml": "dpkg cut short at every command, all sweeps",
     "handover.yml": "the handover against the real apt and dpkg, all cases",
 }
+# What a release for a newer series needs besides all of those, which look at noble: the same suites on that Ubuntu, and
+# each of its packages built as Launchpad builds it.
+NEWER_CHECKS = {
+    "resolute.yml": (
+        "resolute, caramos-ota",
+        "resolute, tools",
+        "resolute, caramos-desktop 1/2",
+        "resolute, caramos-desktop 2/2",
+        "resolute, caramos-convert",
+        "resolute, caramos-business, caramos-ky-so",
+        "resolute, caramos-ota .deb",
+    ),
+    "resolute-builds.yml": tuple(f"{package} for resolute, built like Launchpad + lintian" for package in (
+        "fcitx5", "fcitx5-lotus", "opensc", "caramos-ky-so", "xfdesktop4", "xfce4-docklike-plugin", "xfce4-caramos-plugin",
+        "veyon/4.11", "fastfetch", "printer-driver-captdriver", "caramos-gtk-trim", "caramos-business", "caramos-artwork",
+        "broadcom-sta", "evdi", "caramos-canon-capt-libs", "xfce4-settings", "xfce4-taskmanager", "xfce4-panel")),
+}
 # The workflows with `workflow_dispatch`, which `gh workflow run` can start.
-BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED})
+BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED, *NEWER_CHECKS})
 WORKFLOW_OF = {**{name: "pr-checks.yml" for name in PR_CHECKS}, **{name: "build.yml" for name in ISO_BUILDS},
-               **{name: file for file, name in PATH_FILTERED.items()}}
+               **{name: file for file, name in PATH_FILTERED.items()},
+               **{name: file for file, names in NEWER_CHECKS.items() for name in names}}
 GOOD_CONCLUSIONS = ("success", "neutral", "skipped", "cancelled")  # anything else that ended is a failure
 
 PATCH_WORKFLOW = "cinnamon-patches.yml"
@@ -209,6 +230,7 @@ class World:
     do: Callable[[list[str], Path, dict[str, str]], int] | None = None
     answers: dict = field(default_factory=dict, repr=False)  # each address once per run
     main_takes: str = ""   # --main-takes: the newer series that the person lets onto the main PPA
+    home_pair: bool = False   # release.py tag has looked into the two ISOs that this tag will name
 
 
 class Job(NamedTuple):
@@ -350,7 +372,7 @@ def _launchpad(world: World) -> ppa.Fetch:
 def test_branches(series: ppa.Series) -> tuple[str, ...]:
     """The branches on GitHub from which a package for `series` goes to the test PPA."""
 
-    return TEST_BRANCHES if ppa.is_first(series) else NEWER_TEST_BRANCHES
+    return TEST_BRANCHES if ppa.is_first(series) else (series.branch, *TEST_BRANCHES)
 
 
 def not_for_main(archive: str, series: ppa.Series, word: str) -> str | None:
@@ -370,6 +392,19 @@ def told_to_make(environment: Mapping[str, str], name: str) -> str | None:
 
     words = environment.get("MAKEFLAGS", "").split()
     return next((word.partition("=")[2] for word in reversed(words) if word.startswith(name + "=")), None)
+
+
+def tag_message(world: World, tag: str) -> str | None:
+    """What an annotated tag on GitHub says; None when it is not there or has no message of its own."""
+
+    answer = _github(world, f"git/ref/tags/{urllib.parse.quote(tag, safe='')}")
+    target = answer.get("object") if isinstance(answer, dict) else None
+    if not isinstance(target, dict) or target.get("type") != "tag":
+        return None
+    answer = _github(world, f"git/tags/{target.get('sha')}")
+    if not isinstance(answer, dict) or not isinstance(answer.get("message"), str):
+        raise NoAnswer(f"git/tags/{target.get('sha')}: no message")
+    return answer["message"]
 
 
 def _pages(world: World, path: str, key: str | None = None) -> list[dict] | None:
@@ -806,7 +841,8 @@ class _Checks:
         self.refusals: list[Refusal] = []
         self.warnings: list[str] = []
         self._tree: Path | None = None
-        self.branch = MAIN_BRANCH if self.main else test_branches(job.series)[0]
+        self.branch = job.series.branch if self.main else test_branches(job.series)[0]
+        self.newer = not ppa.is_first(job.series)
 
     def refuse(self, check: int, text: str) -> None:
         self.refusals.append(Refusal(check, text))
@@ -1054,7 +1090,11 @@ class _Checks:
                 last[name] = run
         required = list(PR_CHECKS)
         if self.main:
-            required += list(ISO_BUILDS) + list(PATH_FILTERED.values())
+            required += (list(ISO_BUILDS) if job.series.iso_on_github else []) + list(PATH_FILTERED.values())
+            if self.newer:
+                required += [name for names in NEWER_CHECKS.values() for name in names]
+            if not job.series.iso_on_github:
+                self.check_home_pair()
         else:  # one that never ran on HEAD is let through; one that did has to be green, not running again or skipped
             required += [name for name in PATH_FILTERED.values() if name in last]
         problems = []
@@ -1087,6 +1127,25 @@ class _Checks:
         self.refuse(4, f"check runs on HEAD {job.commit} that are not green:\n" + "\n".join(lines)
                     + "\nStart them on HEAD, wait, and run this again. They run on the tip of "
                     f"{self.branch}: when HEAD is not the tip, upload from the tip.\n" + "\n".join(commands))
+
+    def check_home_pair(self) -> None:
+        """In place of the ISO builds of GitHub: this release's tag names two ISOs that were built from its commit."""
+
+        if self.world.home_pair:
+            return
+        release, tags = self.release_and_tags()
+        problem = "no tag of this release points to HEAD"
+        for tag in tags:
+            if self.tag_commit(tag) != self.job.commit:
+                continue
+            try:
+                if home_pair.read(tag_message(self.world, tag) or "", release):
+                    return
+                problem = f"the tag {tag} names no ISOs"
+            except home_pair.Unreadable as error:
+                problem = f"{tag}: {error}"
+        self.refuse(4, f"GitHub builds no ISO of CaramOS {self.job.series.caramos}.x, so nothing shows that this commit makes "
+                       f"one: {problem}. make tag-release with HOME_ISO=<folder of the two ISOs> looks into them and names them")
 
     # ---- 5 and 6 ----
     def check_commands(self) -> None:
@@ -1230,22 +1289,23 @@ class _Checks:
             return
         # A run tries the patches of its own branch: main's says nothing of those on caramos-2.0, nor of Mint 27, and the
         # other way round.
-        newer = self.branch == NEWER_BRANCH
-        command = f"gh workflow run {PATCH_WORKFLOW} -R {REPOSITORY} --ref {NEWER_BRANCH if newer else MAIN_BRANCH}"
+        others = [series.branch for series in ppa.BY_UBUNTU.values() if series.branch != MAIN_BRANCH]
+        newer = self.branch in others
+        command = f"gh workflow run {PATCH_WORKFLOW} -R {REPOSITORY} --ref {self.branch if newer else MAIN_BRANCH}"
         answer = _github(self.world, f"actions/workflows/{PATCH_WORKFLOW}/runs?status=completed&per_page=100&page=1")
         runs = answer.get("workflow_runs") if isinstance(answer, dict) else None
         if not isinstance(runs, list) or not all(isinstance(run, dict) for run in runs):
             raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: not a list")
         if len(runs) != min(_total_count(PATCH_WORKFLOW, answer), PER_PAGE):  # the newest page is enough, but whole
             raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: {len(runs)} read, total_count is {answer['total_count']}")
-        runs = [run for run in runs if (run.get("head_branch") == NEWER_BRANCH) == newer]
+        runs = [run for run in runs if (run.get("head_branch") == self.branch if newer else run.get("head_branch") not in others)]
         newest = max(runs, key=lambda run: (str(run.get("run_started_at")), run.get("id") or 0), default=None)
         now = self.world.now()
         committed = datetime.fromisoformat(self.world.git("show", "-s", "--format=%cI", job.commit).strip())
         problems = []
         started = None
         if newest is None:
-            problems.append(f"{PATCH_WORKFLOW} has no finished run" + (f" on {NEWER_BRANCH}" if newer else ""))
+            problems.append(f"{PATCH_WORKFLOW} has no finished run" + (f" on {self.branch}" if newer else ""))
         else:
             try:
                 started = datetime.fromisoformat(str(newest.get("run_started_at")).replace("Z", "+00:00"))

@@ -1,8 +1,8 @@
-# Phát hành CaramOS 1.7.x
+# Phát hành CaramOS 1.7.x và 2.x
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`. Nó có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`) trong hai trường hợp: ISO đã ra có lỗi mà bản cập nhật không chữa được, hay nó thay một bản có ISO vừa ra đã lỗi nặng (mục "Khi bản mới có lỗi"). Bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.2, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint). Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series). PPA chính chỉ nhận bản 2.x khi lệnh có thêm `MAIN_TAKES=resolute` (cả `make tag-release` lẫn `make upload-release`): gõ đúng số phiên bản thôi chưa đủ.
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`. Nó có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`) trong hai trường hợp: ISO đã ra có lỗi mà bản cập nhật không chữa được, hay nó thay một bản có ISO vừa ra đã lỗi nặng (mục "Khi bản mới có lỗi"). Bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.2, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục riêng](#caramos-convert-file-deb-cho-máy-linux-mint). Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series). PPA chính chỉ nhận bản 2.x khi lệnh có thêm `MAIN_TAKES=resolute` (cả `make tag-release` lẫn `make upload-release`): gõ đúng số phiên bản thôi chưa đủ. 2.x phát hành từ nhánh `caramos-2.0` và có vài chỗ làm khác, kể cả khi dừng khẩn: đọc [mục cuối](#caramos-2x-những-chỗ-làm-khác) trước khi bắt đầu.
 
 ## Các bước (1.7.x)
 
@@ -98,7 +98,7 @@ Rồi làm bước 4 tới 8 với cùng số bản; `tag-release` tự đặt t
 
 ## Dừng khẩn
 
-Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Mỗi cách dưới đây làm xong trong 5 phút. Cách 2 chậm có tác dụng: hai lần đo trên PPA thử (23 và 24/12/2026) mất 87 và 35 phút, và máy kiểm tra trong lúc đó vẫn nhận bản lỗi.
+Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Bản 2.x: làm theo [mục riêng của nó](#dừng-khẩn-một-bản-2x). Mỗi cách dưới đây làm xong trong 5 phút. Cách 2 chậm có tác dụng: hai lần đo trên PPA thử (23 và 24/12/2026) mất 87 và 35 phút, và máy kiểm tra trong lúc đó vẫn nhận bản lỗi.
 
 **Cách 1: đặt 0%.** Làm cách này trước: máy có caramos-ota từ 1.7.0 trở lên nghe nó ngay ở lần kiểm kế tiếp. Máy dưới 1.7.0 không nghe số này. Khi phần lớn máy còn ở dưới 1.7.0 (lúc 1.7.0 vừa ra, và bản sửa ngay sau một lần gỡ 1.7.0), số 0% gần như không chặn được ai: báo chủ dự án để làm cách 2 ngay. Với 1.7.0 cũng đặt 0%, cho những máy đã hỏi.
 1. Mở `https://caramos.vietnamlinuxfamily.net/quan-tri`, đặt số của bản (dạng `1.7.0.2`, không có `-0caramos1`) về 0. Chưa có dòng của bản đó thì tạo dòng mới. Dừng bản bàn giao thì đặt 0 cho **đúng số của bản bàn giao**, kể cả khi đã có bản sửa nóng mới hơn.
@@ -128,7 +128,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 6. Máy mà bộ gói CaramOS chỉ sửa được bằng bản sau: không cài được gì khác, kể cả bản vá bảo mật, tới khi có bản sửa.
 7. Máy nghe 0% rồi quên (`rollout.json` hỏng hay bị xóa, đĩa đầy đúng hôm đó): lấy bản đó khi trang CaramOS không trả lời; trang trả lời lại thì lệnh dừng lại có tác dụng.
 8. Máy có ổ đĩa đứng hơn 160 giây đúng lúc nghe số 0%.
-9. Máy Linux Mint đang chuyển sang CaramOS bằng `caramos-convert`: file này lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ. Gỡ trang, file và script một dòng xuống ngay ([mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint)).
+9. Máy Linux Mint đang chuyển sang CaramOS bằng `caramos-convert`: file này lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ. Gỡ trang, file và script một dòng xuống ngay ([mục riêng](#caramos-convert-file-deb-cho-máy-linux-mint)).
 
 ## Khi bản mới có lỗi
 
@@ -267,3 +267,113 @@ Trang tên "Đang dùng Linux Mint?". Trang này làm ở repo landing, không l
   Chữ này không có bước trả lại kho phần mềm riêng của từng máy. Trang thêm một câu ở cách 3: nếu máy còn file `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt` thì làm theo file đó, vì lệnh cho đúng máy của bạn nằm trong đó.
 
 App Center không phải làm gì: máy Mint không có App Center, còn trên CaramOS thì gói bị từ chối. caramos-ota cũng không phải làm thêm gì.
+
+## CaramOS 2.x: những chỗ làm khác
+
+| | CaramOS 1.x | CaramOS 2.x |
+|---|---|---|
+| Linux Mint, Ubuntu | 22.3, `noble` | 27, `resolute` |
+| Nhánh để merge và gắn tag | `main` | `caramos-2.0` |
+| ISO | GitHub dựng khi có tag `v*` | dựng trên máy của mình trước khi gắn tag |
+| Thêm vào `make tag-release` | | `MAIN_TAKES=resolute HOME_ISO=<thư mục có hai ISO>` |
+| Thêm vào `make upload-release` | | `MAIN_TAKES=resolute` |
+
+Bảng này chỉ để đọc. Các lệnh và workflow lấy nhánh, series và số Mint từ một chỗ duy nhất, `caramos_ota/series.py`; cần đổi thì đổi ở đó. Số không hợp với nhánh, series hay Linux Mint thì `make tag-release` từ chối. Nếu tag vẫn lên được GitHub bằng cách khác, việc đầu tiên của `build.yml` dừng lại trước khi dựng hay đăng bất cứ thứ gì.
+
+### Các bước
+
+Làm theo 12 bước của 1.7.x ở đầu trang. Những chỗ khác:
+
+- **Bước 4, đóng số.** PR vào `caramos-2.0`. Nhánh này phải nhận `main` trước, bằng merge ([caramos-2.0/README.md](caramos-2.0/README.md)). Với 2.0.0, PR đóng số xóa luôn `packages/caramos-ota/series/resolute/TRIAL`: còn tệp đó thì PPA chính không nhận gói nào của 2.x.
+- **Bước 5, PPA thử.** Đứng ở `origin/caramos-2.0` thay cho `origin/main`. Lệnh `make upload-test` giữ nguyên. Lần kiểm bản vá Cinnamon hằng ngày chỉ chạy trên `main`, nên với 2.x phải tự bấm chạy, sau khi merge và trong vòng 24 giờ trước bước 5, rồi lại trước bước 7 và 8. Trước bước 7, mọi check theo đường dẫn cũng phải xanh trên đúng commit: check nào chưa chạy thì lệnh từ chối và in sẵn câu lệnh để chạy nó.
+
+  ```bash
+  gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS --ref caramos-2.0
+  ```
+
+- **Bước 7, gắn tag.** Phải có hai ISO trước khi gắn tag, kể cả khi bản đó không đưa ISO cho ai: GitHub chưa dựng ISO 2.x, nên không có bản dựng nào khác để tin. Làm theo mục "ISO dựng trên máy của mình" ngay dưới đây. Sau tag không phải viết lại bảng adoption, vì bảng chỉ ghi các bản 1.x.
+- **Bước 8, PPA chính.** Làm bước này trước khi đưa ISO lên mạng, để máy cài từ ISO mới có sẵn gói mà cập nhật; gói dựng hỏng thì cũng chưa có ISO nào mang số đã mất. Lúc này `build.yml` của tag đang đỏ: lệnh chỉ nhắc, không dừng. Từ commit của tag:
+
+  ```bash
+  make upload-release VERSION=2.y.z MAIN_TAKES=resolute
+  ```
+
+- **Bước 9, tỷ lệ phát.** Không lệnh nào tạo dòng 5% cho 2.x, và bản không có dòng là mở cho mọi máy. 2.0.0 không cần dòng nào, vì lúc đó chỉ máy cài mới và máy dùng thử nhận được. Từ 2.0.1, muốn phát dần thì tự tạo dòng 5% trên `/quan-tri` **trước** bước 8.
+- **Bước 11, landing.** 2.x có công tắc riêng, trong `server/two.js`: điền ngày, cỡ và SHA-256 của hai ISO, rồi đổi `CARAMOS_2` thành `'open'`. Bản 2.x sau đó thì đổi số, cỡ và SHA-256 ở cùng chỗ. `VERSION` ở `server/release.js` vẫn là số của bản 1.7 đang phát, không đổi sang 2.x: nhờ vậy `/tai/1.7/cinnamon` và `/tai/1.7/xfce` vẫn đưa ISO 1.7 cho máy không lên được 2.x. Thông báo trên máy 1.x gửi sau cùng, khi đã xem trang đúng.
+- **Bản 1.7.x ra sau 2.0.0 không được thành "Latest" trên GitHub.** `build.yml` tự lo việc này. Tag trên một commit chưa có đoạn đó thì sửa bằng tay sau khi bản dựng xong: `gh release edit v2.y.z -R VN-Linux-Family/CaramOS --latest`.
+- **Có lỗi trước khi gắn tag.** Sửa bằng PR vào `caramos-2.0`, làm lại bước 5 và 6, rồi dựng lại hai ISO.
+
+### ISO dựng trên máy của mình
+
+ISO cũng có thể dựng trên máy của mình thay cho GitHub. Bản 2.x hiện làm cách này. Bản 1.x thêm `HOME_ISO=` thì cũng được. Tag ghi SHA-256 của hai ISO; từ lúc đó chỉ đúng hai file ấy là bản phát hành.
+
+1. **Dựng cả hai bản, từ một clone sạch ở đúng commit sẽ gắn tag.** Phải là clone, không phải `git worktree`: bản dựng ghi commit vào ISO, và trong Docker nó không đọc được `.git` của một worktree. Biến `CARAMOS_BUILD_PPA` trong lệnh dưới đây cho bản dựng lấy các gói lẻ (fcitx5, Veyon, plugin Xfce...) từ PPA thử, nên bước 5 phải xong trước. PPA chính chỉ nhận gói sau khi có tag, nên lúc này nó chưa có các gói của bản mới; với 2.0.0 nó chưa có gì cho 26.04 và bản dựng sẽ dừng. Biến này chỉ có tác dụng lúc dựng: máy cài từ ISO vẫn cập nhật từ PPA chính.
+
+   ```bash
+   git clone --recurse-submodules -b caramos-2.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-iso
+   cd caramos-iso && git status --short        # không in gì
+   CARAMOS_BUILD_PPA=test MINT_VERSION=27 MINT_EDITION=cinnamon make docker-release VERSION=2.y.z
+   CARAMOS_BUILD_PPA=test MINT_VERSION=27 MINT_EDITION=xfce make docker-release VERSION=2.y.z
+   ```
+
+2. **Kiểm hai ISO,** từ repo đang đứng ở commit đó (`../caramos-iso` là clone ở trên). Lệnh chỉ đọc. Nó so commit, số phiên bản, bản Mint, các gói và các tệp trong ISO với commit:
+
+   ```bash
+   python3 -I tools/release/home_iso.py check ../caramos-iso 2.y.z
+   ```
+
+   Clone có tệp khác với commit thì lệnh từ chối và nói có mấy tệp. Khi các tệp đó là cố ý, thêm `--local-changes <số tệp>`, và ở bước sau thêm `HOME_CHANGES=<số tệp>`. ISO nào cũng ghi con số này trong `.disk/caramos-build`.
+
+3. **Gắn tag** (thêm `ISO=1` cho bản sửa nóng có ISO). Lệnh tự kiểm lại hai ISO:
+
+   ```bash
+   make tag-release VERSION=2.y.z MAIN_TAKES=resolute HOME_ISO=../caramos-iso
+   ```
+
+4. **Đưa hai ISO lên R2,** chỉ khi tag là `v…`. Bản 2.x thì làm sau khi `make upload-release` đã xong. Khóa nằm ngoài repo, trong `~/.config/caramos-r2.env`, quyền 600. Bị ngắt thì chạy lại đúng lệnh đó; file đã có thì lệnh không gửi nữa:
+
+   ```bash
+   python3 -I tools/release/home_iso.py r2 ../caramos-iso 2.y.z
+   ```
+
+5. **Để GitHub làm phần còn lại.** `build.yml` của tag đỏ vì lúc gắn tag R2 chưa có ISO: đúng như vậy, chưa có gì lên mạng. Chạy lại phần đỏ. Nó lấy ISO từ R2, so SHA-256 với tag, rồi đưa lên SourceForge và tạo trang GitHub Release:
+
+   ```bash
+   gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch v2.y.z -L 1
+   gh run rerun <số của lần chạy> -R VN-Linux-Family/CaramOS --failed
+   ```
+
+Trên R2, mỗi ISO có file checksum mang tên của nó, `CaramOS-<số>-<bản>-amd64.iso.sha256`. Hai tên cũ `SHA256SUMS` và `SHA256SUMS-xfce` ở đó chỉ dành cho 1.x, nên bản 2.x không ghi đè. Trang GitHub Release và SourceForge có chỗ riêng cho từng bản và giữ tên cũ.
+
+### Dừng khẩn một bản 2.x
+
+Bản 2.x lên máy theo ba đường: lần kiểm hằng ngày của máy 2.x, ISO, và lời mời nâng cấp trên máy 1.7. Đóng cả ba, theo thứ tự này. Máy 1.7 không nhận lời mời thì không bị gì: PPA để gói của hai dòng ở hai chỗ riêng.
+
+1. **Tắt lời mời nâng cấp.** Mở `https://caramos.vietnamlinuxfamily.net/quan-tri`, mục "Lời mời lên CaramOS 2", bấm "Tắt hết: không ai thấy lời mời". Không có nút đó thì lời mời đang tắt sẵn. Máy hỏi lại ngay trước khi bắt đầu nâng cấp; máy đã bắt đầu thì làm tiếp tới hết. Việc nâng cấp không hỏi tỷ lệ phát, nên số 0% ở bước 2 không thay được bước này. Kiểm lại, phải thấy `"look":false,"volunteers":false,"percent":0`:
+
+   ```bash
+   curl -s 'https://caramos.vietnamlinuxfamily.net/api/upgrade-offer?to=2'
+   ```
+
+2. **Đặt 0% cho đúng số của bản,** cũng trên `/quan-tri`. Bản 2.x thường chưa có dòng nào, nên phải tạo dòng mới. Không có dòng nghĩa là mở cho mọi máy, vì vậy đừng xóa dòng này khi chưa có bản sửa. Kiểm lại, phải thấy `"percent":0`:
+
+   ```bash
+   curl -s 'https://caramos.vietnamlinuxfamily.net/api/rollout?release=2.y.z'
+   ```
+
+3. **Đưa nút tải về bản cũ.** Đang có thông báo về 2.x trên máy 1.x thì tắt trước, ở `/quan-tri`. Rồi trong landing, đổi `CARAMOS_2` ở `server/two.js` thành `'stopped'`, PR, merge, `yarn build` và `npx wrangler pages deploy dist --project-name caramos-landing --branch main`. `VERSION` và `KEPT` để nguyên. Nút tải trở về bản 1.7, còn `/tai/1.7` vẫn mở. Kiểm lại, `location` phải là ISO 1.7:
+
+   ```bash
+   curl -sI https://caramos.vietnamlinuxfamily.net/tai/cinnamon | grep -i '^location'
+   curl -sI https://caramos.vietnamlinuxfamily.net/tai/xfce | grep -i '^location'
+   gh release edit v2.y.z -R VN-Linux-Family/CaramOS --prerelease
+   ```
+
+4. **Chỉ khi chủ dự án bảo: gỡ caramos-ota khỏi PPA,** theo cách 2 của mục "Dừng khẩn". PPA có cả hai dòng, nên chỉ đánh dấu dòng có Series là **Resolute** và đúng số 2.y.z. Dòng Noble là của mọi máy 1.7. Lệnh để xem gói đã hết chưa có thêm chữ `resolute`; lệnh thứ hai vẫn phải in số của bản 1.7:
+
+   ```bash
+   python3 -I tools/release/ppa.py offers main caramos-ota resolute
+   python3 -I tools/release/ppa.py offers main caramos-ota noble
+   ```
+
+5. **Ra bản sửa từ `caramos-2.0`** với số kế tiếp, 2.0.0 thành 2.0.0.1: `git revert` đúng thay đổi gây lỗi, rồi làm bước 3 tới 8. ISO lỗi thì thêm `ISO=1` cùng `HOME_ISO=` khi gắn tag. Bản sửa lên PPA chính rồi mới đổi `CARAMOS_2` về `'open'` với số và SHA-256 mới, và sau cùng mới mở lời mời.

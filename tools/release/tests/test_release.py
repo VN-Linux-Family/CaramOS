@@ -1319,7 +1319,8 @@ class ThisRepository(unittest.TestCase):
         return re.match(r"caramos-ota \((.+?)-0caramos\d+\)", ota)[1]
 
     def findings(self, top: Path, target: str) -> list[release.Finding]:
-        """What `tag` says of that clone's HEAD. The tag itself is another matter, and so is the clone's origin."""
+        """What `tag` says of that clone's HEAD. The tag itself is another matter, and so are the
+        clone's origin and the ISOs that were built on our own machine."""
 
         git = upload._git_in(top)
         with tempfile.TemporaryDirectory(prefix="caramos-release-test-") as folder:
@@ -1328,7 +1329,7 @@ class ThisRepository(unittest.TestCase):
         print()
         for finding in found:
             print(f"  [{finding.check}] {finding.folder}: {finding.text.splitlines()[0][:200]}")
-        return [finding for finding in found if finding.check not in ("tag", "origin")]
+        return [finding for finding in found if finding.check not in ("tag", "origin", "iso")]
 
     def test_what_this_repository_still_lacks(self):
         number = self.number()
@@ -1411,10 +1412,11 @@ class ThisRepository(unittest.TestCase):
             launchpad.put(ppa.TEST, entry.source, entry.version, series=series.ubuntu, commit=head)
         committed = datetime.fromisoformat(git("show", "-s", "--format=%cI", head).strip())
         now = committed + timedelta(hours=1)  # the run of the patches began after HEAD, and before now
-        names = [*upload.PR_CHECKS, *upload.ISO_BUILDS, *upload.PATH_FILTERED.values()]
+        names = [*upload.PR_CHECKS, *upload.ISO_BUILDS, *upload.PATH_FILTERED.values(),
+                 *(name for names in upload.NEWER_CHECKS.values() for name in names)]
 
         def github(path: str) -> object:
-            if path == "git/ref/heads/main":
+            if path == f"git/ref/heads/{series.branch}":
                 return {"object": {"type": "commit", "sha": head}}
             if path.startswith("git/ref/tags/"):
                 tag = path.removeprefix("git/ref/tags/")
@@ -1427,7 +1429,7 @@ class ThisRepository(unittest.TestCase):
                 return {"total_count": 1, "workflow_runs": [{"id": 1, "check_suite_id": base.PUSH, "event": "push"}]}
             if path == RUNS:
                 return {"total_count": 1, "workflow_runs": [{
-                    "id": 1, "conclusion": "success", "html_url": "",
+                    "id": 1, "conclusion": "success", "html_url": "", "head_branch": series.branch,
                     "run_started_at": (committed + timedelta(minutes=1)).isoformat()}]}
             if path.startswith("issues?state=open"):
                 return []

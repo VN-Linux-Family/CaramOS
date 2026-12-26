@@ -5,7 +5,7 @@
                                                                                            make upload-test N=<n>
     release.py upload --ppa main --version X [--any-hour] [--main-takes S] [--key KEY] [--check-only]
                                                                                            make upload-release VERSION=x
-    release.py tag X [--iso 1] [--main-takes S]                                            make tag-release VERSION=x
+    release.py tag X [--iso 1] [--main-takes S] [--home-iso FOLDER [--home-changes N]]     make tag-release VERSION=x
 
 upload sends the whole chain, one group after the other, and waits until a computer could install a group before it
 sends the next: the single packages whose number is not on the main PPA yet, caramos-artwork when its number is not on
@@ -21,7 +21,11 @@ the test PPA --series resolute (SERIES=resolute) tries a tree on the other one b
 The main PPA takes a release for resolute only with --main-takes resolute (MAIN_TAKES=resolute): upload.py, check 1.
 
 tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
-tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
+tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3). HEAD is the
+newest commit of the branch that the release's series is made on: main, or caramos-2.0 (caramos_ota/series.py). Where GitHub
+builds no ISO of that series, every tag needs --home-iso (HOME_ISO=): the folder of the two ISOs that were built from HEAD on
+our own machine. home_iso.py looks into them, and the tag names them. --home-changes (HOME_CHANGES=): how many files of the
+clone that built them were not those of the commit.
 
 Exit 0: done (with --check-only: nothing stands in the way); 1: refused or stopped, with the reasons, also when the site
 does not confirm that row or does not answer; 2: no answer from Launchpad or GitHub, or the program broke; 130: Ctrl-C.
@@ -53,6 +57,8 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
 
+import home_iso  # noqa: E402
+import home_pair  # noqa: E402
 import ppa  # noqa: E402
 import rollout_row  # noqa: E402
 import two_series  # noqa: E402
@@ -120,6 +126,8 @@ class Outside:
     send: Callable[[upload.Job, Path, upload.World], None]   # Task 15: dput; an exception when it failed
     sleep: Callable[[float], None]
     cache: Path
+    iso_folder: Path | None = None   # tag: the folder of the ISOs that were built on our own machine
+    iso_changes: int = 0
 
 
 def _landing_get(url: str) -> tuple[int, str, bytes]:
@@ -150,7 +158,7 @@ def clean_environment() -> None:
     it would win over the VERSION of fcitx5's own Makefile."""
 
     for name in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL", "VERSION", "N", "ISO", "PPA", "ANY_HOUR",
-                 "TOGETHER", "KNOWN_PATCH_ISSUE", "GPG_KEY", "MAIN_TAKES", "SERIES"):
+                 "TOGETHER", "KNOWN_PATCH_ISSUE", "GPG_KEY", "MAIN_TAKES", "SERIES", "HOME_ISO", "HOME_CHANGES"):
         os.environ.pop(name, None)
 
 
@@ -682,10 +690,16 @@ def upload_chain(top: Path, archive: str, n: str | None, version: str | None, ou
 
 # ---- tag -----------------------------------------------------------------------------------------------------------
 
-def last_release_tag(git: Callable[..., str]) -> str:
-    """The release tag nearest to HEAD in its history."""
+def last_release_tag(git: Callable[..., str], series: ppa.Series = ppa.OLDEST) -> str | None:
+    """The release tag nearest to HEAD in its history. A newer series counts its own releases only, and before its first
+    one there is none: the tags of 1.x in its history are of packages that its computers never get."""
 
-    return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--match", "ota-[0-9]*", "HEAD").strip()
+    if ppa.is_first(series):
+        return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--match", "ota-[0-9]*", "HEAD").strip()
+    own = [f"{kind}{series.caramos}.[0-9]*" for kind in ("v", "ota-")]
+    if not git("tag", "--merged", "HEAD", "--list", *own).strip():
+        return None
+    return git("describe", "--tags", "--abbrev=0", "--match", own[0], "--match", own[1], "HEAD").strip()
 
 
 def landing_says(get: Callable[[str], tuple[int, str, bytes]], release: str) -> tuple[str | None, int | None]:
@@ -735,7 +749,9 @@ def _changed_without_a_number(run: Chain) -> list[Finding]:
     takes a number twice. When the last release's tag has it, two contents get one number: the ISOs of v1.7.0 are out
     hours before the PPA has its packages, and a rebuild goes out from a later commit."""
 
-    last = last_release_tag(run.world.git)
+    last = last_release_tag(run.world.git, run.series)
+    if last is None:   # the first release of a series: no content of its own has any number yet (upload.py, checks 2 and 9)
+        return []
     folders = [entry.path.removeprefix("packages/")
                for entry in ppa._list_tool.package_folders(run.tree, series=run.series)]
     get = upload._launchpad(run.world)
@@ -815,14 +831,40 @@ def _app_center(run: Chain) -> list[Finding]:
                     f"the App Center has the tag {', '.join(tags)}, but no release on GitHub for it yet")]
 
 
-def _main_is_head(world: upload.World, head: str) -> list[Finding]:
-    answer = world.github("git/ref/heads/main")  # never from the answers kept: "right now"
+def _branch_of(version: str) -> str:
+    """The branch on which releases with this number are made."""
+
+    return (ppa._list_tool.series_table.of_release(version) or ppa.OLDEST).branch
+
+
+def _branch_is_head(world: upload.World, head: str, branch: str) -> list[Finding]:
+    answer = world.github(f"git/ref/heads/{branch}")  # never from the answers kept: "right now"
     target = answer.get("object") if isinstance(answer, dict) else None
     commit = target.get("sha") if isinstance(target, dict) else None
     if commit == head:
         return []
-    return [Finding("main", "", f"HEAD {head} is not main on GitHub, which is {commit} now: the tag goes on main's "
-                                "newest commit (git fetch origin, git switch --detach origin/main)")]
+    return [Finding(branch, "", f"HEAD {head} is not {branch} on GitHub, which is {commit} now: the tag goes on {branch}'s "
+                                f"newest commit (git fetch origin, git switch --detach origin/{branch})")]
+
+
+def _home_isos(run: Chain, version: str) -> tuple[list[Finding], str]:
+    """(what is wrong with the ISOs that were built on our own machine, the lines about them for the tag)"""
+
+    outside, series = run.outside, run.series
+    if outside.iso_folder is None:
+        if series.iso_on_github:
+            return [], ""
+        run.checks_world.home_pair = True   # said here, once
+        return [Finding("iso", "", (
+            f"GitHub builds no ISO of CaramOS {series.caramos}.x: build the two from HEAD on our own machine (make release with "
+            f"MINT_VERSION={series.mint_version}) and add HOME_ISO=<their folder>, also for a release that gives no ISO to "
+            "people"))], ""
+    try:
+        found, sums = home_iso.check_pair(outside.iso_folder, version, run.head, run.tree, outside.iso_changes)
+    except home_iso.Refused as error:
+        found, sums = [str(error)], {}
+    run.checks_world.home_pair = True
+    return [Finding("iso", "", text) for text in found], home_pair.lines(version, sums) if sums else ""
 
 
 def _tag_name(checks: upload._Checks, version: str, iso: bool) -> tuple[str, list[Finding]]:
@@ -850,8 +892,10 @@ def _tag_name(checks: upload._Checks, version: str, iso: bool) -> tuple[str, lis
     return name, found
 
 
-def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[list[Finding], str, int | None, str]:
-    """(every reason not to tag HEAD as this release, the tag's name, the site's percentage, HEAD)"""
+def tag_findings(top: Path, version: str, iso: bool, outside: Outside,
+                 isos: list[str] | None = None) -> tuple[list[Finding], str, int | None, str]:
+    """(every reason not to tag HEAD as this release, the tag's name, the site's percentage, HEAD). `isos` gets the lines of
+    the tag about ISOs built on our own machine."""
 
     if not RELEASE_RE.fullmatch(version):
         raise upload.Refused(f"{version!r} is not a release number x.y.z or x.y.z.n")
@@ -860,7 +904,11 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
         job = next(member.job for member in run.members if member.job.folder == OTA)
         checks = _Checks(job, run.checks_world, tree)
         name, found = _tag_name(checks, version, iso)
-        found = _main_is_head(run.world, head) + _number_findings(tree, version) + found
+        found = _branch_is_head(run.world, head, _branch_of(version)) + _number_findings(tree, version) + found
+        wrong, words = _home_isos(run, version)
+        found += wrong
+        if isos is not None and words:
+            isos.append(words)
         # Where a push goes: `pushurl` when there is one, and to each address when there are several.
         addresses = run.world.git("remote", "get-url", "--push", "--all", "origin").splitlines()
         if not all(ORIGIN_RE.fullmatch(address.strip()) for address in addresses):
@@ -883,23 +931,29 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
 
 def make_tag(top: Path, version: str, iso: bool, outside: Outside) -> int:
     upload.program_as_committed(outside.world, sends=True)  # its checks decide the tag
-    found, name, percent, head = tag_findings(top, version, iso, outside)
+    isos: list[str] = []
+    found, name, percent, head = tag_findings(top, version, iso, outside, isos)
+    branch = _branch_of(version)
     if found:
         print(f"HEAD {head} does not become {name}:")
         _print_findings(found)
         return 1
-    if name.startswith("v"):
+    if name.startswith("v") and isos:
+        starts = ("The two ISOs above are this release from then on: the tag names them, and the workflow takes no others. "
+                  "They go public with home_iso.py r2 and not before. The number is used up then")
+    elif name.startswith("v"):
         starts = ("It starts the release build: two ISOs go public (GitHub Release, R2, SourceForge). The number is used "
                   "up then")
     else:
         starts = "It starts no build and nothing goes public by itself; make upload-release sends the packages"
-    facts = (f"\n{name} goes on commit {head}, main's newest. {starts}.\n"
+    facts = (f"\n{name} goes on commit {head}, {branch}'s newest. {starts}.\n"
              f"The site gives {version} to {percent}% of the computers.")
     upload.confirm(outside.world, facts, version)
     git = outside.world.git
-    if moved := _main_is_head(outside.world, head):
+    if moved := _branch_is_head(outside.world, head, branch):
         raise Stopped(moved[0].text)
-    git("tag", "-a", "-m", f"CaramOS {version}" + (f", {name}" if name.startswith("ota-") else ""), name, head)
+    title = f"CaramOS {version}" + (f", {name}" if name.startswith("ota-") else "")
+    git("tag", "-a", "-m", "\n\n".join([title, *isos]), name, head)
     try:
         git("push", "origin", f"refs/tags/{name}")
     except BaseException:
@@ -908,6 +962,9 @@ def make_tag(top: Path, version: str, iso: bool, outside: Outside) -> int:
               "same command says so.")
         raise
     word = f" MAIN_TAKES={outside.world.main_takes}" if outside.world.main_takes else ""
+    if name.startswith("v") and isos:
+        print(f"{name} is on GitHub, and its run of build.yml is red until R2 has the two ISOs:\n"
+              f"  python3 -I tools/release/home_iso.py r2 {outside.iso_folder} {version}")
     print(f"{name} is on GitHub. Next: make upload-release VERSION={version}{word}, on this commit.")
     return 0
 
@@ -930,6 +987,8 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
     sub = commands.add_parser("tag", help="check HEAD, tag it and push the tag")
     sub.add_argument("version")
     sub.add_argument("--iso", help="1: a hotfix x.y.z.n with ISOs of its own")
+    sub.add_argument("--home-iso", type=Path, metavar="FOLDER", help="the two ISOs that were built on our own machine")
+    sub.add_argument("--home-changes", default="0", metavar="N", help="the files of that clone that were not the commit's")
     for command in commands.choices.values():
         command.add_argument("--main-takes", default="", help="as in upload.py: a release for this newer series goes out",
                              choices=[name for name, row in ppa.BY_UBUNTU.items() if not ppa.is_first(row)])
@@ -942,6 +1001,9 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
         if args.command == "tag":
             if args.iso not in (None, "1"):
                 raise upload.Refused(f"ISO={args.iso}: only ISO=1")
+            if not re.fullmatch(r"[0-9]{1,4}", args.home_changes):
+                raise upload.Refused(f"HOME_CHANGES={args.home_changes}: a whole number")
+            outside.iso_folder, outside.iso_changes = args.home_iso, int(args.home_changes)
             return make_tag(top, args.version, args.iso == "1", outside)
         return upload_chain(top, ppa.ON_COMMAND_LINE[args.ppa], args.n, args.version, outside, any_hour=args.any_hour,
                             together=args.together, check_only=args.check_only, known_patch_issue=args.known_patch_issue,

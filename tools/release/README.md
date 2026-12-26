@@ -19,7 +19,7 @@ the working tree; a line names what is not committed. `python3 -I tools/release/
 | Command | What it does |
 |---|---|
 | `make upload-test N=<n> [TOGETHER=1]` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
-| `make tag-release VERSION=x [ISO=1] [MAIN_TAKES=resolute]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
+| `make tag-release VERSION=x [ISO=1] [MAIN_TAKES=resolute] [HOME_ISO=<folder> [HOME_CHANGES=<n>]]` | checks, asks, then tags the newest commit of the release's branch (`main` for 1.x, `caramos-2.0` for 2.x) and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
 | `make upload-release VERSION=x [ANY_HOUR=1] [MAIN_TAKES=resolute]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
 
 **The chain:** single packages whose number is not on the main PPA yet, all together; `caramos-artwork`, when its number
@@ -65,17 +65,41 @@ tag has (its ISOs are public hours before the PPA has the packages), when a pack
 `GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the pull
 request that settles one takes it out there.
 
+## ISOs that were built on our own machine
+
+An ISO can also be built on our own machine. Today GitHub builds those of 1.x, and the two of 2.x are built at home: the
+field `iso_on_github` of `caramos_ota/series.py` says which, and nothing else does. Every tag of a series that GitHub does
+not build needs `HOME_ISO=<folder>`, also an `ota-` tag: the two ISOs stand in for the green ISO builds that a release of
+1.x needs on its commit. The steps for a person are in the last section of `docs/release-process.md`.
+
+- **`scripts/repack.sh` writes `.disk/caramos-build`** into every ISO: the commit, how many files of the clone were not that
+  commit's, the number, the Linux Mint and the edition. Without `.git`, or when the clone changed between the packages and
+  the ISO, it says `unknown`, and no release takes that ISO.
+- **`home_iso.py check FOLDER VERSION [--local-changes N]`** compares both ISOs with HEAD: this record, the versions of our
+  packages in the image, and its files of caramos-ota and `config/includes.chroot`. It changes nothing.
+- **`make tag-release … HOME_ISO=FOLDER`** makes the same comparison and writes names and SHA-256 into the message of the
+  tag (`home_pair.py`). From then on these two files are the release, and no others.
+- **`home_iso.py r2 FOLDER VERSION`** sends to R2 what the tag on GitHub names, each with `<iso>.sha256`. The keys are in a
+  file outside the repository that only its owner can read. Start it again as often as needed.
+- **`build.yml` does the rest** with GitHub's keys. For such a tag it builds nothing: it takes the ISO from R2, compares it
+  with the tag, and makes SourceForge and the release page. It is red until R2 has the ISOs; then
+  `gh run rerun <run> --failed`.
+
+**`iso_gate.py` is the first job of `build.yml`,** and nothing is built or published before it has said yes. It refuses a tag
+whose number is not the tree's, does not fit the Linux Mint, or is not on the branch of its series, and a tag of 2.x that
+names no pair of ISOs.
+
 ## Two series
 
 CaramOS 1.x is Ubuntu 24.04 (noble), 2.x is Ubuntu 26.04 (resolute); `caramos_ota/series.py` has the names that go with
-each. One repository makes the packages of both, and each PPA has a suite for each. Launchpad takes a version of a source
+each, its Linux Mint, its branch and who builds its ISOs. One repository makes the packages of both, and each PPA has a suite for each. Launchpad takes a version of a source
 once, whatever the series, and a computer that is upgraded from 1.x has to get the build for 2.x. So:
 
 - **`caramos-ota` and `caramos-desktop`** carry the number of the release, which says the series: `1.7.0.1-0caramos1` goes to
   noble only, `2.0.0-0caramos1` to resolute only. `prepare-release` writes the changelog entries and the package list for
   it, and `upload.py` refuses the other one (check 1). A 2.x number is higher than every 1.x one, also than those of a
-  hotfix of 1.x that comes later. While 1.x still gets hotfixes, they come from a branch of their own, because a changelog
-  has one newest entry.
+  hotfix of 1.x that comes later. 1.x is released from `main` and 2.x from `caramos-2.0`, because a changelog has one
+  newest entry; `release.py` and `upload.py` refuse the other branch.
 - **Every other package** has one version in git, which is noble's. The build for resolute has `+26.04.1` at the end:
   higher than the same number on noble, lower than the next one. `make SERIES=resolute` makes it (`packages/series.mk`).
   A second build for resolute alone is `+26.04.2`.

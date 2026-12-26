@@ -103,8 +103,13 @@ jobs:
           endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           aws s3 cp "${ISO}" "s3://${BUCKET}/${ISO}" --endpoint-url "${endpoint}" --only-show-errors \
             --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO}"
-          aws s3 cp "${CHECKSUMS}" "s3://${BUCKET}/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
-            --content-type "text/plain; charset=utf-8"
+          # The old names are those of CaramOS 1.x (build.yml has the same).
+          names=("${ISO}.sha256")
+          case "${ISO}" in CaramOS-1.*) names+=("${CHECKSUMS}") ;; esac
+          for name in "${names[@]}"; do
+            aws s3 cp "${CHECKSUMS}" "s3://${BUCKET}/${name}" --endpoint-url "${endpoint}" --only-show-errors \
+              --content-type "text/plain; charset=utf-8"
+          done
           size="$(stat -c %s "${ISO}")"
           echo "### ${ISO} on R2" >> "${GITHUB_STEP_SUMMARY}"
           echo "https://download.caramos.vietnamlinuxfamily.net/${ISO} (${size} bytes)" >> "${GITHUB_STEP_SUMMARY}"

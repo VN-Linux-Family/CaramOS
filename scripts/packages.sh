@@ -10,6 +10,8 @@ BUILD_REPO=/tmp/caramos-local
 BUILD_SOURCE=/etc/apt/sources.list.d/zz-caramos-local.list
 BUILD_PIN=/etc/apt/preferences.d/zz-caramos-local.pref
 BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
+# Có chữ caramos-local trong tên, nên check-root cũng báo khi tệp này còn sót trong ảnh.
+BUILD_TEST_PPA=/etc/apt/sources.list.d/zz-caramos-local-test-ppa.list
 
 # Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
 MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
@@ -62,13 +64,23 @@ image_files_of() (
 # chính các .deb sẽ sở hữu chúng, dựng cho đúng bản Ubuntu của ảnh: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
 # CARAMOS_NO_PPA=1: PPA chưa có gói nào cho bản Ubuntu của ảnh (resolute trước lần tải lên đầu tiên), Launchpad trả 404 và
 # `apt-get update --error-on=any` dừng bản dựng. apt lúc dựng khi đó không đọc PPA; tệp nguồn vẫn vào ảnh cùng caramos-ota.
+# CARAMOS_BUILD_PPA=test: chỉ trong lúc dựng, apt đọc PPA thử thay cho PPA chính. ISO 2.x được dựng trước khi gắn tag, còn PPA
+# chính chỉ nhận gói sau tag, nên lúc đó nó chưa có các gói lẻ của bản này. PPA thử thì có: đó là bản đã thử, và
+# tools/release/home_iso.py so số của từng gói với commit. Máy cài từ ISO vẫn đọc PPA mà caramos-ota ghi.
 add_apt_sources() {
     local root="$WORK_DIR/squashfs" repo_tool="$SCRIPT_DIR/tools/build/local_repo.py"
 
     rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
         cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
-        { [ "${CARAMOS_NO_PPA:-}" = 1 ] || image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
-            usr/share/keyrings/caramos-archive-keyring.gpg; } &&
+        case "${CARAMOS_NO_PPA:-}/${CARAMOS_BUILD_PPA:-}" in
+            1/*) ;;
+            /test) image_files_of caramos-ota usr/share/keyrings/caramos-archive-keyring.gpg &&
+                printf 'deb [signed-by=%s] %s %s main\n' /usr/share/keyrings/caramos-archive-keyring.gpg \
+                    https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu "$UBUNTU_SERIES" \
+                    > "$root$BUILD_TEST_PPA" && chmod 644 "$root$BUILD_TEST_PPA" ;;
+            *) image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
+                usr/share/keyrings/caramos-archive-keyring.gpg ;;
+        esac &&
         image_files_of caramos-settings-common etc/apt/sources.list.d/fcitx5-lotus.list \
             etc/apt/keyrings/fcitx5-lotus.gpg &&
         python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
@@ -80,8 +92,8 @@ add_apt_sources() {
 
 remove_build_sources() {
     local root="$WORK_DIR/squashfs"
-    rm -rf "${root:?}$BUILD_REPO" "$root$BUILD_SOURCE" "$root$BUILD_PIN" "$root$BUILD_RETRIES" \
-        "$root"/var/lib/apt/lists/*caramos-local* || error "Không dọn được kho gói tạm trong ảnh"
+    rm -rf "${root:?}$BUILD_REPO" "$root$BUILD_SOURCE" "$root$BUILD_PIN" "$root$BUILD_RETRIES" "$root$BUILD_TEST_PPA" \
+        "$root"/var/lib/apt/lists/*caramos-local* "$root"/var/lib/apt/lists/*_caram-os-test_* || error "Không dọn được kho gói tạm trong ảnh"
 }
 
 remove_mint_apps() {

@@ -161,6 +161,11 @@ window.caramos-ln-window {
   background-color: rgba(255, 255, 255, 0.06);
 }
 
+/* A menu is open (ln-window.c, open_menu): the tile under the pointer does not light up. */
+.caramos-ln-window.menu-open button.caramos-ln-tile:hover {
+  background-color: transparent;
+}
+
 .caramos-ln-window button.caramos-ln-tile.selected,
 .caramos-ln-window button.caramos-ln-tile.selected:hover {
   background-color: #d6eadc;

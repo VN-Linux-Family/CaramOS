@@ -1175,6 +1175,9 @@ test_power_menu (Fixture *f, gconstpointer data)
   gtk_button_clicked (power);
   flush ();
   check_menu (f, "Sleep\nRestart\nShut down\nLog out");
+  /* While a menu is open no tile lights up under the pointer (the "ghost box" beside the question). */
+  g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (ln_window_get_widget (f->window)),
+                                              "menu-open"));
   {
     GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
     int x, y, bx, by;
@@ -1199,6 +1202,8 @@ test_power_menu (Fixture *f, gconstpointer data)
   gtk_button_clicked (power);
   flush ();
   g_assert_null (ln_window_get_menu (f->window));
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (ln_window_get_widget (f->window)),
+                                               "menu-open"));
 
   for (int i = 1; i < 4; i++)
     {
@@ -1211,6 +1216,8 @@ test_power_menu (Fixture *f, gconstpointer data)
       flush ();
       menu_click (f, i);
       check_menu (f, asks[i]);
+      g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (ln_window_get_widget (f->window)),
+                                                  "menu-open"));
       g_assert_null (ran);
       menu_click (f, 2);
       g_assert_null (ln_window_get_menu (f->window));

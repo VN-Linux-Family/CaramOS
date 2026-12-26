@@ -60,8 +60,9 @@ class UnfinishedKernelTests(unittest.TestCase):
 
     SETTING = PACKAGE_DIR / "series/resolute/payload/caramos-branding/etc/default/grub.d/70_caramos-kernel.cfg"
 
-    def top_level(self, kernels: dict[str, tuple[str, bool]], own: str = "") -> str:
-        """GRUB_TOP_LEVEL after GRUB has read the setting, with these kernels: release -> state in dpkg, has an initrd."""
+    def top_level(self, kernels: dict[str, tuple[str, bool]], own: str = "", **script: str) -> str:
+        """GRUB_TOP_LEVEL after GRUB has read the setting, with these kernels: release -> state in dpkg, has an initrd.
+        `script`: the environment of the package's script that writes the menu."""
         with tempfile.TemporaryDirectory(prefix="caramos-kernel-") as folder:
             base = Path(folder)
             (base / "boot").mkdir()
@@ -80,7 +81,7 @@ class UnfinishedKernelTests(unittest.TestCase):
                                           encoding="utf-8")
             # grub-mkconfig runs with -e, and its output is the menu: nothing may be said there.
             done = subprocess.run(["sh", "-e", "-c", f'{own}\n. "$1"\nprintf "<%s>" "${{GRUB_TOP_LEVEL-}}"; set', "sh", str(base / "setting")],
-                                  env={"PATH": f"{base}/bin:/usr/bin:/bin"}, capture_output=True, text=True, check=True)
+                                  env={"PATH": f"{base}/bin:/usr/bin:/bin", **script}, capture_output=True, text=True, check=True)
             said, _, variables = done.stdout.partition(">")
             self.assertEqual(done.stderr, "")
             self.assertNotIn("caramos_", variables)
@@ -108,6 +109,20 @@ class UnfinishedKernelTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.top_level(kernels), "")
         self.assertEqual(self.top_level({"7.0.0-14-generic": good, "7.3.0-2-generic": stuck}, "GRUB_TOP_LEVEL=mine"), "mine")
+
+    def test_a_kernel_without_an_initrd_on_purpose_is_first_when_it_is_installed(self) -> None:
+        """The package of a kernel built by hand (make bindeb-pkg) writes the menu from its own script. dpkg calls it half
+        configured then, nobody writes the menu again after it, and only INITRD=No says that it needs no initrd."""
+        good, new = ("installed", True), ("half-configured", False)
+        kernels = {"7.0.0-14-generic": good, "7.9.1-mine": new}
+        self.assertEqual(self.top_level(kernels, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine", INITRD="No"), "")
+        # One that does want an initrd and has none, and an unfinished one beside the package that is being installed.
+        self.assertEqual(self.top_level(kernels, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine", INITRD="Yes"),
+                         "7.0.0-14-generic")
+        self.assertEqual(self.top_level({**kernels, "7.10.0-2-generic": new}, INITRD="No",
+                                        DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine"), "")
+        self.assertEqual(self.top_level({"7.0.0-14-generic": good, "7.10.0-2-generic": new}, INITRD="No",
+                                        DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.0.0-1-mine"), "7.0.0-14-generic")
 
     def test_the_kernel_kept_for_a_driver_wins(self) -> None:
         # caramos-ota's old_kernel.py names it in a file that GRUB reads after this one.

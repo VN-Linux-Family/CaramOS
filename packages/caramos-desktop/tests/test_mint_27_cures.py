@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import ast
 import configparser
+import gettext
 import os
+import re
 import runpy
 import shutil
 import sqlite3
@@ -438,6 +440,17 @@ class ClockServiceTests(unittest.TestCase):
                 self.assertEqual(log.read_text().splitlines(), [
                     "systemctl --user --no-block start clockenstein-daemon.service",
                     f"python3 /usr/share/clockenstein/{name}/{name}_app.py --date a b"])
+
+    def test_an_alarm_without_a_name_has_a_vietnamese_title(self) -> None:
+        """Its window said "Alarm" (26/12/2026); a name that somebody gave stays as it is."""
+        service = in_use("/usr/share/clockenstein/daemon/daemon.py")
+        self.assertIn("\nimport gettext\n", service)
+        label = re.search(r"^        label = (.+)$", service, re.MULTILINE).group(1)
+        with unittest.mock.patch.object(gettext, "dgettext", side_effect=lambda domain, text: f"{domain}: {text}"):
+            for alarm, title in (({}, "clockenstein: Alarm"), ({"label": ""}, "clockenstein: Alarm"), ({"label": "Tea"}, "Tea")):
+                self.assertEqual(eval(label, {"alarm": alarm, "gettext": gettext}), title)
+        catalog = (PACKAGE_DIR / "series/resolute/po/clockenstein/vi.po").read_text(encoding="utf-8")
+        self.assertIn('msgid "Alarm"\nmsgstr "Báo thức"\n', catalog)
 
     def test_the_bar_does_not_start_it_for_nothing(self) -> None:
         """The calendar applet's server connected to the service at every login and so started it. The applet needs that server

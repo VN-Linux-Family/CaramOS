@@ -74,11 +74,18 @@ Thư mục và file phải của root, người khác không ghi được (0755 
 mở cho Mint 27. Máy chuyển xong vẫn cần PPA thử trong
 `/etc/apt/sources.list.d` thì mới có bản cập nhật, cho tới khi PPA chính có gói cho 26.04.
 
-Ngày CaramOS 2.0 ra, khi PPA chính đã có đủ gói cho `resolute`:
+Ngày CaramOS 2.0 ra:
 
-1. Đổi `closed` thành `open`, và sửa `test_closed_for_people` trong `tests/test_mint27.py`.
-2. Thêm "27" vào phần mô tả trong `debian/control`, vào bảng ở trên, và một mục trong `debian/changelog`.
-3. Đăng gói mới lên trang, cùng với câu mới trên trang dành cho người dùng Mint.
+1. Đợi PPA chính có **đủ** gói cho `resolute` ở trạng thái Published: `caramos-ota`, các gói `caramos-desktop`,
+   `caramos-artwork`, fcitx5, và mọi gói Xfce ở bảng trên. Thiếu gói bắt buộc thì máy người dùng bị từ chối ngay ở trang xem
+   trước, chưa đổi gì. Thiếu một gói Xfce dựng lại thì máy vẫn chuyển, nhưng dùng bản của Mint cho tới lần cập nhật sau.
+2. Đổi `closed` thành `open`, và sửa `test_closed_for_people` trong `tests/test_mint27.py`.
+3. Thêm "27" vào phần mô tả trong `debian/control`, vào bảng ở trên, và một mục mới trong `debian/changelog` với số cao hơn
+   mọi số đã phát, kể cả của nhánh 1.x.
+4. Dựng file, rồi chuyển thử bằng **chính file đó** một máy Mint 27 Cinnamon, một máy Mint 27 Xfce và một máy Mint 22.3, trên
+   máy không có `/etc/caramos-convert.d`: các gói phải về từ PPA chính. Sau lần kiểm tra cập nhật kế tiếp, App Center phải có.
+5. Đăng file lên trang, cùng với câu mới dành cho người dùng Mint, theo [release-process.md](../../docs/release-process.md),
+   mục `caramos-convert`. File này lấy thẳng bản mới nhất trên PPA, không hỏi tỷ lệ phát.
 
 ## Xem trước khi hỏi
 

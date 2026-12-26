@@ -200,3 +200,20 @@ Description:
 Extended_description: This computer currently has ${OS1} and ${OS2} on it. What would you like to do?
 Extended_description-vi.utf-8: Máy tính này hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?
 Type: text
+
+Name: ubiquity/text/part_auto_hidden_label
+Description: 
+Extended_description: <small>%d smaller partitions are hidden, use the <a href="">advanced partitioning tool</a> for more control</small>
+Extended_description-vi.utf-8: <small>%d phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>
+Type: text
+
+Name: ubiquity/text/part_auto_hidden_label_one
+Description: 
+Extended_description: <small>1 smaller partition is hidden, use the <a href="">advanced partitioning tool</a> for more control</small>
+Extended_description-vi.utf-8: <small>1 phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>
+Type: text
+
+Name: partman/text/confirm_partitem_header
+Description: The partition tables of the following devices are changed:
+Description-vi.utf-8: Bảng phân vùng của những thiết bị sau đã thay đổi:
+Type: text

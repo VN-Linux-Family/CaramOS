@@ -261,3 +261,24 @@ Description:
  to do?
 Description-vi.UTF-8:
  Máy tính này hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?
+
+Template: ubiquity/text/part_auto_hidden_label
+Type: text
+Description:
+ <small>%d smaller partitions are hidden, use the <a href="">advanced
+ partitioning tool</a> for more control</small>
+Description-vi.UTF-8:
+ <small>%d phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>
+
+Template: ubiquity/text/part_auto_hidden_label_one
+Type: text
+Description:
+ <small>1 smaller partition is hidden, use the <a href="">advanced
+ partitioning tool</a> for more control</small>
+Description-vi.UTF-8:
+ <small>1 phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>
+
+Template: partman/text/confirm_partitem_header
+Type: text
+Description: The partition tables of the following devices are changed:
+Description-vi.UTF-8: Bảng phân vùng của những thiết bị sau đã thay đổi:

@@ -105,6 +105,49 @@ class Target(unittest.TestCase):
             self.run_hook("70caramos_old_kernels")
         self.assertEqual(self.kernels(), ["6.14.0-37-generic", "7.3.0-23-generic"])
 
+    OTHERS = """cat <<'EOF'
+set timeout_style=menu
+if [ "$grub_platform" = "efi" ]; then
+menuentry 'Windows Boot Manager (trên /dev/sda1)' --class windows --class os $menuentry_id_option 'osprober-efi-A' {
+	chainloader /EFI/Microsoft/Boot/bootmgfw.efi
+}
+fi
+menuentry 'Ubuntu 24.04 (trên /dev/sda5)' --class ubuntu {
+}
+EOF
+"""
+
+    def grub_entries(self):
+        """What update-grub takes from /etc/grub.d: the scripts that can be executed, in their order."""
+        scripts = sorted(path for path in (self.target / "etc/grub.d").iterdir() if os.access(path, os.X_OK))
+        return "".join(subprocess.run([str(path)], capture_output=True, text=True, check=True).stdout for path in scripts)
+
+    def test_the_boot_menu_says_windows(self):
+        prober = self.write("etc/grub.d/30_os-prober", "#!/bin/sh\n" + self.OTHERS)
+        prober.chmod(0o755)
+        before = self.grub_entries()
+        self.run_hook("80caramos_windows_name")
+        self.assertEqual(self.grub_entries(), before.replace("'Windows Boot Manager (trên /dev/sda1)'", "'Windows'"))
+        # A newer GRUB brings a new 30_os-prober; dpkg keeps the mode of the old one.
+        prober.write_text("#!/bin/sh\necho '# newer'\n" + self.OTHERS)
+        self.assertIn("# newer\n", self.grub_entries())
+        self.assertIn("menuentry 'Windows' --class windows", self.grub_entries())
+        # Somebody wants GRUB's own entries again: no entry twice.
+        prober.chmod(0o755)
+        self.assertEqual(self.grub_entries().count("chainloader"), 1)
+
+    def test_two_windows_in_the_boot_menu_stay_apart(self):
+        prober = self.write("etc/grub.d/30_os-prober", "#!/bin/sh\n" + self.OTHERS + self.OTHERS.replace("sda", "sdb"))
+        prober.chmod(0o755)
+        self.run_hook("80caramos_windows_name")
+        self.assertIn("menuentry 'Windows (trên /dev/sda1)' ", self.grub_entries())
+        self.assertIn("menuentry 'Windows (trên /dev/sdb1)' ", self.grub_entries())
+
+    def test_a_system_without_os_prober_keeps_its_boot_menu(self):
+        (self.target / "etc/grub.d").mkdir(parents=True)
+        self.run_hook("80caramos_windows_name")
+        self.assertEqual(list((self.target / "etc/grub.d").iterdir()), [])
+
     def test_nothing_of_the_installer_is_left(self):
         for place in ("usr/lib/ubiquity/target-config/90caramos_leftovers", "usr/share/ubiquity-slideshow/slides/vi/welcome.html",
                       "usr/share/applications/firefox.desktop"):

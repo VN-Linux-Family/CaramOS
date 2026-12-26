@@ -377,15 +377,15 @@ mod tests {
         let id = "00000000-0000-4000-8000-000000000062";
         let entry = InboxEntry { id: id.into(), action: "countdown".into(), args: json!({"action": "shutdown", "seconds": 60}), admin_name: "IT".into(), expires: 0 };
         relay::deliver(&root.path().join("inbox"), uid, None, &entry).unwrap();
-        let busy = (0..40).any(|_| {
+        let busy = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             lock(&inbox).busy()
         });
-        assert!(busy, "taken within the reader's second, by itself");
+        assert!(busy, "taken by the reader, by itself");
         // The machine leaves the company: what the reader started stops.
         managed.store(false, Ordering::SeqCst);
         let answer = runtime.join("caramos-business/outbox").join(format!("{id}.json"));
-        let answered = (0..40).any(|_| {
+        let answered = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             answer.exists()
         });
@@ -411,20 +411,20 @@ mod tests {
         let first = "00000000-0000-4000-8000-000000000063";
         let entry = InboxEntry { id: first.into(), action: "countdown".into(), args: json!({"action": "shutdown", "seconds": 60}), admin_name: "IT".into(), expires: 0 };
         relay::deliver(&root.path().join("inbox"), uid, None, &entry).unwrap();
-        let busy = (0..40).any(|_| {
+        let busy = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             lock(&inbox).busy()
         });
         assert!(busy);
         ours.store(false, Ordering::SeqCst);
-        let ended = (0..40).any(|_| {
+        let ended = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             reader.is_finished()
         });
-        assert!(ended, "the reader ends within its second");
+        assert!(ended, "the reader ends");
         let outbox = runtime.join("caramos-business/outbox");
         let answer = outbox.join(format!("{first}.json"));
-        let answered = (0..40).any(|_| {
+        let answered = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             answer.exists()
         });

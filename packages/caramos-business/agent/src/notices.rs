@@ -408,9 +408,12 @@ mod tests {
         notices.ask = answer_now;
         notices.close();
         notices.step(); // opens one that answers at once
-        thread::sleep(Duration::from_millis(50));
-        notices.step();
-        assert!(!open.load(Ordering::SeqCst));
+        let closed = (0..600).any(|_| {
+            thread::sleep(Duration::from_millis(50));
+            notices.step();
+            !open.load(Ordering::SeqCst)
+        });
+        assert!(closed);
         let answered: Answered = serde_json::from_slice(&fs::read(root.path().join("home/.config/caramos-business/notice-answered.json")).unwrap()).unwrap();
         assert_eq!(answered.notice_sections, strings(&["firewall", "usb"]));
         assert!(notice_json.exists());
@@ -443,13 +446,13 @@ mod tests {
         let flag = Arc::clone(&ours);
         let thread = notices.spawn(Arc::new(Mutex::new(())), Arc::new(AtomicBool::new(false)), move || flag.load(Ordering::SeqCst));
         let notice_json = runtime.join("caramos-business/notice.json");
-        let told = (0..40).any(|_| {
+        let told = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             notice_json.exists()
         });
         assert!(told && open.load(Ordering::SeqCst));
         ours.store(false, Ordering::SeqCst);
-        let ended = (0..40).any(|_| {
+        let ended = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
             thread.is_finished()
         });

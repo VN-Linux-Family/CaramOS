@@ -46,7 +46,9 @@ PACKAGES = {
     # Epoptes 23.08's window imports distutils, which Python 3.12 dropped; setuptools brings it back (checked on
     # CaramOS 1.3.10: "No module named 'distutils'" without it).
     (EPOPTES, TEACHER): ["epoptes", "python3-setuptools"],
-    (EPOPTES, STUDENT): ["epoptes-client"],
+    # epoptes-client only recommends these two, and apt_install() takes no recommends: without x11vnc the teacher sees
+    # small pictures, but a click on one opens nothing; without a VNC viewer the teacher's screen does not reach the class.
+    (EPOPTES, STUDENT): ["epoptes-client", "x11vnc", "tigervnc-viewer"],
 }
 # Opened only when ufw is active (it is not by default).
 PORTS = {

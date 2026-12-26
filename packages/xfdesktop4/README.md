@@ -30,15 +30,19 @@ khác: xfdesktop 4.18 để "Create Folder..." ngay trên menu, còn các loại
   có "Trash", "File System" trên màn hình nền, "Copy", "Paste", "Move to Trash" trong menu chuột phải, và gần hết cửa sổ
   cài đặt màn hình nền là tiếng Anh. Bản vá thêm đủ chữ tiếng Việt cho những gì người dùng nhìn thấy. Chữ của dòng lệnh
   (`xfdesktop --help`) để nguyên. `make test` báo đỏ khi một chữ mới của xfdesktop chưa có tiếng Việt.
+- `debian/patches/caramos-ctrl-wheel-icon-size.patch` (`src/xfdesktop-application.c`): giữ Ctrl và lăn chuột trên màn
+  hình nền thì biểu tượng to ra hay nhỏ lại, như trong Tệp tin (Nemo). Mỗi nấc đổi khoảng một phần mười, từ 24 tới
+  128 px. Bấm vào màn hình nền rồi thì Ctrl với +, - và 0 cũng vậy; 0 trả về cỡ của hệ thống. Cỡ nằm ở đúng mục mà cửa
+  sổ cài đặt màn hình nền ghi (`/desktop-icons/icon-size`). Lăn chuột không giữ Ctrl vẫn chuyển cho trình quản lý cửa sổ.
 
 ## CaramOS 2.x (resolute)
 
 xfdesktop 4.20 vẫn để "Create Folder..." ngay trên menu, nên bản vá vẫn cần. Nguồn gốc ở đây là gói của Mint 27
 (`4.20.1-1ubuntu3+mint27`), không phải của Ubuntu, vì máy 2.x dùng bản của Mint. `series/resolute/` có SHA-256, bản vá đã
-chuyển sang 4.20, bản dịch tiếng Việt có đủ các chữ mới của 4.20 (`caramos-compile-vietnamese.patch` biên dịch lại nó, vì
+chuyển sang 4.20 (cả Ctrl và lăn chuột), bản dịch tiếng Việt có đủ các chữ mới của 4.20 (`caramos-compile-vietnamese.patch` biên dịch lại nó, vì
 gói của Mint mang sẵn bản đã biên dịch) và `caramos-wallpaper.patch`: ảnh nền dựng sẵn trong chương trình là ảnh của
 CaramOS thay cho ảnh của Mint. `make test` xem bản 4.18; cây nguồn 4.20 thì chạy `tests/test_vietnamese.py <cây nguồn>`.
-Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos2`. Mint ưu tiên kho của mình (700), nên
+Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos3`. Mint ưu tiên kho của mình (700), nên
 máy 2.x cần luật ưu tiên của `caramos-desktop` thì mới nhận gói từ PPA.
 
 ## Dùng

@@ -1117,7 +1117,11 @@ kill -STOP "$apt"
       sleep 0.05; tries=$((tries + 1))
   done
   kill -CONT "$apt" ) > /dev/null 2>&1 < /dev/null &
-i=0; while [ "$i" -lt 70 ]; do echo "a line of the script that is fifty letters long, $i"; i=$((i + 1)); done
+i=0; while [ "$i" -lt 70 ]; do
+    # Another program of the computer, such as needrestart's hook on GitHub, that writes there without an end of its line.
+    [ "$i" != 7 ] || printf 'somebody else: '
+    echo "a line of the script that is fifty letters long, $i"; i=$((i + 1))
+done
 exit 3
 """
 
@@ -1136,11 +1140,15 @@ exit 3
                 # dpkg of Ubuntu 24.04, and of 26.04.
                 self.assertIn(why, ("installed vlc package post-installation script subprocess returned error exit status 3",
                                     "old vlc package postinst maintainer script subprocess failed with exit status 3"))
-                said = [line.strip() for line in "\n".join(log.output).splitlines()]
+                said, place = "\n".join(log.output), 0
                 order = ["Setting up vlc (2) ...",
                          *(f"a line of the script that is fifty letters long, {number}" for number in range(70)),
                          "dpkg: error processing package vlc (--configure):", why, "Errors were encountered while processing:"]
-                self.assertEqual([line for line in said if line in order], order)
+                # Nothing is lost and all is in its order; what somebody else writes in between does not matter.
+                for line in order:
+                    found = re.compile(re.escape(line) + r"(?!\d)").search(said, place)
+                    self.assertIsNotNone(found, f"not there, or not in its place: {line}\n{said}")
+                    place = found.end()
 
 
 class RealHookTests(RealCase):

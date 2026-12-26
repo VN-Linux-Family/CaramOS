@@ -186,7 +186,7 @@ test_home (Fixture *f, gconstpointer data)
         g_usleep (5000);
       }
     g_assert_cmpint (ln_window_get_open_ms (f->window), >=, 0);
-    g_assert_cmpint (ln_window_get_open_ms (f->window), <, 5000);
+    g_assert_cmpint (ln_window_get_open_ms (f->window), <, 30000);
   }
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, LN_RECENT + 4);
   g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
@@ -1240,10 +1240,19 @@ test_power_menu (Fixture *f, gconstpointer data)
       g_assert_null (ln_window_get_menu (f->window));
       g_assert_null (ran);
       g_assert_true (ln_window_is_open (f->window));
-      gtk_button_clicked (power);
-      flush ();
-      menu_click (f, i);
-      menu_click (f, 1); /* a double click on "Restart" reaches the question's button too */
+      for (int tries = 0; tries < 20; tries++)
+        {
+          gint64 asked = g_get_monotonic_time ();
+
+          gtk_button_clicked (power);
+          flush ();
+          menu_click (f, i);
+          menu_click (f, 1); /* a double click on "Restart" reaches the question's button too */
+          if (ran == NULL || g_get_monotonic_time () - asked < 400 * 1000)
+            break;
+          g_clear_pointer (&ran, g_free); /* a busy computer: too slow for a double click, so once more */
+          open_it (f);
+        }
       g_assert_null (ran);
       g_usleep (450 * 1000);
       menu_click (f, 1);

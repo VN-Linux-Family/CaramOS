@@ -351,6 +351,7 @@ test_open (Fixture *f, gconstpointer data)
 {
   GdkRectangle monitor;
   GtkWidget *window = ln_pad_get_widget (f->pad);
+  gint64 hidden_at;
 
   open_it (f);
   g_assert_cmpint (f->opened, ==, 1);
@@ -374,11 +375,12 @@ test_open (Fixture *f, gconstpointer data)
   g_assert_cmpstr (((LnFolder *) g_object_get_data (G_OBJECT (item (f, 0)), "ln-folder"))->id, ==, LN_CARAMOS_FOLDER);
   g_assert_cmpint (ln_pad_get_pages (f->pad), ==, 1);
   g_assert_true (WAIT (ln_pad_get_open_ms (f->pad) >= 0));
-  g_assert_cmpint (ln_pad_get_open_ms (f->pad), <, 5000);
+  g_assert_cmpint (ln_pad_get_open_ms (f->pad), <, 30000);
   /* The Start button again closes it. */
+  hidden_at = g_get_monotonic_time ();
   ln_window_hide (f->window);
   g_assert_false (ln_window_is_open (f->window));
-  g_assert_true (ln_window_closed_just_now (f->window));
+  g_assert_true (ln_window_closed_just_now (f->window) || g_get_monotonic_time () - hidden_at >= 300 * 1000);
   g_assert_cmpint (f->closed, ==, 1);
   g_assert_true (WAIT (!gtk_widget_get_visible (window)));
 

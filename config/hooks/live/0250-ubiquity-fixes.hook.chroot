@@ -1305,3 +1305,32 @@ for name, (old, new) in PATCHES.items():
 PY
 python3 -m py_compile "$PARTMAN"
 [ ! -e /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py ] || python3 -m py_compile /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py
+
+# Mục "Cài CaramOS bên cạnh Windows" đôi khi không có, và "Xóa sạch đĩa" thành mục đầu, đã chọn sẵn. Partman mở ổ đĩa rồi đóng lại, nhân Linux đọc lại bảng phân
+# vùng, và trong khoảnh khắc đó /dev/sda3 không tồn tại; partman hỏi ntfsresize đúng lúc ấy, nhận lỗi và coi như Windows không thu nhỏ được. Sửa: đợi udev làm
+# xong (nhiều nhất 10 giây) rồi mới hỏi, và lần đầu lỗi thì đợi thêm một giây rồi hỏi lại. Chỉ hỏi (--info), không ghi gì vào ổ đĩa.
+python3 - /usr/lib/partman/lib/resize.sh <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: not while the kernel reads the partition table again"
+changes = (
+    ("get_real_device () {\n\tlocal backupdev num\n",
+     f"get_real_device () {{\n\tlocal backupdev num\n\t{marker}\n\tudevadm settle --timeout=10 || true\n"),
+    ("\t\tif ! do_ntfsresize -f -i $bdev; then\n",
+     "\t\tif ! do_ntfsresize -f -i $bdev &&\n"
+     "\t\t   ! { sleep 1; udevadm settle --timeout=10; do_ntfsresize -f -i $bdev; }; then\n"),
+)
+if marker in source:
+    print("[OK] resize.sh đã được sửa từ trước")
+elif all(source.count(old) == 1 for old, _new in changes):
+    for old, new in changes:
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] resize.sh: đợi đọc xong bảng phân vùng rồi mới hỏi phân vùng Windows thu nhỏ được bao nhiêu")
+else:
+    sys.exit("[LỖI] resize.sh khác bản đã biết, không sửa được: không thấy chỗ hỏi ntfsresize")
+PY
+sh -n /usr/lib/partman/lib/resize.sh

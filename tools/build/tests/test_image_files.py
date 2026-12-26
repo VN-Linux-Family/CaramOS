@@ -140,7 +140,8 @@ class InstallerHookTests(unittest.TestCase):
               "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py",
               "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
               "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
-              "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py"}
+              "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
+              "resize.sh": "usr/lib/partman/lib/resize.sh"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
     TEMPLATES = {
@@ -193,7 +194,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
                              ("ubi-language.py", "# CaramOS: LANGUAGE of the image"),
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
-                             ("ubi-partman.py", self.EMPTY_KEY)):
+                             ("ubi-partman.py", self.EMPTY_KEY),
+                             ("resize.sh", "# CaramOS: not while the kernel reads")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -722,12 +724,11 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
 
     def test_used_is_what_is_used_and_the_second_dialog_has_a_focus(self) -> None:
         """"Used" said the whole size for a nearly empty partition; the second "Create partition" had no box focused, 25 December 2026."""
+        resize = self.root / self.PLACES["resize.sh"]
+        resize.write_text(resize.read_text(encoding="utf-8").replace("add_margin_to_minsize", "echo"), encoding="utf-8")
         self.assertIn("[BỎ QUA] partman không thêm chỗ dư", self.run_hook().stdout)  # a partman without the margin
         self.assertNotIn("without partman's margin", self.files()["ubi-partman.py"])
         self.setUp()
-        resize = self.root / "usr/lib/partman/lib/resize.sh"
-        resize.parent.mkdir(parents=True)
-        resize.write_text("add_margin_to_minsize()\n{\n}\n", encoding="utf-8")
         for _ in range(2):  # a tree that is customised again
             result = self.run_hook()
             self.assertEqual(result.returncode, 0, result.stdout)
@@ -1001,8 +1002,70 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         (casper / "filesystem.size").write_text(str(1_000_000), encoding="ascii")
         self.assertLessEqual(max(self.copied(source, target, casper=str(casper)).percent), 100)
 
-    # The end of unlock_environment in gtk_ui.py, the same in ubiquity 24.04 and 26.04.
+    def test_windows_is_asked_when_its_partition_is_there_again(self) -> None:
+        """"Install alongside" was missing when partman asked while the kernel read the partition table again, 26 December 2026."""
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "udevadm").write_text('#!/bin/sh\necho "udevadm $*" >> "$LOG"\n', encoding="utf-8")
+        (tools / "sleep").write_text('#!/bin/sh\necho "sleep $*" >> "$LOG"\n', encoding="utf-8")
+        (tools / "logger").write_text("#!/bin/sh\n", encoding="utf-8")
+        (tools / "ntfsresize").write_text(
+            '#!/bin/sh\necho "ntfsresize $*" >> "$LOG"\n'
+            '[ "$(grep -c ^ntfsresize "$LOG")" -gt "$FAILS" ] || { echo "ERROR: Failed to check mount state: No such file" >&2; exit 1; }\n'
+            'echo "You might resize at 5000000000 bytes or 5000 MB (freeing 1 MB)."\n', encoding="utf-8")
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        script = re.sub(r"^\. /lib/.*$", "", self.files()["resize.sh"], flags=re.M) + """
+open_dialog () { :; }
+close_dialog () { :; }
+read_line () { minsize=1000 cursize=90000000000 maxsize=90000000000; }
+longint_le () { [ "$1" -le "$2" ]; }
+eval "$(echo 'real () {'; sed '1,/^get_real_device ()/d;/^}/q' "$0")"
+get_real_device () { real; bdev=/dev/sda3; }
+get_ntfs_resize_range && echo "$minsize $cursize"
+"""
+        path = self.root / "ask.sh"
+        path.write_text(script, encoding="utf-8")
+        settle, ask = "udevadm settle --timeout=10", "ntfsresize -f -i /dev/sda3"
+        for fails, said, did in ((0, "7147483648 90000000000\n", [settle, ask]),
+                                 (1, "7147483648 90000000000\n", [settle, ask, "sleep 1", settle, ask]),
+                                 (9, "", [settle, ask, "sleep 1", settle, ask])):  # a drive with a real fault: not offered
+            with self.subTest(fails=fails):
+                log = self.root / "log"
+                log.write_text("", encoding="utf-8")
+                run = subprocess.run(["sh", str(path)], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, cwd=self.root,
+                                     env={"PATH": f"{tools}:{os.environ['PATH']}", "LOG": str(log), "FAILS": str(fails), "dev": "/x"})
+                self.assertEqual((run.stdout, run.returncode), (said, 0 if said else 1), run.stderr)
+                self.assertEqual(log.read_text(encoding="utf-8").splitlines(), did)
+
+    # The parts of gtk_ui.py that the hook changes, the same in ubiquity 24.04 and 26.04.
+    GTK_UI = """class Wizard:
+    def __init__(self):
+        self.language_questions = ('live_installer', 'quit')
+
+    def maybe_start_installing(self):
+        # Start the actual install
+        dbfilter = install.Install(self, db=self.parallel_db)
+        # if self.installing and not self.installing_no_return:
+
+    def disable_screensaver(self):
+        gsettings.set('org.gnome.desktop.screensaver', 'idle-activation-enabled', False)
+"""
+    # set_page, and the end of unlock_environment.
     UNLOCK = """
+    def set_page(self):
+        if self.pagesindex == 0:
+            self.allow_go_backward(False)
+        elif 'partman' in [page.module.NAME for page in
+                           self.pages[:self.pagesindex - 1]]:
+            # We're past partitioning.  Unless the install fails, there is no
+            # going back.
+            self.allow_go_backward(False)
+        elif 'UBIQUITY_AUTOMATIC' not in os.environ:
+            self.allow_go_backward(True)
+
     def unlock_environment(self):
         if not self.oem_user_config:
             self.quit.show()
@@ -1215,13 +1278,7 @@ cat {fake}/$file
         """"Quit" and the window's X were gone for good after "Go back" in the last box, 26 December 2026."""
         path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("class Wizard:\n    def __init__(self):\n        self.language_questions = ('live_installer', 'quit')\n\n"
-                        "    def maybe_start_installing(self):\n        # Start the actual install\n"
-                        "        dbfilter = install.Install(self, db=self.parallel_db)\n"
-                        "        # if self.installing and not self.installing_no_return:\n\n"
-                        "    def disable_screensaver(self):\n"
-                        "        gsettings.set('org.gnome.desktop.screensaver', 'idle-activation-enabled', False)\n" + self.UNLOCK,
-                        encoding="utf-8")
+        path.write_text(self.GTK_UI + self.UNLOCK, encoding="utf-8")
         for _ in range(2):  # a tree that is customised again
             result = self.run_hook()
             self.assertEqual(result.returncode, 0, result.stdout)
@@ -1265,6 +1322,7 @@ cat {fake}/$file
                            ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),
                            ("stepPartCrypto.ui", '<attribute name="foreground"', "#e5484d"),
+                           ("resize.sh", "\tlocal backupdev num"), ("resize.sh", "\t\tif ! do_ntfsresize -f -i $bdev; then"),
                            ("ubi-partman.py", "grub_bootdev = self.ui.get_grub_choice()", "# CaramOS: an empty disk"),
                            ("ubi-partman.py", "cell.set_property('text', '%d MB' % size_mb)", "# CaramOS: the dialog is made once"),
                            ("ubi-partman.py", "class PageBase(plugin.PluginUI):", "# CaramOS: a Windows that is not shut down"),

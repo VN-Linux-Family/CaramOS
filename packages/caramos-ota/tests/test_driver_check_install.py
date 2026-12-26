@@ -457,6 +457,16 @@ class HelperInstallTests(unittest.TestCase):
         self.assertEqual((False, "apt"), (ok, error))
         self.assertEqual(["apt-get", "purge", "-y", "--", "broadcom-sta-common", "broadcom-sta-dkms"], calls[-1])
 
+    def test_a_configuration_that_was_kept_before_stays(self) -> None:
+        """dpkg's "rc": the driver had been removed, not purged. A purge would take the file that was kept."""
+
+        both = ["broadcom-sta-common", "broadcom-sta-dkms"]
+        for kept, ends in ((both[:1], [["remove", *both], ["purge", both[1]]]), (both, [["remove", *both]])):
+            before = {**self.BEFORE, **dict.fromkeys(kept, "rc")}
+            with self.subTest(kept):
+                _result, calls, _events, _run = self.failed_install([before, self.BROKEN], apt_codes=(0, 100, 0, 0))
+                self.assertEqual([["apt-get", verb, "-y", "--", *names] for verb, *names in ends], calls[2:])
+
     def test_what_another_program_installed_meanwhile_stays(self) -> None:
         """apt in a terminal, the App Center or the system update installed while this install waited for dpkg's lock."""
 
@@ -488,7 +498,8 @@ class HelperInstallTests(unittest.TestCase):
                 self.assertEqual(["apt-get", "-s", "install", "-y", "--", "broadcom-sta-dkms"], run.call_args.args[0])
 
     def test_an_install_that_broke_nothing_new_takes_nothing_back(self) -> None:
-        for after in (self.BEFORE, {**self.BEFORE, "broadcom-sta-common": "ii"}, {**self.BEFORE, "dkms": "iF"}):
+        for after in (self.BEFORE, {**self.BEFORE, "broadcom-sta-common": "ii"}, {**self.BEFORE, "dkms": "iF"},
+                      {**self.BEFORE, "broadcom-sta-common": "rc", "broadcom-sta-dkms": "rc"}):
             with self.subTest(after):
                 _result, calls, _events, _run = self.failed_install([self.BEFORE, after])
                 self.assertEqual("install", calls[-1][1])

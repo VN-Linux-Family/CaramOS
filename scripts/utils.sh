@@ -249,6 +249,16 @@ check_release_series() {
         error "CaramOS $CARAMOS_VERSION không dựng trên Linux Mint $MINT_VERSION. Hãy chạy lại với MINT_VERSION=$(python3 -IB "$SERIES_TABLE" mint_version "$series")."
 }
 
+# CARAMOS_BUILD_PPA (add_apt_sources) chỉ dành cho bản dựng có PPA chính chưa kịp nhận gói. ISO 1.x lấy gói từ PPA chính.
+check_build_ppa() {
+    case "${CARAMOS_BUILD_PPA:-}" in
+        "") ;;
+        test) [ "$UBUNTU_SERIES" != noble ] ||
+            error "CARAMOS_BUILD_PPA=test chỉ dành cho CaramOS 2.x (MINT_VERSION=27). Hãy bỏ biến này rồi chạy lại: unset CARAMOS_BUILD_PPA" ;;
+        *) error "CARAMOS_BUILD_PPA chỉ nhận giá trị test, không phải '$CARAMOS_BUILD_PPA'." ;;
+    esac
+}
+
 ensure_work_tree() {
     if [ ! -d "$WORK_DIR/squashfs" ] || [ ! -d "$WORK_DIR/custom" ]; then
         warn "Chưa có work tree. Đang prepare trước..."

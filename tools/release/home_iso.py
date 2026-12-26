@@ -18,7 +18,7 @@ r2 takes only what the tag on GitHub names (home_pair.py). It sends an ISO that 
 name of its own, looks whether R2 has all of it, and can be started again as often as needed. An other file under the name
 of a release stops it. SourceForge and the release page are the workflow's work, with GitHub's own keys: the last lines
 say the command. --keys: KEY=value lines, by default ~/.config/caramos-r2.env, readable by its owner alone and outside
-the repository; no value of it is printed or stands in a command line.
+the repository; no key is printed or stands in a command line. The address of R2, with the number of the account, does.
 
 Exit 0: good; 1: refused, with the reasons; 2: no answer, or the program broke. Run with python3 -I; standard library only,
 and xorriso and unsquashfs for check, aws or docker for r2.
@@ -232,7 +232,7 @@ def check_pair(folder: Path, version: str, commit: str, tree: Path, told: int,
 # ---- R2 ----------------------------------------------------------------------------------------------------------
 
 def read_keys(path: Path, top: Path = TOP) -> tuple[dict[str, str], str]:
-    """(the variables for aws, the address of R2). No message has a value of the file."""
+    """(the variables for aws, the address of R2). No message has a key."""
 
     path = path.expanduser()
     try:

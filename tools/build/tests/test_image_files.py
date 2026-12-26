@@ -1974,7 +1974,7 @@ class CustomizeTests(ScriptTests):
             (self.folder / "scripts" / name).touch()
         # Every function of the scripts that build.sh calls writes its name; step_customize gets the Ctrl+C.
         (self.folder / "scripts/repack.sh").write_text("""
-        for name in info ok check_root install_deps install_gum resolve_iso print_header ensure_work_tree step_boot_config \\
+        for name in info ok check_build_ppa check_root install_deps install_gum resolve_iso print_header ensure_work_tree step_boot_config \\
                     umount_chroot step_repack print_result; do eval "$name() { echo $name; }"; done
         step_customize() { bash -c 'trap "" INT; kill -INT 0; sleep 0.3; echo apt has finished' || echo apt failed; }
         """, encoding="utf-8")

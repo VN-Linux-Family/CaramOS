@@ -285,7 +285,12 @@ Bảng này chỉ để đọc. Các lệnh và workflow lấy nhánh, series v�
 Làm theo 12 bước của 1.7.x ở đầu trang. Những chỗ khác:
 
 - **Bước 4, đóng số.** PR vào `caramos-2.0`. Nhánh này phải nhận `main` trước, bằng merge ([caramos-2.0/README.md](caramos-2.0/README.md)). Với 2.0.0, PR đóng số xóa luôn `packages/caramos-ota/series/resolute/TRIAL`: còn tệp đó thì PPA chính không nhận gói nào của 2.x.
-- **Bước 5, PPA thử.** Đứng ở `origin/caramos-2.0` thay cho `origin/main`. Lệnh `make upload-test` giữ nguyên.
+- **Bước 5, PPA thử.** Đứng ở `origin/caramos-2.0` thay cho `origin/main`. Lệnh `make upload-test` giữ nguyên. Lần kiểm bản vá Cinnamon hằng ngày chỉ chạy trên `main`, nên với 2.x phải tự bấm chạy, sau khi merge và trong vòng 24 giờ trước bước 5, rồi lại trước bước 7 và 8. Trước bước 7, mọi check theo đường dẫn cũng phải xanh trên đúng commit: check nào chưa chạy thì lệnh từ chối và in sẵn câu lệnh để chạy nó.
+
+  ```bash
+  gh workflow run cinnamon-patches.yml -R VN-Linux-Family/CaramOS --ref caramos-2.0
+  ```
+
 - **Bước 7, gắn tag.** Phải có hai ISO trước khi gắn tag, kể cả khi bản đó không đưa ISO cho ai: GitHub chưa dựng ISO 2.x, nên không có bản dựng nào khác để tin. Làm theo mục "ISO dựng trên máy của mình" ngay dưới đây. Sau tag không phải viết lại bảng adoption, vì bảng chỉ ghi các bản 1.x.
 - **Bước 8, PPA chính.** Làm bước này trước khi đưa ISO lên mạng, để máy cài từ ISO mới có sẵn gói mà cập nhật; gói dựng hỏng thì cũng chưa có ISO nào mang số đã mất. Lúc này `build.yml` của tag đang đỏ: lệnh chỉ nhắc, không dừng. Từ commit của tag:
 
@@ -301,13 +306,13 @@ Làm theo 12 bước của 1.7.x ở đầu trang. Những chỗ khác:
 
 ISO cũng có thể dựng trên máy của mình thay cho GitHub. Bản 2.x hiện làm cách này. Bản 1.x thêm `HOME_ISO=` thì cũng được. Tag ghi SHA-256 của hai ISO; từ lúc đó chỉ đúng hai file ấy là bản phát hành.
 
-1. **Dựng cả hai bản, từ một clone sạch ở đúng commit sẽ gắn tag.** Phải là clone, không phải `git worktree`: bản dựng ghi commit vào ISO, và trong Docker nó không đọc được `.git` của một worktree. Trước đó dựng các gói Xfce bằng những lệnh in ra khi thiếu gói (AGENTS.md, mục "Tham số"):
+1. **Dựng cả hai bản, từ một clone sạch ở đúng commit sẽ gắn tag.** Phải là clone, không phải `git worktree`: bản dựng ghi commit vào ISO, và trong Docker nó không đọc được `.git` của một worktree. `CARAMOS_BUILD_PPA=test` cho bản dựng lấy các gói lẻ (fcitx5, Veyon, plugin Xfce...) từ PPA thử, nên bước 5 phải xong trước. PPA chính chỉ nhận gói sau khi có tag, nên lúc này nó chưa có các gói của bản mới; với 2.0.0 nó chưa có gì cho 26.04 và bản dựng sẽ dừng. Biến này chỉ có tác dụng lúc dựng: máy cài từ ISO vẫn cập nhật từ PPA chính.
 
    ```bash
    git clone --recurse-submodules -b caramos-2.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-iso
    cd caramos-iso && git status --short        # không in gì
-   MINT_VERSION=27 MINT_EDITION=cinnamon make docker-release VERSION=2.y.z
-   MINT_VERSION=27 MINT_EDITION=xfce make docker-release VERSION=2.y.z
+   CARAMOS_BUILD_PPA=test MINT_VERSION=27 MINT_EDITION=cinnamon make docker-release VERSION=2.y.z
+   CARAMOS_BUILD_PPA=test MINT_VERSION=27 MINT_EDITION=xfce make docker-release VERSION=2.y.z
    ```
 
 2. **Kiểm hai ISO,** từ repo đang đứng ở commit đó (`../caramos-iso` là clone ở trên). Lệnh chỉ đọc. Nó so commit, số phiên bản, bản Mint, các gói và các tệp trong ISO với commit:

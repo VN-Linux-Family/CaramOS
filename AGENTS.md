@@ -75,6 +75,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 - `make build ISO=linuxmint-22.3-cinnamon-64bit.iso` — Build từ ISO có sẵn (phải đúng SHA-256 trong `scripts/config.sh`)
 - `MINT_EDITION=xfce make build` — Bản Xfce. Trước đó dựng trên máy mình (cần Docker) các gói Xfce chưa lên PPA: `make -C packages/xfce4-caramos-plugin deb`, và `make -C packages/caramos-gtk-trim deb`, `make -C packages/xfce4-panel deb` khi hai gói này chưa phát hành. Với Mint 27 thêm `make -C packages/xfce4-settings deb` và `make -C packages/xfce4-taskmanager deb`, và thanh tác vụ của Ubuntu 26.04 khi chưa phát hành: `make -C packages/xfce4-panel source SERIES=resolute` rồi `make -C packages/xfce4-panel deb SERIES=resolute`. Thiếu gói nào thì bản dựng dừng và in đúng lệnh cần chạy
 - `MINT_VERSION=27 make build` — CaramOS 2.x trên Linux Mint 27 (mặc định là 22.3, CaramOS 1.x). Số này chọn ISO Mint, tên series Ubuntu (`UBUNTU_SERIES`: `noble` hay `resolute`) và các gói dựng cho series đó
+- `CARAMOS_BUILD_PPA=test` — chỉ cho 2.x: lúc dựng, apt lấy các gói lẻ từ PPA thử thay cho PPA chính. ISO phát hành 2.x cần nó, vì được dựng trước khi PPA chính có gói ([docs/release-process.md](docs/release-process.md), mục "ISO dựng trên máy của mình")
 - Không đặt `CARAMOS_TEST_N` khi dựng trên máy mình: bản dựng nào từ nhánh cũng tự đóng số thử `~test0`. Số khác 0 chỉ dành cho ISO đi cùng một lần tải lên PPA thử
 
 ## Quy trình build

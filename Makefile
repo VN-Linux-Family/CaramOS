@@ -3,7 +3,7 @@
 # Những biến người dựng có thể đặt, ví dụ `MINT_EDITION=xfce make build`. sudo bỏ mọi biến không có tên ở đây;
 # docker-compose.yml có cùng danh sách, nên dựng trong Docker hay ngoài Docker đều như nhau. CARAMOS_ARTWORK_DEB là
 # đường dẫn tính từ thư mục này.
-SUDO := sudo --preserve-env=MINT_VERSION,MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY,CARAMOS_NO_PPA
+SUDO := sudo --preserve-env=MINT_VERSION,MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY,CARAMOS_NO_PPA,CARAMOS_BUILD_PPA
 
 # Một bản phát hành qua đủ các bước kiểm tra. build.sh --release cũng từ chối, nhưng lúc đó số phiên bản đã được ghi vào
 # cây mã nguồn; nên make hỏi trước khi ghi. make không thấy tệp .env mà Docker Compose đọc, nên docker-release đặt các biến
@@ -123,6 +123,7 @@ help:
 	@echo "  MINT_VERSION=27 make [target] — CaramOS 2.x trên Linux Mint 27; không đặt thì là Mint 22.3"
 	@echo "  MINT_EDITION=xfce make [target] — Bản Xfce; trước đó chạy trên máy mình (cần Docker):"
 	@echo "      make -C packages/xfce4-caramos-plugin deb, và make -C packages/caramos-gtk-trim deb, make -C packages/xfce4-panel deb khi hai gói này chưa phát hành"
+	@echo "  CARAMOS_BUILD_PPA=test — Chỉ cho 2.x: lúc dựng lấy gói lẻ từ PPA thử, khi PPA chính chưa có gói của bản này"
 	@echo "  CARAMOS_TEST_N: để trống. Bản dựng từ nhánh tự đóng số thử ~test0; số khác chỉ cho ISO đi cùng một lần tải lên PPA thử"
 
 docker-build:

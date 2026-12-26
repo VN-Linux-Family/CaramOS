@@ -90,6 +90,7 @@ esac
 
 # --- Kiểm tra ---
 [ "$RELEASE" = false ] || check_release_series
+check_build_ppa
 check_root
 install_deps
 install_gum

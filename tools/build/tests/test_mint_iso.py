@@ -117,7 +117,42 @@ class MintIsoTests(ScriptTests):
                 self.assertIn(f"MINT_VERSION={right}" if right else "", result.stdout)
         script = (REPO / "build.sh").read_text(encoding="utf-8")
         self.assertRegex(script, r'(?s)\n        --release\).*?\n            RELEASE=true\n.*?\n            ;;')
-        self.assertIn('\n[ "$RELEASE" = false ] || check_release_series\ncheck_root\n', script)
+        self.assertIn('\n[ "$RELEASE" = false ] || check_release_series\ncheck_build_ppa\ncheck_root\n', script)
+
+    def test_the_packages_of_a_release_that_the_main_ppa_has_not_yet(self) -> None:
+        """The pair of 2.x is built before the tag, and the main PPA takes nothing before it: its suite may not even be there.
+        CARAMOS_BUILD_PPA=test reads the test PPA, for the time of the build alone."""
+
+        script = f"SCRIPT_DIR={shlex.quote(str(REPO))}" + r"""
+        mkdir -p "$WORK_DIR/debs" "$WORK_DIR/squashfs/etc/apt/sources.list.d" "$WORK_DIR/squashfs/var/lib/apt/lists"
+        touch "$WORK_DIR/debs/Packages"
+        image_files_of() { printf 'FILES %s\n' "$*"; }
+        chroot_apt() { :; }
+        lists="$WORK_DIR/squashfs/etc/apt/sources.list.d"
+        check_build_ppa
+        add_apt_sources
+        cat "$lists"/*test-ppa.list 2>/dev/null || echo no test PPA
+        touch "$WORK_DIR/squashfs/var/lib/apt/lists/x_caram-os-test_ubuntu_InRelease"
+        remove_build_sources
+        find "$WORK_DIR/squashfs" -name '*test*'
+        echo end
+        """
+        main = "FILES caramos-ota etc/apt/sources.list.d/caramos-ppa.sources usr/share/keyrings/caramos-archive-keyring.gpg\n"
+        line = ("deb [signed-by=/usr/share/keyrings/caramos-archive-keyring.gpg] "
+                "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu resolute main\nend\n")
+        for mint in ("22.3", "27"):
+            result = self.bash(script, MINT_VERSION=mint)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn(main, result.stdout)
+            self.assertTrue(result.stdout.endswith("no test PPA\nend\n"), result.stdout)
+        result = self.bash(script, MINT_VERSION="27", CARAMOS_BUILD_PPA="test")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("caramos-ppa.sources", result.stdout)
+        self.assertTrue(result.stdout.endswith(line), result.stdout)
+        for mint, value in (("22.3", "test"), ("27", "main")):
+            result = self.bash(script, MINT_VERSION=mint, CARAMOS_BUILD_PPA=value)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("FILES", result.stdout)
 
     def test_edition_without_a_hash_stops(self) -> None:
         (self.folder / "mate.iso").write_bytes(ISO)

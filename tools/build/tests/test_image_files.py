@@ -137,6 +137,7 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
               "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py",
               "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
+              "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
@@ -184,6 +185,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
                              ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
+                             ("ubi-language.py", "# CaramOS: LANGUAGE of the image"),
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
                              ("ubi-partman.py", self.EMPTY_KEY)):
             self.assertNotIn("CaramOS", before[name])
@@ -203,7 +205,7 @@ class InstallerHookTests(unittest.TestCase):
         text = self.files()["misc.py"]
         self.assertEqual(text.count("ReleaseInfo(name='CaramOS', version='1.7.0')"), 1)
         self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])  # as check-root will look at it
-        self.assertEqual(templates.read_text("utf-8").count("install CaramOS"), 1)
+        self.assertEqual(templates.read_text("utf-8").count("to install CaramOS"), 1)
         self.assertEqual(templates.read_text("utf-8").count("Linux Mint"), 1)
         self.assertNotEqual(self.run_hook("0200").returncode, 0)  # not without a version
 
@@ -455,14 +457,26 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                     self.assertEqual(space["get_string"](asked, "en_US.UTF-8"), "English")
         # The page puts the reason in.
         self.assertIn("${ERRORMSG}", space["get_string"]("ubiquity/text/save_recovery_key_info", "vi"))
-        # These have no template: without a word of ours the page keeps the English of its .ui file.
-        self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
-        self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+        # These have no template: ubiquity leaves such a label as it is, so it would stay Vietnamese for whoever chooses
+        # English after it (two labels of the codec page, seen on 26 December 2026). Their English is that of the .ui files.
+        for name, ours, theirs in (("recovery_mismatch", "Hai khóa không giống nhau", "Mismatch"),
+                                   ("disable_secureboot", "Thiết lập Secure Boot", "Configure Secure Boot"),
+                                   ("secureboot_more_label", "<u>Xem thêm</u>", "<u>Learn more...</u>")):
+            self.assertEqual([space["get_string"](name, language) for language in ("vi", "en_US.UTF-8", "fr_FR.UTF-8")],
+                             [ours, theirs, theirs])
+            if name != "recovery_mismatch":
+                self.assertIn(theirs.replace("<", "&lt;").replace(">", "&gt;"), self.files()["stepPrepare.ui"])
+        self.assertIsNone(space["get_string"]("a_label_of_their_own", "en_US.UTF-8"))
         # The buttons of the box "Các tính năng nâng cao" said Cancel and OK (the first trial of 2.0).
         self.assertEqual([space["get_string"](name, "vi_VN.UTF-8") for name in ("advanced_features_cancelbutton",
                                                                                "advanced_features_okbutton")],
                          ["_Hủy", "_Đồng ý"])
-        self.assertIsNone(space["get_string"]("advanced_features_okbutton", "en_US.UTF-8"))
+        self.assertEqual([space["get_string"](name, "en_US.UTF-8") for name in ("advanced_features_cancelbutton",
+                                                                                 "advanced_features_okbutton")],
+                         ["_Cancel", "_OK"])
+        # A template of its own, as 26.04 has for the first, stays the one that is asked.
+        space["get_translations"] = lambda: {"ubiquity/text/recovery_mismatch": {"c": "The keys differ"}}
+        self.assertEqual(space["get_string"]("recovery_mismatch", "en_US.UTF-8"), "The keys differ")
 
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
@@ -565,11 +579,18 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
             text = package.read_text(encoding="utf-8")
             self.assertIn("\nDescription-vi.UTF-8: Tự chia ổ đĩa\n", text)
             self.assertIn("Máy này chỉ có ${SIZE}.", text)
+            # Beside Linux Mint: the one that is installed is CaramOS, and no space before the full stop (26 December 2026).
+            self.assertIn("Description: Erase ${CURDISTRO} and install CaramOS\n", text)
+            self.assertIn("Description-vi.UTF-8: Xóa ${CURDISTRO} rồi cài CaramOS\n", text)
+            self.assertIn(" Máy tính này đang có ${OS}. Bạn muốn làm gì?\n", text)
+            self.assertIn(" Máy tính này đang có ${OS1} và ${OS2}. Bạn muốn làm gì?\n", text)
             self.assertIn("là chỗ chứa CaramOS.\n .\n Hãy chọn một phân vùng, bấm Đổi", text)
             text = kept.read_text(encoding="utf-8")
             self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
             self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
             self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+            self.assertIn("Description: Erase ${CURDISTRO} and install CaramOS\nDescription-vi.utf-8: Xóa ${CURDISTRO} rồi cài CaramOS\n", text)
+            self.assertIn("-vi.utf-8: Máy tính này đang có ${OS}. Bạn muốn làm gì?\n", text)
             # A partition kept without formatting: the title asks whether to go back to the partitioner, so the text says when.
             self.assertIn("Description-vi.utf-8: Bạn có muốn quay lại trình phân vùng đĩa?\nExtended_description: The file system", text)
             self.assertIn("vẫn giữ nguyên. Muốn định dạng phân vùng này thì bạn quay lại trình phân vùng.\\n\\nĐừng quên", text)
@@ -746,6 +767,10 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         path.write_text("""class Wizard:
     installing, installing_no_return, went_back = True, False, 0
 
+    def __init__(self):
+        self.language_questions = ('live_installer', 'quit', 'back', 'next',
+                                   'restart_to_continue')
+
     def return_to_partitioning(self):
         if self.installing and not self.installing_no_return:
             self.went_back += 1
@@ -764,6 +789,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         names: dict = {"install": mock.MagicMock()}
         exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
         wizard = names["Wizard"]()
+        self.assertEqual(wizard.language_questions,  # "Skip" beside the progress speaks the language that was chosen
+                         ("live_installer", "progress_cancel_button", "quit", "back", "next", "restart_to_continue"))
         wizard.parallel_db = None
         wizard.return_to_partitioning()
         self.assertEqual(wizard.went_back, 1)  # partitioning itself failed: back is right
@@ -787,6 +814,36 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                 for function, args in at_exit:
                     function(*args)
                 self.assertEqual(now, before)
+
+    def test_apt_speaks_the_chosen_language(self) -> None:
+        """An English installation showed "Đang chạy dpkg", 25 December 2026: the image's LANGUAGE=vi_VN:vi came back in."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        plugin = types.ModuleType("plugin")
+        plugin.InstallPlugin = type("InstallPlugin", (), {"install": lambda *_args, **_kwargs: 0})
+        ubiquity = types.ModuleType("ubiquity")
+        ubiquity.plugin = plugin
+        names: dict = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": ubiquity, "ubiquity.plugin": plugin}):
+            exec(self.files()["ubi-language.py"], names)  # pylint: disable=exec-used
+        target = self.root / "target/etc/default/locale"
+        target.parent.mkdir(parents=True)
+        step = names["Install"]()
+        parse = step._pam_env_parse_file
+        step._pam_env_parse_file = lambda path: parse(f"{self.root}{path}")
+        names["locale"] = mock.Mock(Error=ValueError)
+        for text, before, wanted in (
+                ('LANG="en_US.UTF-8"\nLANGUAGE=vi_VN:vi\nLC_TIME="vi_VN"\n', "en_US.UTF-8", "en_US.UTF-8"),
+                ("LANGUAGE=vi_VN:vi\nLANG=en_US.UTF-8\n", None, None),
+                ("LANG=vi_VN\nLANGUAGE=vi_VN:vi\n", "vi_VN", "vi_VN:vi"),
+                ("LANG=vi_VN\n", "vi_VN", "vi_VN")):
+            with self.subTest(text), mock.patch.dict(os.environ, {"LANGUAGE": before} if before else {}, clear=True):
+                target.write_text(text, encoding="utf-8")
+                self.assertEqual(step.install(None, mock.Mock()), 0)
+                self.assertEqual(os.environ.get("LANGUAGE"), wanted)
+                self.assertEqual(os.environ["LANG"], re.search('LANG="?([^"\n]*)', text)[1])
+                self.assertEqual(os.environ.get("LC_TIME", ""), "vi_VN" if "LC_TIME" in text else "")
 
     def test_dev_stays_until_the_account_with_an_encrypted_home_is_made(self) -> None:
         """Without /dev/random ecryptfs asked for a passphrase where nobody could see it: the installation stood still, 25 December 2026."""
@@ -957,6 +1014,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
                            ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY),
                            ("install.py", "install_misc.record_installed(['adcli', 'realmd', 'sssd'])"),
+                           ("ubi-language.py", "for key, value in self._pam_env_parse_file(locale_file):"),
+
                            ("install.py", "self.db, sourcepath, targetpath, md5_check)", "# CaramOS: two names of one file"),
                            ("07efi", "if [ -e /var/lib/partman/efi ]", "/sys/firmware/efi"),
                            ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),

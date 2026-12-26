@@ -249,7 +249,7 @@ test_recent (void)
   ln_recent_write_async (four);
   file = g_build_filename (g_get_user_state_dir (), "caramos-launcher", "recent", NULL);
   /* Written in the background: the file may exist and still be empty for a moment. */
-  for (int i = 0; i < 300; i++)
+  for (int i = 0; i < 3000; i++)
     {
       g_autoptr (GPtrArray) now = NULL;
 

@@ -288,7 +288,15 @@ class RunTests(unittest.TestCase):
         (self.tmp / "upper/one").write_bytes(b"x" * 8192)
         os.link(self.tmp / "upper/one", self.tmp / "upper/two")
         copy = mock.Mock(layers=[mock.Mock(upper=self.tmp / "upper")])
-        self.assertEqual(rehearse._written(copy), (self.tmp / "upper/one").stat().st_blocks * 512)
+        lstat = Path.lstat
+
+        def sixteen_blocks(path: Path) -> mock.Mock:
+            """The real ones change some time after the writing, so two looks at the same file may differ."""
+            found = lstat(path)
+            return mock.Mock(st_dev=found.st_dev, st_ino=found.st_ino, st_blocks=16)
+
+        with mock.patch.object(Path, "lstat", sixteen_blocks):
+            self.assertEqual(rehearse._written(copy), 8192)
 
     def test_what_comes_back(self) -> None:
         said = []

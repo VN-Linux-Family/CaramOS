@@ -491,7 +491,12 @@ class CheckMediumTests(Tmp):
         write(root, "boot/initrd.img-6.8.0-10-generic", b"new")
         write(root, "boot/initrd.img-6.8.0-9-generic", b"older")
         write(medium, "casper/initrd.lz", b"new")
-        # the files of ROOT changed after the size above was taken: take it again
+        # the files of ROOT changed after the size above was taken: take it again, when the disk has them (until then a
+        # file system may count other blocks than a moment later)
+        for path in root.rglob("*"):
+            if path.is_file() and not path.is_symlink():
+                with open(path, "rb") as file:
+                    os.fsync(file.fileno())
         total = sum(os.lstat(p).st_blocks * 512 for p in [root, *root.rglob("*")])
         write(medium, "casper/filesystem.size", str(total))
         import hashlib

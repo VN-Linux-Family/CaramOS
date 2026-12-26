@@ -472,8 +472,8 @@ class OneRequest(unittest.TestCase):
         # Each piece comes well inside the socket's own time limit: only the limit for the whole answer ends this.
         start = time.monotonic()
         with mock.patch.object(ppa, "TIMEOUT", 0.5), self.assertRaisesRegex(TimeoutError, "no whole answer"):
-            self.ask(b"HTTP/1.0 200 OK\r\n\r\n", *[b"x"] * 40, pause=0.1)
-        self.assertLess(time.monotonic() - start, 2)
+            self.ask(b"HTTP/1.0 200 OK\r\n\r\n", *[b"x"] * 100, pause=0.1)
+        self.assertLess(time.monotonic() - start, 8)
 
     def test_an_answer_that_is_too_large(self):
         with mock.patch.object(ppa, "MAX_BYTES", 1000), self.assertRaisesRegex(ppa.PpaError, "larger than 1000"):

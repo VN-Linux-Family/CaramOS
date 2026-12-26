@@ -53,6 +53,8 @@ class PageTests(unittest.TestCase):
             self.enterContext(mock.patch.object(app, name, value))
         self.enterContext(mock.patch.object(app.way_back, "words", return_value=back))
         self.enterContext(mock.patch.object(app.UpdateWindowController, "auto_update_switch", return_value=None))
+        # Its thread would outlive the test, and ask the real site on a computer that runs CaramOS.
+        self.enterContext(mock.patch.object(app.UpdateWindowController, "_ask_for_offer"))
         return app.UpdateWindowController(mock.Mock(), mock.Mock(), None, {})
 
     def test_the_page_is_as_before_without_a_copy(self) -> None:

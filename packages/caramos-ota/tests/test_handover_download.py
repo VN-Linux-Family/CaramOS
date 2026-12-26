@@ -965,7 +965,9 @@ class RoomTests(DownloadTestCase):
         apt_get.write_text(f"""#!/bin/sh
 case " $* " in
 *" -s "*) echo "Remv linux-image-1.0.0-1-generic [1.0]" ;;
-*" remove "*) : > "{folder}/begun"; sleep 1; : > "{folder}/ended" ;;
+*" remove "*) : > "{folder}/begun"
+    until [ -e "{folder}/asked" ]; do sleep 0.02; done
+    sleep 1; : > "{folder}/ended" ;;
 esac
 """, encoding="utf-8")
         apt_get.chmod(0o755)
@@ -991,6 +993,7 @@ esac
             self.assertLess(time.monotonic(), limit)
             time.sleep(0.01)
         child.send_signal(signal.SIGTERM)
+        (folder / "asked").touch()      # the removal is still at work when the signal comes, and a second longer
         # Not communicate(): the stand-in would hold the pipe open and hide who ended first.
         child.wait(timeout=60)
         self.assertTrue((folder / "ended").exists(), "caramos-ota ended in the middle of the removal")

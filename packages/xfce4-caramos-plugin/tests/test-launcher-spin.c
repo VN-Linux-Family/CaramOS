@@ -60,13 +60,6 @@ test_motion_off (void)
   g_rmdir (dir);
 }
 
-static gboolean
-quit_soon (gpointer loop)
-{
-  g_main_loop_quit (loop);
-  return G_SOURCE_REMOVE;
-}
-
 /* On only while asked; one turn at a time; it ends by itself and leaves the icon as it was. */
 static void
 test_turns_once (void)
@@ -74,7 +67,6 @@ test_turns_once (void)
   GtkWidget *window = gtk_window_new (GTK_WINDOW_TOPLEVEL);
   GtkWidget *image = gtk_image_new_from_icon_name ("start-here", GTK_ICON_SIZE_BUTTON);
   LnSpin *spin;
-  GMainLoop *loop = g_main_loop_new (NULL, FALSE);
   g_autofree char *dir = g_dir_make_tmp ("spin-XXXXXX", NULL);
   g_autofree char *motion = g_build_filename (dir, "motion.json", NULL);
 
@@ -86,8 +78,12 @@ test_turns_once (void)
   g_assert_true (ln_spin_start (spin));
   g_assert_true (ln_spin_running (spin));
   g_assert_false (ln_spin_start (spin)); /* already turning */
-  g_timeout_add (600, quit_soon, loop);
-  g_main_loop_run (loop);
+  for (int i = 0; i < 3000 && ln_spin_running (spin); i++)
+    {
+      while (g_main_context_iteration (NULL, FALSE))
+        ;
+      g_usleep (10000);
+    }
   g_assert_false (ln_spin_running (spin));
   g_file_set_contents (motion, "{\"choice\": \"off\"}", -1, NULL);
   g_assert_false (ln_spin_start (spin));
@@ -96,7 +92,6 @@ test_turns_once (void)
   g_assert_false (ln_spin_start (spin));
   ln_spin_free (spin);
   gtk_widget_destroy (window);
-  g_main_loop_unref (loop);
   g_unlink (motion);
   g_rmdir (dir);
 }

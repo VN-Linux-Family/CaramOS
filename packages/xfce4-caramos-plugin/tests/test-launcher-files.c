@@ -107,7 +107,7 @@ tick (gpointer data)
       }                                                                                                                \
     (expr);                                                                                                            \
   })
-#define WAIT(expr) WAIT_FOR (expr, 10)
+#define WAIT(expr) WAIT_FOR (expr, 30)
 
 /* Runs the main loop for MS. */
 static void
@@ -348,8 +348,9 @@ static void
 test_delay (void)
 {
   Walker w;
-  gint64 start;
+  gint64 start, last, over;
 
+again:
   walker_init (&w, home);
   search (&w, "2");
   run_for (400);
@@ -359,8 +360,15 @@ test_delay (void)
   start = g_get_monotonic_time ();
   search (&w, "20");
   run_for (150);
+  over = g_get_monotonic_time ();
   search (&w, "202"); /* a key before the 250 ms: the timer starts again */
+  last = g_get_monotonic_time ();
   run_for (150);
+  if (over - start > 240 * 1000 || g_get_monotonic_time () - last > 240 * 1000)
+    {
+      walker_clear (&w); /* a busy computer let the 250 ms pass meanwhile: typed anew */
+      goto again;
+    }
   g_assert_false (ln_files_is_walking (w.files));
   g_assert_cmpuint (w.calls->len, ==, 0);
   g_assert_true (WAIT (w.done));

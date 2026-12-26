@@ -111,7 +111,7 @@ press_beside (GtkWidget *on, GtkWidget *frame)
     }
   id = g_signal_connect (frame, "draw", G_CALLBACK (on_drawn), &drawn);
   mouse (on, GDK_BUTTON_PRIMARY, 5);
-  for (int t = 0; t < 200 && (drawn.width < w || drawn.height < h); t++)
+  for (int t = 0; t < 6000 && (drawn.width < w || drawn.height < h); t++)
     {
       g_usleep (5000);
       while (gtk_events_pending ())
@@ -155,7 +155,7 @@ check_app_menu (GPtrArray *items, const char *want, GtkWidget *frame)
 
       g_string_append_printf (text, "%s%s", i > 0 ? "\n" : "", label_of (item));
       /* GTK gives it its place with the next frame. */
-      for (int t = 0; t < 200 && gtk_widget_get_allocated_width (item) <= 1; t++)
+      for (int t = 0; t < 6000 && gtk_widget_get_allocated_width (item) <= 1; t++)
         {
           g_usleep (5000);
           while (gtk_events_pending ())

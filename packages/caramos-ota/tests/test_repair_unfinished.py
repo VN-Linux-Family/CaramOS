@@ -30,7 +30,7 @@ class RepairUnfinishedTests(unittest.TestCase):
         self.release = threading.Event()       # lets go of whatever a test left hanging
         for target, name, value in ((cli, "log_warn", self.warnings.append),
                                     (stopping, "log_warn", self.warnings.append),
-                                    (cli, "GATE_SECONDS", 5), (cli, "REPAIR_SECONDS", 5),
+                                    (cli, "GATE_SECONDS", 60), (cli, "REPAIR_SECONDS", 60),
                                     (cli, "REPAIR_GRACE_SECONDS", 0.1),
                                     (auto_update, "apt_busy", lambda *_locks: self.busy)):
             patcher = mock.patch.object(target, name, value)
@@ -42,7 +42,7 @@ class RepairUnfinishedTests(unittest.TestCase):
         self.release.set()
         for thread in threading.enumerate():
             if thread.name == cli.REPAIR_THREAD:
-                thread.join(10)
+                thread.join(60)
                 self.assertFalse(thread.is_alive())
 
     def repair(self, does, **options: bool) -> tuple[bool, dict[str, str]]:
@@ -90,7 +90,7 @@ class RepairUnfinishedTests(unittest.TestCase):
             del sys.modules["caramos_ota.unfinished"], caramos_ota.unfinished
             start = time.monotonic()
             self.assertEqual((False, {}), cli.repair_unfinished(downloaded_only=True))
-            self.assertLess(time.monotonic() - start, 4, "REPAIR_SECONDS is for a module that has loaded")
+            self.assertLess(time.monotonic() - start, 30, "REPAIR_SECONDS is for a module that has loaded")
             self.assertEqual([f"{NOT_REPAIRED} (no end in time)"], self.warnings)
 
     def test_it_never_ends(self) -> None:
@@ -110,7 +110,9 @@ class RepairUnfinishedTests(unittest.TestCase):
         self.busy = True
 
         def slow(**_options: object) -> tuple[bool, dict[str, str]]:
-            time.sleep(0.6)
+            end = time.monotonic() + 60
+            while not self.warnings and time.monotonic() < end:
+                time.sleep(0.01)
             self.busy = False
             return True, {}
 

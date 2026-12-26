@@ -1874,7 +1874,6 @@ on_menu_power (GtkButton *button, gpointer user_data)
       power_run (w, power);
       return;
     }
-  w->asked_at = g_get_monotonic_time ();
   menu = open_menu (w, w->power_button);
   question = styled (gtk_label_new (power_question (power)), "caramos-ln-menu-question");
   gtk_label_set_xalign (GTK_LABEL (question), 0);
@@ -1891,6 +1890,7 @@ on_menu_power (GtkButton *button, gpointer user_data)
   g_object_set_data (G_OBJECT (yes), "ln-power", GINT_TO_POINTER (power));
   menu_item (w, menu, NULL, _("Cancel"), G_CALLBACK (on_menu_no));
   show_power_menu (w);
+  w->asked_at = g_get_monotonic_time (); /* from now on it can be seen; asking for the session bus above may take a while */
 }
 
 static void

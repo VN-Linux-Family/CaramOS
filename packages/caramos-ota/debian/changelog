@@ -32,6 +32,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server
     has time for, and raises its window only when another one came above it.
+  * Driver Check: a driver that did not install and is taken back keeps the
+    configuration that an earlier removal of it had left.
   * GRUB's menu is shown again after a start that failed: on Ubuntu 26.04 the
     unit that watches this has another name.
   * Control Center on Cinnamon: the power card reads the longer answer of

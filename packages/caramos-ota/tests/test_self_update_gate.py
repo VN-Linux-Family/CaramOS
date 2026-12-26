@@ -525,7 +525,7 @@ class BrokenGateTests(Computer):
                 self.installed = OLD
                 never = threading.Event()
                 stack.callback(never.set)
-                stack.enter_context(mock.patch.object(cli, "GATE_SECONDS", 0.2))
+                stack.enter_context(mock.patch.object(cli, "GATE_SECONDS", 2))  # the others answer within it
                 hangs = mock.Mock(side_effect=lambda *_, **__: never.wait())
                 for name in names:
                     stack.enter_context(mock.patch.object(rollout, name, hangs))
@@ -760,7 +760,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-names, text, folder = json.loads(sys.argv[1])
+names, text, folder, seconds = json.loads(sys.argv[1])
 
 
 class NotConnected(importlib.machinery.SourceFileLoader):
@@ -797,7 +797,7 @@ def installed(_name):
     return next(versions)
 
 
-cli.GATE_SECONDS = stats.COUNT_SECONDS = 0.3
+cli.GATE_SECONDS = stats.COUNT_SECONDS = seconds
 versions = iter(["1.7.0.1-0caramos1", "1.7.0.2-0caramos1"])
 commands, reports, restarts = [], [], []
 release = SimpleNamespace(version="1.7.0.1")
@@ -864,10 +864,11 @@ class StartTests(unittest.TestCase):
         """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
         the reports of the daily count, and the modules that were loaded when the new caramos-ota was in."""
 
+        seconds = 0.3 if how == "hangs" else 30      # nothing else is given up, on a busy computer either
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
                            rollout.URL_ENV: "", rollout.BUCKET_ENV: "", "CARAMOS_OTA_OFFER_URL": NOWHERE}
-            result = subprocess.run([sys.executable, "-c", CHECK, json.dumps([names, BROKEN[how], folder])],
+            result = subprocess.run([sys.executable, "-c", CHECK, json.dumps([names, BROKEN[how], folder, seconds])],
                                     env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("CaramOS OTA Status", result.stdout)

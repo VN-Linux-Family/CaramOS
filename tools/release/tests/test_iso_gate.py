@@ -229,6 +229,18 @@ class Workflow(unittest.TestCase):
         self.assertNotEqual(0, self.step(name, PAGE_STATUS="1", PAGE_ERROR="HTTP 502")[0], "no answer is no page")
         self.assertIn("&& steps.page.outputs.there != 'yes'\n", self.text.partition("- name: Create GitHub Release\n")[2])
 
+    def test_an_older_line_does_not_become_the_latest(self) -> None:
+        """A 1.7.x after 2.0.0. GitHub's own rule is the release that was made last."""
+
+        name = "Is a higher release out already"
+        for tag, now, latest in (("v1.7.0.5", "v2.0.0", "false"), ("v1.7.0.5", "v1.7.0.4", "true"), ("v2.0.0", "v1.7.0.5", "true"),
+                                 ("v2.0.0", "v2.0.0", "true"), ("v1.7.0.10", "v1.7.0.9", "true"), ("v2.0.0.1", "v2.0.0", "true")):
+            code, _, said = self.step(name, GITHUB_REF_NAME=tag, PAGE=now)
+            self.assertEqual((0, True), (code, f"latest={latest}\n" in said), (tag, now, said))
+        code, _, said = self.step(name, PAGE_STATUS="1", PAGE_ERROR="HTTP 502")
+        self.assertEqual((0, True), (code, "latest=true\n" in said), said)
+        self.assertIn("make_latest: ${{ steps.latest.outputs.latest }}\n", self.text.partition("- name: Create GitHub Release\n")[2])
+
     def test_the_xfce_packages_are_those_of_the_series(self) -> None:
         name = "Build the packages of the Xfce edition that change with it"
         noble = ["xfce4-caramos-plugin", "caramos-gtk-trim", "xfce4-docklike-plugin", "xfce4-panel", "xfdesktop4"]

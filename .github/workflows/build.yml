@@ -283,6 +283,19 @@ jobs:
             cat page.err; exit 1
           fi
 
+      # GitHub calls the release that was made last "latest", unless told otherwise: a 1.7.x that comes after 2.0.0 would
+      # take the place of 2.0.0. Without an answer it stays as GitHub does it.
+      - name: Is a higher release out already
+        id: latest
+        if: startsWith(github.ref, 'refs/tags/v') && steps.page.outputs.there != 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now="$(gh release view -R "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)" || now=""
+          highest="$(printf '%s\n' "${now}" "${GITHUB_REF_NAME}" | sort -V | tail -n 1)"
+          if [ "${highest}" = "${GITHUB_REF_NAME}" ]; then latest=true; else latest=false; fi
+          echo "latest=${latest}" >> "${GITHUB_OUTPUT}"
+
       # Cloudflare R2 (download.caramos.vietnamlinuxfamily.net), where the landing page's download buttons point;
       # SourceForge below stays as the backup link. The last step deletes the ISOs that R2 no longer needs
       # (r2-upload.yml does the same for a release that is already out).
@@ -397,6 +410,7 @@ jobs:
           # append_body, action-gh-release adds a fresh "What's Changed" block on every run, so when both jobs asked
           # for it the release page listed the changes twice.
           generate_release_notes: ${{ matrix.edition == 'xfce' }}
+          make_latest: ${{ steps.latest.outputs.latest }}
 
       # tools/release/r2_keep.py says which: the ISO just uploaded, those of the last two releases and the one that the
       # site's download button leads to stay, because the button goes to a new release up to a day after its tag. Last,

@@ -26,6 +26,11 @@ class XfceSessionWordsTests(unittest.TestCase):
         self.assertEqual(["Chuyển _người dùng", "Ngủ _kết hợp", "N_gủ", "Ngủ _đông"], ours)
         keys = [text[text.index("_") + 1].lower() for text in (*XFCES_OWN, *ours)]
         self.assertEqual(len(keys), len(set(keys)), "a letter chooses one button")
+        # xfce4-session 4.20 (Ubuntu 26.04) asks for "Sus_pend"; Xfce's own catalog says "Tạm dừng" there, and in the
+        # window that tells it failed and the settings page of what starts by itself.
+        self.assertEqual("N_gủ", words.gettext("Sus_pend"))
+        for text in ("Failed to suspend session", "Failed to hybrid sleep session", "on suspend", "on hybrid sleep"):
+            self.assertIn("ngủ", words.gettext(text))
         # The same words as in the Control Center.
         self.assertIn('msgstr "Chuyển người dùng…"', (ROOT / "po/caramos-control-center/vi.po").read_text(encoding="utf-8"))
         # Suspend is one word, "Ngủ", in the Control Center and in Xfce's window (Cinnamon's question:

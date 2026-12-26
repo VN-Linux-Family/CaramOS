@@ -65,7 +65,7 @@ UBIQUITY_REMOVES = (
     "shim-signed",
     "lilo",
 )
-UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")
+UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix", "sysstat")
 # caramos-ota's order of the Xfce menu's groups, on both editions; the only file left in this folder of 1.x.
 XFCE_MENU_ORDER = "etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"
 # Packages whose files move on between two builds although the version of dpkg may be the same one.

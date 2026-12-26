@@ -46,6 +46,33 @@ class ProgramTests(unittest.TestCase):
         self.assertEqual(self.started("flatpak", "gnome-screenshot", flathub=True),
                          "flatpak run org.flameshot.Flameshot gui")
 
+    def test_flathub_flameshot_gets_the_settings_of_caramos_once(self) -> None:
+        """The sandbox does not see /etc/xdg: Esc told "Screenshot aborted." in English there."""
+        defaults = PACKAGE_DIR.parent / "caramos-ota/etc/xdg/flameshot/flameshot.ini"
+        base = self.tmp / "account"
+        (base / "bin").mkdir(parents=True)
+        (base / "data/flatpak/app/org.flameshot.Flameshot/current").mkdir(parents=True)
+        for name in ("mkdir", "cat"):
+            (base / "bin" / name).symlink_to(shutil.which(name))
+        flatpak = base / "bin/flatpak"
+        flatpak.write_text('#!/bin/sh\necho flatpak "$@"\n', encoding="utf-8")
+        flatpak.chmod(0o755)
+        settings = base / ".var/app/org.flameshot.Flameshot/config/flameshot/flameshot.ini"
+
+        def press(source: Path) -> None:
+            done = subprocess.run(["/bin/sh", PROGRAM], capture_output=True, text=True, check=True,
+                                  env={"HOME": str(base), "XDG_DATA_HOME": str(base / "data"), "PATH": str(base / "bin"),
+                                       "CARAMOS_FLAMESHOT_DEFAULTS": str(source)})
+            self.assertEqual(done.stdout.strip(), "flatpak run org.flameshot.Flameshot gui")
+
+        press(base / "no-such-file")
+        self.assertFalse(settings.exists())
+        press(defaults)
+        self.assertEqual(settings.read_text(encoding="utf-8"), defaults.read_text(encoding="utf-8"))
+        settings.write_text("[General]\nshowAbortNotification=true\n", encoding="utf-8")
+        press(defaults)  # what the person chose stays
+        self.assertIn("showAbortNotification=true", settings.read_text(encoding="utf-8"))
+
     @unittest.skipIf(Path("/var/lib/flatpak/app/org.flameshot.Flameshot").exists(), "Flameshot from Flathub is here")
     def test_without_flameshot(self) -> None:
         self.assertEqual(self.started("flatpak", "gnome-screenshot", "xfce4-screenshooter"),

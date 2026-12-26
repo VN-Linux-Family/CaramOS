@@ -1099,7 +1099,21 @@ menu_add (LnPad *p, GtkWidget *box, const char *text, const char *path, GCallbac
   g_ptr_array_add (p->menu_items, button);
 }
 
-/* Launchpad stays open, for the next app. */
+/* Launchpad closes, then ARGV runs. */
+static void
+run (LnPad *p, const char *const *argv)
+{
+  g_autoptr (GError) error = NULL;
+
+  ln_pad_hide (p);
+  if (p->command_hook != NULL && p->command_hook (argv, p->command_hook_data))
+    return;
+  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
+    g_warning ("launcher: %s: %s", argv[0], error->message);
+}
+
+/* Launchpad stays open, for the next app. An icon that could not be written is told in a notification, which it would
+ * cover: it closes then (as appmenu.js). */
 static void
 on_menu_desktop (GtkButton *button, gpointer user_data)
 {
@@ -1108,22 +1122,21 @@ on_menu_desktop (GtkButton *button, gpointer user_data)
 
   close_menu (user_data);
   if (!ln_desktop_add (path, &error))
-    g_warning ("launcher: %s", error->message);
+    {
+      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+
+      g_message ("launcher: %s", error->message);
+      run (user_data, argv);
+    }
 }
 
 static void
 on_menu_remove (GtkButton *button, gpointer user_data)
 {
-  LnPad *p = user_data;
   g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
-  g_autoptr (GError) error = NULL;
   const char *argv[] = { LN_REMOVE_APPLICATION, path, NULL };
 
-  ln_pad_hide (p);
-  if (p->command_hook != NULL && p->command_hook (argv, p->command_hook_data))
-    return;
-  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
-    g_warning ("launcher: %s: %s", argv[0], error->message);
+  run (user_data, argv);
 }
 
 /* A right click on ITEM's app at X, Y of it: "Add to the desktop" unless its icon is there, and "Uninstall" (as

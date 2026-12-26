@@ -96,6 +96,10 @@ msgstr ""
 msgid "Restart now?"
 msgstr ""
 
+#: src/launcher/ln-window.c:1880
+msgid "An app is busy or has unsaved work. What is not saved will be lost."
+msgstr ""
+
 #: src/launcher/ln-window.c:1198
 msgid "Cancel"
 msgstr ""

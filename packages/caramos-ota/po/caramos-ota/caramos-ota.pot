@@ -542,6 +542,11 @@ msgstr ""
 msgid "You are using the latest version, %s."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:576
+#, python-format
+msgid "You are using the latest trial version, %s."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:574
 msgid "You are using the latest version."
 msgstr ""

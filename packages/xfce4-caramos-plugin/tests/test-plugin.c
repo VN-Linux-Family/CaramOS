@@ -2120,6 +2120,72 @@ body_bluetooth_off_offers_no_search (void)
   stop_bus ();
 }
 
+#define UNSAVED "An app is busy or has unsaved work. What is not saved will be lost."
+static gboolean has_unsaved;
+
+static void
+session_manager_call (GDBusConnection *conn, const char *sender, const char *path, const char *iface, const char *method,
+                      GVariant *args, GDBusMethodInvocation *invocation, gpointer data)
+{
+  guint flags = 0;
+
+  g_variant_get (args, "(u)", &flags);
+  g_dbus_method_invocation_return_value (invocation, g_variant_new ("(b)", has_unsaved && flags == 1));
+}
+
+/* xfce4-session-logout --reboot does not ask the programs: Xed's unsaved text was lost (Xfce 4.20, second trial of 2.0). */
+static void
+body_power_menu_tells_of_unsaved_work (void)
+{
+  static const GDBusInterfaceVTable vtable = { session_manager_call, NULL, NULL, { 0 } };
+  GtkWidget *box, *window, *card;
+  GDBusConnection *manager;
+  CcPopup *popup;
+  CcBackends *b;
+
+  start_bus (FALSE);
+  manager = serve ("org.xfce.SessionManager", "/org/xfce/SessionManager",
+                   "<node><interface name='org.xfce.Session.Manager'><method name='IsInhibited'>"
+                   "<arg type='u' direction='in'/><arg type='b' direction='out'/></method></interface></node>", &vtable);
+  window = make_control_center (&box);
+  popup = cc_control_center_popup (box);
+  b = cc_control_center_backends (box);
+  pump (500);
+  b->session_state.available = TRUE;
+  b->session_state.can_restart = TRUE;
+  cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+  card = cc_card_popup_card (CC_CARD_POPUP (popup));
+  gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+  for (int i = 0; i < 2; i++)
+    {
+      has_unsaved = i == 1;
+      gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+      g_assert_false (gtk_widget_get_visible (find (card, is_label, UNSAVED)));
+      pump (300);
+      g_assert_cmpint (gtk_widget_get_visible (find (card, is_label, UNSAVED)), ==, has_unsaved);
+      {
+        /* The card grew with the line: its buttons are not below what is shown of it. */
+        GtkWidget *cancel = button_with_label (card, "Cancel");
+        GtkWidget *shown = gtk_widget_get_ancestor (cancel, GTK_TYPE_SCROLLED_WINDOW);
+        int y = -1;
+
+        g_assert_true (gtk_widget_translate_coordinates (cancel, shown, 0, 0, NULL, &y));
+        g_assert_cmpint (y + gtk_widget_get_allocated_height (cancel), <=, gtk_widget_get_allocated_height (shown));
+      }
+      gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Cancel")));
+    }
+  /* The question goes before the answer comes: nothing happens. */
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Cancel")));
+  pump (300);
+
+  gtk_widget_destroy (window);
+  pump (200);
+  g_dbus_connection_close_sync (manager, NULL, NULL);
+  g_object_unref (manager);
+  stop_bus ();
+}
+
 static void
 body_power_menu_asks_before_restart (void)
 {
@@ -2518,6 +2584,8 @@ main (int argc, char **argv)
                         in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-keeps-its-place-on-a-low-screen",
                         body_power_menu_keeps_its_place_on_a_low_screen, in_subprocess);
+  g_test_add_data_func ("/plugin/power-menu-tells-of-unsaved-work", body_power_menu_tells_of_unsaved_work,
+                        in_subprocess);
   g_test_add_data_func ("/plugin/power-menu-asks-before-restart", body_power_menu_asks_before_restart,
                         in_subprocess);
   g_test_add_data_func ("/plugin/screenshot-runs-what-the-shortcut-runs", body_screenshot_runs_what_the_shortcut_runs,

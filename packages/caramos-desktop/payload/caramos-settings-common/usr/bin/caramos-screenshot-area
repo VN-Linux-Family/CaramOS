@@ -2,13 +2,19 @@
 # Super+Shift+S: pick a part of the screen, draw on it, copy or save it (the shortcut of both editions).
 #
 # Flameshot does it. Ubuntu's package has the command `flameshot`; the one from Flathub, which App Center offers too, has
-# none, and the shortcut did nothing. Without any Flameshot the desktop's own program takes the part of the screen.
+# none, and the shortcut did nothing. That one does not see CaramOS's /etc/xdg/flameshot/flameshot.ini either, so an account
+# without settings of its own for it gets a copy where it looks. Without any Flameshot the desktop's own program takes the part of the screen.
 id=org.flameshot.Flameshot
+defaults=${CARAMOS_FLAMESHOT_DEFAULTS:-/etc/xdg/flameshot/flameshot.ini}
 if command -v flameshot >/dev/null 2>&1; then
     exec flameshot gui
 fi
 for apps in "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app" /var/lib/flatpak/app; do
     if [ -d "$apps/$id/current" ] && command -v flatpak >/dev/null 2>&1; then
+        settings=$HOME/.var/app/$id/config/flameshot
+        if [ -r "$defaults" ] && [ ! -e "$settings/flameshot.ini" ]; then
+            mkdir -p "$settings" && cat "$defaults" >"$settings/flameshot.ini"
+        fi 2>/dev/null
         exec flatpak run "$id" gui
     fi
 done

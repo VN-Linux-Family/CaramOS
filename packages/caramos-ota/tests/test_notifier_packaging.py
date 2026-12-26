@@ -71,6 +71,8 @@ class NotifierPackagingTests(unittest.TestCase):
                           "sed -i 's|/caram-os/ubuntu$$|/caram-os-test/ubuntu|' $(PPA_SOURCES); \\",
                           "\t\tgrep -q '/caram-os-test/ubuntu$$' $(PPA_SOURCES) && "
                           "echo \"$$trial\" > debian/caramos-ota/usr/share/caramos-ota/trial; fi",
+                          "\tif [ grub-common != '$(GRUB_UNIT)' ]; then mv $(UNITS)/grub-common.service.d "
+                          "'$(UNITS)/$(GRUB_UNIT).service.d'; fi",
                           "\tif [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi",
                           "\tif [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec "
                           "sh -c 'cat \"$$1\" >> \"$(CURDIR)/debian/caramos-ota/$$1\"' - {} \\;; fi",

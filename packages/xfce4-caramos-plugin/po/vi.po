@@ -95,6 +95,10 @@ msgstr "Đăng xuất bây giờ?"
 msgid "Restart now?"
 msgstr "Khởi động lại bây giờ?"
 
+#: src/launcher/ln-window.c:1880
+msgid "An app is busy or has unsaved work. What is not saved will be lost."
+msgstr "Có ứng dụng đang bận hoặc chưa lưu. Phần chưa lưu sẽ mất."
+
 #: src/launcher/ln-window.c:1198
 msgid "Cancel"
 msgstr "Hủy"

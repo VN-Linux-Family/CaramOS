@@ -143,9 +143,11 @@ def write_answer(root: Path, offer: Mapping, snapshot: bool) -> None:
 
 
 def take_lock(root: Path, *, wait: float = 0) -> int | None:
-    """flock on /run/caramos-convert/lock, the engine's own; None when somebody else holds it after `wait` seconds."""
+    """flock on /run/caramos-convert/lock, the engine's own; None when somebody else holds it after `wait` seconds. The
+    file is root's alone, as the one of caramos-ota."""
     _run_folder(root)
-    fd = os.open(root / LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    fd = os.open(root / LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    os.fchmod(fd, 0o600)
     deadline = time.monotonic() + wait
     while True:
         try:
@@ -158,10 +160,22 @@ def take_lock(root: Path, *, wait: float = 0) -> int | None:
         time.sleep(0.2)
 
 
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks")) -> bool:
+    """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 00:1a:1048 0 EOF`."""
+    try:
+        inode = str(path.stat().st_ino)
+        lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
+    except OSError:
+        return False
+    return any(len(words) > 5 and words[1] == "FLOCK" and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+
+
 def lock_is_held(root: Path) -> bool:
-    """Whether an engine (or a terminal that asks) holds the lock. Works without root: the file is 0644."""
+    """Whether an engine (or a terminal that asks) holds the lock. Without root the kernel's list of locks says so."""
     try:
         fd = os.open(root / LOCK, os.O_RDONLY | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(root / LOCK)
     except OSError:
         return False
     try:

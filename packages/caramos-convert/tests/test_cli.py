@@ -414,6 +414,23 @@ class SecondStartTests(CliCase):
         cli._restore(self.root, None)
         self.assertEqual([(self.root / name).exists() for name in (cli.STATUS, cli.STAGE)], [False, False])
 
+    def test_the_lock_is_roots_alone(self) -> None:
+        lock, real = self.root / cli.LOCK, os.open
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.touch(0o644)
+
+        def refused(path: object, *args: object, **more: object) -> int:
+            if path == lock:
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        held = cli.take_lock(self.root)
+        self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
+        with mock.patch.object(cli.os, "open", refused):
+            self.assertTrue(cli.lock_is_held(self.root))
+            os.close(held)
+            self.assertFalse(cli.lock_is_held(self.root))
+
     def test_status_while_it_works(self) -> None:
         self.hold_lock()
         self.status("fetch", {"type": "progress", "done": 3, "total": 10})

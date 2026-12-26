@@ -37,6 +37,7 @@ from typing import NamedTuple
 
 from caramos_ota.constants import STATE_DIR
 from caramos_ota.logging_utils import init_log, log_error
+from caramos_ota.privilege import open_lock
 
 from .context import MigrationContext, MigrationContextError
 
@@ -349,7 +350,7 @@ def main() -> int:
         return 2
     init_log()
     LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with LOCK_FILE.open("w") as lock:
+    with open_lock(LOCK_FILE) as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:

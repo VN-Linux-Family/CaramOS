@@ -244,6 +244,20 @@ class ConditionTests(unittest.TestCase):
         self.hold(lock, "flock")
         self.assertTrue(auto_update.ota_busy(lock))
 
+    def test_the_window_asks_the_kernel_who_holds_the_lock_of_root(self) -> None:
+        lock, real = self.file("lock", ""), os.open
+
+        def refused(path, *args, **more):
+            if path == lock:
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        with mock.patch.object(auto_update.os, "open", refused):
+            self.assertFalse(auto_update.ota_busy(lock))
+            self.hold(lock, "flock")
+            self.assertTrue(auto_update.ota_busy(lock))
+            self.assertFalse(auto_update.ota_busy(self.file("another", "")))
+
     def test_low_disk_uses_the_free_space_check_of_driver_check(self) -> None:
         with mock.patch.object(auto_update, "shortages", return_value=[Shortage("/", 1536 * MIB, 900 * MIB)]) as check:
             self.assertEqual([Shortage("/", 1536 * MIB, 900 * MIB)], auto_update.low_disk(Path("/var/cache/apt/archives")))

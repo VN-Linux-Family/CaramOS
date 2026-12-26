@@ -121,7 +121,7 @@ class OtaLockTests(LocksCase):
                 pass
         finally:
             os.umask(previous)
-        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (self.lock.parent, self.lock)], ["0o755", "0o644"])
+        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (self.lock.parent, self.lock)], ["0o755", "0o600"])
 
     def test_nobody_inherits_it(self) -> None:
         """A server that a package starts would keep the Update Center shut until the computer goes off."""

@@ -467,11 +467,27 @@ def apt_busy(locks: tuple[Path, ...] | None = None) -> bool:
     return any(_locked(lock) for lock in (APT_LOCKS if locks is None else locks))
 
 
-def ota_busy(lock: Path | None = None) -> bool:
-    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check."""
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks")) -> bool:
+    """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 08:02:1048 0 EOF`. By the inode alone: on btrfs the
+    device there is not the one of stat()."""
 
     try:
-        fd = os.open(lock or LOCK_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        inode = str(os.stat(path, follow_symlinks=False).st_ino)
+        lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
+    except OSError:
+        return False
+    return any(len(words) > 5 and words[1] == "FLOCK" and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+
+
+def ota_busy(lock: Path | None = None) -> bool:
+    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check. The
+    file is root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
+
+    path = lock or LOCK_FILE
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path)
     except OSError:
         return False
     try:

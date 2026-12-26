@@ -15,6 +15,7 @@ import sqlite3
 import sys
 
 SERVICE = "clockenstein-daemon.service"
+AGENT = "clockenstein-notification-agent.service"
 WANTED = {
     "alarms.db": "SELECT EXISTS (SELECT 1 FROM alarms WHERE enabled IS NOT 0)",
     "calendars.db": "SELECT EXISTS (SELECT 1 FROM events) OR EXISTS (SELECT 1 FROM accounts WHERE provider IS NOT 'local')"
@@ -50,5 +51,6 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["needed"]:
         sys.exit(0 if needed() else 1)
     if needed():
-        # The agent, which shows the reminder and rings, comes with it (clockenstein-daemon.service.d/caramos.conf).
-        os.execv("/usr/bin/systemctl", ["systemctl", "--user", "start", SERVICE])
+        # The agent shows the reminder and rings. It comes with the service (clockenstein-daemon.service.d/caramos.conf), and is
+        # named here too: a user's systemd that has run since before an update of the packages does not know that file yet.
+        os.execv("/usr/bin/systemctl", ["systemctl", "--user", "start", SERVICE, AGENT])

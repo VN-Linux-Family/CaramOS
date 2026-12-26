@@ -251,7 +251,7 @@ class DebTests(DebCase):
 
     def test_the_menu_after_a_start_that_did_not_end_waits_10_seconds(self) -> None:
         """A shutdown at the login screen leaves GRUB's recordfail mark (caramos-boot-success clears it after a minute
-        of desktop): Ubuntu's menu then waited 30 seconds (rf-17). A value of the person's own stays, also 0."""
+        of desktop): Ubuntu's menu then waited 30 seconds. A value of the person's own stays, also 0."""
         root = self.mint_root()
         self.call(root, "--install", self.branding)
         self.assertEqual(self.settings(root, "GRUB_RECORDFAIL_TIMEOUT"), "10")

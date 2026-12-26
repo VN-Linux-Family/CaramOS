@@ -357,7 +357,9 @@ class ClockServiceTests(unittest.TestCase):
                              f"clockenstein-{name}")
         dropin = (self.PAYLOAD / "usr/lib/systemd/user/clockenstein-daemon.service.d/caramos.conf").read_text(encoding="utf-8")
         self.assertIn("\n[Unit]\nWants=clockenstein-notification-agent.service\n", dropin)
-        for alarms, calls in ((0, []), (1, [("/usr/bin/systemctl", ["systemctl", "--user", "start", "clockenstein-daemon.service"])])):
+        started = ("/usr/bin/systemctl", ["systemctl", "--user", "start", "clockenstein-daemon.service",
+                                          "clockenstein-notification-agent.service"])
+        for alarms, calls in ((0, []), (1, [started])):
             with self.subTest(alarms=alarms):
                 self.database("alarms.db", self.ALARMS, f"INSERT INTO alarms VALUES ('a', {alarms})")
                 with (unittest.mock.patch.dict(os.environ, {"CLOCKENSTEIN_DATA_DIR": str(self.data)}),

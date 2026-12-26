@@ -404,6 +404,7 @@ WIDE_CHECK = textwrap.dedent(
 
 
 class LargeScreenLayoutTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "no screen here")
     def test_two_columns_on_a_large_screen(self) -> None:
         """A maximized window on 1366x768 or Full HD: the changes in two lists side by side, 1100 px in all, the bar's
         buttons where the text ends; the default window keeps one 560 px list."""
@@ -489,6 +490,7 @@ COPY_CHECK = textwrap.dedent(
 
 
 class CopyTheCommandTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "no screen here")
     def test_the_button_copies_the_command(self) -> None:
         env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
         try:

@@ -65,6 +65,10 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the apps of the CaramOS look grow past 32 px too.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
+  * The notice about an old kernel: "Hỏi trợ giúp" opens its window again; it
+    ended together with the service that showed the notice.
+  * Cinnamon's list for the power button says "Khóa màn hình", not "Khoá Màn
+    hình".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

@@ -2,7 +2,7 @@
   "may_remove": {},
   "packages": {
     "caramos-artwork": "0.2.1+26.04.1",
-    "caramos-business": "0.4.5+26.04.1",
+    "caramos-business": "0.4.6+26.04.1",
     "caramos-canon-capt-libs": "1.0",
     "caramos-gtk-trim": "1.0.0+26.04.1",
     "caramos-ky-so": "0.1.2+26.04.1",

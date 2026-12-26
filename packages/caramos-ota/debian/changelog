@@ -36,8 +36,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the teacher opens the page, and both computers prove to each other that
     they have it before anything is set up. The teacher's computer and the
     students' both need this version to pair; rooms that are paired already
-    go on as before. Two teacher's computers with the same name or room are
-    pointed out.
+    go on as before. Two teacher's computers with the same room are pointed
+    out, and so is a computer that typed the wrong code six times.
   * What an update step writes in a home is written as that account's own
     file, and stays in that home.
   * The log of the updates and what the last automatic update printed can be

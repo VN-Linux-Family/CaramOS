@@ -21,6 +21,8 @@ class BarAsItStands(unittest.TestCase):
         self.engine, self.xfce = vendored("engine"), vendored("xfce")
         home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-sizes-")))
         self.enterContext(mock.patch.object(self.xfce, "DOCKLIKE", home / "docklike-2.rc"))
+        # The marks under the apps are drawn here, not in the home of whoever runs this: Launchpad's build has none.
+        self.enterContext(mock.patch.object(vendored("wallimg"), "CACHE", home / "wall"))
         self.width = self.enterContext(mock.patch.object(self.xfce, "screen_width", return_value=1920))
         self.mods = self.engine.load_modules()
 

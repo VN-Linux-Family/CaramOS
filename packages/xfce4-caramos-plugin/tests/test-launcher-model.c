@@ -114,7 +114,8 @@ test_apps (void)
   /* The search text: name, generic name, keywords (in Vietnamese here) and id, folded. */
   g_assert_nonnull (strstr (files->hay, "tep"));
   g_assert_nonnull (strstr (files->hay, "thu muc"));
-  g_assert_nonnull (strstr (files->hay, "files.desktop"));
+  g_assert_nonnull (strstr (files->hay, " files"));
+  g_assert_null (strstr (files->hay, "desktop")); /* "desktop" found every app */
 }
 
 static GPtrArray *

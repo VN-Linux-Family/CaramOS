@@ -1,0 +1,102 @@
+Description: Desktop: Ctrl and the wheel change the size of the icons
+ In Files, Ctrl and the wheel make the icons larger or smaller; on the
+ desktop the wheel only went to the window manager, and the size was in
+ "Desktop Settings" alone. With Ctrl held, one notch now changes the
+ setting /desktop-icons/icon-size by a tenth, between 24 and 128 px, and
+ while the desktop has the keyboard Ctrl with +, - and 0 do the same; 0
+ gives the system's own size again. The wheel without Ctrl goes to the
+ window manager as before.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-26
+---
+--- a/src/xfdesktop-application.c
++++ b/src/xfdesktop-application.c
+@@ -449,9 +449,78 @@
+     g_object_unref(app);
+ }
+ 
++/* CaramOS: Ctrl and the wheel over the desktop, or Ctrl with +, - and 0 while the desktop has the keyboard, change the size
++ * of its icons as in Files. The size is the setting of "Desktop Settings", so it stays; 0 gives the system's own again. */
++#define CARAMOS_ICON_SIZE "/desktop-icons/icon-size"
++#define CARAMOS_ICON_MIN 24
++#define CARAMOS_ICON_MAX 128
++
++static gboolean
++caramos_ctrl_only(guint state)
++{
++    return (state & gtk_accelerator_get_default_mod_mask() & ~GDK_SHIFT_MASK) == GDK_CONTROL_MASK;
++}
++
++static void
++caramos_zoom_icons(XfdesktopApplication *app, gint steps)
++{
++    GValue kept = G_VALUE_INIT, number = G_VALUE_INIT;
++    gint size = DEFAULT_ICON_SIZE, now;
++
++    if(app->channel == NULL)
++        return;
++
++    if(steps == 0) {
++        xfconf_channel_reset_property(app->channel, CARAMOS_ICON_SIZE, FALSE);
++        return;
++    }
++
++    /* "uint" from the settings window, "int" from others */
++    if(xfconf_channel_get_property(app->channel, CARAMOS_ICON_SIZE, &kept)) {
++        g_value_init(&number, G_TYPE_INT);
++        if(g_value_transform(&kept, &number))
++            size = g_value_get_int(&number);
++        g_value_unset(&number);
++        g_value_unset(&kept);
++    }
++
++    /* a tenth a notch; a size beyond the limits stays when the notch leads further away */
++    now = size + steps * MAX(1, (size + 5) / 10);
++    now = steps > 0 ? MIN(now, MAX(size, CARAMOS_ICON_MAX)) : MAX(now, MIN(size, CARAMOS_ICON_MIN));
++    if(now != size)
++        xfconf_channel_set_uint(app->channel, CARAMOS_ICON_SIZE, now);
++}
++
++static gboolean
++caramos_zoom_key(GtkWidget *w, GdkEventKey *evt, gpointer user_data)
++{
++    if(!caramos_ctrl_only(evt->state))
++        return FALSE;
++
++    switch(evt->keyval) {
++        case GDK_KEY_plus: case GDK_KEY_equal: case GDK_KEY_KP_Add:
++            caramos_zoom_icons(XFDESKTOP_APPLICATION(user_data), 1);
++            return TRUE;
++        case GDK_KEY_minus: case GDK_KEY_underscore: case GDK_KEY_KP_Subtract:
++            caramos_zoom_icons(XFDESKTOP_APPLICATION(user_data), -1);
++            return TRUE;
++        case GDK_KEY_0: case GDK_KEY_KP_0:
++            caramos_zoom_icons(XFDESKTOP_APPLICATION(user_data), 0);
++            return TRUE;
++        default:
++            return FALSE;
++    }
++}
++
+ static gboolean
+ scroll_cb(GtkWidget *w, GdkEventScroll *evt, gpointer user_data)
+ {
++    if(caramos_ctrl_only(evt->state)
++       && (evt->direction == GDK_SCROLL_UP || evt->direction == GDK_SCROLL_DOWN)) {
++        caramos_zoom_icons(XFDESKTOP_APPLICATION(user_data), evt->direction == GDK_SCROLL_UP ? 1 : -1);
++        return TRUE;
++    }
++
+ #ifdef ENABLE_X11
+     if (xfw_windowing_get() == XFW_WINDOWING_X11) {
+         xfdesktop_x11_desktop_scrolled(w, evt);
+@@ -831,6 +900,8 @@
+         g_signal_connect(G_OBJECT(desktop), "scroll-event",
+                          G_CALLBACK(scroll_cb), app);
+     }
++    g_signal_connect(G_OBJECT(desktop), "key-press-event",
++                     G_CALLBACK(caramos_zoom_key), app);
+ 
+     gtk_widget_show_all(desktop);
+ 

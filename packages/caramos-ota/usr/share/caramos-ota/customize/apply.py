@@ -1081,6 +1081,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
         # the small menu of a right click on an app: its keys, and its entries but for launcher.js, which has its own
         copy_in(HERE / "appmenu.js", d / "appmenu.js")
+        # Ctrl and the mouse wheel: bigger and smaller icons
+        copy_in(HERE / "iconsize.js", d / "iconsize.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

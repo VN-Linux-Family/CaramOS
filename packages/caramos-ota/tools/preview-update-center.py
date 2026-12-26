@@ -18,6 +18,7 @@ usr/share/locale (a copy made for a VM) uses those.
     tools/preview-update-center.py moved            Linux Mint's own tool moved the computer to Mint 27
     tools/preview-update-center.py still-installing a check that takes longer than five minutes
     tools/preview-update-center.py waited           the update an automatic update left for later (metered)
+    tools/preview-update-center.py turn             the same, for a computer whose turn has not come
     tools/preview-update-center.py auto-updated     what an automatic update installed (auto-restart: with a restart)
     tools/preview-update-center.py auto-failed      the failure page of an automatic update
     tools/preview-update-center.py demo [OUTCOME]   the real controller; Update runs a pretend update that ends
@@ -45,7 +46,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
 PO = ROOT / "po/caramos-ota/vi.po"
 PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy", "pending",
-         "none", "none-upgrade", "none-upgrade-lab", "getting-upgrade", "upgrade-failed", "upgrading", "held", "moved", "still-installing", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
+         "none", "none-upgrade", "none-upgrade-lab", "getting-upgrade", "upgrade-failed", "upgrading", "held", "moved", "still-installing", "waited", "turn",
+         "auto-updated", "auto-restart", "auto-failed", "demo")
 OUTCOMES = ("done", "failed", "cancelled", "busy")
 
 LOG_LINES = [
@@ -220,8 +222,8 @@ def main(argv: list[str] | None = None) -> int:
                 "version-only": version_only_update(),
             }[args.page]
             page = ui.build_update_page(info, lambda: print("Update pressed"), close, auto_update=switch)
-        elif args.page == "waited":
-            switch.note = "metered"
+        elif args.page in ("waited", "turn"):
+            switch.note = "metered" if args.page == "waited" else "rollout"
             page = ui.build_update_page(update, lambda: print("Update pressed"), close, auto_update=switch)
         elif args.page in ("auto-updated", "auto-restart"):
             page = ui.build_auto_updated_page(auto_result(update, "done", restart=args.page == "auto-restart"), close,

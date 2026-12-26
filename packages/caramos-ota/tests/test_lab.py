@@ -284,7 +284,8 @@ class HelperTests(unittest.TestCase):
             helper.student(EPOPTES, "Phòng máy 1", "192.168.1.2", "maygv", cert)
             self.assertEqual(cert.read_bytes(), (self.root / "etc-epoptes/server.crt").read_bytes())
         self.assertIn("SERVER=192.168.1.2", (self.root / "epoptes-client").read_text(encoding="utf-8"))
-        self.assertIn(["apt", "epoptes-client"], self.fake.calls)
+        # The two only recommended ones too: without x11vnc a click on a pupil's picture opened nothing.
+        self.assertIn(["apt", "epoptes-client", "x11vnc", "tigervnc-viewer"], self.fake.calls)
 
     def test_student_refuses_a_file_that_is_not_a_key(self) -> None:
         bad = self.root / "bad.pem"

@@ -16,7 +16,7 @@ class ImageVersionsTests(Tmp):
                          ["fcitx5-modules", "hunspell-vi", "language-pack-gnome-vi", "language-pack-vi", "libxfce4panel-2.0-4",
                           "xfce4-helpers", "xfce4-panel", "xfce4-settings", "xfce4-taskmanager", "xfdesktop4",
                           "xfdesktop4-data"])
-        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos2 or higher",
+        self.assertIn("needs 4.20.1-1ubuntu3+mint27+caramos3 or higher",
                       next(line for line in lines if line.split()[2] == "xfdesktop4"))
         write(root, "etc/os-release", "UBUNTU_CODENAME=questing\n")
         self.assertEqual(only(check(root, "xfce"), "versions"),

@@ -22,12 +22,15 @@
 #include "ln-i18n.h"
 #include "ln-winstart.h"
 #include "../unsaved-work.h"
+#include "ln-zoom.h"
 
 #define OPEN_MS 240
 #define CLOSE_MS 150
 #define OPEN_RISE 48
 #define CLOSE_FALL 32
 #define RADIUS 8
+#define PIN 32 /* a pinned app's icon, and a line's: the account may want them bigger (measure) */
+#define ROW 24
 #define MENU_EDGE 8 /* an app's menu keeps this far from the Start's sides, as appmenu.js */
 
 /* What Windows 11 pins out of the box, with the CaramOS app that does the same job (winstart.js's PINS), and the Xfce
@@ -73,7 +76,13 @@ struct _LnWinStart
   GPtrArray *titles;  /* borrowed: a list's group titles */
   GPtrArray *header_buttons; /* borrowed */
   GtkWidget *scroll;  /* a list's scrolled window, or NULL */
+  GtkWidget *grid;    /* the pinned apps at home, or NULL */
   GPtrArray *fit;     /* pinned tiles whose names are broken in two lines once styled */
+
+  /* Ctrl and the mouse wheel (ln-zoom.h): the icons of the pinned apps and of a list's lines, and the cells that fit. */
+  LnZoom *zoom;
+  int pin_icon, row_icon;
+  int columns, cell_w, cell_h;
 
   LnModel *model;
   LnSettings settings;
@@ -481,6 +490,7 @@ scroll_new (LnWinStart *ws, GtkWidget *content)
   g_signal_connect (gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (scroll)), "value-changed",
                     G_CALLBACK (on_scrolled), ws);
   gtk_box_pack_start (GTK_BOX (ws->body), scroll, TRUE, TRUE, 0);
+  ln_zoom_watch (ws->zoom, scroll);
   ws->scroll = scroll;
 }
 
@@ -495,6 +505,7 @@ clear_body (LnWinStart *ws)
   g_ptr_array_set_size (ws->fit, 0);
   ws->selected = -1;
   ws->scroll = NULL;
+  ws->grid = NULL;
   gtk_container_foreach (GTK_CONTAINER (ws->body), (GtkCallback) (void (*) (void)) gtk_widget_destroy, NULL);
 }
 
@@ -543,11 +554,11 @@ tile_new (LnWinStart *ws, LnApp *app)
 {
   GtkWidget *button = flat_button ("caramos-ws-tile");
   GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-tile-box");
-  GtkWidget *image = icon_new (app->icon, 32);
+  GtkWidget *image = icon_new (app->icon, ws->pin_icon);
   GtkWidget *first = styled (gtk_label_new (app->name), "caramos-ws-tile-label");
   GtkWidget *second = styled (styled (gtk_label_new (""), "caramos-ws-tile-label"), "caramos-ws-tile-label2");
 
-  gtk_widget_set_size_request (button, LN_WS_CELL_W, LN_WS_CELL_H);
+  gtk_widget_set_size_request (button, ws->cell_w, ws->cell_h);
   gtk_widget_set_valign (box, GTK_ALIGN_START);
   gtk_widget_set_halign (image, GTK_ALIGN_CENTER);
   styled (image, "caramos-ws-tile-icon");
@@ -557,7 +568,7 @@ tile_new (LnWinStart *ws, LnApp *app)
       gtk_label_set_max_width_chars (GTK_LABEL (*l), 1);
       gtk_label_set_justify (GTK_LABEL (*l), GTK_JUSTIFY_CENTER);
       gtk_widget_set_halign (*l, GTK_ALIGN_CENTER);
-      gtk_widget_set_size_request (*l, LN_WS_CELL_W - 10, -1);
+      gtk_widget_set_size_request (*l, ws->cell_w - 10, -1);
     }
   gtk_widget_set_no_show_all (second, TRUE);
   gtk_box_pack_start (GTK_BOX (box), image, FALSE, FALSE, 0);
@@ -566,6 +577,7 @@ tile_new (LnWinStart *ws, LnApp *app)
   gtk_container_add (GTK_CONTAINER (button), box);
   atk_object_set_name (gtk_widget_get_accessible (button), app->name);
   g_object_set_data (G_OBJECT (button), "ln-app", app);
+  g_object_set_data (G_OBJECT (button), "ln-icon", image);
   g_object_set_data (G_OBJECT (button), "ln-first", first);
   g_object_set_data (G_OBJECT (button), "ln-second", second);
   g_signal_connect (button, "clicked", G_CALLBACK (on_row_clicked), ws);
@@ -597,7 +609,7 @@ fit_labels (LnWinStart *ws)
       GtkWidget *second = g_object_get_data (G_OBJECT (tile), "ln-second");
       g_autofree char *a = NULL, *b = NULL;
 
-      ln_winstart_break (app->name, LN_WS_CELL_W - 10, label_width, first, &a, &b);
+      ln_winstart_break (app->name, ws->cell_w - 10, label_width, first, &a, &b);
       gtk_label_set_text (GTK_LABEL (first), a);
       gtk_label_set_text (GTK_LABEL (second), b);
       gtk_widget_set_visible (second, b[0] != '\0');
@@ -647,6 +659,19 @@ empty_new (const char *text)
   return label;
 }
 
+/* The icons' sizes now, and the columns of pinned apps that fit with them. */
+static void
+measure (LnWinStart *ws)
+{
+  int level = ln_zoom_level (ws->zoom), width = LN_WS_COLUMNS * LN_WS_CELL_W;
+
+  ws->pin_icon = ln_zoom_size (PIN, level, &ln_zoom_grid);
+  ws->row_icon = ln_zoom_size (ROW, level, &ln_zoom_list);
+  ws->columns = ln_zoom_cells (width, LN_WS_COLUMNS, PIN, ws->pin_icon, 44, 88);
+  ws->cell_w = width / ws->columns;
+  ws->cell_h = LN_WS_CELL_H + ws->pin_icon - PIN;
+}
+
 static void go_all (LnWinStart *ws);
 static void go_more (LnWinStart *ws);
 
@@ -659,6 +684,7 @@ go_home (LnWinStart *ws)
 
   ws->view = VIEW_HOME;
   clear_body (ws);
+  measure (ws);
   /* In a scrolled box, the menu's height (place): on a short screen (1024 x 600) 3 rows of pins and 3 of files are
    * taller than the menu, which then went past the screen's edge. */
   home = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
@@ -667,8 +693,9 @@ go_home (LnWinStart *ws)
   ids = ln_winstart_pins (ws->model, ws->settings.pins, LN_WS_COLUMNS * rows);
   grid = styled (gtk_grid_new (), "caramos-ws-grid");
   for (guint i = 0; ids[i] != NULL; i++)
-    gtk_grid_attach (GTK_GRID (grid), tile_new (ws, ln_model_lookup (ws->model, ids[i])), i % LN_WS_COLUMNS,
-                     i / LN_WS_COLUMNS, 1, 1);
+    gtk_grid_attach (GTK_GRID (grid), tile_new (ws, ln_model_lookup (ws->model, ids[i])), i % ws->columns,
+                     i / ws->columns, 1, 1);
+  ws->grid = grid;
   gtk_box_pack_start (GTK_BOX (home), grid, FALSE, FALSE, 0);
   if (recs > 0)
     {
@@ -726,6 +753,7 @@ row_new (LnWinStart *ws, GtkWidget *list, GtkWidget *icon, const char *text, con
   if (sub != NULL)
     gtk_box_pack_end (GTK_BOX (box), styled (gtk_label_new (sub), "caramos-ws-row-sub"), FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (button), box);
+  g_object_set_data (G_OBJECT (button), "ln-icon", icon);
   g_signal_connect (button, "clicked", G_CALLBACK (on_row_clicked), ws);
   gtk_box_pack_start (GTK_BOX (list), button, FALSE, FALSE, 0);
   g_ptr_array_add (ws->rows, button);
@@ -735,7 +763,7 @@ row_new (LnWinStart *ws, GtkWidget *list, GtkWidget *icon, const char *text, con
 static void
 app_row (LnWinStart *ws, GtkWidget *list, LnApp *app)
 {
-  GtkWidget *row = row_new (ws, list, icon_new (app->icon, 24), app->name, NULL);
+  GtkWidget *row = row_new (ws, list, icon_new (app->icon, ws->row_icon), app->name, NULL);
 
   g_object_set_data (G_OBJECT (row), "ln-app", app);
   g_signal_connect (row, "button-press-event", G_CALLBACK (on_app_press), ws);
@@ -745,7 +773,7 @@ static void
 file_row (LnWinStart *ws, GtkWidget *list, GtkRecentInfo *info)
 {
   g_autofree char *ago = ln_winstart_ago (gtk_recent_info_get_modified (info), g_get_real_time () / G_USEC_PER_SEC);
-  GtkWidget *row = row_new (ws, list, file_icon (info, 24), gtk_recent_info_get_display_name (info), ago);
+  GtkWidget *row = row_new (ws, list, file_icon (info, ws->row_icon), gtk_recent_info_get_display_name (info), ago);
 
   g_object_set_data_full (G_OBJECT (row), "ln-uri", g_strdup (gtk_recent_info_get_uri (info)), g_free);
 }
@@ -756,7 +784,7 @@ found_row (LnWinStart *ws, GtkWidget *list, LnFile *file)
 {
   g_autoptr (GIcon) gicon = ln_file_icon (file);
   g_autofree char *ago = ln_winstart_ago (file->modified, g_get_real_time () / G_USEC_PER_SEC);
-  GtkWidget *row = row_new (ws, list, gicon_new (gicon, "text-x-generic", 24), file->name, ago);
+  GtkWidget *row = row_new (ws, list, gicon_new (gicon, "text-x-generic", ws->row_icon), file->name, ago);
 
   g_object_set_data_full (G_OBJECT (row), "ln-uri", g_strdup (file->uri), g_free);
 }
@@ -1411,11 +1439,11 @@ ln_winstart_key (LnWinStart *ws, guint keyval, GdkModifierType state)
       break;
     case GDK_KEY_Down:
     case GDK_KEY_KP_Down:
-      move = ws->view == VIEW_HOME ? LN_WS_COLUMNS : 1;
+      move = ws->view == VIEW_HOME ? ws->columns : 1;
       break;
     case GDK_KEY_Up:
     case GDK_KEY_KP_Up:
-      move = ws->view == VIEW_HOME ? -LN_WS_COLUMNS : -1;
+      move = ws->view == VIEW_HOME ? -ws->columns : -1;
       break;
     case GDK_KEY_Return:
     case GDK_KEY_KP_Enter:
@@ -1453,7 +1481,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   LnWinStart *ws = user_data;
 
   /* The search box takes Left, Right, Home and End while it has text; the rest is the menu's. */
-  if (ln_winstart_key (ws, event->keyval, event->state))
+  if (ln_zoom_key (ws->zoom, event) || ln_winstart_key (ws, event->keyval, event->state))
     return TRUE;
   return FALSE;
 }
@@ -1733,9 +1761,10 @@ start_anim (LnWinStart *ws, gboolean closing)
 }
 
 /* The menu's place and height: in the middle, LN_WS_GAP above the bar (under it at the top); fewer pinned rows or
- * recent files than 3 + 3, as tall as its first view (winstart.js _fitHeight). */
+ * recent files than 3 + 3, as tall as its first view (winstart.js _fitHeight), LEAST px at least: an open one does not
+ * get lower under the pointer. */
 static void
-place (LnWinStart *ws)
+place (LnWinStart *ws, int least)
 {
   int natural = 0, height, mx = ws->opaque ? 0 : LN_WS_SHADOW_X, mt = ws->opaque ? 0 : LN_WS_SHADOW_TOP;
   int mb = ws->opaque ? 0 : LN_WS_SHADOW_BOTTOM;
@@ -1753,7 +1782,7 @@ place (LnWinStart *ws)
       if (ws->scroll != NULL)
         gtk_scrolled_window_set_propagate_natural_height (GTK_SCROLLED_WINDOW (ws->scroll), FALSE);
     }
-  height = ln_winstart_height (ws->monitor.height, ws->bar, natural);
+  height = MIN (MAX (ln_winstart_height (ws->monitor.height, ws->bar, natural), least), ws->full);
   gtk_widget_set_size_request (ws->card, LN_WS_WIDTH, height);
   gtk_widget_set_margin_start (ws->overlay, mx);
   gtk_widget_set_margin_end (ws->overlay, mx);
@@ -1765,6 +1794,66 @@ place (LnWinStart *ws)
   ws->y = card_y - mt;
   gtk_window_resize (GTK_WINDOW (ws->window), LN_WS_WIDTH + 2 * mx, height + mt + mb);
   gtk_window_move (GTK_WINDOW (ws->window), ws->x, ws->y);
+}
+
+/* ---- bigger and smaller icons (ln-zoom.h) ---- */
+
+static int
+icons_shown (const LnZoomRange **range, gpointer data)
+{
+  LnWinStart *ws = data;
+
+  *range = ws->view == VIEW_HOME ? &ln_zoom_grid : &ln_zoom_list;
+  return ws->view == VIEW_HOME ? PIN : ROW;
+}
+
+/* What the view shows at the size chosen now, as it is: nothing is built again. */
+static void
+on_zoom (gpointer data)
+{
+  LnWinStart *ws = data;
+  gboolean home = ws->view == VIEW_HOME;
+  int cell = ws->cell_w, height = 0;
+  GtkAdjustment *adj;
+  double room, part;
+
+  if (!ws->open || ws->scroll == NULL)
+    return;
+  close_flyout (ws);
+  measure (ws);
+  adj = gtk_scrolled_window_get_vadjustment (GTK_SCROLLED_WINDOW (ws->scroll));
+  room = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
+  part = room > 0 ? gtk_adjustment_get_value (adj) / room : 0;
+  for (guint i = 0; i < ws->rows->len; i++)
+    {
+      GtkWidget *row = ws->rows->pdata[i];
+
+      gtk_image_set_pixel_size (GTK_IMAGE (g_object_get_data (G_OBJECT (row), "ln-icon")),
+                                home ? ws->pin_icon : ws->row_icon);
+      if (!home)
+        continue;
+      gtk_widget_set_size_request (row, ws->cell_w, ws->cell_h);
+      if (ws->cell_w == cell)
+        continue;
+      gtk_widget_set_size_request (g_object_get_data (G_OBJECT (row), "ln-first"), ws->cell_w - 10, -1);
+      gtk_widget_set_size_request (g_object_get_data (G_OBJECT (row), "ln-second"), ws->cell_w - 10, -1);
+      gtk_container_child_set (GTK_CONTAINER (ws->grid), row, "left-attach", (int) i % ws->columns, "top-attach",
+                               (int) i / ws->columns, NULL);
+      g_ptr_array_add (ws->fit, row);
+    }
+  fit_labels (ws);
+  if (home)
+    {
+      gtk_widget_get_size_request (ws->card, NULL, &height);
+      place (ws, height);
+    }
+  /* What was a third of the way down is there again, before anything is drawn. */
+  gtk_container_check_resize (GTK_CONTAINER (ws->window));
+  room = gtk_adjustment_get_upper (adj) - gtk_adjustment_get_page_size (adj);
+  if (part > 0)
+    gtk_adjustment_set_value (adj, round (part * MAX (room, 0)));
+  if (ws->picked && ws->selected >= 0)
+    select_row (ws, ws->selected);
 }
 
 void
@@ -1784,8 +1873,9 @@ ln_winstart_show (LnWinStart *ws, const GdkRectangle *monitor, const GdkRectangl
    * panel itself is as tall as the screen: the menu was 1 px high, above the screen). */
   ws->bar = shelf != NULL ? shelf->height : 48;
   ws->at_top = at_top;
+  ln_zoom_read (ws->zoom);
   go_home (ws);
-  place (ws);
+  place (ws, 0);
   ws->shown_dy = 0;
   if (gtk_widget_get_mapped (ws->window))
     on_map (ws->window, NULL, ws);
@@ -1809,6 +1899,7 @@ ln_winstart_hide (LnWinStart *ws)
   g_clear_pointer (&ws->recent, g_ptr_array_unref);
   if (!ws->open)
     return;
+  ln_zoom_rest (ws->zoom);
   ws->open = FALSE;
   ungrab (ws);
   send_focus (ws, FALSE);
@@ -1869,6 +1960,8 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   ws->fit = g_ptr_array_new ();
   ws->files = ln_files_new (on_files_found, ws);
   ln_settings_init (&ws->settings);
+  ws->zoom = ln_zoom_new (icons_shown, on_zoom, ws);
+  measure (ws);
 
   ws->window = gtk_window_new (GTK_WINDOW_POPUP);
   gtk_window_set_title (GTK_WINDOW (ws->window), "CaramOS Start");
@@ -1890,6 +1983,8 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (ws->press_first), 0);
   gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (ws->press_first), GTK_PHASE_CAPTURE);
   g_signal_connect (ws->press_first, "pressed", G_CALLBACK (on_press_first), ws);
+
+  ln_zoom_watch (ws->zoom, ws->window);
 
   ws->overlay = gtk_overlay_new ();
   gtk_container_add (GTK_CONTAINER (ws->window), ws->overlay);
@@ -1945,6 +2040,7 @@ ln_winstart_free (LnWinStart *ws)
   g_ptr_array_unref (ws->fit);
   ln_model_unref (ws->model);
   ln_files_free (ws->files);
+  ln_zoom_free (ws->zoom);
   g_clear_pointer (&ws->recent, g_ptr_array_unref);
   g_free (ws->preedit);
   g_free (ws->searched);

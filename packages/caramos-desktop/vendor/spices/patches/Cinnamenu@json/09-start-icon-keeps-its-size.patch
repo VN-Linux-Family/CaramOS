@@ -1,0 +1,21 @@
+The Start button keeps the icon size that was picked for it when the panel's icons change their size. Cinnamon gives the
+icon the size of its place on the panel (js/ui/applet.js, on_panel_icon_size_changed_internal), so a taskbar made bigger or
+smaller in CaramOS Looks also changed the Start button, until the next login. The same on Cinnamon 6.6 and 6.8.
+
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -316,6 +316,14 @@
+ 
+         this._applet_icon.set_icon_size(size);
+     }
++
++    // CaramOS: when the icon size of its place on the panel changes, Cinnamon gives the icon that size without asking
++    // _setStyle(): a size of its own ("menu-icon-size") was lost until the next login.
++    on_panel_icon_size_changed() {
++        if (this._applet_icon) {
++            this._setStyle();
++        }
++    }
+ //------------settings callbacks-------------
+     launchEditor() {
+         Util.spawn(['cinnamon-menu-editor']);

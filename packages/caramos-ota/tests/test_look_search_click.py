@@ -28,6 +28,9 @@ class Widget {
     destroy() { if (this.gone) throw new Error('destroyed twice'); this.gone = true; this.destroy_all_children();
                 if (this.up) this.up.kids = this.up.kids.filter(k => k !== this); }
     destroy_all_children() { this.kids.slice().forEach(k => k.destroy()); }
+    get_parent() { return this.up || null; }
+    get_last_child() { return this.kids[this.kids.length - 1]; }
+    remove_child(k) { this.kids = this.kids.filter(one => one !== k); k.up = null; }
     live() { if (this.gone) throw new Error('used after destroy'); }
     add_style_pseudo_class(c) { this.live(); this.marks.add(c); }
     remove_style_pseudo_class(c) { this.live(); this.marks.delete(c); }
@@ -67,7 +70,8 @@ const Menu = new Function('imports', 'require', 'global', fs.readFileSync(file, 
 const m = Object.create(Menu.prototype);
 Object.defineProperty(m, 'isOpen', {value: true});
 let text = 'app';
-Object.assign(m, {view: 'home', _preedit: '', search: {get_text: () => text}, rows: [], _fit: [], selected: -1, cols: 5,
+Object.assign(m, {view: 'home', _preedit: '', search: {get_text: () => text}, rows: [], _runs: [], _fit: [], selected: -1, cols: 5, perPage: 35,
+                  _zoom: {onKey: () => false},
                   body: new Widget(), scroll: new Widget(), _files: {search: () => {}, found: []}, _recentFiles: [],
                   pool: apps.map(app => ({app, name: app.get_name(), settings: false, hay: ''})), allApps: apps, root: [],
                   pages: new Widget(), dots: new Widget(), mon: {width: 1280, height: 800}, gridX: 0, gridY: 0, page: 0,

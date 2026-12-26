@@ -837,8 +837,8 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertFalse(ui.needs_help(system.HELD, self.WHISKER))
 
     def test_what_to_do_stands_under_the_version(self) -> None:
-        # Where the notification's See what to do brings the person: under the version, before the changes; the
-        # waits that end by themselves stay dim under the switches.
+        # Where the notification's See what to do brings the person: under the version, before the changes. So does
+        # why a computer whose turn has not come did not update; the other waits stay dim under the switches.
         self.assertIn("children.insert(1, _waiting_block(Gtk, Adw, auto_update))", builder_source("build_update_page"))
         for reason, expected in ((system.HELD, True), (system.DISK, True), (system.PPA_DISABLED, True),
                                  (system.METERED, False), (system.ROLLOUT, False), ("", False)):
@@ -847,7 +847,14 @@ class WaitingForYouTests(unittest.TestCase):
                 self.assertEqual(expected, ui._waits_for_you(model))
         self.assertFalse(ui._waits_for_you(ui.AutoUpdateSwitch(False, lambda wanted, finish: None, note=system.HELD)))
         self.assertFalse(ui._waits_for_you(None))
-        self.assertIn("notes = [note] if note and not _waits_for_you(model) else []", builder_source("_auto_update_list"))
+        for reason, expected in ((system.HELD, True), (system.ROLLOUT, True), (system.ROLLOUT_UNREACHABLE, True),
+                                 (system.NOT_PUBLISHED, True), (system.METERED, False), ("", False)):
+            with self.subTest(at_the_top=reason):
+                model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, note=reason, note_detail=self.WHISKER)
+                self.assertEqual(expected, ui._said_at_the_top(model))
+        self.assertFalse(ui._said_at_the_top(ui.AutoUpdateSwitch(False, lambda wanted, finish: None, note=system.ROLLOUT)))
+        self.assertFalse(ui._said_at_the_top(None))
+        self.assertIn("notes = [note] if note and not _said_at_the_top(model) else []", builder_source("_auto_update_list"))
 
     def test_disk_says_how_much(self) -> None:
         self.assertEqual("This update needs about 850 MB more free space. Try emptying the Trash and your Downloads "

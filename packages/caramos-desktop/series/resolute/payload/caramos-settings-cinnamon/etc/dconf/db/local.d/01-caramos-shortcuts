@@ -1,0 +1,32 @@
+# CaramOS: Super+Shift+S starts Flameshot's capture, Print Screen copies the whole screen to the clipboard, and Super+V
+# shows the clipboard history, as Win+V does on Windows. CaramOS 2.0 adds Ctrl+Shift+Esc, the task manager on Windows,
+# which starts Mint 27's System Monitor. Cinnamon's own screenshot keys, emptied, are defaults in
+# zz_caramos.gschema.override, and so is the list of the three that 1.x has: the longer one below wins over it. The four
+# themselves are at relocatable paths,
+# whose defaults gschema overrides cannot set: dconf sets them here.
+# This file comes first on purpose: dconf takes the last file that has a key, so a file whose name sorts after this one
+# wins over it. To change a shortcut for every account, write a file of your own, such as 10-lab, and run `sudo dconf update` when
+# nobody is logged in to Cinnamon.
+
+[org/cinnamon/desktop/keybindings]
+custom-list=['custom0', 'custom1', 'custom2', 'custom3']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom0]
+name='Flameshot'
+command='caramos-screenshot-area'
+binding=['<Super><Shift>s']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom1]
+name='Screenshot to clipboard'
+command='caramos-print-screen'
+binding=['Print']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom2]
+name='CopyQ'
+command='caramos-clipboard'
+binding=['<Super>v']
+
+[org/cinnamon/desktop/keybindings/custom-keybindings/custom3]
+name='System Monitor'
+command='superlight --page=processes'
+binding=['<Primary><Shift>Escape']

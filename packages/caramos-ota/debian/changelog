@@ -28,6 +28,16 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The Printers window has its title and its button "Thêm" in Vietnamese,
     and Esc during a screenshot no longer tells "Screenshot aborted." in
     English.
+  * The notice after a new kernel restarts the computer through the session:
+    Cinnamon asks about unsaved work, on Xfce the notice says to save first.
+  * Update Center: why a computer whose turn has not come did not update
+    stands under the version, no longer below all the changes. Opened again
+    after an hour or more, an open window checks anew.
+  * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
+    computers: a click on a pupil's screen opened nothing.
+  * The folders of a new account are "Video" and "Công khai", not "Ảnh động"
+    and "Công"; the questions of Flatpak apps no longer name a page of
+    settings that is not there.
   * The boot animation that stays on until the login screen or the desktop no
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server
@@ -47,6 +57,16 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     on Xfce asks for that of an administrator, not of "root".
   * A Linux Mint 27 that has become CaramOS with caramos-convert gets the App
     Center at its next check, once: no package source has it.
+  * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
+    the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
+    px, as in Files and in the classic menu; Ctrl with +, - and 0 do the
+    same. One size per account, kept through a change of look.
+  * CaramOS Looks: a size moved on the bar applies by itself in every look;
+    in a look with pictures of its own it waited for "Áp dụng", as if nothing
+    happened. The Start button has one size on both of its pages, and on Xfce
+    the apps of the CaramOS look grow past 32 px too.
+  * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
+    icon", "biểu tượng to" and "icon size".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

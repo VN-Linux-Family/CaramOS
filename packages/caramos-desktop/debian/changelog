@@ -19,6 +19,11 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * GRUB's menu after a start that did not end waits 10 seconds, not 30.
   * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
     "Screenshot aborted." in English.
+  * Ctrl+Shift+Esc opens the list of running programs, as on Windows.
+  * Cinnamon: the picture of the Start button keeps the size chosen for it;
+    the menu drew it at the size of its zone after a change of the bar.
+  * The login screen, which is Xfce's lock screen too, shows the accounts also
+    on a computer from 1.x with automatic login; it asked for the user name.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

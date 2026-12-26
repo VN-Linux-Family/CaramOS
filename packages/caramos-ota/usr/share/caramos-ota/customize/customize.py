@@ -678,11 +678,23 @@ class Window(Adw.ApplicationWindow):
             self.auto_timer = 0
         # Owner's review (17/12): a change made while "Giữ giao diện này?" counts down waits for the answer; applied
         # then, it kept the risky look without anyone pressing Giữ. Giữ applies it (_keep); Quay lại drops it.
-        if self.dirty and not self.locked and not self.keep_timer and not download.wanted(self.mods, self._sel()):
+        if self.dirty and not self.locked and not self.keep_timer and self._new_since() and not self._missing_sets():
             self.auto_timer = GLib.timeout_add(AUTO_APPLY_MS, self._auto_apply)
         self._sync_buttons()
         if not self.applying:
             self.status.set_label(self._dirty_text() if self._waits_for_button() else "")
+
+    def _new_since(self):
+        """Whether something was picked here since the last apply. A part changed by hand (a wallpaper of the person's own)
+        stays changed after it, so _needs_apply() stays true: without this one move of a slider applied without end."""
+        data = self._data()
+        return not engine.same_on_screen(self.mods, data, self.applied) or data["auto"] != autodark.settings(engine.CONF)
+
+    def _missing_sets(self):
+        """The sets of the look picked that are not on the computer yet. Those that are here need no network: up to
+        CaramOS 1.7.0.2 a look with any set of ours (CaramOS's own, macOS, Windows...) waited for "Áp dụng" at every
+        change, and a slider moved in it seemed to do nothing."""
+        return [k for k in download.wanted(self.mods, self._sel()) if not download.here(k)]
 
     def _waits_for_button(self):
         """Owner (17/12), UX review: a change applies by itself, yet "Áp dụng" stayed in the header and "Có thay đổi
@@ -1240,6 +1252,9 @@ class Window(Adw.ApplicationWindow):
                     continue
                 if o["key"] == "today_place":  # Hôm nay's switch, then where it goes
                     exp.add_row(self._today_row())
+                if o["key"] == "start_icon" and b not in top:
+                    exp.add_row(self._start_size_row(slot, o, opts, sel))
+                    continue
                 src = self._shared_option(b, o, opts, shared) if b not in top else None
                 row = self._block_row(slot, src or o, opts, sel)
                 if src:
@@ -1337,6 +1352,23 @@ class Window(Adw.ApplicationWindow):
             self._say_why(row, pick(o["xfce_why"]) if o.get("xfce_why") else tr("Xfce chưa có lựa chọn này"))
         return row
 
+    def _start_size_row(self, slot, o, opts, sel):
+        """Start's "Cỡ biểu tượng": the size it is drawn at. That is "Cỡ" of the page Nút Start, one setting for both
+        (this row made the bar higher and left the picture as it was); the apps' size while Start stands among them; its
+        own only with the account's own logo, which takes the size of its place on the bar."""
+        look = self._sel()
+        if engine.start_with_apps(look):
+            row = self._block_row(slot, next(x for x in opts if x["key"] == "apps_icon"), opts, sel)
+            self._say_why(row, tr("Dùng chung với khối {first}, vì đang chung một chỗ").format(first=BLOCK_NAMES["apps"]))
+            return row
+        start = look["start-button"]
+        if start.get("icon") == "caramos":
+            return self._block_row(slot, o, opts, sel)
+        its = [engine.xfce_option(x) if XFCE else x
+               for x in engine.module_options(self.mods["start-button"][start["use"]])]
+        size = {**next(x for x in its if x["key"] == "size"), "label": o["label"]}
+        return self._applying(self._option_row("start-button", size, start["size"]), size, its, start)
+
     @staticmethod
     def _shared_option(b, o, opts, shared):
         """The first block's option in place of this block's look option (BLOCK_LOOK) when they share a zone, else
@@ -1410,6 +1442,7 @@ class Window(Adw.ApplicationWindow):
                 self.state["modules"][s] = json.loads(json.dumps(base[s]))
             else:
                 self.state["modules"].pop(s, None)
+        self._hold_start()
         self._parts_changed(base is not None and engine.resolve(self.mods, base, self.state["variant"]) != self._sel()
                             or base is None and edited)
         toast = Adw.Toast(title=tr("Đã đặt lại {part}").format(part=title), button_label=tr("Hoàn tác"), timeout=8)
@@ -1423,6 +1456,7 @@ class Window(Adw.ApplicationWindow):
                 self.state["modules"].pop(s, None)
             else:
                 self.state["modules"][s] = chosen
+        self._hold_start()
         self._parts_changed(edited)
 
     def _parts_changed(self, edited):
@@ -1551,6 +1585,9 @@ class Window(Adw.ApplicationWindow):
         if engine.switched(self.mods[slot]) and self._sel()[slot]["use"] == "none":
             row.set_sensitive(False)
         why = slot == "clock" and o and o["key"] == "lunar" and engine.lunar_unused(self._sel())
+        if slot == "start-button" and o and o["key"] == "size" and row.get_sensitive() and \
+                engine.start_with_apps(self._sel()) and "start" not in engine.blocks_on_top(self.mods, self._sel()):
+            why = tr("Đang bằng biểu tượng của khối {first}: chỉnh ở trang Thanh tác vụ").format(first=BLOCK_NAMES["apps"])
         if why:
             row.set_sensitive(False)
             row.set_subtitle(why)
@@ -1587,11 +1624,25 @@ class Window(Adw.ApplicationWindow):
         self._changed()
         GLib.idle_add(self._rerender)
 
+    def _hold_start(self):
+        """The bar as high as a Start button of its own size needs, and no higher: whatever moved, that size, the icons
+        beside it or "Đặt lại" of either page."""
+        look = self._sel()
+        bar, start = look["taskbar"], look["start-button"]
+        if "start_icon" not in bar or "size" not in start or start.get("icon") == "caramos" or \
+                engine.start_with_apps(look) or "start" in engine.blocks_on_top(self.mods, look):
+            return
+        room = engine.start_room(bar, start["size"], self._reset_target("taskbar").get("start_icon", bar["start_icon"]))
+        if room != bar["start_icon"]:
+            self.state["modules"].setdefault("taskbar", {"use": bar["use"]})["start_icon"] = room
+
     def _set(self, slot, key, value):
         before = self._sel()[slot]
         self.state["modules"] = engine.blocks_look(self.mods, self.state["modules"])  # the blocks' options
         chosen = self.state["modules"].setdefault(slot, {"use": before["use"]})
         chosen[key] = value
+        if (slot, key) in (("start-button", "size"), ("taskbar", "apps_icon"), ("taskbar", "tray_icon"), ("taskbar", "pad")):
+            self._hold_start()
         # An option whose default follows this one ("default_by": Số cột, 5 for a grid, 1 for a list): still at the
         # default it had, it takes the new one; one picked by hand stays.
         follow = False

@@ -42,6 +42,8 @@ NO_PARTITION = "grub-efi/install_devices_empty"
 LAST_LINES = 40
 # Before the names, when the plan would cost more than the person has read about.
 TAKES = "it would take away "
+# What dpkg says when a new package has a file of another one that is still there (rehearse.CLASH).
+CLASH = "trying to overwrite '"
 
 
 @dataclass(frozen=True)
@@ -154,7 +156,10 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
         words = done.stdout
         if any(map(FULL.search, words.splitlines())):
             return Outcome("room")
-    return Outcome("apt", "\n".join(without_credentials(words).splitlines()[-LAST_LINES:]))
+    said = without_credentials(words).splitlines()
+    # dpkg goes on with the other packages after a file that two of them have, and its words can be far above the end.
+    clashes = [line for line in said[:-LAST_LINES] if CLASH in line]
+    return Outcome("apt", "\n".join([*clashes, *said[-LAST_LINES:]]))
 
 
 def _whole_again(view: UpgradeView) -> None:

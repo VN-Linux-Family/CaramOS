@@ -17,6 +17,8 @@ What it has found is one line each. The first word is one of finish.CODES, or
     copy WORDS        there is no copy: nothing could be tried
     changed           the computer was never the same before and after (stages.py)
     apt WORDS         the packages did not come through
+    clash NAME        a new package has a file of an old one that is still there, and does not say that it replaces it: dpkg
+                      stops. NAME is a program that somebody installed and that needs the old one (_brought_by)
     grub WORDS        the menu of the boot could not be written
     system PATH       a file that belongs to no package would be lost, and it cannot be put aside
     place NAME PATH   the upgrade would write in the home of an account
@@ -70,13 +72,14 @@ from caramos_convert.trial import Copy
 from caramos_convert.view import View
 
 from . import account, aside, cuts, finish, steps
+from . import packages as packages_module
 from .computer import HOMES
 from .finding import LOST_BY, Finding
 from .view import WORK, UpgradeView, package_of
 
 log = logging.getLogger("caramos_upgrade")
 
-STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "place", "account", "rewritten", "untried")
+STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "clash", "grub", "system", "place", "account", "rewritten", "untried")
 LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
 NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept", "saved")
 # These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
@@ -98,6 +101,10 @@ CHECKED = 90
 SESSIONS = ("usr/share/xsessions", "usr/share/wayland-sessions", "usr/local/share/xsessions")
 SESSION = re.compile(r"^(?:X?Session)=(\S+)", re.MULTILINE)
 KEPT = re.compile(r".+\.(?:dpkg-dist|ucf-dist)")
+# dpkg, when a new package has a file of an installed one and does not say Replaces (libopenmpi40 of 26.04 and libopenmpi3t64):
+#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
+# Of a package for all architectures it says `libold 1`.
+CLASH = re.compile(r"trying to overwrite '.*', which is also in package ([^\s:]+)(?::(\S+))?(?: |$)")
 
 
 @dataclass
@@ -258,7 +265,7 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
         log.info("the boot loader, in the copy only: %s", call)
     if said["code"]:
         log.error("the copy did not become CaramOS 2: %s\n%s", said["code"], said["detail"])
-        return [*map(str, _failed(upgraded, said)), *meter.end(_written(copy))]
+        return [*map(str, _failed(upgraded, said, computer)), *meter.end(_written(copy))]
     found = [Finding.read(line) for line in _finished(copy, spec)]
     meter(done=CHECKED)
     meter.part("finish")
@@ -281,8 +288,15 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
     return [*map(str, dict.fromkeys(found)), *meter.end(_written(copy))]
 
 
-def _failed(upgraded: View, said: dict) -> list[Finding]:
-    """Why the upgrade did not come to its end: the packages that are half there, or what apt said."""
+def _failed(upgraded: View, said: dict, computer: View | None = None) -> list[Finding]:
+    """Why the upgrade did not come to its end: two packages with the same file, the packages that are half there, or what apt
+    said. `computer` is the one before the upgrade, whose programs the person knows."""
+    if said["code"] == "apt" and computer is not None:
+        old = {match[1] if match[2] in (None, "all", "amd64") else f"{match[1]}:{match[2]}"
+               for match in map(CLASH.search, said["detail"].splitlines()) if match}
+        if old:
+            log.error("a new package has a file of %s and does not replace it", ", ".join(sorted(old)))
+            return [Finding("clash", name) for name in _brought_by(computer, old)[:LINES]]
     if said["code"] == "apt":
         states = upgraded.states()
         broken = [name for name in sorted(install.unclean(states)) if states[name][1].startswith("half-")]
@@ -292,6 +306,28 @@ def _failed(upgraded: View, said: dict) -> list[Finding]:
         return [Finding("room")]
     code = said["code"] if said["code"] in steps.CODES else "apt"
     return [Finding(code, convert_rehearse._last_line(said["detail"]) or said["code"])]
+
+
+def _brought_by(computer: View, old: Collection[str]) -> list[str]:
+    """The programs that somebody installed and that need these packages, also through others: Octave, and not the library
+    that it brought. Those with an entry in the menu when there are any, and the packages themselves when nobody asked for
+    anything that needs them."""
+    states = computer.states()
+    there = {name for name, (_, state) in states.items() if state == "installed"}
+    needed: dict[str, set[str]] = {}
+    for name, words in computer._query("${Depends}, ${Pre-Depends}, ${Recommends}").items():
+        for part in re.split("[,|]", " ".join(words)):
+            if part.split():
+                needed.setdefault(part.split()[0].removesuffix(":any"), set()).add(name)
+    found, todo = set(old), list(old)
+    while todo:
+        for name in needed.get(todo.pop(), ()):
+            if name in there and name not in found:
+                found.add(name)
+                todo.append(name)
+    chosen = packages_module._chosen(computer.root, found - set(old))
+    # A tool of the command line that came along (openmpi-bin) says less than the program in the menu.
+    return sorted(packages_module._in_the_menu(computer.root, chosen) or chosen) or sorted(old)
 
 
 def _finished(copy: Copy, spec: dict) -> list[str]:

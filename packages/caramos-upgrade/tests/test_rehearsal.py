@@ -118,6 +118,27 @@ class LookTests(unittest.TestCase):
         self.assertEqual(self.look(), ["package app"])
         self.assertTrue(any("it says no" in message.get("log", "") for message in self.told))
 
+    def test_two_packages_with_the_same_file(self) -> None:
+        """Ubuntu's libopenmpi40 of 26.04 has a file of libopenmpi3t64 of 24.04 and does not say that it replaces it: dpkg stops.
+        The page names the program that the person installed, which brought the old library, and says nothing of dpkg."""
+        lib = "/usr/lib/x86_64-linux-gnu/libmpi.so.40"
+        self.machine.write(lib, "4.1")
+        self.machine.installed("libold")
+        self.machine.write("/var/lib/dpkg/info/libold.list", f"/.\n{lib}\n")
+        self.machine.installed("prog", depends="libold (>= 1)")
+        self.machine.installed("other")
+        self.machine.installed("tool", depends="libold")
+        self.machine.write("/var/lib/dpkg/info/prog.list", "/.\n/usr/share/applications/prog.desktop\n")
+        self.machine.write("/var/lib/apt/extended_states", "Package: libold\nArchitecture: all\nAuto-Installed: 1\n")
+        ubuntu = self.machine.new[UBUNTU]
+        ubuntu.add("libnew", "1", deb=make_deb(self.tmp, "libnew", {lib: "5.0"}))
+        ubuntu.add("prog", "2", depends="libnew")
+        self.machine.publish()
+        self.assertEqual(self.look(), ["clash prog"])
+        page = texts.found("vi", "clash", [rehearse.Finding("clash", "prog")], window=True)
+        self.assertEqual(page[1], [])
+        self.assertNotIn("dpkg", page[0])
+
     def test_the_disk_is_full(self) -> None:
         self.scripted("echo 'No space left on device' >&2; exit 3")
         self.assertEqual(self.look(), ["room"])

@@ -375,6 +375,8 @@ FOUND = {
     "vi": {
         "package": "Có phần mềm không cài được bản mới: {names}. {help}",
         "apt": "Việc cài phần mềm của bản mới dừng giữa chừng. {help}",
+        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. File và "
+                 "cài đặt riêng của bạn vẫn còn nguyên.",
         "dpkg": "Cài xong nhưng còn phần mềm chưa ổn. {help}",
         "depends": "Cài xong nhưng có phần mềm thiếu phần nó cần. {help}",
         "removed": "Nâng xong thì mất {names}, dù lúc xem máy chưa thấy. Còn cần phần mềm này thì bạn chưa nên nâng. {help}",
@@ -411,6 +413,8 @@ FOUND = {
     "en": {
         "package": "The new version of some software does not install: {names}. {help}",
         "apt": "The new software stopped installing halfway. {help}",
+        "clash": "{names} cannot go up to CaramOS 2 together with the system. Remove it, {again}, and install it once more on "
+                 "CaramOS 2. Your own files and settings stay.",
         "dpkg": "Everything was installed, and some software is still not in order. {help}",
         "depends": "Everything was installed, and some software lacks something that it needs. {help}",
         "removed": "The upgrade takes {names} away, which the first look did not say. If you need this software, do not upgrade "
@@ -453,7 +457,7 @@ for _lang, _found in FOUND.items():
     _found["untried"] = PROBLEMS[_lang]["untried"]
 
 # The names in these are for the sentence.
-NAMED = ("package", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried")
+NAMED = ("package", "clash", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried")
 # These have nothing below their sentence.
 ALONE = ("room", "changed")
 

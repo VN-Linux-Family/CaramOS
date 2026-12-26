@@ -98,7 +98,7 @@ msgid "Authentication is required to modify the laptop display brightness"
 msgstr "Cần xác thực để đổi độ sáng màn hình"
 
 msgid "Authentication is required to place the system in suspend or hibernate mode"
-msgstr "Cần xác thực để tạm ngưng hoặc ngủ đông máy"
+msgstr "Cần xác thực để cho máy ngủ hoặc ngủ đông"
 
 msgid "Authorized to hybrid sleep"
 msgstr "Được phép ngủ kết hợp"
@@ -251,7 +251,7 @@ msgid "Status notifications"
 msgstr "Thông báo trạng thái"
 
 msgid "Suspend or hibernate the system"
-msgstr "Cho máy tạm ngưng hoặc ngủ đông"
+msgstr "Cho máy ngủ hoặc ngủ đông"
 
 msgid "Switch off after"
 msgstr "Tắt màn hình sau"

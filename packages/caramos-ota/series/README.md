@@ -46,10 +46,12 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 |---|---|---|
 | `nemo` | Files (Nemo) | The menu items that Mint's catalog "translates" as English: Cut, Copy, Pin, Move to Trash, and others; the heading "My Computer", which was too long |
 | `nemo-extensions` | Files (Nemo) | The same in "Share this folder", "Resize", "Rename by tags" |
-| `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize; the question after a change of the display, which was cut off |
+| `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize; the question after a change of the display, which was cut off; "Ngủ" for suspend in the question before a shutdown and on the power page |
 | `captain` | The installer behind apt: links | Its button "Install" |
 | `xfce4-panel` | The Xfce panel | "Đăng nhập" (log in) for "Log Out...", and English words |
 | `xfce4-terminal` | The terminal of Xfce | "Terminal" for "Trình dòng lệnh" in its title, menu and settings |
 | `xfce4-appfinder` | The app finder of Xfce | "Application Finder", its title |
 | `thunar-archive-plugin` | The archive lines in the menu of Xfce's Files | "thất bạn" for "Failed to create archive" |
 | `polkit-gnome-1` | The window that asks for the password on Xfce | "Một ứng dụng là cố gắng thực hiện một hành động đòi hỏi các đặc quyền", Ubuntu's word-for-word text |
+| `xfce4-power-manager` | The Power Manager of Xfce | "Ngủ" for suspend, where Xfce's own catalog says "Tạm dừng"; the menus and the Control Center say "Ngủ" |
+| `slick-greeter` | The login screen | "Ngủ" for suspend in its power menu (Mint's says "Tạm dừng") |

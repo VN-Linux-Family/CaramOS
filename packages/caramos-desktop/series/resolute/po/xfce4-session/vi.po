@@ -32,7 +32,7 @@ msgid "Always save the session when logging out"
 msgstr "Luôn lưu phiên khi đăng xuất"
 
 msgid "Authentication is required to shutdown, restart, suspend, or hibernate the system."
-msgstr "Cần xác thực để tắt máy, khởi động lại, tạm ngưng hoặc ngủ đông."
+msgstr "Cần xác thực để tắt máy, khởi động lại, cho máy ngủ hoặc ngủ đông."
 
 msgid "Automatically save session on logo_ut"
 msgstr "_Tự lưu phiên khi đăng xuất"
@@ -101,13 +101,13 @@ msgid "Session manager must be in idle state when requesting a shutdown"
 msgstr "Chưa tắt máy được vì trình quản lý phiên đang bận"
 
 msgid "Session manager must be in idle state when requesting a sleep"
-msgstr "Chưa tạm ngưng được vì trình quản lý phiên đang bận"
+msgstr "Chưa cho máy ngủ được vì trình quản lý phiên đang bận"
 
 msgid "Session manager must be in idle state when requesting a user switch"
 msgstr "Chưa đổi người dùng được vì trình quản lý phiên đang bận"
 
 msgid "Shutdown, restart, suspend, or hibernate the system"
-msgstr "Tắt máy, khởi động lại, tạm ngưng hoặc ngủ đông"
+msgstr "Tắt máy, khởi động lại, cho máy ngủ hoặc ngủ đông"
 
 msgid "Start GNOME services, such as gnome-keyring"
 msgstr "Mở các dịch vụ của GNOME, ví dụ gnome-keyring"

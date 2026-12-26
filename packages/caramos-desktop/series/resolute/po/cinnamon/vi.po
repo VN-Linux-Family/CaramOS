@@ -414,10 +414,10 @@ msgid "Span a single background across all monitors"
 msgstr "Trải một hình nền qua mọi màn hình"
 
 msgid "Suspend action"
-msgstr "Khi tạm ngưng"
+msgstr "Khi máy ngủ"
 
 msgid "Suspend then hibernate"
-msgstr "Tạm ngưng rồi ngủ đông"
+msgstr "Ngủ rồi ngủ đông"
 
 #, c-format
 msgid "Swipe with %d finger"
@@ -538,7 +538,7 @@ msgid "We'll help you get your desktop back"
 msgstr "Bạn lấy lại màn hình làm việc theo các bước dưới đây"
 
 msgid "What happens when the computer is suspended. Suspend then hibernate first suspends the computer and hibernates it after a certain amount of time. Hybrid sleep saves the session to disk before suspending."
-msgstr "Máy làm gì khi tạm ngưng. \"Tạm ngưng rồi ngủ đông\" tạm ngưng máy trước, sau một thời gian thì cho máy ngủ đông. \"Ngủ kết hợp\" lưu phiên làm việc vào ổ đĩa rồi mới tạm ngưng."
+msgstr "Máy làm gì khi ngủ. \"Ngủ rồi ngủ đông\" cho máy ngủ trước, sau một thời gian thì chuyển sang ngủ đông. \"Ngủ kết hợp\" lưu phiên làm việc vào ổ đĩa rồi mới cho máy ngủ."
 
 msgid "When enabled, clicking the slide buttons at either end of the app list will scroll the list in that direction. When disabled, the list will scroll when the mouse pointer hovers over the slide buttons."
 msgstr "Khi bật, bấm nút trượt ở hai đầu danh sách ứng dụng thì danh sách cuộn về phía đó. Khi tắt, danh sách cuộn khi bạn đưa chuột lên nút trượt."

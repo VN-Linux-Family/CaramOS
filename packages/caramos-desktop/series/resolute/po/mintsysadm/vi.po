@@ -404,25 +404,25 @@ msgid "Strong"
 msgstr "Mạnh"
 
 msgid "Suspend"
-msgstr "Tạm ngưng"
+msgstr "Ngủ"
 
 msgid "Suspend method"
-msgstr "Cách tạm ngưng"
+msgstr "Cách cho máy ngủ"
 
 msgid "Suspend then hibernate"
-msgstr "Tạm ngưng rồi ngủ đông"
+msgstr "Ngủ rồi ngủ đông"
 
 msgid "Suspend-to-RAM (S3)"
-msgstr "Tạm ngưng vào RAM (S3)"
+msgstr "Ngủ, giữ mọi thứ trong RAM (S3)"
 
 msgid "Suspend-to-idle (s2idle)"
-msgstr "Tạm ngưng ở chế độ chờ (s2idle)"
+msgstr "Ngủ ở chế độ chờ (s2idle)"
 
 msgid "Suspends but also saves the session to disk (Swap)."
-msgstr "Tạm ngưng, đồng thời lưu mọi thứ đang mở vào ổ đĩa (swap)."
+msgstr "Cho máy ngủ, đồng thời lưu mọi thứ đang mở vào ổ đĩa (swap)."
 
 msgid "Suspends for a while (systemd decides how long, based on battery power), then hibernates."
-msgstr "Tạm ngưng một lúc (systemd tính bao lâu theo pin) rồi ngủ đông."
+msgstr "Ngủ một lúc (systemd tính bao lâu theo pin) rồi ngủ đông."
 
 msgid "Swap"
 msgstr "Bộ nhớ swap"
@@ -459,17 +459,17 @@ msgid "The kernel does not support hibernation."
 msgstr "Kernel không hỗ trợ ngủ đông."
 
 msgid "The kernel does not support suspend."
-msgstr "Kernel không hỗ trợ tạm ngưng."
+msgstr "Kernel không hỗ trợ chế độ ngủ."
 
 msgid "The kernel supports hibernation."
 msgstr "Kernel có hỗ trợ ngủ đông."
 
 msgid "The kernel supports suspend."
-msgstr "Kernel có hỗ trợ tạm ngưng."
+msgstr "Kernel có hỗ trợ chế độ ngủ."
 
 #, python-format
 msgid "The kernel supports suspend. Method in use: %s."
-msgstr "Kernel có hỗ trợ tạm ngưng. Cách đang dùng: %s."
+msgstr "Kernel có hỗ trợ chế độ ngủ. Cách đang dùng: %s."
 
 msgid "The noresume kernel argument is set, which prevents hibernation."
 msgstr "Kernel đang chạy với đối số noresume nên máy không ngủ đông được."
@@ -531,7 +531,7 @@ msgid "This is method used to power off the computer during hibernation."
 msgstr "Cách tắt máy khi ngủ đông."
 
 msgid "This is the method used to suspend the computer. Only the methods offered by your BIOS/firmware can be chosen."
-msgstr "Cách máy tạm ngưng. Chỉ chọn được những cách mà BIOS/firmware của máy hỗ trợ."
+msgstr "Cách cho máy ngủ. Chỉ chọn được những cách mà BIOS/firmware của máy hỗ trợ."
 
 msgid "This is the most stable series. Recommended for most users."
 msgstr "Dòng ổn định nhất. Phù hợp với hầu hết mọi người."

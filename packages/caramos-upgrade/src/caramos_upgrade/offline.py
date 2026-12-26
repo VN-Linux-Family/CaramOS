@@ -34,7 +34,7 @@ from caramos_convert.boot_guard import BootGuard
 from caramos_convert.engine import GRUB_ENVIRONMENT, READING_SECONDS, _boot_screen, _language, _quietly, inhibitor
 from caramos_convert.view import Simulation, ViewError
 
-from . import after, arm, cuts, endings, finish, journal, room, stages, steps
+from . import after, arm, aside, cuts, endings, finish, journal, room, stages, steps
 from .finding import Finding
 from .journal import ARM, BACK, FINISH, OFFLINE, Journal
 from .steps import Outcome
@@ -66,6 +66,10 @@ def serious(found: list[str]) -> list[str]:
     return [line for line in found if Finding.read(line).code in STOPS]
 
 
+# What systemd-fsckd leaves on the screen when a disk was checked at this start. In English, and there is nothing to cancel.
+CHECK = "Press Ctrl+C to cancel all filesystem checks in progress"
+
+
 class Screen:
     """The one line under the start-up animation, or on the console where there is none."""
 
@@ -79,6 +83,9 @@ class Screen:
         # Plymouth keeps the messages of before, and some of its themes write the new one over the old one.
         if self.text:
             _quietly("plymouth", "hide-message", f"--text={self.text}")
+        else:
+            for text_before in (CHECK, f"fsckd-cancel-msg:{CHECK}"):
+                _quietly("plymouth", "hide-message", f"--text={text_before}")
         self.text = text
         _boot_screen(self.root, text)
 
@@ -143,6 +150,13 @@ class Start:
         self.screen.show("looking")
         if why := self._speaks_against(made):
             self._do_not_begin(*why)
+            self._restart("unchanged")
+            return RESTART
+        try:
+            aside.keep(self.root, made.saved)
+        except OSError as error:
+            log.exception("the person's files cannot be put aside")
+            self._do_not_begin("internal", str(error))
             self._restart("unchanged")
             return RESTART
         made.stage = OFFLINE

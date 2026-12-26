@@ -37,6 +37,10 @@ class StartTests(unittest.TestCase):
         self.assertIn("(0%), đừng tắt máy.", said[0])
         self.assertIn("(99%)", said[-1])
         self.assertTrue(self.computer.calls("grub-editenv"))
+        # The line of systemd-fsckd goes, once and before ours comes.
+        lines = self.computer.calls("plymouth")
+        [hidden] = [at for at, line in enumerate(lines) if line.startswith(f"plymouth hide-message --text={offline.CHECK}")]
+        self.assertLess(hidden, next(at for at, line in enumerate(lines) if "display-message" in line))
         self.assertEqual(self.computer.boot(), LOGIN)
         self.assertIsNone(self.computer.journal())
         self.assertTrue(self.computer.is_new())
@@ -46,6 +50,32 @@ class StartTests(unittest.TestCase):
             self.assertEqual(finish.look(self.computer.view(), finish.Before(edition="cinnamon")), [])
         self.assertFalse((self.computer.root / offline.SERVICES).exists())
         self.assertEqual(self.computer.boot(), LOGIN)
+
+    def keeping(self, *names: str) -> None:
+        self.computer.armed()
+        made = self.computer.journal()
+        made.saved = list(names)
+        journal.write(self.computer.root, made)
+
+    def test_the_files_of_the_person_are_put_aside(self) -> None:
+        """What the upgrade writes anew lies in the folder as it was, and the login names it. One that stayed is not named."""
+        for name in ("/etc/mine.conf", "/etc/same.conf"):
+            self.computer.write(name, "mine")
+        self.scripted("echo new > $DPKG_ROOT/etc/mine.conf")
+        self.keeping("/etc/mine.conf", "/etc/same.conf", "/etc/gone-by-then")
+        self.computer.until_login()
+        self.assertEqual(self.computer.told()["notes"], ["saved /etc/mine.conf"])
+        self.assertEqual(self.computer.read("/etc/mine.conf"), "new\n")
+        self.assertEqual(self.computer.read("/var/backups/caramos-1.7/etc/mine.conf"), "mine")
+
+    def test_a_file_that_cannot_be_put_aside(self) -> None:
+        self.computer.write("/var/backups", "no folder")
+        self.computer.write("/etc/mine.conf", "mine")
+        self.keeping("/etc/mine.conf")
+        self.assertEqual(self.computer.boot(), RESTART)
+        self.assertEqual((self.computer.told()["code"], self.computer.journal()), ("internal", None))
+        self.assertEqual(self.computer.boot(), LOGIN)
+        self.assertFalse(self.computer.is_new())
 
     def test_no_service_starts_meanwhile(self) -> None:
         self.scripted("cp $DPKG_ROOT/usr/sbin/policy-rc.d $DPKG_ROOT/etc/seen")

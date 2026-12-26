@@ -35,11 +35,12 @@ WORDS = {
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
         "notes": "Bạn nên biết:",
+        "more-saved": "và {count} file khác",
         "details": "Máy báo:",
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
         "unchanged": "Đây mới là xem thử, máy chưa đổi gì.",
-        "stage-look": "Đang xem máy này…",
+        "stage-look": "Đang xem máy này… Máy đời cũ có thể mất khoảng mười phút.",
         "stage-fetch": "Đang tải phần mềm của bản mới…",
         "stage-rehearse": "Đang chạy thử việc nâng cấp trên một bản sao của máy. Bạn cứ dùng máy như thường…",
         "stopped": "Đã dừng. Máy chưa đổi gì, phần đã tải được giữ lại cho lần sau.",
@@ -92,11 +93,12 @@ WORDS = {
         "way-back-timeshift": "The way back: a Timeshift snapshot is made before the upgrade.",
         "problems": "To fix before the upgrade:",
         "notes": "Good to know:",
+        "more-saved": "and {count} more",
         "details": "In the words of the program:",
         "can": "This computer can go to CaramOS 2.",
         "cannot": "This computer cannot go to CaramOS 2 yet.",
         "unchanged": "This was only a look; nothing has been changed.",
-        "stage-look": "Looking at this computer…",
+        "stage-look": "Looking at this computer… An old one can take about ten minutes.",
         "stage-fetch": "Downloading the software of the new release…",
         "stage-rehearse": "Trying the upgrade out on a copy of this computer. You can go on working…",
         "stopped": "Stopped. Nothing has been changed, and what was downloaded is kept for the next time.",
@@ -403,6 +405,8 @@ FOUND = {
                      "sang thư mục khác rồi {again}.",
         "kept": "Vài file cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
                 "gì. Phần nào chạy lạ sau khi nâng thì so với bản mới nằm ngay cạnh, tên có đuôi .dpkg-dist hoặc .ucf-dist.",
+        "saved": "Vài file hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
+                 "vào thư mục /var/backups/caramos-1.7. File nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
     },
     "en": {
         "package": "The new version of some software does not install: {names}. {help}",
@@ -439,6 +443,8 @@ FOUND = {
         "kept": "Some settings files of the system were changed on this computer, so they stay as they are. There is nothing to "
                 "do. If something behaves oddly after the upgrade, compare them with the new versions beside them, whose names "
                 "end in .dpkg-dist or .ucf-dist.",
+        "saved": "Some system files on this computer will be replaced. There is nothing to do: the ones of today are put into "
+                 "/var/backups/caramos-1.7 before the upgrade. If you changed one of them yourself, look there afterwards.",
     },
 }
 
@@ -581,6 +587,10 @@ def end(lang: str, code: str, *, window: bool = False) -> str:
     return sentence if window or code != "fetch-metered" else f"{sentence} {word(lang, 'even-metered')}"
 
 
+# So many of the files that are put aside stand in the list. There can be hundreds (aside.MOST_FILES), and all are in the folder.
+MOST_SAVED = 20
+
+
 def found(lang: str, code: str, items: Sequence[Finding], *, names: Names | None = None, window: bool = False) -> tuple[str, list[str]]:
     """All findings of one kind: what they mean and what to do, and the lines that belong below it."""
     words = [one.words for one in items if one.words]
@@ -593,6 +603,8 @@ def found(lang: str, code: str, items: Sequence[Finding], *, names: Names | None
         return sentence, [_kept_badly(lang, one) for one in items]
     if code == "place":
         return sentence, [f"{printable(one.account)}: {one.words}" for one in items]
+    if code == "saved" and len(words) > MOST_SAVED:
+        words = [*words[:MOST_SAVED], word(lang, "more-saved", count=len(words) - MOST_SAVED)]
     return sentence, [] if code in (*NAMED, *ALONE) else words
 
 

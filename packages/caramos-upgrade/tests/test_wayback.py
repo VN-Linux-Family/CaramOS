@@ -542,7 +542,8 @@ class AfterTests(WayBackCase):
     def test_what_everybody_may_know(self) -> None:
         """The person's own Update Center asks, and the copy is closed to it."""
         def state() -> dict:
-            with mock.patch("builtins.print") as printed, mock.patch.object(wayback, "exists", return_value=None):
+            with (mock.patch("builtins.print") as printed, mock.patch.object(wayback, "exists", return_value=None),
+                  mock.patch.dict("os.environ", {"LANG": "vi_VN.UTF-8", "LANGUAGE": "", "LC_ALL": ""})):
                 self.assertEqual(wayback.main(["--state"], self.root), 0)
             return json.loads(printed.call_args.args[0])
 
@@ -552,7 +553,7 @@ class AfterTests(WayBackCase):
         self.assertEqual((state()["kind"], state()["days_left"]), ("copy", 30))
         self.assertNotIn("0 ", state()["until"].split("30 ")[1])
         endings.keep(self.root, endings.result("upgraded", way={**way, "bytes": 9_000_000_000}))
-        self.assertRegex(state()["until"], "9[.,]0 GB")
+        self.assertIn("9,0 GB", state()["until"])
         wayback.forget(self.root)
         self.assertEqual(state(), {"kind": "none"})
 

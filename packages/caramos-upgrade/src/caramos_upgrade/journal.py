@@ -49,6 +49,8 @@ class Journal:
     starts: int = 0
     # The sources that go to another address: old -> new (sources.MOVED).
     moved: dict[str, str] = field(default_factory=dict)
+    # The person's files that the upgrade would overwrite, and that are put aside before it begins (aside.py).
+    saved: list[str] = field(default_factory=list)
 
 
 def read(root: Path) -> Journal | None:

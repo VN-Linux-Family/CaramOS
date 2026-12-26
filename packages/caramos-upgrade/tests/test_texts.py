@@ -104,7 +104,7 @@ class TextTests(unittest.TestCase):
         self.assertEqual(lines, ["lan: 5 cài đặt sẽ khác đi.", "minh: chưa đọc được cài đặt (dconf: the database is damaged)."])
 
     def test_a_file_stands_below_its_sentence(self) -> None:
-        for code in ("kept", "rewritten", "system"):
+        for code in ("kept", "rewritten", "saved", "system"):
             sentence, lines = texts.found("vi", code, [Finding(code, "/etc/a"), Finding(code, "/etc/b")])
             self.assertNotIn("/etc", sentence)
             self.assertEqual(lines, ["/etc/a", "/etc/b"])

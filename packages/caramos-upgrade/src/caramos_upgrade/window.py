@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -36,6 +37,8 @@ DISARM = (PROGRAM, "--disarm")
 GO_BACK = (PROGRAM, "--go-back")
 # systemd's offline update: while it points at the folder of the upgrade, the next start upgrades (arm.py of the engine).
 LINK = Path("/system-update")
+# After so long without a sign the page says that an old computer takes its time here.
+LONG_SECONDS = 60
 ICONS = {"ok": "emblem-ok-symbolic", "info": "dialog-information-symbolic", "warning": "dialog-warning-symbolic",
          "error": "dialog-error-symbolic"}
 
@@ -73,8 +76,15 @@ class Controller(base.Controller):
         self.handle({**messages.result("armed"), "later": True} if armed() else messages.result("gone"))
 
     # -- the pages -----------------------------------------------------------------------------------------------------
+    # What stands still, since when, and the words about it (_say_when_long).
+    long_for: tuple[str, float] = ("", 0.0)
+    long: Gtk.Label | None = None
+
     def render(self) -> None:
         self.titles: list[Gtk.Label] = []
+        self.long, kind = None, self.message.get("type")
+        if self.long_for[0] != {"looking": "looking", "progress": self.message.get("stage")}.get(kind):
+            self.long_for = ("", 0.0)
         super().render()
         for child in self.body.get_children():
             if isinstance(child, Gtk.Expander):
@@ -136,6 +146,57 @@ class Controller(base.Controller):
         heading.get_accessible().set_role(Atk.Role.HEADING)
         self.body.pack_start(heading, False, False, 0)
 
+    # -- while nothing moves ---------------------------------------------------------------------------------------------
+    def _page_looking(self) -> None:
+        super()._page_looking()
+        self._say_when_long("looking")
+
+    def _page_progress(self) -> None:
+        super()._page_progress()
+        self.count = None
+        if self.message.get("stage") == "rehearse":
+            self.count = label(text="")
+            self.body.pack_start(self.count, False, False, 0)
+            self.body.reorder_child(self.count, 3)   # below the words of the stage
+            self.count.set_no_show_all(True)
+            self._show_count()
+            self._say_when_long("rehearse")
+
+    def _show_bar(self) -> None:
+        super()._show_bar()
+        if self.page == "progress" and getattr(self, "count", None) is not None:
+            self._show_count()
+
+    def _show_count(self) -> None:
+        text = self.words.count(self.lang, self.message)
+        before = self.count.get_visible()
+        self.count.set_text(text)
+        self.count.set_visible(bool(text))
+        if text and self.long is not None:   # it moves again
+            self.long.hide()
+        if bool(text) != before:
+            self._fit()
+
+    def _say_when_long(self, what: str) -> None:
+        """The time counts from when this began, also when the page is drawn once more in the other language."""
+        if self.long_for[0] != what:
+            self.long_for = (what, time.monotonic())
+        self.long = label(text=self.words.word(self.lang, f"long-{what}"), dim=True)
+        self.long.set_no_show_all(True)
+        self.body.pack_start(self.long, False, False, 0)
+        mine, left = self.long, self.long_for[1] + LONG_SECONDS - time.monotonic()
+
+        def show() -> bool:
+            if self.long is mine and not self.closed and not (what == "rehearse" and self.words.count(self.lang, self.message)):
+                mine.show()
+                self._fit()
+            return GLib.SOURCE_REMOVE
+
+        if left <= 0:
+            show()
+        else:
+            GLib.timeout_add(int(left * 1000), show)
+
     def _said(self, heading: str, items: list[pages.Said]) -> None:
         if items:
             self._heading(self.words.word(self.lang, heading))
@@ -148,7 +209,7 @@ class Controller(base.Controller):
         stopping, notes = self.words.offer_problems(lang, offer)
         self._intro(self.words.word(lang, "offer-title"), self.words.word(lang, "offer-lead"))
         if offer.get("code") == "other-offer":
-            self.body.pack_start(label(text=self.words.word(lang, "other-offer")), False, False, 0)
+            self.body.pack_start(label(text=self.words.other_offer(lang, offer)), False, False, 0)
         # What stops comes first: on a small screen it is what has to be seen.
         self._said("problems", stopping)
         for line in self.words.offer_lines(lang, offer, stops=bool(stopping)):

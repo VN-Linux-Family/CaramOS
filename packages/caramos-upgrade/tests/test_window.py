@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_upgrade import finding, messages, pages, rehearse, texts
-from window_messages import ARMED, COPY, NAMES, NO_WAY, NOTES, OFFER, PAGES, TOLD, UPGRADED, report
+from window_messages import ARMED, COPY, NAMES, NO_WAY, NOTES, OFFER, OTHER, PAGES, TOLD, UPGRADED, report
 
 SRC = Path(messages.__file__).resolve().parents[1]
 VI, EN = {"LANG": "vi_VN.UTF-8", "HOME": "/nonexistent"}, {"LANG": "en_US.UTF-8", "HOME": "/nonexistent"}
@@ -138,6 +138,12 @@ class PageTextTests(unittest.TestCase):
             self.assertIn(until, said[0][0])
         self.assertEqual(pages.result("vi", {"type": "result", "ok": True, "code": "returned", "notes": []}).notes, [])
 
+    def test_the_files_that_were_put_aside(self) -> None:
+        notes = [f"saved /etc/{name}" for name in "abcdef"]
+        [(said, _, _)] = pages.result("vi", {**TOLD, "off": [], "replaced": [], "notes": notes}).notes
+        self.assertIn("/etc/a, /etc/b, /etc/c, /etc/d và 2 file khác", said)
+        self.assertIn("/var/backups/caramos-1.7", said)
+
     def test_notes_of_the_first_start(self) -> None:
         said = [line for line, _, _ in pages.result("vi", {**TOLD, "off": [], "replaced": [], "notes": ["grub-disk", "waiting 12", "ota x",
                                                                                                        "ours y", "kept /etc/a"]}).notes]
@@ -228,6 +234,39 @@ class WindowTests(unittest.TestCase):
         one.window.close()
         shared.pump()
         self.assertEqual(self.sent[-1], {"answer": "later"})
+
+    def test_what_is_different_is_said(self) -> None:
+        shown = self.shown(self.make(OFFER, OTHER, press="start"))
+        self.assertIn("Giờ sẽ gỡ thêm: VLC và 1 gói khác. Giờ sẽ tắt thêm kho: download.docker.com.", shown)
+        self.assertNotIn("vừa khác đi", shown)
+        many = pages.different("vi", {"removals": ["a", "b", "c", "d", "e", "f", "libx"]})
+        self.assertEqual(many, ["Giờ sẽ gỡ thêm: a, b, c, d và 3 gói khác."])
+
+    def test_how_many_packages_the_trial_has_done(self) -> None:
+        def step(done: int, packages: tuple[int, ...] = ()) -> dict:
+            return {**messages.progress("rehearse", done, 100), **({"packages": list(packages)} if packages else {})}
+
+        one = self.make(OFFER, step(36), press="start")
+        self.assertNotIn("giải nén", self.shown(one))
+        one.handle(step(37, (12, 3, 741)))
+        self.assertIn("Đã giải nén 12 và cài xong 3 trong số 741 gói.", self.shown(one))
+        one.handle(step(37, (13, 3, 741)))
+        self.assertIn("Đã giải nén 13 ", self.shown(one))
+        self.assertEqual(self.shown(one).count("giải nén"), 1)
+        one.handle(step(60))
+        self.assertFalse(one.count.get_visible())
+
+    def test_a_long_wait_is_explained(self) -> None:
+        """Nine minutes of "Đang xem máy này…" on an old hard disk, without another word."""
+        with mock.patch.object(window, "LONG_SECONDS", 0.2):
+            for given in ([messages.looking()], [OFFER, messages.progress("rehearse", 35, 100)]):
+                one = self.make(*given, press="start" if len(given) > 1 else "")
+                self.assertFalse(one.long.get_visible())
+                shared.pump(0.4)
+                self.assertTrue(one.long.get_visible())
+                self.assertIn("khoảng mười phút", one.long.get_text())
+            one.handle({**messages.progress("rehearse", 36, 100), "packages": [1, 0, 741]})
+            self.assertFalse(one.long.get_visible())
 
     def test_no_trial_no_word_about_one(self) -> None:
         for code in ("problems", "dpkg-broken"):

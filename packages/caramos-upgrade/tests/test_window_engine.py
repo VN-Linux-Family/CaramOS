@@ -162,19 +162,21 @@ class EngineTests(test_arm.ArmTests):
 
     def test_another_offer(self) -> None:
         """What goes is not what the person has read, and they read it again."""
-        run, seen = stages.run, []
+        examine, looks = stages.checks.examine, []
 
-        def later(*args: object, **how: object) -> stages.Report:
-            report = run(*args, **how)
-            if how.get("until") != stages.LOOK and not seen:
-                seen.append(report)
-                report.removals = [*report.removals, "game"]
-            return report
+        def later(*args: object) -> object:
+            found = examine(*args)
+            looks.append(1)
+            if len(looks) > 1:
+                found.off = [*found.off, "https://x.example.org"]
+            return found
 
-        with mock.patch.object(stages, "run", later):
+        with mock.patch.object(stages.checks, "examine", later):
             self.window(offer=["start", "later"])
         offers = [one for one in self.came() if one["type"] == "offer"]
         self.assertEqual([one["code"] for one in offers], ["", "other-offer"])
+        self.assertEqual([one["different"] for one in offers], [{}, {"off": ["https://x.example.org"]}])
+        self.assertEqual(self.trials, 0)
         self.assertIsNone(journal.read(self.root))
 
     def test_a_computer_that_cannot_go(self) -> None:

@@ -44,7 +44,7 @@ from caramos_convert.texts import answer, language
 from caramos_convert.view import ViewError, without_credentials
 
 from . import arm, computer, endings, fetch, journal, only_one, rehearse, reminder, stages, wayback
-from . import messages
+from . import messages, pages
 from . import report as written
 from . import support, texts
 from .view import WORK, File, UpgradeView
@@ -71,7 +71,7 @@ class Progress:
     def __init__(self, lang: str, out: TextIO) -> None:
         self.lang, self.out, self.stage, self.tenth = lang, out, "", 0
 
-    def __call__(self, stage: str, done: int, whole: int) -> None:
+    def __call__(self, stage: str, done: int, whole: int, **_: object) -> None:
         if stage != self.stage:
             self.stage, self.tenth = stage, 0
             words = endings.WORDS[self.lang].get(f"stage-{stage}") or texts.word(self.lang, f"stage-{stage}")
@@ -147,16 +147,20 @@ def upgrade(root: Path, lang: str, out: TextIO, inp: TextIO, arch: str, yes: boo
         say(texts.word(lang, "pupil") if is_pupil(root) else endings.ENDS[lang]["closed"])
         return CANNOT
     try:
+        before = None
         while True:
             looked = stages.run(view, edition, until=stages.LOOK, metered=metered, say=Progress(lang, out))
             if code := _said(lang, say, looked):
                 return code
+            if before and (new := pages.different(lang, looked.beyond(before), messages.known(root, looked))):
+                say("", *new)
             if not yes and not _yes(lang, "start", out, inp):
                 return CAN
             report = stages.upgrade(view, edition, metered=metered, say=Progress(lang, out), agreed=looked, told=told(root, looked))
             if report.end[:1] != ["other-offer"] or yes:
                 break
             say("", endings.ENDS[lang]["other-offer"], "")
+            before = looked
         if report.end and report.end[0] in endings.ENDS[lang]:
             why = [wayback.words(arm.wayback.choose(root), lang)] if report.end[0] == "no-way-back" else report.end[1].splitlines()
             say("", endings.ENDS[lang][report.end[0]], *(f"    {line}" for line in why))

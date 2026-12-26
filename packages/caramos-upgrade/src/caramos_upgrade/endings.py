@@ -31,6 +31,7 @@ also `off`, the sources that were switched off, `grub_failed`, and what stages.u
     lists            the sources of the new release could not be read
     ota WORDS        `caramos-ota --check` ended with an error
     session NAMES    these accounts had a session that is gone, and get that of CaramOS
+    saved PATH       this file of the person's was overwritten or is gone, and lies in aside.FOLDER as it was
     and every line of finish.look() that does not stop (LIGHT)
 """
 

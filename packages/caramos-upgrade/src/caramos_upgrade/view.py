@@ -304,7 +304,7 @@ class UpgradeView(View):
     def not_there(self, files: Iterable[str]) -> list[str]:
         """The files of an upgrade whose packages are not installed yet."""
         states, versions = self.states(), self.versions()
-        return [file for file in files if (package := _package_of(file))
+        return [file for file in files if (package := package_of(file))
                 and (states.get(package[0], ("", ""))[1], versions.get(package[0])) != ("installed", package[1])]
 
     def still_to_come(self, files: dict[str, File]) -> list[str]:
@@ -316,7 +316,7 @@ class UpgradeView(View):
         words = ""
         for file in wrong:
             (self.archives / file).unlink(missing_ok=True)
-        if asked := [f"{name}={version}" for name, version in filter(None, map(_package_of, wrong))]:
+        if asked := [f"{name}={version}" for name, version in filter(None, map(package_of, wrong))]:
             words = self._run(self._look("download", *asked), self.archives).stderr
         self.sync()
         return self.not_here({file: files[file] for file in wrong}), words
@@ -344,7 +344,7 @@ class UpgradeView(View):
         (here / "sources.list.d/here.list").write_text(f"deb [trusted=yes] copy:{self.work} here/\n", encoding="utf-8")
         found: dict[str, str] = {}
         there = {path.name for path in self.archives.glob("*.deb")}
-        asked = [f"{name}={version}" for name, version in filter(None, map(_package_of, sorted(there)))]
+        asked = [f"{name}={version}" for name, version in filter(None, map(package_of, sorted(there)))]
         shown = self._run(self._look("show", *asked, program="apt-cache")) if asked else None
         for stanza in shown.stdout.split("\n\n") if shown else ():
             fields = dict(re.findall(r"^(Package|Version|Architecture): (\S+)$", stanza, re.MULTILINE))
@@ -388,7 +388,7 @@ class UpgradeView(View):
         """The files of the packages that dpkg wants to have unpacked once more, because the power went while it put their files in
         place. apt leaves such a package alone when its version is the new one already, and nothing would ever put it right."""
         versions = self.versions()
-        files = {pair: str(path) for path in sorted(self.archives.glob("*.deb")) if (pair := _package_of(path.name))}
+        files = {pair: str(path) for path in sorted(self.archives.glob("*.deb")) if (pair := package_of(path.name))}
         torn = sorted(name for name, (_, state) in self.states().items() if state in ("half-installed", "reinstreq"))
         return [files[name, versions[name]] for name in torn if (name, versions.get(name, "")) in files]
 
@@ -442,7 +442,7 @@ class UpgradeView(View):
         return found
 
 
-def _package_of(file: str) -> tuple[str, str] | None:
+def package_of(file: str) -> tuple[str, str] | None:
     """The name of the package, as apt has it, and its version, from the name of its file in the cache."""
     if len(words := file.removesuffix(".deb").split("_")) != 3:
         return None

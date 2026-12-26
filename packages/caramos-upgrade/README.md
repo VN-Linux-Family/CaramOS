@@ -97,8 +97,9 @@ trị (`caramos-ota` chỉ chạy bằng root, cửa sổ hỏi qua polkit `auth
 trên mọi máy cùng lúc: chương trình Phòng máy của CaramOS không làm việc đó, còn “Mở chương trình” của Veyon Master chạy lệnh
 bằng tài khoản đang đăng nhập ở máy học sinh, nên `sudo` vẫn hỏi mật khẩu trên từng màn hình.
 
-Điều người dùng đã đồng ý được so nguyên vẹn (`Report.agreed_to`): gói sẽ bị gỡ, kho sẽ tắt, kho sẽ đổi địa chỉ và cách quay
-về. Khác một điều thì cửa sổ hỏi lại (`other-offer`).
+Ngay sau lần xem mới, trước khi tải và chạy thử, máy so với điều người dùng đã đồng ý (`Report.beyond`): gói sẽ bị gỡ, kho sẽ
+tắt, kho sẽ đổi địa chỉ và cách quay về. Có thêm điều gì thì cửa sổ hỏi lại (`other-offer`) và nói rõ thêm những gì. Bớt đi thì
+không hỏi, vì người dùng đã đồng ý với nhiều hơn thế.
 
 Trang của CaramOS mở việc nâng cho từng máy và đóng lại được bất cứ lúc nào. `stages.is_open` hỏi bằng
 `caramos-ota --upgrade-offer ask` (có từ bản 1.x có lời mời lên CaramOS 2) ba lần: trước khi xem máy, trước khi cất đường quay về và ngay trước
@@ -251,16 +252,21 @@ của panel.
 | `initrd`, `grub` | nhân mới chưa có phần khởi động, hoặc chưa ghi được menu | dừng |
 | `module` | driver DKMS không dựng được cho nhân mới | dừng |
 | `picture`, `network` | nhân mới không có driver cho card màn hình, card Wi-Fi hay card mạng đang chạy; hoặc module và thư viện của NVIDIA khác phiên bản (`devices.py`) | dừng |
-| `system` | mất một file không thuộc gói nào | dừng |
+| `system` | mất một file không thuộc gói nào mà không cất riêng được (xem `saved`) | dừng |
 | `place` | việc nâng ghi vào thư mục riêng của một tài khoản | dừng |
 | `account` | cài đặt của một tài khoản không đọc được, hoặc bị đổi | dừng |
 | `room`, `copy`, `changed` | thiếu chỗ, không tạo được bản sao, máy cứ thay đổi trong lúc chạy thử | dừng |
-| `rewritten` | việc nâng ghi đè một file mà người dùng đã tạo hoặc đã sửa | dừng |
+| `rewritten` | việc nâng ghi đè một file không thuộc gói nào mà không cất riêng được | dừng |
 | `untried` | bản có tên trong `UNTRIED` của `rehearse.py`: chưa có lần chạy thử trọn vẹn nào thành công trên máy cài thật, nên chưa máy nào được báo là lên được. Có rồi thì bỏ tên bản đó đi | dừng |
 | `closed` | thư mục riêng đang khóa vì mã hóa | báo |
 | `away` | thư mục riêng nằm trên một ổ mà bản sao không đọc được | báo |
 | `lost-app`, `lost-program`, `lost-look`, `lost-applet`, `lost-plugin`, `lost-setting`, `lost-session` | thứ một tài khoản đang dùng mà bản mới không còn | báo |
 | `kept` | file cài đặt được giữ như người dùng đã sửa | báo |
+| `saved` | file không thuộc gói nào sẽ bị ghi đè hoặc mất. Bản cũ được cất vào `/var/backups/caramos-1.7` trước khi nâng (`aside.py`) | báo |
+
+File nằm trong `/usr` (trừ `/usr/local`) mà script của một gói có nhắc tên thì do chính script đó tạo ra: không dừng, cũng không
+báo. Không cất riêng được khi file nằm ngoài các thư mục của hệ thống (như `/srv`), khi có hơn 1000 file, hoặc khi tổng cộng hơn
+100 MiB.
 
 `stages.run()` nối ba phần. Chạy thử ổn thì nó ghi `order.json`. Máy thay đổi trong lúc chạy thử thì chương trình dừng ngay
 và xem lại từ đầu, quá ba lần mới báo. `stages.rehearsed()` chỉ trả lời khi gói, tài khoản, kho và cài đặt apt của máy vẫn

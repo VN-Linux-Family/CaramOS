@@ -24,6 +24,8 @@ STOPPABLE = ("fetch", "rehearse", "snapshot", "wait")
 LOG = "/var/log/caramos-upgrade.log"
 # The bullet of a list in a label.
 DOT = "•  "
+# More names than these make no sentence.
+FEW = 4
 
 Line = convert_texts.Line
 # A sentence, a command to copy or "", and what belongs under "Chi tiết" or "".
@@ -62,6 +64,16 @@ WORDS = {
         "way-unknown": " trước khi nâng, máy cất một bản sao của hệ thống để có thể về lại CaramOS 1.7. Không cất được thì máy "
                        "dừng lại và không nâng.",
         "other-offer": "Danh sách phần mềm sẽ gỡ vừa khác đi so với lúc nãy. Bạn xem lại rồi hãy bấm Bắt đầu.",
+        "other-now": "Máy vừa có thay đổi so với lúc nãy. {what} Bạn xem lại rồi hãy bấm Bắt đầu.",
+        "now-removals": "Giờ sẽ gỡ thêm: {names}.",
+        "now-off": "Giờ sẽ tắt thêm kho: {names}.",
+        "now-moved": "Kho này sẽ đổi sang địa chỉ mới: {names}.",
+        "now-way-copy": "Đường quay về giờ là một bản sao do máy tự cất, không phải bản sao lưu bằng Timeshift.",
+        "now-way-timeshift": "Đường quay về giờ là một bản sao lưu bằng Timeshift.",
+        "more": "{count} gói khác",
+        "long-looking": "Máy đời cũ có thể mất khoảng mười phút ở bước này. Máy vẫn đang xem, bạn chờ thêm nhé.",
+        "long-rehearse": "Máy đời cũ có thể đứng ở bước này khoảng mười phút rồi mới chạy tiếp. Máy vẫn đang làm.",
+        "count": "Đã giải nén {unpacked} và cài xong {ready} trong số {whole} gói.",
         "minutes": "khoảng {minutes} phút",
         "minutes-unknown": "nửa tiếng tới hơn một tiếng",
         "later-note": "Chọn “Để sau” thì máy không đổi gì.",
@@ -100,6 +112,9 @@ WORDS = {
         "upgraded-grub": "Máy vẫn khởi động bình thường, nhưng chương trình khởi động ở đầu ổ đĩa chưa ghi lại được nên vẫn là bản "
                          "cũ, và các bản cập nhật sau của nó cũng sẽ không vào được ổ. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình "
                          "để được giúp.",
+        "upgraded-saved": "Vài file hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
+                          "từng tự sửa file nào thì mở ở đó để xem lại.",
+        "more-files": "{count} file khác",
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
@@ -207,6 +222,16 @@ WORDS = {
         "way-unknown": " a copy of the system is put aside before the upgrade, so that you can go back to CaramOS 1.7. If no copy "
                        "can be made, the upgrade stops there.",
         "other-offer": "The list of what will be removed is not the one from before. Please look at it before you press Start.",
+        "other-now": "Something on this computer has changed since you last looked. {what} Please look again before you press Start.",
+        "now-removals": "These would now be removed too: {names}.",
+        "now-off": "These repositories would now be switched off too: {names}.",
+        "now-moved": "These repositories would move to a new address: {names}.",
+        "now-way-copy": "The way back is now a copy that the computer makes itself, not a Timeshift snapshot.",
+        "now-way-timeshift": "The way back is now a Timeshift snapshot.",
+        "more": "{count} other packages",
+        "long-looking": "This can take about ten minutes on an old computer. It is still working.",
+        "long-rehearse": "On an old computer this step can stand still for about ten minutes before it moves on. It is still working.",
+        "count": "{unpacked} of {whole} packages unpacked, {ready} set up.",
         "minutes": "about {minutes} minutes",
         "minutes-unknown": "from half an hour to more than an hour",
         "later-note": "“Later” changes nothing.",
@@ -246,6 +271,9 @@ WORDS = {
         "upgraded-grub": "The computer starts as usual, but the start-up program at the beginning of the disk could not be written "
                          "again, so it is still the old one, and its later updates will not get there either. Open Feedback & Help "
                          "and write to us, and we will help you.",
+        "upgraded-saved": "Some system files were replaced: {names}. The old ones are in /var/backups/caramos-1.7, in case you had changed "
+                          "one of them yourself.",
+        "more-files": "{count} more",
         "upgraded-way": "Does something not work, or not suit you? You can go back to CaramOS 1.7 until the end of {date}.",
         "back": "Go back to CaramOS 1.7…",
         "use": "Continue",
@@ -409,6 +437,39 @@ def offer_lines(lang: str, offer: Mapping, *, stops: bool = False) -> list[Line]
     return lines
 
 
+def different(lang: str, more: Mapping, names: texts.Names | None = None) -> list[str]:
+    """What this offer has that the one before had not (Report.beyond), a sentence each. Libraries only count: nobody knows them."""
+    lines = []
+    if goes := [str(one) for one in more.get("removals") or ()]:
+        known = [one for one in goes if (names or {}).get(one) or not one.startswith("lib")]
+        lines.append(word(lang, "now-removals", names=_few(lang, [texts.named(lang, one, names) for one in known], len(goes) - len(known), "more")))
+    for key in ("off", "moved"):
+        if places := list(dict.fromkeys(texts.place(str(one)) for one in more.get(key) or ())):
+            lines.append(word(lang, f"now-{key}", names=joined(lang, places)))
+    if more.get("way") in ("copy", "timeshift"):
+        lines.append(word(lang, f"now-way-{more['way']}"))
+    return lines
+
+
+def _few(lang: str, names: Sequence[str], others: int, key: str) -> str:
+    """The first FEW names, and how many more there are."""
+    names = list(dict.fromkeys(names))
+    others += len(names[FEW:])
+    return joined(lang, [*names[:FEW], *([word(lang, key, count=others)] if others else [])])
+
+
+def other_offer(lang: str, offer: Mapping) -> str:
+    """Why the person is asked once more."""
+    lines = different(lang, offer.get("different") or {}, offer.get("names"))
+    return word(lang, "other-now", what=" ".join(lines)) if lines else word(lang, "other-offer")
+
+
+def count(lang: str, message: Mapping) -> str:
+    """How many packages the trial run has done; empty before the first one."""
+    unpacked, ready, whole = message.get("packages") or (0, 0, 0)
+    return word(lang, "count", unpacked=unpacked, ready=ready, whole=whole) if whole else ""
+
+
 def offer_details(lang: str, offer: Mapping) -> str:
     """Under "Chi tiết": the packages, for whoever knows them."""
     removes = [str(name) for name in offer.get("removes") or ()]
@@ -541,8 +602,10 @@ def _different(lang: str, message: Mapping) -> list[Said]:
     for code, _, rest in said:
         if code in NEW_NOTES:
             lines.append(word(lang, f"note-{NEW_NOTES[code]}", number=rest, names=joined(lang, rest.split())))
-        elif code in texts.FOUND[lang]:
+        elif code in texts.FOUND[lang] and code != "saved":
             lines.append(texts.found(lang, code, [Finding.read(f"{code} {rest}")], names=message.get("names"), window=True)[0])
+    if saved := [printable(rest) for code, _, rest in said if code == "saved"]:
+        lines.append(word(lang, "upgraded-saved", names=_few(lang, saved, 0, "more-files")))
     way = message.get("way") or {}
     if way.get("until"):
         lines.append(word(lang, "upgraded-way", date=date(lang, float(way["until"]))))

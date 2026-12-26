@@ -238,11 +238,11 @@
 /*@end@*/
 /*@if joined and not START_WITH_APPS and not VERT@*/
 /* The Start button alone at the end of a joined bar (the CaramOS look): a circle round the khế when pointed at or
-   open, 44 px, as on Xfce (taskbar/shelf/xfce.css: a ring round the plate). Not the bar's whole height in a square
+   open, 44 px (more round a bigger one: START_BOX), as on Xfce (taskbar/shelf/xfce.css: a ring round the plate). Not the bar's whole height in a square
    patch (52 x 48: the owner, 15/12, "no square patch"; 20/12, "xfce PHẢI GIỐNG CINNAMON"). */
 .panel-@POS@ .applet-box.cinnamenu-json-applet,
 .panel-@POS@ .applet-box.menu-cinnamon-org-applet {
-  margin: @{ max(0, (H - 44) // 2) }@px 4px;
+  margin: @{ max(0, (H - START_BOX) // 2) }@px 4px;
   padding: 0 4px;  /* the khế's 36 px box and 4 px: a 44 px circle */
   border-radius: 999px;
 }

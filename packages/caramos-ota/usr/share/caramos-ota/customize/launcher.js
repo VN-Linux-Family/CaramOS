@@ -24,6 +24,7 @@ const caramosSearch = require('./caramosSearch');
 const appmenu = require('./appmenu');   // the keys in the small menu
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
+const {Zoom, cells, keepPlace, resize, loosen, GRID, LIST} = require('./iconsize');   // Ctrl and the mouse wheel
 
 const WIDTH = 624;
 const HEIGHT = 656;
@@ -130,7 +131,7 @@ function glassPicture() {
     return SIZES.get(key);
 }
 
-// How a name breaks over two lines, measured once per name for the session: [first line, second line, too wide].
+// How a name breaks over two lines, measured once per name and width for the session: [first line, second line, too wide].
 // Actors take real pixels, while St scales the stylesheet's lengths and the icons' sizes by the desktop's 100 % or
 // 200 %: every length given to an actor goes through px(), or the menu is half its size at 200 % (Mkt, 22/12).
 const px = n => n * (global.ui_scale || 1);
@@ -162,6 +163,8 @@ var Launcher = class Launcher {
         this.selected = -1;
         this.o = readOptions();
         this.list = this.o.view === 'list';
+        this._runs = [];
+        this._zoom = new Zoom(() => [this._usual, this.list ? LIST : GRID], () => this._resize());
         // Apps installed or removed: the list is built again at the next opening.
         this._appsId = Cinnamon.AppSystem.get_default().connect('installed-changed', () => {
             this.pool = null;
@@ -220,9 +223,12 @@ var Launcher = class Launcher {
         this.o = readOptions();
         this.list = this.o.view === 'list';
         const where = `${mon.x},${mon.y},${mon.width}x${mon.height},${barH},${this._atTop()},${JSON.stringify(this.o)}`;
+        const resized = this._zoom.read();      // another menu may have changed it
         if (!this.actor || this._where !== where) {
             this._build(mon, barH);
             this._where = where;
+        } else if (resized) {
+            this._resize();
         }
         if (!this.pool) {
             this.pool = this._pool();
@@ -410,7 +416,8 @@ var Launcher = class Launcher {
     // The home view sets the bubble's height (owner 19/12: 220 px of nothing under the groups at Full HD): its natural
     // height, at most "Cỡ bảng" and the screen, at least MIN_HEIGHT. A search, a folder or another group of the column
     // keeps it and scrolls. Kept tall while rows wait to be built (they are longer than it). The bubble stays on the side it opens from: its bottom over a shelf below, its middle in the middle.
-    _fitHeight() {
+    // least: not shorter than this, for a menu that is open (its tiles would run away from under the pointer).
+    _fitHeight(least = 0) {
         if (!this.panel || !this._maxHeight) return;
         const shade = px(SHADE);
         let height = this._maxHeight;
@@ -425,7 +432,7 @@ var Launcher = class Launcher {
             };
             styled(this.bubble);
             const [, natural] = this.panel.get_preferred_height(this._width);
-            height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT)));
+            height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT), least));
         }
         this.panel.height = height;
         this._shade.height = height + 2 * shade;
@@ -456,11 +463,19 @@ var Launcher = class Launcher {
     }
 
     _cells(width, frame, bar) {
+        const content = width - (this.o.groups === 'sidebar' ? px(SIDE) : 0);
+        this._content = content - frame - 2 * px(PAD) - bar;
+        this._measure();
+    }
+
+    // The look's icons made bigger or smaller by the account (iconsize.js); a grid's columns follow.
+    _measure() {
         const o = this.o;
-        this.cols = o.columns;
-        this.icon = o['icon-size'] !== null ? o['icon-size'] : this.list ? 24 : 48;
-        const content = width - (o.groups === 'sidebar' ? px(SIDE) : 0);
-        this.cellW = Math.floor((content - frame - 2 * px(PAD) - bar) / this.cols);
+        this._usual = o['icon-size'] !== null ? o['icon-size'] : this.list ? 24 : 48;
+        this.icon = this._zoom.size(this._usual, this.list ? LIST : GRID);
+        this.cols = this.list ? o.columns
+            : cells(this._content, o.columns, px(this._usual), px(this.icon), px(44), px(88));
+        this.cellW = Math.floor(this._content / this.cols);
         // A tile: the icon, then two lines of name (112 px for 48 px icons); a line of a list: one line of name.
         this.cellH = px(this.list ? Math.max(this.icon, 20) + 12 : this.icon + 64);
         // A folder's plate is as big as an icon: its inset, gaps and corners scale with it, and its four icons fit.
@@ -468,6 +483,29 @@ var Launcher = class Launcher {
         this.plate = {pad: Math.round(3 * k), gap: Math.max(Math.round(2 * k), 1), radius: Math.round(16 * k)};
         this.folderIcon = Math.max(Math.min(Math.round(20 * k),
                                             Math.floor((this.icon - 2 * this.plate.pad - this.plate.gap) / 2)), 4);
+    }
+
+    // The tiles at the size chosen now, as they are: nothing is built again.
+    _resize() {
+        if (!this.actor || !this.body) return;
+        this._closePinMenu();
+        const cols = this.cols, cellW = this.cellW, height = this.panel.height;
+        this._measure();
+        keepPlace(this.scroll, () => {
+            for (const tile of this.rows) {
+                tile.set_size(this.cellW, this.cellH);
+                if (tile._icon) resize(tile._icon, this.icon);
+                if (tile._plate) this._drawPlate(tile);
+                if (tile._name && this.cellW !== cellW) {
+                    loosen(tile._name.lines);
+                    this._fit.push(tile._name);
+                }
+            }
+            if (this.cols !== cols) this._runs.forEach(run => this._deal(run));
+            this._fitLabels();
+            if (this.isOpen && this.view === 'home') this._fitHeight(height);
+        });
+        if (this._picked && this.selected >= 0) this._select(this.selected);
     }
 
     open() {
@@ -551,7 +589,10 @@ var Launcher = class Launcher {
                 return Clutter.EVENT_STOP;
             }
         }
-        if (source && this.panel.contains(source)) return Clutter.EVENT_PROPAGATE;
+        if (source && this.panel.contains(source)) {
+            return type === Clutter.EventType.SCROLL && this._zoom.onScroll(event) ? Clutter.EVENT_STOP
+                : Clutter.EVENT_PROPAGATE;
+        }
         if (press) this._pressed = true;
         else if (release && this._pressed) {
             this._pressed = false;
@@ -570,6 +611,7 @@ var Launcher = class Launcher {
 
     close() {
         if (!this.isOpen) return;
+        this._zoom.rest();
         this._closePinMenu();
         if (this._restId) {
             GLib.source_remove(this._restId);
@@ -624,6 +666,7 @@ var Launcher = class Launcher {
         this._closePinMenu();
         this.body.destroy_all_children();
         this.rows = [];
+        this._runs = [];
         this._fit = [];
         this.selected = -1;
         const bar = this.scroll.get_vscroll_bar();
@@ -666,7 +709,7 @@ var Launcher = class Launcher {
         const apps = String(this.o.pins).split(',')
             .map(entry => entry.split('|').map(id => (id ? sys.lookup_app(id) : null)).find(app => app && shown(app)))
             .filter(app => app);
-        return this.side ? apps : apps.slice(0, PINNED_ROWS * this.cols);
+        return this.side ? apps : apps.slice(0, PINNED_ROWS * this.o.columns);
     }
 
     _ownPins() {
@@ -880,6 +923,7 @@ var Launcher = class Launcher {
     _fillRecent(recent) {
         this._recentKey = recent.map(a => a.get_id()).join(' ');
         this.top.destroy_all_children();
+        this._runs = this._runs.filter(run => run.parent !== this.top);
         const rest = this.rows.slice(this._nRecent);
         this.rows = [];
         const pinned = this._pinned();
@@ -918,10 +962,9 @@ var Launcher = class Launcher {
 
     // The first rows now, the rest when Cinnamon is idle (FIRST, CHUNK).
     _gridSoon(apps) {
-        const first = FIRST * this.cols, chunk = CHUNK * this.cols;
-        this._grid(apps.slice(0, first));
+        let at = FIRST * this.cols;
+        const run = this._grid(apps.slice(0, at), this.body, FIRST);
         this._fitLabels();
-        let at = first;
         if (at >= apps.length) return;
         const body = this.body;
         const more = () => {
@@ -929,9 +972,11 @@ var Launcher = class Launcher {
                 this._restId = 0;
                 return GLib.SOURCE_REMOVE;
             }
-            this._grid(apps.slice(at, at + chunk));
+            const from = run.tiles.length, to = at + CHUNK * this.cols;
+            apps.slice(at, to).forEach(app => run.tiles.push(this._make(app)));
+            this._deal(run, from);
             this._fitLabels();
-            at += chunk;
+            at = to;
             if (at < apps.length) return GLib.SOURCE_CONTINUE;
             this._restId = 0;
             return GLib.SOURCE_REMOVE;
@@ -1020,17 +1065,42 @@ var Launcher = class Launcher {
         }
     }
 
-    _grid(apps, parent = this.body) {
-        const grid = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
-        const cols = this.cols;
-        const make = app => (app.apps ? this._folderTile(app) : this.list ? this._line(app) : this._tile(app));
-        for (let r = 0; r * cols < apps.length; r++) {
-            const row = new St.BoxLayout({style_class: 'caramos-ln-row'});
-            apps.slice(r * cols, (r + 1) * cols).forEach(app => row.add(make(app)));
-            grid.add(row);
+    _make(app) {
+        return app.apps ? this._folderTile(app) : this.list ? this._line(app) : this._tile(app);
+    }
+
+    // Tiles that follow each other, in rows of this.cols: one grid of them, or, with first, one of that many rows and
+    // one for every CHUNK rows after them (_gridSoon).
+    _grid(apps, parent = this.body, first = 0) {
+        const run = {parent, first, tiles: apps.map(app => this._make(app)), grids: []};
+        run.destroy = () => {
+            run.grids.forEach(grid => grid.destroy());
+            this._runs = this._runs.filter(one => one !== run);
+        };
+        this._runs.push(run);
+        this._deal(run);
+        return run;
+    }
+
+    // The tiles from the from-th on into their rows; from 0, all of them again: the columns are others now.
+    _deal(run, from = 0) {
+        const old = from ? [] : run.grids, cols = this.cols, {parent, first, tiles} = run;
+        let at = old.length ? parent.get_children().indexOf(old[0]) : -1;
+        if (!from) run.grids = [];
+        for (let i = from; i < tiles.length; i++) {
+            const r = Math.floor(i / cols), n = !first || r < first ? 0 : 1 + Math.floor((r - first) / CHUNK);
+            let grid = run.grids[n];
+            if (!grid) {
+                grid = run.grids[n] = new St.BoxLayout({style_class: 'caramos-ln-grid', vertical: true});
+                parent.add(grid, {x_fill: false, x_align: St.Align.START});
+                if (at >= 0) parent.set_child_at_index(grid, at++);
+            }
+            if (i % cols === 0) grid.add(new St.BoxLayout({style_class: 'caramos-ln-row'}));
+            const had = tiles[i].get_parent();
+            if (had) had.remove_child(tiles[i]);
+            grid.get_last_child().add(tiles[i]);
         }
-        parent.add(grid, {x_fill: false, x_align: St.Align.START});
-        return grid;
+        old.forEach(grid => grid.destroy());
     }
 
     _tile(app) {
@@ -1038,7 +1108,8 @@ var Launcher = class Launcher {
         const button = new St.Button({style_class: 'caramos-ln-tile', reactive: true, track_hover: true,
                                       width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
-        box.add(app.create_icon_texture(this.icon), {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
+        button._icon = app.create_icon_texture(this.icon);
+        box.add(button._icon, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         // A name takes two lines at most: a wrapped label would ellipsize its one line, so two labels.
         const lines = [0, 1].map(() => {
             const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
@@ -1046,7 +1117,8 @@ var Launcher = class Launcher {
             box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
             return label;
         });
-        this._fit.push({lines, text: app.get_name()});
+        button._name = {lines, text: app.get_name()};
+        this._fit.push(button._name);
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
         button.connect('button-press-event', (b, event) => this._onRightClick(app, event));
@@ -1061,7 +1133,10 @@ var Launcher = class Launcher {
         const button = new St.Button({style_class: 'caramos-ln-tile caramos-ln-item', reactive: true, track_hover: true,
                                       width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({style_class: 'caramos-ln-item-box'});
-        if (this.icon) box.add(app.create_icon_texture(this.icon), {y_fill: false, y_align: St.Align.MIDDLE});
+        if (this.icon) {
+            button._icon = app.create_icon_texture(this.icon);
+            box.add(button._icon, {y_fill: false, y_align: St.Align.MIDDLE});
+        }
         const label = new St.Label({style_class: 'caramos-ln-label', text: app.get_name()});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         box.add(label, {expand: true, x_fill: true, y_fill: false, y_align: St.Align.MIDDLE});
@@ -1080,17 +1155,13 @@ var Launcher = class Launcher {
                                       track_hover: true, width: this.cellW, height: this.cellH, x_fill: true, y_fill: true});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-tile-box'});
         const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-ln-folder'});
-        const {pad, gap, radius} = this.plate;
-        if (this.icon !== 48) {
-            plate.set_style(`width: ${this.icon}px; height: ${this.icon}px; padding: ${pad}px; spacing: ${gap}px; ` +
-                            `border-radius: ${radius}px;`);
-        }
         for (let r = 0; r < 2; r++) {
             const row = new St.BoxLayout({style_class: 'caramos-ln-folder-row'});
-            if (this.icon !== 48) row.set_style(`spacing: ${gap}px;`);
             group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(this.folderIcon)));
             plate.add(row);
         }
+        button._plate = plate;
+        this._drawPlate(button);
         box.add(plate, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});
         const lines = [0, 1].map(() => {
             const label = new St.Label({style_class: 'caramos-ln-label', text: ''});
@@ -1098,12 +1169,24 @@ var Launcher = class Launcher {
             box.add(label, {x_fill: false, x_align: St.Align.MIDDLE});
             return label;
         });
-        this._fit.push({lines, text: group.name});
+        button._name = {lines, text: group.name};
+        this._fit.push(button._name);
         button.set_child(box);
         button.connect('clicked', () => this._folder(group));
         button._activate = () => this._folder(group);
         this.rows.push(button);
         return button;
+    }
+
+    // The stylesheet's plate is for 48 px icons; another size has its own lengths.
+    _drawPlate(tile) {
+        const {pad, gap, radius} = this.plate, usual = this.icon === 48;
+        tile._plate.set_style(usual ? null : `width: ${this.icon}px; height: ${this.icon}px; padding: ${pad}px; ` +
+                              `spacing: ${gap}px; border-radius: ${radius}px;`);
+        for (const row of tile._plate.get_children()) {
+            row.set_style(usual ? null : `spacing: ${gap}px;`);
+            row.get_children().forEach(icon => resize(icon, this.folderIcon));
+        }
     }
 
     // Break a name after the last word that fits the first line, evenly when both lines fit (Vietnamese words are
@@ -1113,7 +1196,7 @@ var Launcher = class Launcher {
         const max = this.cellW - px(12);
         for (const {lines, text} of this._fit) {
             const [first, second] = lines;
-            const known = FITS.get(text);
+            const key = `${max} ${text}`, known = FITS.get(key);
             if (known) {
                 [first.text, second.text] = known;
                 if (known[2]) first.set_width(max);
@@ -1149,7 +1232,7 @@ var Launcher = class Launcher {
             second.text = words.slice(cut).join(' ');
             const wide = lines.map(label => width(label.text) > max);
             lines.forEach((label, i) => wide[i] && label.set_width(max));
-            FITS.set(text, [first.text, second.text, ...wide]);
+            FITS.set(key, [first.text, second.text, ...wide]);
             second.visible = second.text !== '';
         }
         this._fit = [];
@@ -1275,7 +1358,7 @@ var Launcher = class Launcher {
         const sym = event.get_key_symbol();
         const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
         if (inMenu === 'close') this._closePinMenu();
-        if (inMenu) return Clutter.EVENT_STOP;
+        if (inMenu || this._zoom.onKey(event)) return Clutter.EVENT_STOP;
         // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
         if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape && this._menu) {

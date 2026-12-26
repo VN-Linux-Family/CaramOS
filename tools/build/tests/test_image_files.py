@@ -1040,6 +1040,25 @@ get_ntfs_resize_range && echo "$minsize $cursize"
                 self.assertEqual((run.stdout, run.returncode), (said, 0 if said else 1), run.stderr)
                 self.assertEqual(log.read_text(encoding="utf-8").splitlines(), did)
 
+    def test_no_way_back_while_the_system_is_copied(self) -> None:
+        """"Back" on the page after the partitions broke an installation that had begun, 26 December 2026."""
+        path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.GTK_UI + self.UNLOCK, encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        names: dict = {"os": types.SimpleNamespace(environ={})}
+        exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
+        pages = ["language", "console-setup", "prepare", "partman", "timezone", "usersetup"]
+        back = {}
+        for index, page in enumerate(pages):
+            wizard = types.SimpleNamespace(pagesindex=index, pages=[types.SimpleNamespace(module=types.SimpleNamespace(NAME=name)) for name in pages],
+                                           allow_go_backward=lambda allowed, page=page: back.update({page: allowed}))
+            names["Wizard"].set_page(wizard)
+        self.assertEqual(back, {"language": False, "console-setup": True, "prepare": True, "partman": True,
+                                "timezone": False, "usersetup": False})
+
     # The parts of gtk_ui.py that the hook changes, the same in ubiquity 24.04 and 26.04.
     GTK_UI = """class Wizard:
     def __init__(self):

@@ -178,6 +178,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("ubi-timezone.py", "# CaramOS: a word still being typed"),
+                             ("ubi-timezone.py", "# CaramOS: the word typed last stands there twice"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -306,6 +307,33 @@ class InstallerHookTests(unittest.TestCase):
                     self.assertFalse(call.args[1](*call.args[2:]), "once")
                 self.assertEqual(installer.city_entry.text, shown)
                 self.assertEqual(installer.timezone, "Asia/Ho_Chi_Minh")
+
+    def test_a_word_is_not_there_twice_however_late_it_comes(self) -> None:
+        """~test2: "Ho Chi MinhMinh" once more. The word came later than the page looks for it, or the arrow keys had put
+        the suggestion in, which the page does not hear of."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        wanted = ("note_half_typed", "note_twice", "not_twice")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        glib = mock.Mock()
+        names = {"GLib": glib}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        for typed, text, shown in ((("M", "Minh", ""), "Ho Chi MinhMinh", "Ho Chi Minh"), (("Minh", ""), "Ho Chi Minh", "Ho Chi Minh"),
+                                   (("Bora", ""), "Bora Bora", "Bora Bora"), ((), "Praia", "Praia"), (("a", ""), "Faaa", "Faaa")):
+            with self.subTest(typed=typed, text=text):
+                glib.reset_mock()
+                installer = names["PageGtk"]()
+                installer.half_typed = installer.last_word = ""
+                installer.city_entry = mock.Mock(**{"get_text.return_value": text})
+                for word in typed:
+                    installer.note_half_typed(installer.city_entry, word)
+                installer.city_entry.set_text.side_effect = lambda new: installer.city_entry.get_text.configure_mock(return_value=new)
+                installer.note_twice(installer.city_entry)
+                installer.city_entry.set_text.assert_not_called()   # not while the entry takes the word in
+                for call in glib.idle_add.call_args_list:
+                    self.assertFalse(call.args[0](*call.args[1:]), "once")
+                self.assertEqual(installer.city_entry.get_text(), shown)
 
     def test_a_suggestion_leaves_only_its_own_name(self) -> None:
         """The same with a click on a city in the list below the field, whose name the page writes after the map's."""
@@ -725,6 +753,9 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         # Start the actual install
         dbfilter = install.Install(self, db=self.parallel_db)
         dbfilter.start(auto_process=True)
+
+    def disable_screensaver(self):
+        gsettings.set('org.gnome.desktop.screensaver', 'idle-activation-enabled', False)
 """, encoding="utf-8")
         for _ in range(2):  # a tree that is customised again
             result = self.run_hook()
@@ -738,6 +769,23 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         wizard.maybe_start_installing()
         wizard.return_to_partitioning()
         self.assertEqual(wizard.went_back, 1)
+
+        # The screen locked itself in the middle of an installation: Ubiquity only knows GNOME's lock.
+        cinnamon, xfce = ("org.cinnamon.desktop.screensaver", "lock-enabled"), ("apps.light-locker", "lock-after-screensaver")
+        for before, off in (({cinnamon: True}, {cinnamon: False}), ({xfce: 900}, {xfce: 0}), ({cinnamon: False}, {}), ({}, {})):
+            with self.subTest(before=before):
+                now, at_exit = dict(before), []
+                names["gsettings"] = types.SimpleNamespace(
+                    get=lambda schema, key: now.get((schema, key)),   # pylint: disable=cell-var-from-loop
+                    set=lambda schema, key, value: now.__setitem__((schema, key), value))   # pylint: disable=cell-var-from-loop
+                names["atexit"] = types.SimpleNamespace(
+                    register=lambda function, *args: at_exit.append((function, args)))   # pylint: disable=cell-var-from-loop
+                wizard.disable_screensaver()
+                self.assertFalse(now.pop(("org.gnome.desktop.screensaver", "idle-activation-enabled")))
+                self.assertEqual(now, {**before, **off})
+                for function, args in at_exit:
+                    function(*args)
+                self.assertEqual(now, before)
 
     def test_dev_stays_until_the_account_with_an_encrypted_home_is_made(self) -> None:
         """Without /dev/random ecryptfs asked for a passphrase where nobody could see it: the installation stood still, 25 December 2026."""

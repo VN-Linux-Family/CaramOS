@@ -311,14 +311,15 @@ class UpgradeView(View):
         """Of an upgrade that was cut, the files that it still needs and that are gone or damaged."""
         return self.not_here({file: files[file] for file in self.not_there(files)})
 
-    def bring_again(self, files: dict[str, File], wrong: Sequence[str]) -> list[str]:
-        """Those of still_to_come() once more, with a network and by their numbers, and the ones that did not come."""
+    def bring_again(self, files: dict[str, File], wrong: Sequence[str]) -> tuple[list[str], str]:
+        """Those of still_to_come() once more, with a network and by their numbers. The ones that did not come, and apt's words."""
+        words = ""
         for file in wrong:
             (self.archives / file).unlink(missing_ok=True)
         if asked := [f"{name}={version}" for name, version in filter(None, map(_package_of, wrong))]:
-            self._run(self._look("download", *asked), self.archives)
+            words = self._run(self._look("download", *asked), self.archives).stderr
         self.sync()
-        return self.not_here({file: files[file] for file in wrong})
+        return self.not_here({file: files[file] for file in wrong}), words
 
     def bring(self, names: Sequence[str], total: int, progress: Callable[[int, int], None]) -> None:
         """Download what is not here yet, `total` bytes. What has come stays when it fails (ViewError), also the part of a

@@ -13,7 +13,9 @@ caramos-upgrade (0.1.0) noble; urgency=medium
     `--disarm` calls it off before the restart.
   * After a power cut it goes on with the files that were downloaded and with
     nothing else, so that it needs no network. A file that is gone is brought
-    again after the login, and until then only the way back is offered.
+    again after the login, and until then only the way back is offered. When
+    no source has it any more, that is said, and so is which program that was
+    installed in between holds the rest up.
   * The trial run says nothing about files that the scripts of packages write
     anew by themselves with the same settings, such as the ones of the console.
   * A repair that changes no package does not call off an upgrade that waits

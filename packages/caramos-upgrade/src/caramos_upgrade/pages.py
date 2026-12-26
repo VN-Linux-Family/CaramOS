@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from caramos_convert import texts as convert_texts
-from caramos_convert.texts import joined, language, size  # noqa: F401 - the window asks this module for the language
+from caramos_convert.texts import joined, language, printable, size  # noqa: F401 - the window asks this module for the language
 
 from . import endings, texts
 from .finding import LOST_BY, Finding
@@ -159,6 +159,12 @@ WORDS = {
         "half-stuck": "Máy đã thử ba lần mà chưa nâng xong. Bạn về lại CaramOS 1.7 để có máy dùng ngay, hoặc thử lần nữa. Tài liệu "
                       "trong thư mục của bạn vẫn để nguyên.",
         "half-no-way": "Máy đã thử ba lần mà chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
+        "half-blocked": "{names} được cài sau khi việc nâng dừng giữa chừng, nên giờ máy không nâng tiếp được. Bạn gỡ đi rồi thử lại.",
+        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+                      "Bạn về lại CaramOS 1.7 để có máy dùng ngay, rồi hôm nào muốn thì nâng lại từ đầu. Tài liệu trong thư mục của "
+                      "bạn vẫn để nguyên.",
+        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+                             "không được. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình nhé.",
         "waiting-title": "Đợi một chút nhé",
         "waiting": "Nếu máy hỏi mật khẩu, bạn nhập mật khẩu quản trị.",
         "not-disarmed": "Chưa hủy được. Lần khởi động tới, máy vẫn sẽ nâng lên CaramOS 2.",
@@ -299,6 +305,12 @@ WORDS = {
         "half-stuck": "Three tries did not finish it. Go back to CaramOS 1.7 to have a working computer right away, or try once more. "
                       "The documents in your folder stay as they are.",
         "half-no-way": "Three tries did not finish it. Open Feedback & Help and write to us before you try again.",
+        "half-blocked": "The upgrade cannot go on because of {names}, installed after it had stopped halfway. Remove that software, then try again.",
+        "lost-files": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying again does "
+                      "not help. Go back to CaramOS 1.7 to have a working computer right away; you can start the upgrade anew any "
+                      "time. Your own files stay as they are.",
+        "lost-files-no-way": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying "
+                             "again does not help. Please open Feedback & Help and write to us.",
         "waiting-title": "One moment",
         "waiting": "If you are asked for a password, type an administrator's password.",
         "not-disarmed": "It was not cancelled. The next start still upgrades the computer to CaramOS 2.",
@@ -470,11 +482,15 @@ def result(lang: str, message: Mapping) -> Result:
         return Result(say("fetch-title"), texts.end(lang, code, window=True), "warning", ("retry", "close"), details=detail)
     if code == "snapshot-failed":
         return Result(say("snapshot-title"), say("snapshot"), "warning", ("retry", "close"), details=detail)
+    if code == "lost-files":
+        return Result(say("half-title"), say(code if way_there else f"{code}-no-way"), "error", ("back", "close") if way_there else ("close",))
     if code == "half":
+        names = [printable(str(name)) for name in message.get("blocked") or ()]
+        found = [(say("half-blocked", names=joined(lang, names)), f"sudo dpkg --remove {' '.join(names)}", "")] if names else []
         if message.get("by_itself") is not False:
-            return Result(say("half-title"), say("half"), "warning", ("restart", "close"), details=detail)
+            return Result(say("half-title"), say("half"), "warning", ("restart", "close"), found, details=detail)
         key, actions = ("half-stuck", ("back", "retry")) if way_there else ("half-no-way", ("retry", "close"))
-        return Result(say("half-title"), say(key), "error", actions, details=detail)
+        return Result(say("half-title"), say(key), "error", actions, found, details=detail)
     if code == "busy":
         return Result(say("busy-title"), texts.word(lang, "busy"), "info", ("retry", "close"))
     if code in REFUSALS:

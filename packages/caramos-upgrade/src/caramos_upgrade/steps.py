@@ -40,6 +40,8 @@ LOADER_PLACES = ("grub-pc/install_devices", "grub-efi/install_devices")
 NO_PARTITION = "grub-efi/install_devices_empty"
 # Of the words of apt, what the report has room for.
 LAST_LINES = 40
+# Before the names, when the plan would cost more than the person has read about.
+TAKES = "it would take away "
 
 
 @dataclass(frozen=True)
@@ -135,7 +137,7 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
             command = view.rest_command(_rest(names, removals, added, files, view.states()))
             if more := sorted(set(view.takes(command)) - set(removals)):
                 log.error("no upgrade by apt: it would take away %s", ", ".join(more))
-                words = f"it would take away {', '.join(more)}"
+                words = f"{TAKES}{', '.join(more)}"
                 continue
         else:
             _the_files(view, anew=True)

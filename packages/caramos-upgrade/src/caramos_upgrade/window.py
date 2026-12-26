@@ -288,7 +288,7 @@ class Controller(base.Controller):
         self.render()
 
     def _is_half(self) -> bool:
-        return self.message.get("code") == "half"
+        return self.message.get("code") in ("half", "lost-files")
 
     def _stay(self) -> None:
         if self.message.get("code") == "ask-back":   # there is no other page behind this one

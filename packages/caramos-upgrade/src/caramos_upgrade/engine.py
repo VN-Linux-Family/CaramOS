@@ -89,13 +89,14 @@ class Engine:
                 if made.stage == journal.ARM:
                     return self._restart()
                 half = endings.result("half", by_itself=made.stage != journal.BACK and made.starts < STARTS,
-                                      way=endings.way(arm.wayback.exists(self.root)))
+                                      way=endings.way(arm.wayback.exists(self.root)), blocked=endings.blocked(self.root))
                 if self.talk.ask("offline", half, "retry") is None:
                     return cli.RUNNING
                 self.talk.say("offline", {"type": "looking"})
-                if (code := cli.go_on(self.root, "vi", log.info)) != cli.NOT_DOWNLOADED:
+                missing: list[str] = []
+                if (code := cli.go_on(self.root, "vi", log.info, missing.append)) != cli.NOT_DOWNLOADED:
                     return code
-                if self.talk.ask("offline", endings.result("fetch-offline"), "retry") is None:
+                if self.talk.ask("offline", endings.result(missing[0], way=half["way"]), "retry") is None:
                     return cli.RUNNING
                 continue
             looked = self._guarded(self._look)

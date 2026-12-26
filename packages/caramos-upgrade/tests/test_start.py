@@ -118,6 +118,27 @@ class StartTests(unittest.TestCase):
         self.assertIn("CaramOS 2", self.computer.read("/run/issue.d/caramos-upgrade.issue"))
         self.assertEqual(self.computer.journal().starts, offline.STARTS)
 
+    def test_a_program_that_came_after_the_cut(self) -> None:
+        """Somebody logs in between and installs a program that needs what the upgrade cannot leave: the next login names it. A
+        package that was there before is never named, for nobody should be told to take that away."""
+        for there_before in (False, True):
+            with self.subTest(there_before=there_before):
+                self.computer = Computer(self.tmp / f"before-{there_before}").whole()
+                self.scripted("exit 3")
+                if there_before:
+                    self.computer.installed("tool")
+                self.computer.armed()
+                self.assertEqual([self.computer.boot() for _ in range(3)], [RESTART, RESTART, LOGIN], self.computer.output())
+                self.assertEqual(self.computer.told()["blocked"], [])
+                if there_before:
+                    self.computer.forget("tool")
+                self.computer.installed("tool", depends="nowhere")
+                (self.computer.root.parent / "key").write_text("1", encoding="utf-8")
+                self.assertEqual([self.computer.boot() for _ in range(3)], [RESTART, RESTART, LOGIN], self.computer.output())
+                told = self.computer.told()
+                self.assertIn("it would take away tool", told["detail"])
+                self.assertEqual((told["by_itself"], told["blocked"]), (False, [] if there_before else ["tool"]))
+
     def test_going_on_after_the_question(self) -> None:
         self.scripted("[ -e $DPKG_ROOT/etc/cured ]")
         self.computer.armed()

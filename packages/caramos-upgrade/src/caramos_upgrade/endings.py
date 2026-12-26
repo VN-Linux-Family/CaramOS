@@ -4,7 +4,8 @@ it at the next login (RESULT). The look, the download and the trial run have the
     upgraded      this is CaramOS 2 now. `notes` has what the person should still know
     armed         everything is ready, and the next start upgrades
     disarmed      it was called off before that start
-    half          the packages are not all there; the next start goes on, or asks (offline.py)
+    half          the packages are not all there; the next start goes on, or asks (offline.py). `blocked` are the programs that
+                  somebody installed after the cut and that are in the way
     changed       somebody changed the computer after the trial run, so nothing began
     damaged       a downloaded file is not whole any more, so nothing began
     weak          the battery is nearly empty and there is no power, so nothing began
@@ -35,6 +36,7 @@ also `off`, the sources that were switched off, `grub_failed`, and what stages.u
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -61,6 +63,10 @@ WORDS = {
         "stage-arm": "Đang xem lại máy lần cuối…",
         "stage-wait": "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp…",
         "no-back": "Máy không có đường quay về nào.",
+        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+                      "Bạn về lại CaramOS 1.7 bằng lệnh: sudo caramos-upgrade --go-back",
+        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+                             "không được. Bạn nhắn cho bọn mình nhé: https://caramos.vietnamlinuxfamily.net",
         "goes-on": "Máy đã bắt đầu nâng cấp rồi. Bạn khởi động lại để máy làm tiếp.",
     },
     "en": {
@@ -76,6 +82,10 @@ WORDS = {
         "stage-arm": "Looking at the computer one last time…",
         "stage-wait": "Other software is being installed. This goes on once that is done…",
         "no-back": "There is no way back on this computer.",
+        "lost-files": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying again "
+                      "does not help. To go back to CaramOS 1.7: sudo caramos-upgrade --go-back",
+        "lost-files-no-way": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying "
+                             "again does not help. Please write to us: https://caramos.vietnamlinuxfamily.net",
         "goes-on": "The upgrade has begun already. Restart the computer, and it goes on.",
     },
 }
@@ -171,6 +181,21 @@ def way(found: object) -> dict:
     if found is None:
         return {"kind": "none"}
     return {"kind": found.kind, "days": DAYS, "until": found.made + DAYS * 86400}
+
+
+def last(root: Path) -> dict:
+    """The result that is there now, or nothing."""
+    try:
+        there = json.loads((root / RESULT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return there if isinstance(there, dict) else {}
+
+
+def blocked(root: Path) -> list[str]:
+    """The programs in the way of an upgrade that was cut (offline._in_the_way)."""
+    names = last(root).get("blocked")
+    return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
 
 
 def keep(root: Path, told: dict) -> None:

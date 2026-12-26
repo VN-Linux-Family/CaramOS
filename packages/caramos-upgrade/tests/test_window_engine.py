@@ -212,6 +212,16 @@ class EngineTests(test_arm.ArmTests):
         self.assertEqual([one.get("code") or one["type"] for one in self.came()], ["half", "looking", "fetch-offline", "half"])
         self.assertEqual((journal.read(self.root).starts, self.computer.calls("systemctl")), (3, []))
 
+    def test_a_file_that_nobody_has_any_more(self) -> None:
+        """The page does not send anybody to look at the network, and has the way back."""
+        journal.write(self.root, journal.Journal(journal.OFFLINE, "cinnamon", ["x"], [], {}, starts=3, files={"x_1_all.deb": [1, "sha256", "0"]}))
+        (self.root / wayback_standin.FOLDER).mkdir(parents=True)
+        words = "E: Failed to fetch https://x/x_1_all.deb  404  Not Found [IP: 1.2.3.4 443]"
+        with mock.patch.object(cli.UpgradeView, "bring_again", lambda _view, _files, wrong: (wrong, words)):
+            self.assertEqual(self.window(result_half=["retry"], result_lost_files=["close"]), cli.RUNNING)
+        last = self.came()[-1]
+        self.assertEqual((last["code"], last["way"]["kind"], journal.read(self.root).starts), ("lost-files", "copy", 3))
+
     def test_a_closed_window_comes_back(self) -> None:
         """Whoever starts the program again while it works gets its window, and no second program."""
         shown = []

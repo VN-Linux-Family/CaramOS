@@ -41,9 +41,9 @@ from typing import TextIO
 
 from caramos_convert.checks import busy
 from caramos_convert.texts import answer, language
-from caramos_convert.view import ViewError
+from caramos_convert.view import ViewError, without_credentials
 
-from . import arm, computer, endings, journal, only_one, rehearse, reminder, stages, wayback
+from . import arm, computer, endings, fetch, journal, only_one, rehearse, reminder, stages, wayback
 from . import messages
 from . import report as written
 from . import support, texts
@@ -285,25 +285,35 @@ def go_back(root: Path, lang: str, say: Callable[..., None], yes: bool, out: Tex
     return wayback.main(["--restart"], root)
 
 
-def _all_is_here(root: Path, made: journal.Journal) -> bool:
-    """The start has no network. What it still needs and what is gone from the disk has to come now."""
+def _does_not_come(root: Path, made: journal.Journal) -> str:
+    """The start has no network. What it still needs and what is gone from the disk has to come now. Why it does not:
+    `fetch-offline`, or `lost-files` when the repository has other versions since and only the way back is left."""
     view, files = UpgradeView(root, root / WORK.relative_to("/")), {name: File(*words) for name, words in made.files.items()}
     try:
         lacks = view.still_to_come(files)
-        return not lacks or not view.bring_again(files, lacks)
+        missing, words = view.bring_again(files, lacks) if lacks else ([], "")
     except ViewError:
         log.exception("whether every file is here")
-        return True
+        return ""
+    if not missing:
+        return ""
+    log.error("it cannot go on without these files: %s\n%s", " ".join(missing), without_credentials(words))
+    return "lost-files" if fetch.GONE.search(words) and not fetch.NETWORK.search(words) else "fetch-offline"
 
 
-def go_on(root: Path, lang: str, say: Callable[..., None]) -> int:
-    """After three starts the upgrade does nothing by itself any more. This is the person's word that it may."""
+def go_on(root: Path, lang: str, say: Callable[..., None], missing: Callable[[str], None] = lambda _code: None) -> int:
+    """After three starts the upgrade does nothing by itself any more. This is the person's word that it may. `missing` gets
+    the reason of NOT_DOWNLOADED."""
     made = journal.read(root)
     if made is None or made.stage == journal.ARM or not made.edition:
         say(endings.word(lang, "nothing-armed" if made is None else "armed" if made.stage == journal.ARM else "goes-on"))
         return CANNOT
-    if made.stage != journal.FINISH and not _all_is_here(root, made):
-        say(texts.end(lang, "fetch-offline"))
+    if made.stage != journal.FINISH and (why := _does_not_come(root, made)):
+        if why == "lost-files":
+            say(endings.word(lang, why if arm.wayback.exists(root) else f"{why}-no-way"))
+        else:
+            say(texts.end(lang, why))
+        missing(why)
         return NOT_DOWNLOADED
     arm.wayback.stay(root)
     if made.stage == journal.BACK:

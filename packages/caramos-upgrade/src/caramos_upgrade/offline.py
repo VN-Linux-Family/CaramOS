@@ -17,7 +17,6 @@ The exit status is what at-start does next: RESTART, or LOGIN to let the start o
 from __future__ import annotations
 
 import contextlib
-import json
 import logging
 import os
 import select
@@ -195,7 +194,7 @@ class Start:
                 self._restart("done")
                 return RESTART
             log.error("the upgrade did not come to its end: %s\n%s", outcome.code, outcome.detail)
-            self._tell(f"{outcome.code}\n{outcome.detail}".strip(), by_itself=made.starts < STARTS)
+            self._tell(f"{outcome.code}\n{outcome.detail}".strip(), by_itself=made.starts < STARTS, blocked=self._in_the_way(made, outcome))
             if made.starts < STARTS:
                 self._restart("again")
                 return RESTART
@@ -280,14 +279,22 @@ class Start:
         print(endings.BOOT[self.screen.lang][self.issue], flush=True)
         return LOGIN
 
-    def _tell(self, detail: str | None, *, by_itself: bool) -> None:
+    @staticmethod
+    def _in_the_way(made: Journal, outcome: Outcome) -> list[str]:
+        """The programs that somebody installed after a cut, when nothing but them holds the rest up: the person can take them
+        away again. Never a package that was there before or that the upgrade brings."""
+        line = outcome.detail.strip()
+        names = line.removeprefix(steps.TAKES).split(", ") if line.startswith(steps.TAKES) else []
+        before = finish.Before(**made.before)
+        return [] if {*before.packages, *before.added} & set(names) else names
+
+    def _tell(self, detail: str | None, *, by_itself: bool, blocked: list[str] | None = None) -> None:
         """For the next login: it is not finished. With None the words of the last try stay. `by_itself`: a restart goes on."""
         try:
             if detail is None:
-                with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
-                    told = json.loads((self.root / endings.RESULT).read_text(encoding="utf-8"))
-                    detail = told["detail"] if told.get("code") == "half" else None
-            endings.keep(self.root, endings.result("half", detail or "", by_itself=by_itself,
+                told = endings.last(self.root)
+                detail, blocked = (str(told.get("detail", "")), endings.blocked(self.root)) if told.get("code") == "half" else ("", [])
+            endings.keep(self.root, endings.result("half", detail, by_itself=by_itself, blocked=blocked or [],
                                                    way=endings.way(arm.wayback.exists(self.root))))
         except OSError:
             log.exception("the result")

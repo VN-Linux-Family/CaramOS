@@ -83,6 +83,8 @@ PAGES: list[tuple[str, list[dict], str]] = [
     ("half", [messages.result("half", way={"kind": "copy"})], ""),
     ("half-stuck", [messages.result("half", by_itself=False, way={"kind": "copy"}, detail="dpkg: error processing package vlc")], ""),
     ("half-no-way", [messages.result("half", by_itself=False)], ""),
+    ("half-blocked", [messages.result("half", by_itself=False, way={"kind": "copy"}, blocked=["vlc"], detail="apt\nit would take away vlc")], ""),
+    ("lost-files", [messages.result("lost-files", way={"kind": "copy"})], ""),
     ("upgraded", [UPGRADED], ""),
     ("upgraded-grub", [{**UPGRADED, "off": [], "grub_failed": True}], ""),
     ("back", [UPGRADED], "back"),

@@ -101,10 +101,21 @@ class PageTextTests(unittest.TestCase):
 
     def test_every_end_of_the_engine_has_a_page(self) -> None:
         """The codes of endings.py. An unknown one is an error of the program."""
-        for code in ("armed", "disarmed", "half", "changed", "damaged", "weak", "interrupted", "other-update", "closed", "no-way-back",
+        for code in ("armed", "disarmed", "half", "lost-files", "changed", "damaged", "weak", "interrupted", "other-update", "closed", "no-way-back",
                      "snapshot-failed", "problems", "stopped", "busy", "upgraded", *pages.REFUSALS, *texts.ENDS["vi"]):
             for lang in ("vi", "en"):
                 self.assertNotEqual(pages.result(lang, messages.result(code)).title, pages.word(lang, "internal-title"), code)
+
+    def test_what_holds_a_cut_upgrade_up(self) -> None:
+        for lang, words in (("vi", "vlc và mpv được cài sau"), ("en", "because of vlc and mpv")):
+            found = pages.result(lang, messages.result("half", by_itself=False, way={"kind": "copy"}, blocked=["vlc", "mpv"])).found
+            self.assertIn(words, found[0][0])
+            self.assertEqual(found[0][1], "sudo dpkg --remove vlc mpv")
+            self.assertEqual(pages.result(lang, messages.result("half", by_itself=False, blocked=[])).found, [])
+            for way, actions in (({"kind": "copy"}, ("back", "close")), ({"kind": "none"}, ("close",))):
+                page = pages.result(lang, messages.result("lost-files", way=way))
+                self.assertEqual(page.actions, actions)
+                self.assertNotRegex(page.body, "Mất mạng|network")
 
     def test_until_when(self) -> None:
         self.assertEqual(UPGRADED["way"]["until"], COPY.made + 30 * 86400)

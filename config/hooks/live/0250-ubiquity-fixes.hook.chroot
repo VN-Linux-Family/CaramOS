@@ -464,6 +464,11 @@ new = f'''    {marker} has two answers that mean two things.
             # The box "Các tính năng nâng cao": its buttons have no template, so they stayed "Cancel" and "OK".
             'advanced_features_cancelbutton': '_Hủy',
             'advanced_features_okbutton': '_Đồng ý',
+            'bitlocker_header': 'Tắt BitLocker trước đã',
+            'label_using_bitlocker':
+                'Ổ Windows đang được khóa bằng BitLocker nên chưa cài cạnh được. Bạn mở lại Windows, vào Settings, Privacy '
+                '&amp; security, Device encryption (hoặc tìm "BitLocker") rồi tắt đi. Máy cần một lúc để mở khóa xong, sau đó '
+                'bạn cài lại từ USB.\\n\\nNên lưu sẵn khóa khôi phục (48 số) trước khi làm.',
         }}
         word = words.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
@@ -476,6 +481,16 @@ new = f'''    {marker} has two answers that mean two things.
             'secureboot_more_label': '<u>Learn more...</u>',
             'advanced_features_cancelbutton': '_Cancel',
             'advanced_features_okbutton': '_OK',
+        }}.get(name.removeprefix('ubiquity/text/'))
+        if word is not None:
+            return word
+    elif lang is None or lang.lower().split('.')[0].split('_')[0] in ('c', 'en'):
+        word = {{
+            'bitlocker_header': 'Turn off BitLocker first',
+            'label_using_bitlocker':
+                'Your Windows drive is locked with BitLocker, so CaramOS cannot be installed next to it yet. In Windows, open '
+                'Settings, Privacy &amp; security, Device encryption (or search for "BitLocker") and turn it off. Unlocking '
+                'takes a while. Then start from the USB stick again.\\n\\nSave your 48-digit recovery key first.',
         }}.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
             return word
@@ -901,10 +916,16 @@ WORDS = {
     "Description: Erase ${CURDISTRO} and reinstall": "Description: Erase ${CURDISTRO} and install CaramOS",
     "hiện đang có hệ điều hành ${OS} . Bạn muốn làm gì?": "đang có ${OS}. Bạn muốn làm gì?",
     "hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?": "đang có ${OS1} và ${OS2}. Bạn muốn làm gì?",
+    "Cài đặt ${DISTRO} song song với chúng": "Cài ${DISTRO} bên cạnh, giữ nguyên các hệ điều hành đó",
     "Việc này sẽ làm xóa toàn bộ": "Việc này sẽ xóa toàn bộ",
     "Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.":
         "Có LVM thì sau này đổi cỡ phân vùng dễ hơn, và lưu được trạng thái ổ đĩa để quay lại khi cần.",
     "Ở bước tiếp theo bạn sẽ phải chọn một khóa bảo mật": "Bạn sẽ đặt mật khẩu mở ổ đĩa ở bước sau.",
+    # Trang kéo thanh chia ổ đĩa
+    '<small>%d phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>':
+        '<small>Còn %d phân vùng nhỏ hơn không hiện ở đây. Muốn thấy hết thì bạn <a href="">tự chia ổ đĩa</a>.</small>',
+    '<small>1 phân vùng nhỏ hơn đang bị che giấu, dùng <a href="">công cụ phan vùng cao cấp (advanced partitioning tool)</a> để kiểm soát thêm</small>':
+        '<small>Còn 1 phân vùng nhỏ hơn không hiện ở đây. Muốn thấy hết thì bạn <a href="">tự chia ổ đĩa</a>.</small>',
     # Trang mã hoá ổ đĩa
     "Chọn một khóa bảo mật:": "Đặt mật khẩu mở ổ đĩa:",
     "Xác nhận khóa bảo mật:": "Nhập lại mật khẩu:",
@@ -920,6 +941,7 @@ WORDS = {
     # Hộp hỏi lần cuối trước khi ghi ổ đĩa
     "Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.":
         "Bấm Tiếp tục thì các thay đổi dưới đây được ghi vào ổ đĩa. Còn muốn sửa thì bấm Quay lại.",
+    "Bảng phân vùng của những thiết bị sau đã thay đổi:": "Bảng phân vùng của các ổ này sẽ được ghi lại:",
     # Trang tự chia ổ đĩa. Hộp giữ một phân vùng không định dạng có tiêu đề "Bạn có muốn quay lại trình phân vùng đĩa?" (hộp "phân
     # vùng quá nhỏ" cũng dùng tiêu đề đó, nên tiêu đề giữ nguyên), nên câu giải thích nói luôn khi nào thì quay lại.
     "Phân vùng ${PARTITION} dùng để làm ${MOUNTPOINT} chưa được đánh dấu để format. Những thư mục đã tồn tại có tên như /etc, /lib, /usr, /var, ... "
@@ -1054,7 +1076,7 @@ PY
 # điện giữa chừng cũng vậy: partman gọi ntfsresize -f, xóa nhật ký của ổ mà không xem.
 # Sửa: trước khi thu nhỏ một phân vùng NTFS, đọc (chỉ đọc, bằng ntfscat) xem Windows đã trả lại phân vùng đó chưa: phần đầu hiberfil.sys và nhật ký
 # $LogFile. Nhật ký cho biết cả với ổ D:, nơi không có hiberfil.sys. Chưa trả lại thì trang chia ổ nói cách làm và khóa nút cài;
-# chỗ bấm "công cụ phân vùng cao cấp" trên trang đó vẫn mở được trang tự chia ổ.
+# chỗ bấm "tự chia ổ đĩa" trên trang đó vẫn mở được trang tự chia ổ.
 # Không đọc được thì cũng không thu nhỏ. Cờ "cần kiểm tra" (dirty) thì không tính: ntfsresize đặt cờ này sau mỗi lần thu nhỏ và Windows 11 để nguyên nó
 # qua mọi lần mở máy sau đó, nên máy từng cài Linux cạnh Windows sẽ bị chặn mãi; lỗi thật của ổ thì ntfsresize tự kiểm và dừng.
 # Cài vào chỗ trống sẵn, thay một phân vùng khác hay cài lên ổ thứ hai trong lúc Windows còn ngủ cũng nguy hiểm, vì Windows nhớ mọi ổ như lúc trước: hỏi lại,
@@ -1381,3 +1403,242 @@ else:
     sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy chỗ tắt nút Lùi")
 PY
 [ ! -e /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py ] || python3 -m py_compile /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py
+
+# Chữ về Windows. Trên máy UEFI, os-prober chỉ thấy bộ nạp khởi động, nên các trang viết "Windows Boot Manager", còn chính ổ C: thì hiện là "Các tập tin". Hộp
+# hỏi trước khi thu nhỏ Windows nói về "các thay đổi trước đó", hộp hỏi lần cuối khi xóa cả ổ đĩa chỉ kể tên thiết bị. Sửa: gọi là "Windows"; hai hộp nói
+# đúng việc sắp xảy ra và cái gì sẽ mất. Ngôn ngữ khác tiếng Việt và tiếng Anh giữ câu dịch của ubiquity.
+# Trang BitLocker: chữ mới nằm ở i18n.py phía trên; bỏ hình mã QR, vì nó dẫn tới trang tiếng Anh của Ubuntu và không đọc được trên nền tối. Trang tự chia ổ đĩa
+# nói trước rằng mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi phục. Trong menu khởi động: target-config/80caramos_windows_name.
+python3 - "$MISC" "$PARTMAN" /usr/share/ubiquity/gtk/stepPartAsk.ui <<'PY'
+import re
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: Windows by its name"
+functions = f"""{marker}
+def caramos_language(wizard):
+    \"\"\"'vi' or 'en'; '' for a language in which the installer keeps its own words.\"\"\"
+    lang = str(getattr(wizard, 'locale', '') or os.environ.get('LANG', '')).split('.')[0].split('_')[0].lower()
+    return 'en' if lang in ('', 'c', 'posix') else lang if lang in ('vi', 'en') else ''
+
+
+def caramos_holds_windows(path):
+    \"\"\"Whether a Windows lives on the NTFS partition at path; on UEFI os-prober names only its boot loader.\"\"\"
+    return caramos_ntfs_read(path, 4, '/Windows/System32/config/SYSTEM') == b'regf'
+
+
+def caramos_resize_words(ui, wizard):
+    \"\"\"Title and text before a partition is made smaller for CaramOS; None: those of the installer.\"\"\"
+    lang = caramos_language(wizard)
+    resize = ui.extra_options.get('resize', {{}}).get(ui.get_current_disk_partman_id())
+    if not lang or not resize:
+        return None
+    path, fs = resize[4], resize[6]
+    windows = fs == 'ntfs' and (caramos_holds_windows(path) or any('Windows' in name for name in misc.os_prober()[0].values()))
+    if lang == 'vi':
+        return ('Bắt đầu chia ổ đĩa?',
+                ('Ổ của Windows sẽ nhỏ lại để có chỗ cho CaramOS. Tệp trong Windows vẫn còn nguyên, ' if windows else
+                 'Phân vùng %s sẽ nhỏ lại để có chỗ cho CaramOS. Tệp trong đó vẫn còn nguyên, ' % path) +
+                'nhưng bạn nên có sẵn một bản sao những thứ quan trọng.\\n\\n'
+                'Đã bắt đầu thì không dừng lại giữa chừng được. Có thể mất vài phút.')
+    return ('Start dividing the disk?',
+            ('The Windows drive will get smaller to make room for CaramOS. Your Windows files stay, ' if windows else
+             '%s will get smaller to make room for CaramOS. The files on it stay, ' % path) +
+            'but have a copy of anything important.\\n\\n'
+            'Once started, this cannot be stopped. It may take a few minutes.')
+
+
+def caramos_erase_words(ui, wizard):
+    \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.\"\"\"
+    lang = caramos_language(wizard)
+    if not lang or not (ui.use_device.get_active() or ui.use_zfs.get_active()):
+        return None
+    disk = ui.get_current_disk_partman_id()
+    systems = []
+    for partition in (ui.disk_layout or {{}}).get(disk, []):
+        if partition.device == 'free':
+            continue
+        name = 'Windows' if partition.filesystem == 'BitLocker' else misc.find_in_os_prober(partition.device)
+        if name and name != 'swap' and not name.startswith('Windows Recovery') and name not in systems:
+            systems.append(name)
+    disks = ui.extra_options['use_device'][1]
+    size = [misc.format_size(size) for partman_id, size in disks.values() if partman_id.rsplit('/', 1)[1] == disk]
+    if not systems or not size:
+        return None
+    if lang == 'vi':
+        which = 'ổ' if len(disks) == 1 else 'ổ ' + disk.replace('=', '/')
+        return ('Xóa hết ổ đĩa này?', '%s cùng mọi tệp trên %s (%s) sẽ mất và không lấy lại được.' % (
+            ', '.join(systems), which, size[0].replace('.', ',')))
+    which = 'this disk' if len(disks) == 1 else disk.replace('=', '/')
+    return ('Erase this whole disk?', '%s and every file on %s (%s) will be gone for good.' % (
+        ', '.join(systems), which, size[0]))
+
+
+"""
+bitlocker_old = "    def show_page_advanced(self):\n        self.current_page = self.page_advanced\n\n    def progress_start("
+bitlocker_new = """    def show_page_advanced(self):
+        self.current_page = self.page_advanced
+        # CaramOS: what BitLocker does later, once CaramOS starts Windows
+        lang = caramos_language(self.controller._wizard)
+        locked = any(partition.filesystem == 'BitLocker'
+                     for partitions in (getattr(self, 'disk_layout', None) or {}).values() for partition in partitions)
+        if locked and not hasattr(self, 'caramos_bitlocker'):
+            from gi.repository import Gtk
+            self.caramos_bitlocker = Gtk.Label(xalign=0, wrap=True, max_width_chars=90)
+            self.page_advanced.get_child().attach(self.caramos_bitlocker, 0, 4, 1, 1)  # below all the rest
+        if hasattr(self, 'caramos_bitlocker'):
+            self.caramos_bitlocker.set_text(
+                'Ổ Windows đang khóa bằng BitLocker. Cài xong, mỗi lần mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi '
+                'phục 48 số.' if lang == 'vi' else
+                'Your Windows drive is locked with BitLocker. After the installation, Windows will ask for its 48-digit '
+                'recovery key every time you start it from the CaramOS menu.')
+            self.caramos_bitlocker.set_visible(locked)
+
+    def progress_start("""
+title_old = "        title = misc.find_in_os_prober(resize_path)\n        icon = self.resizewidget.get_child1().get_child()\n"
+title_new = title_old + "        if not title and fs == 'ntfs' and caramos_holds_windows(resize_path):\n            title = 'Windows'\n"
+resize_old = """                else:
+                    response = self.frontend.question_dialog(
+                        self.description(question),
+                        self.extended_description(question),
+                        ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+resize_new = """                else:
+                    title, text = caramos_resize_words(self.ui, self.frontend) or (
+                        self.description(question), self.extended_description(question))
+                    response = self.frontend.question_dialog(
+                        title, text, ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+last_old = """            response = self.frontend.question_dialog(
+                self.description(question),
+                description,
+                ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+last_new = """            title = self.description(question)
+            if self.autopartition_question is not None:
+                title, description = caramos_erase_words(self.ui, self.frontend) or (title, description)
+            response = self.frontend.question_dialog(
+                title,
+                description,
+                ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+"""
+page = "class PageBase(plugin.PluginUI):\n"
+name_old = "                _os_prober_oslist[res[0]] = res[1].replace(' (loader)', '')\n"
+name_new = (f"                {marker}\n"
+            "                _os_prober_oslist[res[0]] = res[1].replace(' (loader)', '').replace('Windows Boot Manager', 'Windows')\n")
+# The column "System" on the page of own partitions has a list of its own.
+list_old = "            oslist[res[0]] = res[1]\n"
+list_new = "            oslist[res[0]] = res[1].replace('Windows Boot Manager', 'Windows')\n"
+PATCHES = {
+    sys.argv[1]: ((name_old, name_new), (list_old, list_new)),
+    sys.argv[2]: ((page, functions + page), (bitlocker_old, bitlocker_new), (title_old, title_new),
+                  (resize_old, resize_new), (last_old, last_new)),
+}
+for name, changes in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: gọi đúng tên Windows")
+    elif all(source.count(old) == 1 for old, _new in changes):
+        for old, new in changes:
+            source = source.replace(old, new)
+        path.write_text(source, encoding="utf-8")
+        print(f"[OK] {path.name}: gọi đúng tên Windows")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được: không thấy chỗ viết tên Windows")
+
+path = Path(sys.argv[3])
+if not path.exists():
+    print("[BỎ QUA] không có stepPartAsk.ui")
+else:
+    source = path.read_text(encoding="utf-8")
+    picture = r' *<child>\n *<object class="GtkImage" id="bitlocker_qrcode">.*?</object>\n *<packing>.*?</packing>\n *</child>\n'
+    source, found = re.subn(picture, "", source, flags=re.S)
+    if not found and "bitlocker_qrcode" in source:
+        sys.exit("[LỖI] stepPartAsk.ui khác bản đã biết, không bỏ được mã QR của trang BitLocker")
+    path.write_text(source, encoding="utf-8")
+    print("[OK] stepPartAsk.ui: trang BitLocker không còn mã QR của Ubuntu")
+PY
+python3 -m py_compile "$MISC" "$PARTMAN"
+
+# Ổ đang có một bản CaramOS cũ: ubiquity chỉ nhận ra Linux Mint, nên không có mục "Xóa ... rồi cài CaramOS", và mục được chọn sẵn có thể là xóa cả ổ, kể cả
+# Windows. Sửa: CaramOS được coi như Linux Mint, nên có mục "Xóa CaramOS 1.7 ... rồi cài CaramOS", chỉ thay phân vùng đó. Có cả Windows thì vẫn giữ mục cài bên
+# cạnh, và mục đó được chọn sẵn vì không xóa gì. Os-prober ghi số phiên bản hai lần, "CaramOS 1.7.0 Cinnamon (1.7.0)": bỏ lần thứ hai.
+python3 - "$MISC" "$PARTMAN" /usr/lib/partman/automatically_partition/25replace/choices <<'PY'
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: an older CaramOS on the disk"
+name_old = ".replace(' (loader)', '').replace('Windows Boot Manager', 'Windows')\n"
+systems_old = "                          if x.lower().find('linux mint') != -1]\n"
+icon_old = "            elif 'linux mint' in title.lower():\n                icon.set_property"
+reuse_old = """            reuse = self.calculate_reuse_option()
+            if reuse is not None:
+                options['reuse'] = reuse
+        else:
+"""
+one_old = """                if 'replace' in self.extra_options:
+                    q = 'ubiquity/partitioner/ubuntu_format'
+"""
+two_old = one_old.replace("\n    ", "\n")[4:]
+one_resize_old = """                elif resize_option:
+                    q = 'ubiquity/partitioner/ubuntu_resize'
+"""
+found_old = """                    for option in replace:
+                        self.extra_options['replace'].append(option[2])
+"""
+options_old = "    def calculate_autopartitioning_options(self, operating_systems,\n"
+path_old = '\t\t[ -e "$path" ] || continue\n'
+mint_old = 'if [ "${release##DISTRIB_ID=}" = "LinuxMint" ]; then\n'
+PATCHES = {
+    sys.argv[1]: ((name_old, name_old + f"                {marker}: its version once\n"
+                   "                _os_prober_oslist[res[0]] = re.sub(r'^(CaramOS .*) \\([0-9.]+\\)$', r'\\1', _os_prober_oslist[res[0]])\n"),),
+    sys.argv[2]: (
+        (systems_old, f"                          {marker} can be replaced like Linux Mint\n"
+         "                          if 'linux mint' in x.lower() or x.startswith('CaramOS')]\n"),
+        (icon_old, icon_old.replace("title.lower():", "title.lower() or title.startswith('CaramOS'):")),
+        (reuse_old, reuse_old.replace("        else:\n", """
+            # CaramOS: beside both of them, as with any two systems; nothing is erased, so this one is chosen first
+            if not wubi_option and (resize_option or bitlocker):
+                q = 'ubiquity/partitioner/multiple_os_resize'
+                self.db.subst(q, 'DISTRO', release.name)
+                options['resize'] = PartitioningOption(self.description(q), self.extended_description(q))
+        else:
+""")),
+        # The name comes from os-prober, the partition from partman: offered only when both mean the same one.
+        (found_old, found_old + """                    self.extra_options['replace_paths'] = []
+                    for option in replace:
+                        dev, p_id = self.split_devpart(option[1])
+                        parted.select_disk(dev)
+                        self.extra_options['replace_paths'].append(parted.partition_info(p_id)[5])
+"""),
+        (one_old, one_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(system):")),
+        (two_old, two_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(ubuntu):")),
+        # With BitLocker on another drive, "beside it" was the first entry before CaramOS was known by name; it stays so.
+        (one_resize_old, one_resize_old.replace("resize_option:", "resize_option or bitlocker:")),
+        (options_old, """    def caramos_can_replace(self, name):
+        paths = self.extra_options.get('replace_paths', [])
+        return len(paths) == 1 and misc.find_in_os_prober(paths[0]) == name
+
+""" + options_old),
+    ),
+    # Not inside LVM or an opened LUKS: Ubiquity has no name for it, and without /etc/crypttab the new system would not start.
+    sys.argv[3]: ((path_old, path_old + '\t\tcase "$path" in /dev/mapper/*|/dev/dm-*) continue ;; esac\n'),
+                  (mint_old, f'{marker} too\n\t\t\tcase "${{release##DISTRIB_ID=}}" in LinuxMint|CaramOS) release=ours ;; esac\n'
+                   '\t\t\tif [ "$release" = ours ]; then\n'),),
+}
+for name, changes in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8") if path.exists() else ""
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: CaramOS cũ trên ổ đĩa")
+    elif all(source.count(old) == 1 for old, _new in changes):
+        for old, new in changes:
+            source = source.replace(old, new)
+        path.write_text(source, encoding="utf-8")
+        print(f"[OK] {path.name}: nhận ra CaramOS cũ trên ổ đĩa")
+    else:
+        sys.exit(f"[LỖI] {'/'.join(path.parts[-2:])} khác bản đã biết, không sửa được: không thấy chỗ tìm hệ thống cũ")
+PY
+python3 -m py_compile "$MISC" "$PARTMAN"
+sh -n /usr/lib/partman/automatically_partition/25replace/choices

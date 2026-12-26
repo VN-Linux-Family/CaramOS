@@ -43,7 +43,7 @@ def po_entries(text):
 
 def source_strings():
     found = set()
-    for path in sorted((ROOT / "src" / "launcher").glob("*.c")) + sorted((ROOT / "src" / "appname").glob("*.c")) + \
+    for path in sorted((ROOT / "src" / "launcher").glob("*.[ch]")) + sorted((ROOT / "src" / "appname").glob("*.c")) + \
             sorted((ROOT / "src" / "workspaces").glob("*.c")):
         text = path.read_text(encoding="utf-8")
         found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))

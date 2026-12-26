@@ -25,7 +25,7 @@ from caramos_ota import auto_update as system_auto_update
 from caramos_ota import ppa_source, system_update, system_update_plan
 from caramos_ota.diskspace import megabytes_to_free
 from caramos_ota.i18n import _, localized, ngettext
-from caramos_ota.release import upgrade_unfinished
+from caramos_ota.release import trial_number, upgrade_unfinished
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DISK_FULL, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
@@ -572,6 +572,8 @@ def upgrading_texts() -> tuple[str, str]:
 def no_update_text(status: dict[str, str] | None) -> str:
     current = version_text((status or {}).get("current_version"))
     using = (_("You are using the latest version, %s.") % current) if current else _("You are using the latest version.")
+    if trial := trial_number():
+        using = _("You are using the latest trial version, %s.") % trial
     return "\n".join((using, _("The computer checks for new versions every day.")))
 
 

@@ -22,6 +22,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from caramos_ota import ppa_source
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_LOCK
 from caramos_ota_notifier import app, problem, ui
 from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, CHECK_HELPER, CHECKED, FAILED, OFFLINE
@@ -310,6 +311,20 @@ class CheckingControllerTests(unittest.TestCase):
                 self.assertEqual("source-off", self.stack.visible)
                 self.assertEqual([], self.failed_calls)
 
+    def test_the_source_that_is_on_again_is_asked_at_once(self) -> None:
+        """The heading stayed "Could not check for updates" over the words that the source is on again."""
+        for outcome, page in ((ppa_source.CHECKING, "checking"), (ppa_source.LATER, "checking"), (CANCELLED, "source-off")):
+            with self.subTest(outcome=outcome):
+                controller, finish = self.controller(), mock.Mock()
+                with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})), \
+                        mock.patch.object(app.auto_update_ui, "source_is_off", return_value=True, create=True):
+                    controller.on_check_done(CHECKED, "")
+                turn_on = app.build_source_off_page.call_args.args[1]
+                with mock.patch.object(controller, "enable_source", side_effect=lambda done: done(outcome)):
+                    turn_on(finish)
+                self.assertEqual(page, self.stack.visible)
+                self.assertEqual([mock.call(CANCELLED)] if page == "source-off" else [], finish.mock_calls)
+
     def test_a_full_drive_offers_try_again_and_no_help(self) -> None:
         controller = self.controller()
         with mock.patch.object(app.problem, "help_available", return_value=True):
@@ -382,8 +397,10 @@ class CheckingControllerTests(unittest.TestCase):
 
 
 class MainTests(unittest.TestCase):
-    def run_main(self, argv, *, local_update=None, can_check=True):
+    def run_main(self, argv, *, local_update=None, can_check=True, open_already=False):
         with mock.patch.object(app, "has_display", return_value=True), \
+                mock.patch.object(app.one_window, "raise_open_window", return_value=open_already) as self.raised, \
+                mock.patch.object(app.one_window, "answer_for") as self.answers, \
                 mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())), \
                 mock.patch.object(app, "read_available_update", return_value=None), \
                 mock.patch.object(app, "read_no_update_status", return_value={}), \
@@ -410,6 +427,17 @@ class MainTests(unittest.TestCase):
     def test_no_check_where_an_update_cannot_stay(self) -> None:
         controller = self.run_main([], can_check=False)
         self.assertFalse(controller.call_args.kwargs["check"])
+
+    def test_opened_again_it_raises_the_window_that_is_open(self) -> None:
+        """A second window opened beside the first, and one of them then waited for the other's check."""
+        self.run_main([], open_already=True).assert_not_called()
+        controller = self.run_main([])
+        self.answers.assert_called_once_with(controller.return_value.window)
+        # What was asked for by name has its own page; the window that opened itself again is the open one.
+        for argv in (["--after-check"], ["--show-auto-update"]):
+            with mock.patch.object(app.auto_update_ui.auto_update, "read_result", return_value=None):
+                self.run_main(argv, open_already=True).assert_called_once()
+            self.raised.assert_not_called()
 
     def test_autostart_never_checks(self) -> None:
         controller = self.run_main(["--autostart"])

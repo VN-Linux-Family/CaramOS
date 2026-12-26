@@ -12,11 +12,11 @@ from typing import Any
 from caramos_ota.i18n import _
 
 from caramos_ota import auto_update as system_auto_update
-from caramos_ota import session_restart
+from caramos_ota import ppa_source, session_restart
 from caramos_ota.release import moved_by_mint, waits_for_the_upgrade
 
 from . import auto_update as auto_update_ui
-from . import problem, reboot_notice, way_back
+from . import one_window, problem, reboot_notice, way_back
 from .constants import (
     APT_BUSY,
     APT_LOCKED,
@@ -486,7 +486,19 @@ class UpdateWindowController:
         """The CaramOS update source is switched off or gone, and nothing is offered: nothing new can be found, which is
         not "up to date" (up to 1.7.0 the window said that)."""
 
-        self._show_page("source-off", build_source_off_page(self.close, self.enable_source, self.help_with_source()))
+        self._show_page("source-off", build_source_off_page(self.close, self.enable_source_and_check, self.help_with_source()))
+
+    def enable_source_and_check(self, finish) -> None:
+        """The button of that page. The source is on: look for updates at once, in place of a page that says there was no
+        check. The daily check that the helper started is waited for, as any other one (_do_check)."""
+
+        def done(outcome: str) -> None:
+            if outcome in (ppa_source.CHECKING, ppa_source.LATER):
+                self.start_check()
+            else:
+                finish(outcome)
+
+        self.enable_source(done)
 
     def restart_after_check(self) -> None:
         """The check installed a newer updater: open the Update Center again with that updater's code, which knows
@@ -737,6 +749,14 @@ class UpdateWindowController:
         return False
 
 
+def open_window(controller: UpdateWindowController) -> None:
+    """Show the window until it closes; an Update Center opened meanwhile raises it."""
+
+    controller.show()
+    one_window.answer_for(controller.window)
+    controller.run()
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the desktop notifier."""
 
@@ -779,6 +799,11 @@ def main(argv: list[str] | None = None) -> int:
     if not has_display():
         return 0
 
+    by_hand = not (args.autostart or args.show_auto_update or args.after_check)
+    # GTK takes the id out of the environment when it starts.
+    if by_hand and one_window.raise_open_window(os.environ.get("DESKTOP_STARTUP_ID", "")):
+        return 0
+
     try:
         Gtk, _adw, GLib = import_gtk()
         GLib.set_application_name(_("Update Center"))
@@ -789,16 +814,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.autostart:
             reboot_notice.at_login()   # system updates go on, kernels among them
             return 0
-        controller = UpdateWindowController(Gtk, GLib, None, None, moved=True)
-        controller.show()
-        controller.run()
+        open_window(UpdateWindowController(Gtk, GLib, None, None, moved=True))
         return 0
 
     if waits_for_the_upgrade():
         if not args.autostart:
-            controller = UpdateWindowController(Gtk, GLib, None, None, upgrading=True)
-            controller.show()
-            controller.run()
+            open_window(UpdateWindowController(Gtk, GLib, None, None, upgrading=True))
         return 0
 
     auto_result = None
@@ -828,9 +849,7 @@ def main(argv: list[str] | None = None) -> int:
             return auto_update_ui.notify_waiting(update_info)
 
     check = not args.autostart and auto_result is None and not args.after_check and check_first()
-    controller = UpdateWindowController(Gtk, GLib, update_info, no_update_status, auto_result=auto_result, check=check)
-    controller.show()
-    controller.run()
+    open_window(UpdateWindowController(Gtk, GLib, update_info, no_update_status, auto_result=auto_result, check=check))
     return 0
 
 

@@ -13,7 +13,7 @@ G_BEGIN_DECLS
 #define LN_REMOVE_APPLICATION "mint-remove-application"
 /* The notification of an icon that could not be written (a full disk, a folder that cannot be written), up to the
  * reason, which follows it (ln-i18n.h). */
-#define LN_DESKTOP_FAILED "notify-send", "--icon=dialog-error", _ ("The icon could not be put on the desktop")
+#define LN_DESKTOP_FAILED "notify-send", "--icon=dialog-error", _("The icon could not be put on the desktop")
 
 /* Where the icon of the app in PATH (its .desktop file) goes on the desktop: a new string, or NULL when it is there
  * already, PATH is NULL or the account has no desktop folder. */

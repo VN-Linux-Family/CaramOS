@@ -299,14 +299,15 @@ Làm theo 12 bước của 1.7.x ở đầu trang. Những chỗ khác:
   ```
 
 - **Bước 9, tỷ lệ phát.** Không lệnh nào tạo dòng 5% cho 2.x, và bản không có dòng là mở cho mọi máy. 2.0.0 không cần dòng nào, vì lúc đó chỉ máy cài mới và máy dùng thử nhận được. Từ 2.0.1, muốn phát dần thì tự tạo dòng 5% trên `/quan-tri` **trước** bước 8.
-- **Bước 11, landing.** Lần đầu `VERSION` lên 2.x, cùng PR đó ghi số của bản 1.7 đang phát vào `KEPT['1.7'].version` trong `server/lines.js`. Nhờ vậy `/tai/1.7/cinnamon` và `/tai/1.7/xfce` vẫn đưa ISO 1.7 cho máy không lên được 2.x. Từ đó, bản 1.7.x có ISO thì đổi số ấy, không đổi `VERSION`.
+- **Bước 11, landing.** 2.x có công tắc riêng, trong `server/two.js`: điền ngày, cỡ và SHA-256 của hai ISO, rồi đổi `CARAMOS_2` thành `'open'`. Bản 2.x sau đó thì đổi số, cỡ và SHA-256 ở cùng chỗ. `VERSION` ở `server/release.js` vẫn là số của bản 1.7 đang phát, không đổi sang 2.x: nhờ vậy `/tai/1.7/cinnamon` và `/tai/1.7/xfce` vẫn đưa ISO 1.7 cho máy không lên được 2.x. Thông báo trên máy 1.x gửi sau cùng, khi đã xem trang đúng.
+- **Bản 1.7.x ra sau 2.0.0 không được thành "Latest" trên GitHub.** `build.yml` tự lo việc này. Tag trên một commit chưa có đoạn đó thì sửa bằng tay sau khi bản dựng xong: `gh release edit v2.y.z -R VN-Linux-Family/CaramOS --latest`.
 - **Có lỗi trước khi gắn tag.** Sửa bằng PR vào `caramos-2.0`, làm lại bước 5 và 6, rồi dựng lại hai ISO.
 
 ### ISO dựng trên máy của mình
 
 ISO cũng có thể dựng trên máy của mình thay cho GitHub. Bản 2.x hiện làm cách này. Bản 1.x thêm `HOME_ISO=` thì cũng được. Tag ghi SHA-256 của hai ISO; từ lúc đó chỉ đúng hai file ấy là bản phát hành.
 
-1. **Dựng cả hai bản, từ một clone sạch ở đúng commit sẽ gắn tag.** Phải là clone, không phải `git worktree`: bản dựng ghi commit vào ISO, và trong Docker nó không đọc được `.git` của một worktree. `CARAMOS_BUILD_PPA=test` cho bản dựng lấy các gói lẻ (fcitx5, Veyon, plugin Xfce...) từ PPA thử, nên bước 5 phải xong trước. PPA chính chỉ nhận gói sau khi có tag, nên lúc này nó chưa có các gói của bản mới; với 2.0.0 nó chưa có gì cho 26.04 và bản dựng sẽ dừng. Biến này chỉ có tác dụng lúc dựng: máy cài từ ISO vẫn cập nhật từ PPA chính.
+1. **Dựng cả hai bản, từ một clone sạch ở đúng commit sẽ gắn tag.** Phải là clone, không phải `git worktree`: bản dựng ghi commit vào ISO, và trong Docker nó không đọc được `.git` của một worktree. Biến `CARAMOS_BUILD_PPA` trong lệnh dưới đây cho bản dựng lấy các gói lẻ (fcitx5, Veyon, plugin Xfce...) từ PPA thử, nên bước 5 phải xong trước. PPA chính chỉ nhận gói sau khi có tag, nên lúc này nó chưa có các gói của bản mới; với 2.0.0 nó chưa có gì cho 26.04 và bản dựng sẽ dừng. Biến này chỉ có tác dụng lúc dựng: máy cài từ ISO vẫn cập nhật từ PPA chính.
 
    ```bash
    git clone --recurse-submodules -b caramos-2.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-iso
@@ -360,7 +361,7 @@ Bản 2.x lên máy theo ba đường: lần kiểm hằng ngày của máy 2.x,
    curl -s 'https://caramos.vietnamlinuxfamily.net/api/rollout?release=2.y.z'
    ```
 
-3. **Đưa nút tải về bản cũ.** Trong landing, đặt `VERSION` ở `server/release.js` về bản tốt gần nhất, rồi PR, merge, `yarn deploy`. Bản lỗi là 2.0.0 thì đó là bản 1.7 đang ghi trong `KEPT['1.7'].version`; đặt luôn `KEPT['1.7'].version` về `null`, và `/tai/1.7` đóng lại cho tới khi 2.x ra lại. Kiểm lại, `location` phải là ISO của bản cũ:
+3. **Đưa nút tải về bản cũ.** Đang có thông báo về 2.x trên máy 1.x thì tắt trước, ở `/quan-tri`. Rồi trong landing, đổi `CARAMOS_2` ở `server/two.js` thành `'stopped'`, PR, merge, `yarn build` và `npx wrangler pages deploy dist --project-name caramos-landing --branch main`. `VERSION` và `KEPT` để nguyên. Nút tải trở về bản 1.7, còn `/tai/1.7` vẫn mở. Kiểm lại, `location` phải là ISO 1.7:
 
    ```bash
    curl -sI https://caramos.vietnamlinuxfamily.net/tai/cinnamon | grep -i '^location'
@@ -375,4 +376,4 @@ Bản 2.x lên máy theo ba đường: lần kiểm hằng ngày của máy 2.x,
    python3 -I tools/release/ppa.py offers main caramos-ota noble
    ```
 
-5. **Ra bản sửa từ `caramos-2.0`** với số kế tiếp, 2.0.0 thành 2.0.0.1: `git revert` đúng thay đổi gây lỗi, rồi làm bước 3 tới 8. ISO lỗi thì thêm `ISO=1` cùng `HOME_ISO=` khi gắn tag. Bản sửa lên PPA chính rồi mới đưa `VERSION` lên 2.x lại, và sau cùng mới mở lời mời.
+5. **Ra bản sửa từ `caramos-2.0`** với số kế tiếp, 2.0.0 thành 2.0.0.1: `git revert` đúng thay đổi gây lỗi, rồi làm bước 3 tới 8. ISO lỗi thì thêm `ISO=1` cùng `HOME_ISO=` khi gắn tag. Bản sửa lên PPA chính rồi mới đổi `CARAMOS_2` về `'open'` với số và SHA-256 mới, và sau cùng mới mở lời mời.

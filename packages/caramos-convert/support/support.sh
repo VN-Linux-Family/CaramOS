@@ -2,6 +2,16 @@
 # file in it, put there at build time, because it runs before the package is unpacked; the engine reads
 # /usr/lib/caramos-convert/support.sh. So there is one table and one text for each answer.
 
+# Linux Mint 27 becomes CaramOS 2, and CaramOS 2 is not out yet: `closed`. The release of 2.0 makes `open` of it, here and
+# nowhere else (README.md, "Linux Mint 27").
+CARAMOS_CONVERT_MINT_27=closed
+
+# caramos_convert_open_27 ROOT: whether a Linux Mint 27 may be converted. Before the release only where root has made this
+# file by hand, for our own tests.
+caramos_convert_open_27() {
+    [ "$CARAMOS_CONVERT_MINT_27" = open ] || [ -f "$1/etc/caramos-convert.d/caramos-2.0-test" ]
+}
+
 # caramos_convert_support ROOT ARCH: print one line, `<code> <edition>`, and return 0 when the computer whose files are
 # below ROOT ("" for this one) and whose packages are for ARCH can be converted. The code is ok then, and the edition
 # cinnamon or xfce. For every other computer it returns 1, and the line is a code of caramos_convert_refusal and `-`.
@@ -50,6 +60,7 @@ caramos_convert_release() {
         22.1) echo '22.1 xia' ;;
         22.2) echo '22.2 zara' ;;
         22.3) echo '22.3 zena' ;;
+        27.0) echo '27 adrien' ;;
         *) printf '%s -\n' "${release%.*}" ;;
     esac
 }
@@ -72,6 +83,7 @@ caramos_convert_answer() {
     if caramos_convert_renamed "$1"; then
         case "$(caramos_convert_packages "$1" '^base-files$')" in
             *+lmde*) echo lmde; return 0 ;;
+            *mint27.*) base=resolute ;;
             *mint[0-9]*) base=noble ;; # or a newer one: the release tells
             *' '1[89].* | *' '2[01].*) base=jammy ;; # or an older one
             *) echo not-mint; return 0 ;;
@@ -90,10 +102,14 @@ caramos_convert_answer() {
     case "$base" in
         '') echo lmde; return 0 ;;
         bionic | focal | jammy) echo mint-old; return 0 ;;
-        resolute) echo mint-27; return 0 ;;
+        resolute) caramos_convert_open_27 "$1" || { echo mint-27; return 0; } ;;
     esac
     case "$base $(caramos_convert_release "$1")" in
-        *' '27*) echo mint-27; return 0 ;;
+        'resolute 27 adrien') ;;
+        *' '27*)
+            if caramos_convert_open_27 "$1"; then echo mint-new; else echo mint-27; fi
+            return 0
+            ;;
         'noble 22 wilma' | 'noble 22.0 wilma' | 'noble 22.1 xia' | 'noble 22.2 zara' | 'noble 22.3 zena') ;;
         *) echo mint-new; return 0 ;;
     esac
@@ -186,6 +202,10 @@ caramos_convert_refusal() {
         mint-new)
             vi='Gói này chỉ chuyển được Linux Mint 22, 22.1, 22.2 và 22.3, còn máy này đang chạy bản khác. Bạn xem ở caramos.vietnamlinuxfamily.net đã có gói mới hơn chưa.'
             en='This package can convert Linux Mint 22, 22.1, 22.2 and 22.3, and this computer runs another release. Look for a newer package at caramos.vietnamlinuxfamily.net.'
+            if [ "$CARAMOS_CONVERT_MINT_27" = open ]; then
+                vi='Gói này chỉ chuyển được Linux Mint 22, 22.1, 22.2, 22.3 và 27, còn máy này đang chạy bản khác. Bạn xem ở caramos.vietnamlinuxfamily.net đã có gói mới hơn chưa.'
+                en='This package can convert Linux Mint 22, 22.1, 22.2, 22.3 and 27, and this computer runs another release. Look for a newer package at caramos.vietnamlinuxfamily.net.'
+            fi
             ;;
         mate)
             vi="Máy này chạy Linux Mint bản MATE, còn CaramOS chỉ có bản Cinnamon và Xfce. $iso_vi"

@@ -229,6 +229,8 @@ class InstallTests(PackageCase):
             sorted([
                 *(folder + name for name in ("caramos-ppa.sources", "caramos-archive-keyring.gpg",
                                              "fcitx5-lotus.list", "fcitx5-lotus.gpg")),
+                *(f"/usr/share/caramos-convert/apt-resolute/{name}"
+                  for name in ("caramos-ppa.sources", "caramos-xfdesktop4.pref", "fcitx5-lotus.list")),
                 "/usr/lib/caramos-convert/engine",
                 "/usr/lib/caramos-convert/support.sh",
                 "/usr/lib/caramos-convert/window",
@@ -345,6 +347,16 @@ class InstallTests(PackageCase):
             target = shipped_in_deb / "usr/share/caramos-convert/apt" / copy.name
             self.assertEqual(target.read_bytes(), copy.read_bytes())
             self.assertEqual(target.stat().st_mode & 0o777, 0o644)
+
+    def test_copies_for_mint_27(self) -> None:
+        """The same as the upgrade to CaramOS 2 has (its tests hold them against the packages of 2.0), and in the package."""
+        copies, same = PACKAGE_DIR / "apt-resolute", PACKAGES / "caramos-upgrade/apt"
+        self.assertEqual(sorted(path.name for path in copies.iterdir()), sorted(path.name for path in same.iterdir()))
+        shipped = self.tmp / "deb-27"
+        subprocess.run(["dpkg-deb", "-x", str(self.deb), str(shipped)], check=True)
+        for copy in copies.iterdir():
+            self.assertEqual(copy.read_bytes(), (same / copy.name).read_bytes(), copy.name)
+            self.assertEqual((shipped / "usr/share/caramos-convert/apt-resolute" / copy.name).read_bytes(), copy.read_bytes())
 
     def fingerprints(self, key: Path) -> list[str]:
         """The fingerprints of the main keys in a key file, read with a keyring of its own."""

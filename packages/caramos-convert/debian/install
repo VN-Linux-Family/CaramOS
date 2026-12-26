@@ -1,4 +1,5 @@
 apt/* usr/share/caramos-convert/apt/
+apt-resolute/* usr/share/caramos-convert/apt-resolute/
 data/caramos-convert.service usr/lib/systemd/system/
 data/caramos-convert-resume.service usr/lib/systemd/system/
 data/cach-quay-lai.txt usr/share/caramos-convert/

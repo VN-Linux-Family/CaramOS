@@ -32,14 +32,13 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
-               texts, timeshift)
+from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, series, sources, stopping,
+               support, texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
 from .finish import CACHE, result
 from .journal import FINISH_STAGE, JOURNAL, MINT_STAGE, Journal
 from .mint_upgrade import MintUpgrade, MintUpgradeError
-from .offer import MINT
 from .view import View, ViewError
 
 log = logging.getLogger("caramos_convert")
@@ -458,7 +457,7 @@ class Engine:
         mint_upgrade.use(self.view, MintUpgrade.of(made.upgrade) if made.stage == MINT_STAGE else None)
         with stopping.at_once():
             try:
-                if made.names or self.view.release == MINT and not sources.older_mint(self.root):
+                if made.names or self.view.release in series.READY and not sources.older_mint(self.root):
                     self.view.prepare(release=self.view.release)
                     self.view.update()
                 else:

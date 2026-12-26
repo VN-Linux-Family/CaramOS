@@ -593,7 +593,7 @@ class Controller:
     def _page_offer(self) -> None:
         self.page = "offer"
         lang, offer = self.lang, self.message
-        self._intro(self.words.word(lang, "offer-title"), self.words.word(lang, "offer-lead"))
+        self._intro(self.words.word(lang, "offer-title"), self.words.lead(lang, offer))
         stopping, notes = self.words.offer_problems(lang, offer)
 
         def problems(heading: str, items: list[tuple[str, str, str]]) -> None:

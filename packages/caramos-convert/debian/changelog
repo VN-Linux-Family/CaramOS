@@ -17,6 +17,8 @@ caramos-convert (1.0.2) UNRELEASED; urgency=medium
     written could be lost.
   * Xfce: the taskbar and the desktop come in the version that CaramOS has
     mended, as on a computer installed from the ISO.
+  * Prepared for Linux Mint 27, which will become CaramOS 2. Until CaramOS 2
+    is out such a computer is still refused, and left as it is.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 10:00:00 +0700
 

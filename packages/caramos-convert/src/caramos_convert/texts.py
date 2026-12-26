@@ -15,6 +15,8 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from urllib.parse import quote, unquote
 
+from . import series
+
 LANGUAGES = ("vi", "en")
 LOG = "/var/log/caramos-convert.log"
 PURGE = "sudo apt purge caramos-convert"
@@ -25,7 +27,7 @@ STATUS_COMMAND = "caramos-convert --status"
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
             "mint-target", "mint-mirror", "file-system", "home", "home-none")
-NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen", "home-untried")
+NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen", "home-untried", "wayland")
 # The problems whose detail names the accounts that the rehearsal cannot try.
 UNTRIED = ("home-unseen", "home-untried")
 TIMESHIFT = ("ready", "off", "missing")
@@ -63,7 +65,7 @@ WORDS: dict[str, dict[str, str]] = {
         "looking": "Đang xem máy này…",
         "busy": "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp.",
         "offer-title": "Chuyển máy này sang CaramOS",
-        "offer-lead": "Linux Mint trên máy sẽ thành CaramOS 1.7. Bạn không phải cài lại máy.",
+        "offer-lead": "Linux Mint trên máy sẽ thành {name}. Bạn không phải cài lại máy.",
         "keeps-bold": "Vẫn giữ nguyên:",
         "keeps": " tài liệu, ảnh và mọi thứ trong thư mục của bạn; các ứng dụng đang có, kể cả Flatpak; "
                  "kho phần mềm bạn tự thêm.",
@@ -181,7 +183,7 @@ WORDS: dict[str, dict[str, str]] = {
         "looking": "Looking at this computer…",
         "busy": "Other software is being installed. This goes on once that is done.",
         "offer-title": "Turn this computer into CaramOS",
-        "offer-lead": "The Linux Mint on this computer becomes CaramOS 1.7, without a reinstall.",
+        "offer-lead": "The Linux Mint on this computer becomes {name}, without a reinstall.",
         "keeps-bold": "Stays as it is:",
         "keeps": " your documents, photos and everything else in your home folder; the apps you have, Flatpaks "
                  "too; software sources you added yourself.",
@@ -338,6 +340,8 @@ PROBLEMS = {
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
         "metered": "Máy đang dùng mạng tính tiền theo dung lượng, mà việc chuyển phải tải khá nhiều.",
+        "wayland": "{names} đang dùng phiên Wayland. Ở phiên này CaramOS chưa đổi được giao diện và bộ gõ. "
+                   "Chuyển xong, ở màn hình đăng nhập, bạn chọn lại phiên không có chữ Wayland rồi đăng nhập.",
         # Task 15: the lead; a line for each account follows (HOME).
         "home": "Có tài khoản trên máy chưa chuyển được:",
         "home-unseen": "Chưa xem được thư mục riêng của {names}, vì thư mục được mã hóa hoặc chỉ mở ra khi chủ tài "
@@ -375,6 +379,8 @@ PROBLEMS = {
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
+        "wayland": "In use with a Wayland session: {names}. CaramOS cannot change the look and the typing there yet. "
+                   "After the conversion, choose the session without Wayland in its name on the login screen, then log in.",
         "home": "Some accounts on this computer cannot be converted yet:",
         "home-unseen": "These accounts cannot be tried first: {names}. Their home folders are encrypted, or mounted only "
                        "while their owner is logged in. If you say yes, the computer is converted all the same, and they "
@@ -752,6 +758,8 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
     if code in UNTRIED:
         names = detail.split()
         return ((ONE_ACCOUNT if len(names) == 1 else PROBLEMS)[lang][code].format(names=joined(lang, names)), "")
+    if code == "wayland":
+        return PROBLEMS[lang][code].format(names=joined(lang, detail.split())), ""
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
@@ -924,6 +932,11 @@ def no_timeshift(lang: str, offer: Mapping) -> str:
     if offer.get("upgrade_first"):
         text += " " + word(lang, "no-timeshift-upgrade", release=str(offer.get("release") or ""))
     return text
+
+
+def lead(lang: str, offer: Mapping) -> str:
+    """What the computer becomes: a Mint 22 and a Mint 27 do not get the same CaramOS."""
+    return word(lang, "offer-lead", name=series.of(str(offer.get("release") or "")).name)
 
 
 def stops(offer: Mapping) -> bool:

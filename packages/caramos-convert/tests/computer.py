@@ -294,8 +294,8 @@ class Computer:
         for name in ("etc/apt/keyrings", "usr/share/keyrings", "var/cache", "var/lib/dpkg"):
             (self.root / name).mkdir(parents=True, exist_ok=True)
         (self.root / locks.DPKG_LOCK).touch(mode=0o640)
-        for file in (PACKAGE_DIR / "apt").iterdir():
-            self.write(f"/usr/share/caramos-convert/apt/{file.name}", file.read_bytes())
+        for file in (*(PACKAGE_DIR / "apt").iterdir(), *(PACKAGE_DIR / "apt-resolute").iterdir()):
+            self.write(f"/usr/share/caramos-convert/{file.parent.name}/{file.name}", file.read_bytes())
         for path, text in PERSONS.items() if person else ():
             self.write(path, text)
         self.packages({"mint-info-cinnamon": INSTALLED, "cinnamon": INSTALLED} | (installed or {}))

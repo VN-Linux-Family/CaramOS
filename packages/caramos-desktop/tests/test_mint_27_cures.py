@@ -48,9 +48,9 @@ class FirstLoginTests(unittest.TestCase):
 
 
 class FirefoxFirstStartTests(unittest.TestCase):
-    def test_the_welcome_page_stays_vietnamese(self) -> None:
-        """A few seconds after Firefox's first start Mozilla's privacy notice, an English page, opened in front of the
-        Vietnamese welcome page. With an empty address Firefox says it in its own bar, in the session's language."""
+    def test_no_tab_with_an_english_page(self) -> None:
+        """At Firefox's first start Mozilla's privacy notice, an English page, opened in a tab behind the welcome page.
+        With an empty address Firefox says it in its own bar, in the session's language."""
         name = "payload/caramos-settings-common/usr/lib/firefox/defaults/pref/caramos.js"
         text = (PACKAGE_DIR / "series/resolute" / name).read_text(encoding="utf-8")
         prefs = [line for line in text.splitlines() if line and not line.startswith("//")]

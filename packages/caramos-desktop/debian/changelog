@@ -4,9 +4,9 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * Firefox's policies: a policies.json nested more than a hundred levels
     deep is no policies file and is left as it is; reading it could take all
     the memory of the computer with the Python of Ubuntu 26.04.
-  * Firefox's first start stays on its Vietnamese welcome page: Mozilla's
-    English privacy notice no longer opens in front of it after a few
-    seconds, Firefox tells the same in its own bar.
+  * Firefox's first start no longer opens a second tab with Mozilla's
+    privacy notice in English: Firefox tells about the data that it sends
+    in its own bar, in the language of the session.
   * Suspend is "Ngủ" in the power pages of the System Settings, of the
     system administration and of Xfce's Power Manager, as in the menus.
 

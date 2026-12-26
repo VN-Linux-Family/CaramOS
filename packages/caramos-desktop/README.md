@@ -38,7 +38,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | Package | Area | What it has |
 | --- | --- | --- |
 | `caramos-branding` | `10-identity` | `os-release`, `lsb-release`, `issue`, `issue.net` and Mint's `info` as links into `/etc/caramos/identity/`, which caramos-ota writes |
-| | `20-boot` | `60_caramos.cfg` for the boot menu, the boot screen, Mint's own files put back, and Mint's `50_linuxmint.cfg` hidden, because only one file may set the name |
+| | `20-boot` | `60_caramos.cfg` for the boot menu, on `resolute` also `70_caramos-kernel.cfg` (an unfinished kernel without an initrd is never the first entry), the boot screen, Mint's own files put back, and Mint's `50_linuxmint.cfg` hidden, because only one file may set the name |
 | | `30-greeter` | the style of the login screen |
 | | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
 | | `50-artwork` | the dependency on `caramos-artwork` |

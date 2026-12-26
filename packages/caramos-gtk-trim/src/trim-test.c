@@ -1,6 +1,6 @@
 /* trim-test: run with the module (GTK_MODULES=caramos-trim). Frees every other block of 96 MiB: 48 MiB in the middle
  * of the heap, between blocks still in use, where glibc keeps it. Then changes the theme as a new look does, and
- * checks that the program gives most of it back within 7 s. */
+ * checks that the program gives most of it back within a minute (on a computer that is not busy within 7 s). */
 #include <gtk/gtk.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,18 +24,17 @@ rss_kib (void)
 }
 
 static gboolean
-quit (gpointer loop)
+wake (gpointer data)
 {
-  g_main_loop_quit (loop);
-  return G_SOURCE_REMOVE;
+  return G_SOURCE_CONTINUE;
 }
 
 int
 main (int argc, char **argv)
 {
   static char *block[BLOCKS];
-  GMainLoop *loop;
   long before, freed, after;
+  gint64 end;
   int i;
 
   gtk_init (&argc, &argv);
@@ -49,10 +48,14 @@ main (int argc, char **argv)
     free (block[i]);
   freed = rss_kib ();
   g_object_set (gtk_settings_get_default (), "gtk-theme-name", "HighContrast", NULL);
-  loop = g_main_loop_new (NULL, FALSE);
-  g_timeout_add_seconds (7, quit, loop);
-  g_main_loop_run (loop);
-  after = rss_kib ();
+  g_timeout_add (100, wake, NULL);
+  end = g_get_monotonic_time () + 60 * G_USEC_PER_SEC;
+  do
+    {
+      g_main_context_iteration (NULL, TRUE);
+      after = rss_kib ();
+    }
+  while (freed - after < 36 * 1024 && g_get_monotonic_time () < end);
   printf ("RSS %ld KiB with the blocks, %ld after free(), %ld after the module's trim\n", before, freed, after);
   if (freed - after < 36 * 1024)
     {

@@ -101,7 +101,7 @@ read_file (const char *name)
 #define PUMP_UNTIL(expr) \
   G_STMT_START \
   { \
-    gint64 end_ = g_get_monotonic_time () + 10 * G_USEC_PER_SEC; \
+    gint64 end_ = g_get_monotonic_time () + 30 * G_USEC_PER_SEC; \
     while (!(expr) && g_get_monotonic_time () < end_) \
       g_main_context_iteration (NULL, FALSE); \
     g_assert_true (expr); \

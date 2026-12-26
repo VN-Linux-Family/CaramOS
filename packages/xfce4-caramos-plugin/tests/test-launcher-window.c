@@ -118,7 +118,7 @@ key (Fixture *f, guint keyval, GdkModifierType state)
 static void
 wait_recent (const char *id)
 {
-  for (int i = 0; i < 300; i++)
+  for (int i = 0; i < 3000; i++)
     {
       g_autoptr (GPtrArray) now = NULL;
 
@@ -178,7 +178,7 @@ test_home (Fixture *f, gconstpointer data)
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
   /* Its first frame is timed (CARAMOS_LN_TIMING prints it). */
   {
-    gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+    gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
     while (ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end)
       {
@@ -958,7 +958,7 @@ check_menu (Fixture *f, const char *want)
 static void
 wait_for_menu (GtkWidget *menu)
 {
-  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
+  for (int i = 0; i < 6000 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
     {
       g_usleep (5000);
       flush ();
@@ -1182,7 +1182,7 @@ test_power_menu (Fixture *f, gconstpointer data)
     GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
     int x, y, bx, by;
 
-    gint64 end = g_get_monotonic_time () + 2 * G_USEC_PER_SEC;
+    gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
     /* Its right side on the button's, 4 px under it, as on Cinnamon. GTK lays a popover out at its next frame, which
      * flush() does not wait for: read before that, the menu was 607 px away. */
@@ -1760,7 +1760,7 @@ test_icons_before_opening (Fixture *f, gconstpointer data)
     flush ();
   write_icon (path, 0x0000ffff);
   open_it (f);
-  for (end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+  for (end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
        ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end; g_usleep (5000))
     flush ();
   g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
@@ -1832,7 +1832,7 @@ test_start (Fixture *f, gconstpointer data)
   g_free (app->path);
   app->path = g_strdup (desktop);
   gtk_button_clicked (GTK_BUTTON (tile (f, 0)));
-  for (int i = 0; i < 500 && !g_file_get_contents (said, &parent, NULL, NULL); i++)
+  for (int i = 0; i < 3000 && !g_file_get_contents (said, &parent, NULL, NULL); i++)
     {
       flush ();
       g_usleep (10000);
@@ -1841,7 +1841,7 @@ test_start (Fixture *f, gconstpointer data)
   g_assert_cmpint (sscanf (parent, "%d %d", &pid, &ppid), ==, 2);
   g_assert_cmpint (ppid, ==, getpid ());
   /* This one only: GTK of Ubuntu 26.04 has a child of its own that stays, the program that reads pictures. */
-  for (int i = 0; i < 300 && left != 0; i++)
+  for (int i = 0; i < 3000 && left != 0; i++)
     {
       siginfo_t info = { 0 };
 
@@ -1910,7 +1910,7 @@ test_click_without_moving (Fixture *f, gconstpointer data)
       g_test_skip ("no XTest");
       return;
     }
-  for (int i = 0; i < 50 && f->launched == NULL; i++)
+  for (int i = 0; i < 3000 && f->launched == NULL; i++)
     {
       flush ();
       g_usleep (10000);

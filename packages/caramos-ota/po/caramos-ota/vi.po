@@ -5029,3 +5029,76 @@ msgstr "Đã cài bản cập nhật hệ thống"
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:35
 msgid "Restart the computer when convenient to use the new kernel."
 msgstr "Khởi động lại máy khi tiện để dùng kernel mới."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:177
+msgid "Update CaramOS on this computer first"
+msgstr "Hãy cập nhật CaramOS trên máy này trước"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:185
+#, python-brace-format
+msgid ""
+"The computer at {addresses} has an older CaramOS. Update CaramOS on it, then "
+"pair it."
+msgid_plural ""
+"The computers at {addresses} have an older CaramOS. Update CaramOS on them, "
+"then pair them."
+msgstr[0] ""
+"Máy ở địa chỉ {addresses} đang dùng CaramOS bản cũ. Bạn cập nhật CaramOS "
+"trên máy đó rồi ghép lại nhé."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:191
+#, python-brace-format
+msgid ""
+"{name} at {address} and {other_name} at {other_address} have the same name "
+"or the same room. Ask your teacher which address is on their screen, close "
+"the pairing page on the other computer, then search again."
+msgstr ""
+"Máy {name} ({address}) và máy {other_name} ({other_address}) đang trùng tên "
+"máy hoặc trùng tên phòng. Hỏi thầy cô xem màn hình máy giáo viên ghi địa "
+"chỉ nào, đóng trang ghép nối trên máy còn lại, rồi tìm lại."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:202
+msgid ""
+"The code was mistyped too many times, so the teacher's computer stopped "
+"pairing. Open its pairing page again and type the new code."
+msgstr ""
+"Mã bị gõ sai quá nhiều lần nên máy giáo viên đã ngừng ghép nối. Mở lại "
+"trang ghép nối trên máy giáo viên rồi gõ mã mới."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:729
+msgid ""
+"The code was mistyped too many times, so pairing has stopped. Go back and "
+"open this page again for a new code."
+msgstr ""
+"Mã bị gõ sai quá nhiều lần nên việc ghép nối đã dừng. Quay lại rồi mở lại "
+"trang này để có mã mới."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:847
+msgid "Two teachers' computers look the same"
+msgstr "Có hai máy giáo viên trùng nhau"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:850
+msgid "The teacher's computer needs an update"
+msgstr "Máy giáo viên cần cập nhật trước"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:851
+msgid ""
+"It has an older CaramOS, which pairs in another way. Update CaramOS on the "
+"teacher's computer, open its pairing page again, then search again here. "
+"Computers that are in the room already go on working."
+msgstr ""
+"Máy giáo viên đang dùng CaramOS bản cũ, cách ghép nối khác với máy này. Cập "
+"nhật CaramOS trên máy giáo viên, mở lại trang ghép nối, rồi quay lại đây "
+"tìm lại. Những máy đã ở trong phòng vẫn dùng bình thường."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:856
+msgid "This computer needs an update"
+msgstr "Máy này cần cập nhật trước"
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:857
+msgid ""
+"The teacher's computer has a newer CaramOS, which pairs in another way. "
+"Update CaramOS on this computer, then search again."
+msgstr ""
+"Máy giáo viên đang dùng CaramOS bản mới hơn, cách ghép nối khác với máy "
+"này. Cập nhật CaramOS trên máy này rồi tìm lại."

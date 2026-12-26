@@ -29,6 +29,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -36,7 +37,7 @@ from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS, NONINTERACTIVE_ENV
 
 from . import BACKENDS, EPOPTES, STATE_DIR, STUDENT, TEACHER, VEYON
 from . import addresses, system
-from .pairing import PairingError, Student, pairing_code, parse_registration, valid_hostname, valid_ip, valid_room
+from .pairing import MAX_KEY, PairingError, Student, key_number, parse_registration, valid_hostname, valid_ip, valid_room
 
 KEY_NAME = "giaovien"
 PRIVATE_KEY = Path(f"/etc/veyon/keys/private/{KEY_NAME}/key")
@@ -64,6 +65,7 @@ side-pane-view='tree'
 EPOPTES_DEFAULT = Path("/etc/default/epoptes-client")
 VEYON_CHECK_TIMER = "caramos-lab-veyon-check.timer"
 STATE_FILE = Path(STATE_DIR) / "state.json"
+KEY_COPY_DIR = "/run"
 
 
 class HelperError(Exception):
@@ -254,9 +256,13 @@ def veyon_teacher(room: str, user: str) -> bytes:
     return system.VEYON_PUBLIC_KEY.read_bytes()
 
 
-def veyon_student(key_file: Path) -> None:
+def veyon_student(key: bytes) -> None:
     veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
-    veyon("authkeys", "import", f"{KEY_NAME}/public", str(key_file))
+    # veyon-cli takes a file only: one of root's own, with what was read and checked once.
+    with tempfile.TemporaryDirectory(prefix="caramos-lab-", dir=KEY_COPY_DIR) as folder:
+        copy = Path(folder) / "key.pem"
+        copy.write_bytes(key)
+        veyon("authkeys", "import", f"{KEY_NAME}/public", str(copy))
     veyon("config", "set", "Authentication/Method", "1")
     # Veyon collects from Documents but hands files out to the home folder: a worksheet that pupils filled in and saved
     # where it lay was never collected, and Veyon Master said "100 %" (a lab on two VMs, 2026-12-25).
@@ -275,12 +281,12 @@ def epoptes_teacher(user: str) -> bytes:
     return system.EPOPTES_CERT.read_bytes()
 
 
-def epoptes_student(teacher_host: str, cert_file: Path) -> None:
+def epoptes_student(teacher_host: str, certificate: bytes) -> None:
     EPOPTES_DEFAULT.write_text(f"# CaramOS Phòng máy (caramos-lab-helper): the teacher's computer.\nSERVER={teacher_host}\n",
                                encoding="utf-8")
     os.chmod(EPOPTES_DEFAULT, 0o644)
     system.EPOPTES_CERT.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(cert_file, system.EPOPTES_CERT)
+    system.EPOPTES_CERT.write_bytes(certificate)
     os.chmod(system.EPOPTES_CERT, 0o644)
     run(["systemctl", "enable", "epoptes-client.service"])
     run(["systemctl", "restart", "epoptes-client.service"], check=False, quiet=True)
@@ -314,27 +320,28 @@ def teacher(backend: str, room: str) -> None:
     stop_the_other(backend)
     ufw_allow(PORTS[(backend, TEACHER)])
     write_lab_defaults()
-    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": pairing_code(key)})
-    emit("done", code=pairing_code(key))
+    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": key_number(key)})
+    emit("done")
 
 
 def student(backend: str, room: str, teacher_host: str, teacher_name: str, key_file: Path) -> None:
-    key = key_file.read_bytes()
-    if len(key) > 64 * 1024 or b"-----BEGIN " not in key:
+    with open(key_file, "rb") as stream:
+        key = stream.read(MAX_KEY + 1)
+    if len(key) > MAX_KEY or b"-----BEGIN " not in key:
         raise HelperError("the key file is not a PEM key or certificate")
     emit("step", text="install")
     install_software(backend, STUDENT)
     emit("step", text="configure")
     if backend == VEYON:
-        veyon_student(key_file)
+        veyon_student(key)
     else:
-        epoptes_student(teacher_host, key_file)
+        epoptes_student(teacher_host, key)
     stop_the_other(backend)
     ufw_allow(PORTS[(backend, STUDENT)])
     write_lab_defaults()
     write_state({"role": STUDENT, "backend": backend, "room": room,
-                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": pairing_code(key)})
-    emit("done", code=pairing_code(key))
+                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": key_number(key)})
+    emit("done")
 
 
 def add_computers(room: str, lines) -> None:

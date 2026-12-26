@@ -980,7 +980,7 @@ class CustomizeTests(ScriptTests):
     """
     # What Mint has: two apps that go, one language package that stays, and a removed one.
     PACKAGES = {"libreoffice-core": "installed", "rhythmbox": "installed", "thunderbird-locale-vi": "installed",
-                "libreoffice-math": "config-files", "bash": "installed"}
+                "libreoffice-math": "config-files", "bash": "installed", "sysstat": "installed"}
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -1095,10 +1095,11 @@ class CustomizeTests(ScriptTests):
 
     def test_only_what_is_installed_is_purged(self) -> None:
         self.assertEqual(self.customize().returncode, 0)
-        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox", self.calls())
+        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox sysstat", self.calls())
         status = self.build / "squashfs/var/lib/dpkg/status"
         status.write_text(status.read_text("utf-8").replace("Package: libreoffice-core", "Package: dash")
-                          .replace("Package: rhythmbox", "Package: sed"), encoding="utf-8")
+                          .replace("Package: rhythmbox", "Package: sed")
+                          .replace("Package: sysstat", "Package: tar"), encoding="utf-8")
         self.assertEqual(self.customize().returncode, 0)
         self.assertNotIn("purge", "\n".join(self.calls()))
         status.write_text("", encoding="utf-8")  # an image that cannot be read is not one without packages

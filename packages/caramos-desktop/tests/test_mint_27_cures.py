@@ -87,7 +87,7 @@ class LoginAccountsTests(unittest.TestCase):
     INSTALLER = "[Seat:*]\nautologin-guest=false\nautologin-user=an\nautologin-user-timeout=0\n"
 
     def seat(self, main: str, **files: str) -> dict[str, str]:
-        """[Seat:*] as lightdm puts it together (load_config in its lightdm.c): the .conf files of /usr/share, then of /etc,
+        """[Seat:*] as lightdm puts it together (common/configuration.c): the .conf files of /usr/share, then of /etc,
         each folder by name, then /etc/lightdm/lightdm.conf; the last word counts."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -111,12 +111,13 @@ class LoginAccountsTests(unittest.TestCase):
                 self.assertEqual(self.seat(main)["greeter-hide-users"], "false")
         self.assertEqual(self.seat(self.INSTALLER)["autologin-user"], "an")
 
-    def test_an_administrator_and_caramos_business_have_the_last_word(self) -> None:
+    def test_an_administrator_has_the_last_word(self) -> None:
+        for main in (self.INSTALLER + "greeter-hide-users=true\n", self.SHIPPED.replace("users=false", "users=true")):
+            self.assertEqual(self.seat(main)["greeter-hide-users"], "true")
+        # A file of a higher number wins only where lightdm.conf itself says nothing about the accounts.
         hide = "[Seat:*]\ngreeter-hide-users=true\n"
-        self.assertEqual(self.seat(hide)["greeter-hide-users"], "true")
-        for name in ("_50-school", "_71-caramos-business-guest"):
-            with self.subTest(name):
-                self.assertEqual(self.seat(self.INSTALLER, **{name: hide})["greeter-hide-users"], "true")
+        self.assertEqual(self.seat(self.INSTALLER, _50_school=hide)["greeter-hide-users"], "true")
+        self.assertEqual(self.seat(self.SHIPPED, _50_school=hide)["greeter-hide-users"], "false")
 
     def test_nothing_else_is_said_and_1_x_has_no_such_file(self) -> None:
         read = configparser.ConfigParser(interpolation=None)

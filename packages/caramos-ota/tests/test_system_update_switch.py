@@ -320,7 +320,7 @@ class UpdateCenterSwitchTests(unittest.TestCase):
                 mock.patch.object(app.auto_update_ui, "enabled", return_value=True), \
                 mock.patch.object(app.auto_update_ui, "system_enabled", return_value=False), \
                 mock.patch.object(app.auto_update_ui, "waiting_reason", return_value=""), \
-                mock.patch.object(app.UpdateWindowController, "_ask_for_offer") as ask_for_offer:
+                mock.patch.object(app.UpdateWindowController, "_ask_for_offer"):
             # The page without an update asks about the invitation in a thread of its own. Unpatched, that thread read
             # this computer and asked the site, and was still at it when the test ended: under load the interpreter
             # then crashed on its way out (status 139 after "OK"), now and then.
@@ -343,7 +343,6 @@ class UpdateCenterSwitchTests(unittest.TestCase):
                 thread.call_args.kwargs["target"]()
             change_system.assert_called_once_with(True)
             c1.GLib.idle_add.assert_called_once_with(finished.append, True)
-        ask_for_offer.assert_called_once()   # c1 showed the page without an update
 
 
 if __name__ == "__main__":

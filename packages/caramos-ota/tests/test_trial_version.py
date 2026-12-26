@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -89,8 +90,35 @@ class LeaveTheTestPpaTests(unittest.TestCase):
         self.assertIn(f'"$DPKG_ROOT/{trial.BEFORE}"', preinst)
         self.assertIn("python3 -IB -m caramos_ota.trial || true", postinst)
         self.assertIn(f'rm -f "$DPKG_ROOT/{trial.BEFORE}"', postinst)
+        # A power cut between unpacking and configuring: the mark must still be there when dpkg configures afterwards.
+        self.assertNotEqual("run", trial.BEFORE.parts[0], "/run is empty after a power cut")
+        self.assertIn('sync "$mark"', preinst)
         self.assertEqual(Path("usr/share/caramos-ota/trial"), trial.FILE)
         self.assertEqual(Path("etc/apt/sources.list.d/caramos-ppa.sources"), trial.SOURCES)
+
+
+class PowerCutTests(unittest.TestCase):
+    """The mark of preinst outlives a power cut between unpacking and configuring."""
+
+    def preinst(self, root: Path, *files: str) -> None:
+        for name in files:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("2.0.0~test2\n", encoding="utf-8")
+        env = {**os.environ, "DPKG_ROOT": str(root), "PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+        script = (ROOT / "debian/preinst").read_text(encoding="utf-8").replace("#DEBHELPER#", "")
+        subprocess.run(["sh", "-c", script, "preinst", "upgrade", "2.0.0~test1-0caramos1"], env=env, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def test_the_mark_is_on_the_disk_and_a_second_unpack_keeps_it(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.preinst(root, "usr/share/caramos-ota/trial")
+            self.assertTrue((root / trial.BEFORE).is_file())
+            self.assertFalse((root / "run/caramos-ota/trial-before").exists())
+            # The power cut came during the unpack: the trial file is gone, and apt unpacks again.
+            (root / "usr/share/caramos-ota/trial").unlink()
+            self.preinst(root)
+            self.assertTrue((root / trial.BEFORE).is_file(), "only postinst deletes the mark")
 
 
 class LogTests(unittest.TestCase):

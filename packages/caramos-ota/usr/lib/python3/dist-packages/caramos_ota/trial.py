@@ -15,8 +15,9 @@ from .release import TRIAL_FILE as FILE, trial_number as number
 # The package's own source, a configuration file: dpkg keeps it as it is when somebody changed it, so the update that
 # ends the trial would leave such a computer on the test PPA for good (series/README.md, "From the trial version to
 # the release"). preinst notes that the version being replaced is a trial (BEFORE), postinst calls main().
+# BEFORE lies on the disk, not in /run: a power cut between unpacking and configuring would lose it there.
 SOURCES = Path("etc/apt/sources.list.d/caramos-ppa.sources")
-BEFORE = Path("run/caramos-ota/trial-before")
+BEFORE = Path("var/lib/caramos-ota/trial-before")
 TEST_PPA = re.compile(r"(?<=/vietnamlinuxfamily/caram-os)-test(?=/ubuntu(?:/|\s|$))")
 
 

@@ -2216,8 +2216,24 @@ body_power_menu_asks_before_restart (void)
   g_assert_cmpstr (cc_popup_inline_kind (popup), ==, "power");
   g_assert_true (gtk_widget_get_visible (GTK_WIDGET (popup)));
 
-  /* Restart, then the confirmation's Restart: the popup closes and the session restarts. */
-  gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+  /* The second click of a double click on "Restart…" is no answer; the question stays. */
+  for (int tries = 0; tries < 20; tries++)
+    {
+      gint64 asked = g_get_monotonic_time ();
+
+      gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart…")));
+      gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart")));
+      if (spawned->len == 0 || g_get_monotonic_time () - asked < 400 * 1000)
+        break;
+      g_ptr_array_set_size (spawned, 0); /* a busy computer: too slow for a double click, so once more */
+      cc_card_popup_show (CC_CARD_POPUP (popup), NULL, GDK_CURRENT_TIME);
+      gtk_button_clicked (GTK_BUTTON (find (card, has_tooltip, "Open power menu")));
+    }
+  g_assert_cmpuint (spawned->len, ==, 0);
+  g_assert_nonnull (find (card, is_label, "Restart the computer?"));
+
+  /* The confirmation's Restart after that: the popup closes and the session restarts. */
+  pump (450);
   gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Restart")));
   g_assert_false (gtk_widget_get_visible (GTK_WIDGET (popup)));
   g_assert_cmpuint (spawned->len, ==, 1);

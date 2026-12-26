@@ -14,7 +14,8 @@ The pairing code is made by chance each time the page opens, and never travels. 
 of a Diffie-Hellman exchange (CPace, on the 3072-bit group of RFC 3526), so they come to the same secret only when
 both have the same code; each then proves that secret with an HMAC over everything that was said: the names, the room,
 the address, both random numbers. The student's computer proves first: a wrong code is counted on the teacher's
-computer, and after MAX_FAILURES the page stops and a new one has a new code. The key comes with the teacher's proof, and
+computer. After FAILURES_PER_ADDRESS that student's computer is refused, and after MAX_FAILURES of all of them the page
+stops; a page opened again has a new code and counts anew. The key comes with the teacher's proof, and
 the registration with the student's. caramos-business does the same with python3-spake2, which a computer of a lab does
 not have; pow() and hashlib are enough for this.
 
@@ -64,6 +65,7 @@ NEIGHBOURS_PER_SOCKET = 100
 MAX_FAILURES = 30  # wrong codes until the pairing page stops: more than a class mistypes
 MAX_STARTED = 64  # exchanges that have started and are not finished, on the teacher's computer
 STARTED_PER_ADDRESS = 4
+FAILURES_PER_ADDRESS = 6  # wrong codes until one computer is refused, so that it does not use up the tries of the class
 STARTED_SECONDS = 30
 
 # The 3072-bit group of RFC 3526 (number 15): PRIME and (PRIME - 1) / 2 are both prime.
@@ -86,6 +88,7 @@ TOKEN = re.compile(r"[0-9a-f]{32}")
 
 class PairingError(Exception):
     """reason: "code" (the two computers do not have the same code), "closed" (too many wrong codes, the page stopped),
+    "computer" (too many wrong codes from this computer),
     "older" (the teacher's computer has an older CaramOS), "" (it did not answer, or not as it should)."""
 
     def __init__(self, text: str, reason: str = "") -> None:
@@ -278,7 +281,8 @@ class TeacherServer:
 
     These are called from a server thread: on_register(student) for each valid registration of a paired computer (the IP
     it reports must be the address it connects from), on_older(address) when a computer with an older CaramOS asks,
-    on_stopped() after MAX_FAILURES wrong codes. paired holds the computers that have proved the code: give the same dict
+    on_refused(address) after FAILURES_PER_ADDRESS wrong codes of one computer, on_stopped() after MAX_FAILURES of all of
+    them. paired holds the computers that have proved the code: give the same dict
     to the next server, and those that were still installing when the page closed can register.
     """
 
@@ -286,13 +290,16 @@ class TeacherServer:
                  on_register: Callable[[Student], None], udp_port: int = UDP_PORT, http_port: int = HTTP_PORT,
                  bind: str = "0.0.0.0", on_older: Callable[[str], None] = lambda address: None,
                  on_stopped: Callable[[], None] = lambda: None, older_room: str = OLDER_ROOM,
-                 paired: dict[str, bytes] | None = None) -> None:
+                 paired: dict[str, bytes] | None = None,
+                 on_refused: Callable[[str], None] = lambda address: None) -> None:
         self.name, self.room, self.backend, self.key = name, room, backend, key
         self.on_register, self.on_older, self.on_stopped = on_register, on_older, on_stopped
+        self.on_refused = on_refused
         self.older_room = older_room
         self.paired = {} if paired is None else paired
         self.code = new_code()
         self.failures = 0
+        self._failures: dict[str, int] = {}  # address: wrong codes
         self._started: dict[str, tuple[bytes, str, float]] = {}  # session: secret, address, when
         self._lock = threading.Lock()
         self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -340,6 +347,12 @@ class TeacherServer:
                 if older:
                     self.on_older(peer[0])
 
+    def _check_tries(self, address: str) -> None:
+        if self.failures >= MAX_FAILURES:
+            raise PairingError("too many wrong codes", "closed")
+        if self._failures.get(address, 0) >= FAILURES_PER_ADDRESS:
+            raise PairingError("too many wrong codes from this computer", "computer")
+
     def _begin(self, message: dict, address: str, here: str) -> dict:
         """A student's first message. Nothing in the answer says whether the code is the right one."""
 
@@ -349,8 +362,7 @@ class TeacherServer:
         now = time.monotonic()
         session, own_nonce, exponent = secrets.token_hex(16), secrets.token_hex(16), secrets.randbits(512)
         with self._lock:
-            if self.failures >= MAX_FAILURES:
-                raise PairingError("too many wrong codes", "closed")
+            self._check_tries(address)
             self._started = {key: value for key, value in self._started.items() if now - value[2] < STARTED_SECONDS}
             if len(self._started) >= MAX_STARTED or \
                     sum(value[1] == address for value in self._started.values()) >= STARTED_PER_ADDRESS:
@@ -370,8 +382,7 @@ class TeacherServer:
 
         with self._lock:
             secret, where, _when = self._started.pop(str(message.get("session")), (b"", "", 0.0))
-            if self.failures >= MAX_FAILURES:
-                raise PairingError("too many wrong codes", "closed")
+            self._check_tries(address)
             if not secret or where != address:
                 raise PairingError("no such session")
             right = _same(message.get("proof"), _proof(secret, "student"))
@@ -379,7 +390,11 @@ class TeacherServer:
                 self.paired[str(message["session"])] = secret
             else:
                 self.failures += 1
+                self._failures[address] = self._failures.get(address, 0) + 1
             stopped = not right and self.failures == MAX_FAILURES
+            refused = not right and self._failures[address] == FAILURES_PER_ADDRESS
+        if refused:
+            self.on_refused(address)
         if stopped:
             self.on_stopped()
         if not right:
@@ -581,7 +596,7 @@ def _ask(teacher: Teacher, path: str, message: dict, timeout: float) -> dict:
             reason = parse_object(error.read(MAX_BODY)).get("reason")
         except (PairingError, OSError):
             reason = ""
-        raise PairingError(f"{teacher.host} refused: {error}", reason if reason in ("code", "closed") else "") from error
+        raise PairingError(f"{teacher.host} refused: {error}", reason if reason in ("code", "closed", "computer") else "") from error
     except (OSError, http.client.HTTPException) as error:
         raise PairingError(f"{teacher.host} does not answer: {error}") from error
 

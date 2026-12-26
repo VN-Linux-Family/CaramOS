@@ -5046,6 +5046,18 @@ msgstr[0] ""
 "Máy ở địa chỉ {addresses} đang dùng CaramOS bản cũ. Bạn cập nhật CaramOS "
 "trên máy đó rồi ghép lại nhé."
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:194
+#, python-brace-format
+msgid ""
+"The computer at {addresses} typed the wrong code too many times and can no "
+"longer pair. To let it try again, go back and open this page again."
+msgid_plural ""
+"The computers at {addresses} typed the wrong code too many times and can no "
+"longer pair. To let them try again, go back and open this page again."
+msgstr[0] ""
+"Máy ở địa chỉ {addresses} gõ sai mã quá nhiều lần nên không ghép được nữa. "
+"Muốn cho máy đó thử lại, bạn quay lại rồi mở lại trang này."
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:191
 #, python-brace-format
 msgid ""
@@ -5064,6 +5076,14 @@ msgid ""
 msgstr ""
 "Mã bị gõ sai quá nhiều lần nên máy giáo viên đã ngừng ghép nối. Mở lại "
 "trang ghép nối trên máy giáo viên rồi gõ mã mới."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:215
+msgid ""
+"This computer typed the wrong code too many times. Ask your teacher to open "
+"the pairing page again, then type the new code."
+msgstr ""
+"Máy này gõ sai mã quá nhiều lần rồi. Bạn nhờ giáo viên mở lại trang ghép nối, "
+"rồi gõ mã mới."
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:729
 msgid ""

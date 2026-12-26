@@ -187,6 +187,16 @@ def older_line(addresses: list[str]) -> str:
                     len(addresses)).format(addresses=shown)
 
 
+def refused_line(addresses: list[str]) -> str:
+    """On the teacher's pairing page: students' computers that typed too many wrong codes."""
+
+    shown = ", ".join(addresses[:5]) + (", …" if len(addresses) > 5 else "")
+    return ngettext("The computer at {addresses} typed the wrong code too many times and can no longer pair. To let it "
+                    "try again, go back and open this page again.",
+                    "The computers at {addresses} typed the wrong code too many times and can no longer pair. To let "
+                    "them try again, go back and open this page again.", len(addresses)).format(addresses=shown)
+
+
 def same_named_line(teacher: pairing.Teacher, other: pairing.Teacher) -> str:
     return _("{name} at {address} and {other_name} at {other_address} have the same name or the same room. Ask your "
              "teacher which address is on their screen, close the pairing page on the other computer, then search "
@@ -201,6 +211,9 @@ def pairing_problem(reason: str) -> str:
     if reason == "closed":
         return _("The code was mistyped too many times, so the teacher's computer stopped pairing. Open its pairing "
                  "page again and type the new code.")
+    if reason == "computer":
+        return _("This computer typed the wrong code too many times. Ask your teacher to open the pairing page again, "
+                 "then type the new code.")
     return _("The teacher's computer does not answer. Keep its pairing page open and try again.")
 
 
@@ -651,6 +664,8 @@ def build_window(app):
             box.append(code)
             older = label("", visible=False)
             box.append(older)
+            refused = label("", "error", visible=False)
+            box.append(refused)
             box.append(label(_("Your computer is {name}, at {address}.").format(
                 name=system.hostname(), address=system.local_ip() or "?"), "dim-label"))
             section(box, _("Paired computers"))
@@ -725,6 +740,14 @@ def build_window(app):
                     older.set_visible(True)
                 return False
 
+            refused_addresses: list[str] = []
+
+            def show_refused(address: str) -> bool:
+                refused_addresses.append(address)
+                refused.set_label(refused_line(refused_addresses))
+                refused.set_visible(True)
+                return False
+
             def stopped() -> bool:
                 problem(_("The code was mistyped too many times, so pairing has stopped. Go back and open this page "
                           "again for a new code."))
@@ -734,7 +757,8 @@ def build_window(app):
                 self.server = pairing.TeacherServer(
                     system.hostname(), room, backend, key, lambda student: GLib.idle_add(registered, student),
                     on_older=lambda address: GLib.idle_add(show_older, address),
-                    on_stopped=lambda: GLib.idle_add(stopped), older_room=older_room(), paired=self.paired).start()
+                    on_stopped=lambda: GLib.idle_add(stopped), older_room=older_room(), paired=self.paired,
+                    on_refused=lambda address: GLib.idle_add(show_refused, address)).start()
                 code.set_label(pairing.spaced(self.server.code))
             except OSError as error:
                 problem(_("Pairing cannot start: {error}").format(error=error))

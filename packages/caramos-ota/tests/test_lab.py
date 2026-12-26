@@ -177,6 +177,17 @@ class LanTests(unittest.TestCase):
             self.assertEqual("closed", self.refused(teacher, server.code), "also with the right code from now on")
         self.assertEqual([True], stopped)
 
+    def test_one_computer_does_not_use_up_the_tries_of_the_class(self) -> None:
+        refused: list[str] = []
+        server = self.serve(on_refused=refused.append)
+        teacher = self.found(server)
+        wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        tries = pairing.FAILURES_PER_ADDRESS
+        self.assertEqual(["code"] * tries, [self.refused(teacher, wrong) for _number in range(tries)])
+        self.assertEqual("computer", self.refused(teacher, server.code), "also with the right code from now on")
+        self.assertEqual((["127.0.0.1"], tries), (refused, server.failures), "told once, and not counted any more")
+        server._begin({"x": "5", "nonce": "0" * 32}, "192.168.1.9", "192.168.1.2")  # the others go on
+
     def test_one_try_for_each_start_and_few_starts_at_once(self) -> None:
         server = self.serve()
         begun = server._begin({"x": "5", "nonce": "0" * 32}, "127.0.0.1", "127.0.0.1")
@@ -1078,6 +1089,7 @@ class WindowTests(unittest.TestCase):
         shown = self.result["pairing"]
         self.assertIn("012 345", shown["open"])
         self.assertTrue([text for text in shown["open"] if "192.168.1.30, 192.168.1.31" in text], shown["open"])
+        self.assertTrue([text for text in shown["open"] if "192.168.1.32" in text], "the computer that is refused")
         self.assertNotIn("012 345", shown["stopped"], "a code that no longer works is not shown")
         self.assertIn(_("The code was mistyped too many times, so pairing has stopped. Go back and open this page again "
                         "for a new code."), shown["stopped"])

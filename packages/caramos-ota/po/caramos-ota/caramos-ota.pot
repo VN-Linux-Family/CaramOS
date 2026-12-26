@@ -4627,6 +4627,17 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:194
+#, python-brace-format
+msgid ""
+"The computer at {addresses} typed the wrong code too many times and can no "
+"longer pair. To let it try again, go back and open this page again."
+msgid_plural ""
+"The computers at {addresses} typed the wrong code too many times and can no "
+"longer pair. To let them try again, go back and open this page again."
+msgstr[0] ""
+msgstr[1] ""
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:191
 #, python-brace-format
 msgid ""
@@ -4639,6 +4650,12 @@ msgstr ""
 msgid ""
 "The code was mistyped too many times, so the teacher's computer stopped "
 "pairing. Open its pairing page again and type the new code."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:215
+msgid ""
+"This computer typed the wrong code too many times. Ask your teacher to open "
+"the pairing page again, then type the new code."
 msgstr ""
 
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:729

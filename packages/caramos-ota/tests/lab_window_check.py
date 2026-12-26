@@ -136,6 +136,7 @@ def main() -> int:
         page.start_pairing({**TEACHER_STATE, "backend": "epoptes"})
         for address in ("192.168.1.30", "192.168.1.31", "192.168.1.30"):
             Server.told["on_older"](address)
+        Server.told["on_refused"]("192.168.1.32")
         settle()
         result["pairing"] = {"open": describe(page)["labels"]}
         Server.told["on_stopped"]()

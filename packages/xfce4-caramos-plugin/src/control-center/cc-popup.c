@@ -23,6 +23,7 @@
 #include "cc-weak.h"
 #include "cc-widgets.h"
 #include "cc-xfconf.h"
+#include "../unsaved-work.h"
 
 #define ACCENT_PICKER "/usr/share/caramos-ota/control-center/caramos-accent-picker"
 #define ITEM "cc-item" /* the object data of a list row: what it stands for */
@@ -1654,7 +1655,7 @@ static void
 fill_confirm (CcPopup *popup, const char *action)
 {
   const char *question, *verb;
-  GtkWidget *buttons, *cancel, *go;
+  GtkWidget *buttons, *cancel, *go, *unsaved;
 
   if (strcmp (action, "restart") == 0)
     {
@@ -1672,6 +1673,9 @@ fill_confirm (CcPopup *popup, const char *action)
       verb = _("Log out");
     }
   append (popup, cc_label_new (question, "caramos-cc-dialog-question", FALSE));
+  unsaved = cc_empty_text (_("An app is busy or has unsaved work. What is not saved will be lost."));
+  caramos_unsaved_work_watch (unsaved);
+  append (popup, unsaved);
   buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_box_set_homogeneous (GTK_BOX (buttons), TRUE);
   cancel = cc_styled (gtk_button_new_with_label (_("Cancel")), "caramos-cc-dialog-btn", NULL);

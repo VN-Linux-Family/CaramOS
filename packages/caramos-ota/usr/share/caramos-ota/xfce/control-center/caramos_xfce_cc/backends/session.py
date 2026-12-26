@@ -58,6 +58,23 @@ def read_state() -> SessionState:
     return state
 
 
+def unsaved_work() -> bool:
+    """Whether a program told the session manager of something unsaved (Xfce 4.20; 4.18 has no such call: False).
+
+    xfce4-session's own dialog does not end the session then; xfce4-session-logout --reboot does, and the text is lost.
+    """
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        reply = bus.call_sync("org.xfce.SessionManager", "/org/xfce/SessionManager", "org.xfce.Session.Manager",
+                              "IsInhibited", GLib.Variant("(u)", (1,)), GLib.VariantType("(b)"),
+                              Gio.DBusCallFlags.NO_AUTO_START, 1000, None)
+        return bool(reply.unpack()[0])
+    except GLib.Error as exc:
+        LOG.info("session manager: %s", exc.message)
+        return False
+
+
 def run(action: str) -> bool:
     argv = ACTIONS.get(action)
     return bool(argv) and spawn(argv)

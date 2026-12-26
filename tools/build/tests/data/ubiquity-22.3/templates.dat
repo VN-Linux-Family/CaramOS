@@ -217,3 +217,8 @@ Name: partman/text/confirm_partitem_header
 Description: The partition tables of the following devices are changed:
 Description-vi.utf-8: Bảng phân vùng của những thiết bị sau đã thay đổi:
 Type: text
+
+Name: ubiquity/partitioner/multiple_os_resize
+Description: Install ${DISTRO} alongside them
+Description-vi.utf-8: Cài đặt ${DISTRO} song song với chúng
+Type: text

@@ -141,7 +141,8 @@ class InstallerHookTests(unittest.TestCase):
               "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
               "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
-              "resize.sh": "usr/lib/partman/lib/resize.sh"}
+              "resize.sh": "usr/lib/partman/lib/resize.sh",
+              "25replace/choices": "usr/lib/partman/automatically_partition/25replace/choices"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
     TEMPLATES = {
@@ -1362,11 +1363,12 @@ cat {fake}/$file
         for method in methods:
             method.decorator_list = []
         found = ("/dev/sda1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi\n/dev/sdb1:Windows 7 (loader):Windows:chain\n"
-                 "/dev/sda5:Linux Mint 22.3 (22.3):Linux Mint:linux\n")
+                 "/dev/sda5:Linux Mint 22.3 (22.3):Linux Mint:linux\n/dev/sda6:CaramOS 1.7.0 Cinnamon (1.7.0):CaramOS:linux\n")
         names: dict = {"re": re, "_os_prober_oslist": {}, "_os_prober_osvers": {}, "_os_prober_called": False,
                        "subprocess": types.SimpleNamespace(PIPE=None, Popen=lambda *_a, **_k: types.SimpleNamespace(communicate=lambda: (found, "")))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "misc.py", "exec"), names)  # pylint: disable=exec-used
-        self.assertEqual(names["os_prober"]()[0], {"/dev/sda1": "Windows", "/dev/sdb1": "Windows 7", "/dev/sda5": "Linux Mint 22.3"})
+        self.assertEqual(names["os_prober"]()[0], {"/dev/sda1": "Windows", "/dev/sdb1": "Windows 7", "/dev/sda5": "Linux Mint 22.3",
+                                                    "/dev/sda6": "CaramOS 1.7.0 Cinnamon"})
         # The page of own partitions asks os-prober again, for its column "System".
         parted = mock.MagicMock()
         parted.PartedServer().disks.return_value = ["=dev=sda"]
@@ -1492,6 +1494,52 @@ cat {fake}/$file
                 names["show_page_advanced"](ui)
                 ui.caramos_bitlocker.set_visible.assert_called_with(False)
 
+    def test_an_older_caramos_is_found_and_named(self) -> None:
+        """partman offered to replace Linux Mint only: beside an older CaramOS there was "erase the whole disk"."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        base = self.root / "base.sh"
+        base.write_text('NL="\n"\nTAB="\t"\nDEVICES="$T/devices"\ndb_get () { return 1; }\ndb_subst () { :; }\ndb_metaget () { RET=words; }\n'
+                        'open_dialog () { exec 6< "$T/partitions"; }\nclose_dialog () { :; }\nread_line () { read -r "$@" <&6; }\nhumandev () { echo "$1"; }\n'
+                        'mount () { cp -r "$3/." "$4/"; }\ngrub-mount () { return 1; }\numount () { :; }\nblockdev () { :; }\n', encoding="utf-8")
+        (self.root / "devices/=dev=sda").mkdir(parents=True)
+        script = (self.root / self.PLACES["25replace/choices"]).read_text(encoding="utf-8").replace("/lib/partman/lib/base.sh", str(base))
+        for system, wanted in (("CaramOS", True), ("LinuxMint", True), ("Ubuntu", False)):
+            with self.subTest(system=system):
+                disk = self.root / f"disk-{system}"
+                (disk / "etc").mkdir(parents=True)
+                (disk / "etc/lsb-release").write_text(f"DISTRIB_ID={system}\nDISTRIB_RELEASE=1.7.0\n", encoding="ascii")
+                (self.root / "partitions").write_text(f"5 100-200 100 primary ext4 {disk} x\n\n", encoding="utf-8")
+                # dash has no function with "-" in its name: grub-mount is not found there, as on an image without it
+                run = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+                                     env={"PATH": os.environ["PATH"], "T": str(self.root), "TMPDIR": str(self.root)})
+                self.assertEqual((run.returncode, run.stdout.strip()),
+                                 (0, f"{self.root}/devices/=dev=sda//100-200\twords" if wanted else ""), run.stderr)
+
+    def test_what_is_offered_beside_an_older_caramos(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        methods = [node for node in ast.walk(ast.parse(self.files()["ubi-partman.py"])) if isinstance(node, ast.FunctionDef)
+                   and node.name in ("calculate_operating_systems", "calculate_autopartitioning_options")]
+        part = types.SimpleNamespace
+        for systems, extra, wanted in (
+                (["CaramOS 1.7.0 Cinnamon"], {"resize"}, {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Cinnamon",
+                                                          "use_device": "multiple_os_format", "resize": "ubuntu_resize CaramOS 1.7.0 Cinnamon"}),
+                (["Windows", "CaramOS 1.7.0 Xfce"], {"resize"}, {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Xfce",
+                                                                 "use_device": "multiple_os_format", "resize": "multiple_os_resize"}),
+                (["Windows", "CaramOS 1.7.0 Xfce"], set(), {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Xfce",
+                                                            "use_device": "multiple_os_format"}),
+                (["Windows"], {"resize"}, {"manual": "advanced", "use_device": "multiple_os_format", "resize": "single_os_resize"})):
+            with self.subTest(systems=systems, extra=extra):
+                words: dict = {}
+                said = lambda q, words=words: (q.rpartition("/")[2] + " " + words.get((q, "CURDISTRO"), "")).strip()  # noqa: E731
+                page = part(extra_options={**dict.fromkeys(extra), "use_device": (), "replace": ["key"]}, debug=print, description=said,
+                            extended_description=said, calculate_reuse_option=lambda: None,
+                            db=part(subst=lambda q, key, value, words=words: words.__setitem__((q, key), value)))
+                names: dict = {"PartitioningOption": lambda title, _desc: title,
+                               "misc": part(get_release=lambda: part(name="CaramOS", version="2.0.0"), find_in_os_prober=lambda device: device)}
+                exec(compile(ast.Module(body=methods, type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+                found = names["calculate_operating_systems"](page, {"=dev=sda": [part(device=system) for system in systems]})
+                self.assertEqual(names["calculate_autopartitioning_options"](page, *found), wanted)
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
@@ -1525,7 +1573,9 @@ cat {fake}/$file
                            ("ubi-partman.py", "# Try autopartitioning again.", "# CaramOS: nothing has begun yet"),
                            ("misc.py", "replace(' (loader)', '')", "# CaramOS: Windows by its name"),
                            ("misc.py", "            oslist[res[0]] = res[1]", "# CaramOS: Windows by its name"),
-                           ("ubi-partman.py", "        title = misc.find_in_os_prober(resize_path)", "# CaramOS: Windows by its name")):
+                           ("ubi-partman.py", "        title = misc.find_in_os_prober(resize_path)", "# CaramOS: Windows by its name"),
+                           ("ubi-partman.py", "x.lower().find('linux mint') != -1]", "# CaramOS: an older CaramOS"),
+                           ("25replace/choices", '= "LinuxMint" ]; then')):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

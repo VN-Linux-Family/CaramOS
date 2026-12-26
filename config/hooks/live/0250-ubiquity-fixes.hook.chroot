@@ -916,6 +916,7 @@ WORDS = {
     "Description: Erase ${CURDISTRO} and reinstall": "Description: Erase ${CURDISTRO} and install CaramOS",
     "hiện đang có hệ điều hành ${OS} . Bạn muốn làm gì?": "đang có ${OS}. Bạn muốn làm gì?",
     "hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?": "đang có ${OS1} và ${OS2}. Bạn muốn làm gì?",
+    "Cài đặt ${DISTRO} song song với chúng": "Cài ${DISTRO} bên cạnh, giữ nguyên các hệ điều hành đó",
     "Việc này sẽ làm xóa toàn bộ": "Việc này sẽ xóa toàn bộ",
     "Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.":
         "Có LVM thì sau này đổi cỡ phân vùng dễ hơn, và lưu được trạng thái ổ đĩa để quay lại khi cần.",
@@ -1559,3 +1560,55 @@ else:
     print("[OK] stepPartAsk.ui: trang BitLocker không còn mã QR của Ubuntu")
 PY
 python3 -m py_compile "$MISC" "$PARTMAN"
+
+# Ổ đang có một bản CaramOS cũ: ubiquity chỉ nhận ra Linux Mint, nên không có mục "Xóa ... rồi cài CaramOS", và mục được chọn sẵn có thể là xóa cả ổ, kể cả
+# Windows. Sửa: CaramOS được coi như Linux Mint, nên có mục "Xóa CaramOS 1.7 ... rồi cài CaramOS", chỉ thay phân vùng đó. Có cả Windows thì vẫn giữ mục cài bên
+# cạnh, và mục đó được chọn sẵn vì không xóa gì. Os-prober ghi số phiên bản hai lần, "CaramOS 1.7.0 Cinnamon (1.7.0)": bỏ lần thứ hai.
+python3 - "$MISC" "$PARTMAN" /usr/lib/partman/automatically_partition/25replace/choices <<'PY'
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: an older CaramOS on the disk"
+name_old = ".replace(' (loader)', '').replace('Windows Boot Manager', 'Windows')\n"
+systems_old = "                          if x.lower().find('linux mint') != -1]\n"
+icon_old = "            elif 'linux mint' in title.lower():\n                icon.set_property"
+reuse_old = """            reuse = self.calculate_reuse_option()
+            if reuse is not None:
+                options['reuse'] = reuse
+        else:
+"""
+mint_old = 'if [ "${release##DISTRIB_ID=}" = "LinuxMint" ]; then\n'
+PATCHES = {
+    sys.argv[1]: ((name_old, name_old + f"                {marker}: its version once\n"
+                   "                _os_prober_oslist[res[0]] = re.sub(r'^(CaramOS .*) \\([0-9.]+\\)$', r'\\1', _os_prober_oslist[res[0]])\n"),),
+    sys.argv[2]: (
+        (systems_old, f"                          {marker} can be replaced like Linux Mint\n"
+         "                          if 'linux mint' in x.lower() or x.startswith('CaramOS')]\n"),
+        (icon_old, icon_old.replace("title.lower():", "title.lower() or title.startswith('CaramOS'):")),
+        (reuse_old, reuse_old.replace("        else:\n", """
+            # CaramOS: beside both of them, as with any two systems; nothing is erased, so this one is chosen first
+            if not wubi_option and (resize_option or bitlocker):
+                q = 'ubiquity/partitioner/multiple_os_resize'
+                self.db.subst(q, 'DISTRO', release.name)
+                options['resize'] = PartitioningOption(self.description(q), self.extended_description(q))
+        else:
+""")),
+    ),
+    sys.argv[3]: ((mint_old, f'{marker} too\n\t\t\tcase "${{release##DISTRIB_ID=}}" in LinuxMint|CaramOS) release=ours ;; esac\n'
+                   '\t\t\tif [ "$release" = ours ]; then\n'),),
+}
+for name, changes in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8") if path.exists() else ""
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: CaramOS cũ trên ổ đĩa")
+    elif all(source.count(old) == 1 for old, _new in changes):
+        for old, new in changes:
+            source = source.replace(old, new)
+        path.write_text(source, encoding="utf-8")
+        print(f"[OK] {path.name}: nhận ra CaramOS cũ trên ổ đĩa")
+    else:
+        sys.exit(f"[LỖI] {'/'.join(path.parts[-2:])} khác bản đã biết, không sửa được: không thấy chỗ tìm hệ thống cũ")
+PY
+python3 -m py_compile "$MISC" "$PARTMAN"
+sh -n /usr/lib/partman/automatically_partition/25replace/choices

@@ -55,3 +55,4 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 | `polkit-gnome-1` | The window that asks for the password on Xfce | "Một ứng dụng là cố gắng thực hiện một hành động đòi hỏi các đặc quyền", Ubuntu's word-for-word text |
 | `xfce4-power-manager` | The Power Manager of Xfce | "Ngủ" for suspend, where Xfce's own catalog says "Tạm dừng"; the menus and the Control Center say "Ngủ" |
 | `slick-greeter` | The login screen | "Ngủ" for suspend in its power menu (Mint's says "Tạm dừng") |
+| `xdg-desktop-portal` | The questions of Flatpak apps: screenshots, camera, location | It has no Vietnamese: "Allow Flameshot to Take Screenshots?" |

@@ -10,6 +10,7 @@
 /etc/xdg/autostart/caramos-clock-service.desktop	ship	same path, new in 2.0: Mint's clock service starts at login only for such an account	12+
 /usr/lib/systemd/user/clockenstein-daemon.service.d/caramos.conf	ship	same path, new in 2.0: the agent that shows the reminder comes with the service	12+
 /usr/lib/systemd/system/xfs_scrub_all.timer.d/caramos.conf	ship	same path, new in 2.0: the weekly check of XFS drives only where there is one	12+
+/etc/lightdm/lightdm.conf.d/10-caramos-login-accounts.conf	ship	same path, new in 2.0: the login screen shows the accounts also where the installer of 1.x wrote lightdm.conf for automatic login	12+
 # 2d	how 1.7 does it	with what	task
 /usr/share/linuxmint/mintreport/mintreport.ui	-	nothing to change: mintreport 1.6.10 takes the logo and the background from the theme	4
 /etc/apt/preferences.d/caramos-xfdesktop4.pref	ship	same path	7+

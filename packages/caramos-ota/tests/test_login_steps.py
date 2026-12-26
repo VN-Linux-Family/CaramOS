@@ -60,10 +60,21 @@ class LaterTests(LoginCase):
         self.assertLess(seconds, 10)
 
     def test_nothing_starts_after_the_session_ended(self) -> None:
-        # The shell stands for xfce4-session: it starts the entry and is gone before the time is up.
-        subprocess.run(["sh", "-c", '"$0" 1 "$1" & sleep 0.4; exit 0', str(LATER), str(self.program)], check=True, timeout=30,
-                       env={"PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": "XFCE"}, stdout=subprocess.DEVNULL)
-        time.sleep(2.5)
+        # The shell stands for xfce4-session: it starts the entry and is gone before the time is up. The time is up when
+        # this test says so: the entry's `sleep` is a stand-in.
+        waits, up = self.folder / "waits", self.folder / "up"
+        (self.folder / "bin").mkdir()
+        sleep = self.folder / "bin/sleep"
+        sleep.write_text(f'#!/bin/sh\n: > "{waits}"\nuntil [ -e "{up}" ]; do /usr/bin/sleep 0.02; done\n', encoding="utf-8")
+        sleep.chmod(0o755)
+        self.addCleanup(up.touch)
+        with subprocess.Popen(["sh", "-c", '"$0" 1 "$1" & until [ -e "$2" ]; do /usr/bin/sleep 0.02; done; exit 0',
+                               str(LATER), str(self.program), str(waits)], stdout=subprocess.PIPE,
+                              env={"PATH": f"{sleep.parent}:/usr/bin:/bin", "XDG_CURRENT_DESKTOP": "XFCE"}) as session:
+            self.assertEqual(0, session.wait(60))
+            self.assertIsNone(self.what_started())
+            up.touch()
+            session.stdout.read()  # ends when the entry has ended too
         self.assertIsNone(self.what_started())
 
     def test_the_entries_wait_as_long_on_xfce_as_on_cinnamon(self) -> None:

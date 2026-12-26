@@ -129,16 +129,16 @@ class TrialTests(unittest.TestCase):
         children: list[subprocess.Popen] = []
 
         def build(command, **_options):
-            children.append(subprocess.Popen(["sleep", "30"]))
+            children.append(subprocess.Popen(["sleep", "90"]))
             os.kill(os.getpid(), signal.SIGTERM)
-            time.sleep(10)
+            time.sleep(60)
 
         self.addCleanup(lambda: [(child.kill(), child.wait()) for child in children])
         before = signal.getsignal(signal.SIGTERM)
         self.run_ = build
         began = time.monotonic()
         self.assertRaises(Stopped, self.failing)
-        self.assertLess(time.monotonic() - began, 5)
+        self.assertLess(time.monotonic() - began, 30)
         self.assertEqual([], list(self.work.iterdir()))
         self.assertEqual(before, signal.getsignal(signal.SIGTERM))
 

@@ -124,7 +124,7 @@ class DriverNoticeTests(unittest.TestCase):
         self.assertEqual(told, [0, 0, 0, 1])
 
     def test_the_first_login_with_driver_check_switched_off_at_login(self) -> None:
-        """rev-batch-20: Cinnamon left the first login to Driver Check, which did not come, so nobody told the person."""
+        """Driver Check's autostart off: Cinnamon left the first login to Driver Check, which did not come, so nobody told the person."""
         off = "[Desktop Entry]\nType=Application\nExec=caramos-driver-check --autostart\n"
         for own in (off + "X-GNOME-Autostart-enabled=false\n", off + "Hidden=true\n"):
             with self.subTest(own=own):

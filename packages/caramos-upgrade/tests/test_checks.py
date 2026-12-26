@@ -96,7 +96,7 @@ class ComputerTests(CheckCase):
             self.assertIsNone(computer.cgroup1(self.machine.root))
 
     def test_veyon_lab(self) -> None:
-        """A lab with Veyon 4.11 goes one computer at a time: 2.0 and 1.7 work together in one room (lab2-report, ruling C-4).
+        """A lab with Veyon 4.11 goes one computer at a time: 2.0 and 1.7 work together in one room (tried on virtual machines).
         Each computer is told so and may go, the pupil's by its administrator."""
         for role in ("teacher", "student"):
             path = self.machine.write(f"/{computer.LAB}", f'{{"backend": "veyon", "role": "{role}"}}')
@@ -106,11 +106,26 @@ class ComputerTests(CheckCase):
         path.write_text('{"backend": "veyon", "role": "teacher"}', encoding="utf-8")
         self.assertEqual(self.found(), [("veyon-lab", "")])
         self.assertFalse(self.examine().stops, "the teacher's computer of a lab with Veyon 4.11 may go")
-        for text in ('{"backend": "epoptes", "role": "teacher"}', "[]", "{"):
+        path.write_text('{"backend": "epoptes", "role": "teacher"}', encoding="utf-8")
+        self.assertIsNone(computer.lab(self.machine.root))
+        # A file that cannot be read is a pupil's computer, as for caramos-ota, which decides whether it may go: the
+        # window says the pupil's words, not "Chưa tới lượt máy này".
+        for text in ("[]", "{"):
             path.write_text(text, encoding="utf-8")
-            self.assertIsNone(computer.lab(self.machine.root), text)
+            self.assertEqual(computer.lab(self.machine.root), "student", text)
+        self.assertEqual(self.found(), [("veyon-pupil", "")])
+
+    def test_epoptes_after_veyon(self) -> None:
+        """A teacher's computer with Epoptes that was a pupil's one with Veyon before: the old key makes no pupil of it."""
+        self.machine.write(f"/{computer.LAB}", '{"backend": "epoptes", "role": "teacher"}')
+        self.machine.write("/etc/veyon/keys/public/room/key", "k")
+        self.assertIsNone(computer.lab(self.machine.root))
+        self.assertEqual(self.found(), [("epoptes-lab", "teacher")])
 
     def test_veyon_by_hand(self) -> None:
+        # A folder without its key counts too, as for caramos-ota.
+        (self.machine.root / "etc/veyon/keys/public/room").mkdir(parents=True)
+        self.assertEqual(computer.lab(self.machine.root), "student")
         self.machine.write("/etc/veyon/keys/public/room/key", "k")
         self.assertEqual(computer.lab(self.machine.root), "student")
         self.machine.write("/etc/veyon/keys/private/room/key", "k")

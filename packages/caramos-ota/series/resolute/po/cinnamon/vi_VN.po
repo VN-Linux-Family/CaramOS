@@ -50,3 +50,13 @@ msgstr "Ngủ đông"
 # words as the one of Xfce (polkit-gnome-1).
 msgid "Sorry, that didn't work. Please try again."
 msgstr "Mật khẩu chưa đúng. Bạn thử lại nhé."
+
+# The power page of the System Settings, in the same word: Mint's catalog says "Tạm ngưng" and "ngưng".
+msgid "Suspend when inactive for"
+msgstr "Cho máy ngủ khi không dùng trong"
+
+msgid "Enable this option to require a password when the computer wakes up from suspend"
+msgstr "Bật để hỏi mật khẩu mỗi khi máy thức dậy sau khi ngủ"
+
+msgid "power, suspend, hibernate, laptop, desktop, brightness, screensaver"
+msgstr "nguồn điện, ngủ, tạm ngưng, ngủ đông, laptop, máy bàn, độ sáng, bảo vệ màn hình"

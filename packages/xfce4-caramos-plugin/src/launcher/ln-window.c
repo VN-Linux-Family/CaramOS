@@ -1318,6 +1318,7 @@ close_menu (LnWindow *w)
   if (menu == NULL)
     return;
   w->menu = NULL;
+  gtk_style_context_remove_class (gtk_widget_get_style_context (w->window), "menu-open");
   gtk_widget_hide (menu);
   gtk_popover_set_relative_to (GTK_POPOVER (menu), NULL);
   g_object_unref (menu);
@@ -1339,6 +1340,9 @@ open_menu (LnWindow *w, GtkWidget *of)
   gtk_popover_set_position (GTK_POPOVER (w->menu), GTK_POS_BOTTOM);
   gtk_popover_set_modal (GTK_POPOVER (w->menu), FALSE); /* the search box keeps the keyboard */
   gtk_container_add (GTK_CONTAINER (w->menu), box);
+  /* No tile lights up under the pointer while a menu is open: when the power question takes the place of the taller
+   * power menu, the pointer is over a tile beside it, and its light looked like an empty box stuck to the question. */
+  gtk_style_context_add_class (gtk_widget_get_style_context (w->window), "menu-open");
   return box;
 }
 

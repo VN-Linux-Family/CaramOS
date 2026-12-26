@@ -1,0 +1,51 @@
+# The Power Manager of CaramOS Xfce (xfce4-power-manager of Ubuntu 26.04): suspend is "Ngủ", as in the Control Center,
+# the Start menu and the question before a logout; Xfce's own catalog says "Tạm dừng". "Ngủ đông" is only hibernate.
+# Read before /usr/share/locale/vi, message by message (series/README.md).
+# The English texts: https://gitlab.xfce.org/xfce/xfce4-power-manager. The Vietnamese ones are CaramOS's.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (xfce4-power-manager)\n"
+"PO-Revision-Date: 2026-12-26 07:00+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Suspend"
+msgstr "Ngủ"
+
+msgid "Suspend the system"
+msgstr "Cho máy ngủ"
+
+msgid "Has sleep button"
+msgstr "Có nút ngủ"
+
+msgid "Can suspend"
+msgstr "Ngủ được"
+
+msgid "Authorized to suspend"
+msgstr "Được phép cho máy ngủ"
+
+msgid "Suspend not supported"
+msgstr "Máy không ngủ được"
+
+msgid "Suspend operation not permitted"
+msgstr "Bạn không có quyền cho máy ngủ"
+
+msgid "Suspend operation not supported"
+msgstr "Máy không ngủ được"
+
+msgid "Hibernate operation not permitted"
+msgstr "Bạn không có quyền cho máy ngủ đông"
+
+msgid "Hibernate operation not supported"
+msgstr "Máy không ngủ đông được"
+
+msgid "Hibernate and suspend operations not permitted"
+msgstr "Bạn không có quyền cho máy ngủ hay ngủ đông"
+
+msgid "Hibernate and suspend operations not supported"
+msgstr "Máy không ngủ hay ngủ đông được"

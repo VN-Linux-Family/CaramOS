@@ -753,7 +753,7 @@ class ConsoleTests(unittest.TestCase):
         self.started.assert_not_called()
 
     def test_only_a_new_computer_in_the_room_asks_for_a_new_start(self) -> None:
-        """rev-batch-1x: any rewrite of Veyon.conf asked the teacher to open Veyon Master again. When this window started
+        """Any rewrite of Veyon.conf asked the teacher to open Veyon Master again. When this window started
         it, the room of then is known; another setting or key changes nothing."""
         room = "[BuiltinDirectory]\nNetworkObjects=@Variant(pc1)\n"
         self.config.write_text(f"[Authentication]\nMethod=1\n\n{room}")

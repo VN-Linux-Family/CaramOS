@@ -66,6 +66,18 @@ class SeriesWordsTests(unittest.TestCase):
         self.assertEqual(self.catalog("polkit-gnome-1")["Your authentication attempt was unsuccessful. Please try again."],
                          self.catalog("cinnamon")["Sorry, that didn't work. Please try again."])
 
+    def test_suspend_is_ngu_in_the_settings_and_at_login(self) -> None:
+        """One word for one thing: the settings pages and the login screen say "Ngủ" for suspend, like the menus."""
+
+        self.assertEqual("Cho máy ngủ khi không dùng trong", self.catalog("cinnamon")["Suspend when inactive for"])
+        self.assertEqual("Ngủ", self.catalog("xfce4-power-manager")["Suspend"])
+        self.assertEqual("Ngủ", self.catalog("slick-greeter")["Suspend"])
+        for domain in ("cinnamon", "xfce4-power-manager", "slick-greeter"):
+            for key, word in self.catalog(domain).items():
+                with self.subTest(domain, text=key):
+                    self.assertNotIn("ngưng khi", word.lower())
+                    self.assertNotIn("tạm dừng", word.lower())
+
     def test_the_words_of_every_series_stay(self) -> None:
         # The package has one file per domain: without the joining, the words of po/ would be gone on resolute.
         joined = 0

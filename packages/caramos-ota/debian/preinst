@@ -38,14 +38,14 @@ case "$1" in
 esac
 
 # The version being replaced is a trial version (caramos_ota/trial.py): postinst then makes sure that the package's own
-# source no longer names the test PPA, also where somebody changed that file and dpkg keeps it. Nothing here may fail
-# the upgrade.
+# source no longer names the test PPA, also where somebody changed that file and dpkg keeps it. The mark lies on the
+# disk and is synced: a power cut between unpacking and configuring must not lose it, and only postinst deletes it, as
+# a second unpack after such a cut finds the trial file gone already. Nothing here may fail the upgrade.
 case "$1" in
     upgrade)
-        mark="$DPKG_ROOT/run/caramos-ota/trial-before"
-        rm -f "$mark" || true
+        mark="$DPKG_ROOT/var/lib/caramos-ota/trial-before"
         if [ -s "$DPKG_ROOT/usr/share/caramos-ota/trial" ]; then
-            mkdir -p "${mark%/*}" && touch "$mark" || true
+            mkdir -p "${mark%/*}" && touch "$mark" && sync "$mark" "${mark%/*}" || true
         fi
         ;;
 esac

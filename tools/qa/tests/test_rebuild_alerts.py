@@ -122,7 +122,7 @@ class MintTest(unittest.TestCase):
 
     def test_the_pin_of_caramos_xfdesktop4(self) -> None:
         """caramos-settings-xfce of 2.x: the PPA and the test PPA, not another archive whose name begins the same
-        (rev-join-4). apt reads a value between slashes as a regular expression, and this file must too."""
+        (caram-os-demo). apt reads a value between slashes as a regular expression, and this file must too."""
         pref = DESKTOP_RESOLUTE / "payload/caramos-settings-xfce/etc/apt/preferences.d/caramos-xfdesktop4.pref"
         pins = rebuild_alerts.pins(pref.read_text(encoding="utf-8"))
         for archive, expected in (("caram-os", 701), ("caram-os-test", 701), ("caram-os-demo", 500),

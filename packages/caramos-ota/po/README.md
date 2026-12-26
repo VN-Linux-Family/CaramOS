@@ -17,7 +17,7 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `nemo` | Files (Nemo) | The words of the right-click "Mới" menu, as in Windows (`en.po` has the English ones) |
 | `xfdesktop` | The Xfce desktop | Only `en.po`: "New Folder..." and "New Document" in the right-click menu instead of "Create Folder..." and "Create Document" |
 | `xfce4-session` | Xfce's window "Log out" and its session settings | What Xfce 4.18 leaves in English: "Switch User", "Hybrid Sleep", "Saving Session" |
-| `system-config-printer` | The Print Queue window | The four texts of `ui/JobsWindow.ui`, which come through C and not through the catalog `caramos-print-queue` |
+| `system-config-printer` | The Print Queue window, the Printers window | The four texts of `ui/JobsWindow.ui`, which come through C and not through the catalog `caramos-print-queue`; the Printers window's title and its button Add, which Ubuntu's language pack lacks |
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
 | `xed` | The text editor Xed | "Văn bản thường" for "Plain Text" in the status bar, where Mint's catalog says "Nhập thô" |

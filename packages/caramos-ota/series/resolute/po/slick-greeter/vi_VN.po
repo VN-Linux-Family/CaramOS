@@ -1,0 +1,17 @@
+# The login screen (slick-greeter of Linux Mint 27): its power menu says "Ngủ" for suspend, as the desktop does; Mint's
+# catalog says "Tạm dừng". Read before /usr/share/locale/vi, message by message (series/README.md).
+# The English texts: https://github.com/linuxmint/slick-greeter. The Vietnamese ones are CaramOS's.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (slick-greeter)\n"
+"PO-Revision-Date: 2026-12-26 07:00+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Suspend"
+msgstr "Ngủ"

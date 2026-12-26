@@ -19,7 +19,8 @@ class FlameshotNoGreetingTests(unittest.TestCase):
         ini = configparser.ConfigParser(comment_prefixes=(";",), interpolation=None)
         ini.optionxform = str  # Qt's keys are case-sensitive: Flameshot's option is showStartupLaunchMessage
         ini.read(DEFAULTS, encoding="utf-8")
-        self.assertEqual({"General": {"showStartupLaunchMessage": "false"}},
+        # No English "Screenshot aborted." after Esc either: Flameshot 13.3 has no catalog with that text.
+        self.assertEqual({"General": {"showStartupLaunchMessage": "false", "showAbortNotification": "false"}},
                          {name: dict(ini[name]) for name in ini.sections()})
 
     def test_only_qt_comments(self) -> None:

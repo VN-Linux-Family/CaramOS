@@ -923,3 +923,260 @@ elif not path.exists():
 else:
     sys.exit("[LỖI] user-setup-apply khác bản đã biết, không sửa được")
 PY
+
+# Windows "Tắt máy" theo kiểu khởi động nhanh (mặc định từ Windows 8) là ngủ đông: lần sau mở lên, Windows dùng tiếp bản đồ ổ đĩa nó nhớ trong
+# hiberfil.sys. Ubiquity vẫn thu nhỏ ổ C: mà không nói gì, nên Windows thức dậy sẽ ghi vào chỗ nay là của CaramOS: cả hai bên hỏng dữ liệu. Windows mất
+# điện giữa chừng cũng vậy: partman gọi ntfsresize -f, xóa nhật ký của ổ mà không xem.
+# Sửa: trước khi thu nhỏ một phân vùng NTFS, đọc (chỉ đọc, bằng ntfscat) xem Windows đã trả lại phân vùng đó chưa: phần đầu hiberfil.sys và nhật ký
+# $LogFile. Nhật ký cho biết cả với ổ D:, nơi không có hiberfil.sys. Chưa trả lại thì trang chia ổ nói cách làm và khóa nút cài;
+# chỗ bấm "công cụ phân vùng cao cấp" trên trang đó vẫn mở được trang tự chia ổ.
+# Không đọc được thì cũng không thu nhỏ. Cờ "cần kiểm tra" (dirty) thì không tính: ntfsresize đặt cờ này sau mỗi lần thu nhỏ và Windows 11 để nguyên nó
+# qua mọi lần mở máy sau đó, nên máy từng cài Linux cạnh Windows sẽ bị chặn mãi; lỗi thật của ổ thì ntfsresize tự kiểm và dừng.
+# Cài vào chỗ trống sẵn, thay một phân vùng khác hay cài lên ổ thứ hai trong lúc Windows còn ngủ cũng nguy hiểm, vì Windows nhớ mọi ổ như lúc trước: hỏi lại,
+# Quay lại là câu trả lời an toàn. Máy không có Windows và cách "Xóa sạch đĩa" trên máy một ổ không mất thêm gì.
+[ -x /usr/bin/ntfscat ] || { echo "[LỖI] thiếu ntfscat (gói ntfs-3g): trình cài đặt không biết được Windows đã tắt hẳn chưa" >&2; exit 1; }
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: a Windows that is not shut down"
+functions = f'''{marker}
+def caramos_ntfs_read(path, size, *what):
+    """The first bytes of a file on the NTFS partition at path; b'' when there is none, or when it cannot be read."""
+    import subprocess
+    try:
+        with misc.raised_privileges():
+            with subprocess.Popen(['timeout', '30', 'ntfscat', '-f', path, *what], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as tool:
+                return tool.stdout.read(size)
+    except OSError:
+        return b''
+
+
+def caramos_windows_sleeps(path):
+    """Whether a Windows on this partition is hibernated, as fast startup leaves it."""
+    return caramos_ntfs_read(path, 4, '/hiberfil.sys').lower() == b'hibr'
+
+
+def caramos_windows_state(path):
+    """Whether Windows is done with the NTFS partition at path: '' when it is; 'asleep' when it still has the partition in
+    its memory (fast startup, hibernation, a power cut); 'check' when nobody can tell. Only reads. The mark "dirty" says
+    nothing here: ntfsresize sets it, and Windows 11 kept it through every start after that."""
+    import struct
+
+    if caramos_windows_sleeps(path):
+        return 'asleep'
+    log = caramos_ntfs_read(path, 16384, '-i', '2')  # $LogFile, the journal: two restart pages first, the later one counts
+    if len(log) < 16384:
+        return 'check'
+    newest = None
+    if log.count(b'\\xff') != len(log):  # not emptied, as ntfsresize leaves it
+        for page in (0, struct.unpack_from('<I', log, 16)[0]):
+            if page + 512 > len(log) or log[page:page + 4] not in (b'RSTR', b'CHKD'):
+                continue
+            area, minor, major = struct.unpack_from('<Hhh', log, page + 24)
+            if area > 480:
+                continue
+            lsn, in_use, flags = struct.unpack_from('<Q4xHH', log, page + area)
+            if newest is None or lsn > newest[0]:
+                newest = (lsn, major, minor, in_use, flags)
+        if newest is None:
+            return 'check'
+        # The same rule as ntfs-3g: version 2.0 is what Windows 8 and later has as long as the partition is in its memory.
+        lsn, major, minor, in_use, flags = newest
+        if (major, minor) == (2, 0) or (in_use != 0xffff and not flags & 2):
+            return 'asleep'
+    return ''
+
+
+def caramos_partition_path(partition):
+    """The device of a partition on the page of own partitions. By its place on the disk: the numbers there are those of
+    partman, which counts anew after a deletion that is not written yet."""
+    import glob
+    try:
+        start = int(partition['id'].split('-')[0]) // 512
+        for name in glob.glob('/sys/class/block/%s/*/start' % os.path.basename(partition['parent'])):
+            with open(name) as sectors:
+                if int(sectors.read()) == start:
+                    return '/dev/' + name.split('/')[-2]
+    except (KeyError, ValueError, OSError):
+        pass
+    return partition['parted']['path']
+
+
+def caramos_windows_text(state, lang, partition=None):
+    """What a person does about it: next to Windows, or with the size of one partition."""
+    if lang.startswith('vi'):
+        if state == 'asleep':
+            why = 'Windows chưa tắt hẳn nên chưa '
+            how = ('Bạn vào lại Windows, bấm Khởi động lại (Restart), đừng bấm Tắt máy (Shut down), '
+                   'rồi khởi động từ USB và cài lại.')
+        else:
+            why = 'Windows cần kiểm tra lại ổ đĩa này trước nên chưa '
+            how = ('Bạn vào lại Windows, chờ nó kiểm tra xong, bấm Khởi động lại (Restart), '
+                   'rồi khởi động từ USB và cài lại.')
+        if partition:
+            return why + 'đổi cỡ phân vùng %s được. %s Phân vùng này vẫn giữ nguyên.' % (partition, how)
+        return why + 'cài bên cạnh được. %s Chưa có gì trên ổ đĩa bị thay đổi.' % how
+    if state == 'asleep':
+        why = 'Windows is not fully shut down, so '
+        how = 'Start Windows, choose Restart (not Shut down), then start from the USB stick and install again.'
+    else:
+        why = 'Windows has to check this drive first, so '
+        how = ('Start Windows, let it finish the check, choose Restart, then start from the USB stick and '
+               'install again.')
+    if partition:
+        return why + '%s cannot be resized yet. %s This partition has not been changed.' % (partition, how)
+    return why + 'CaramOS cannot be installed next to it yet. %s Nothing on the disk has been changed.' % how
+
+
+def caramos_go_on_beside(wizard, paths):
+    """CaramOS goes into free space, over another partition or on another disk, and the NTFS partitions at paths stay. A
+    Windows that sleeps there remembers all drives as they were, also the replaced one. Asks the person; True: go on."""
+    asleep = [path for path in paths if caramos_windows_sleeps(path)]
+    if not asleep:
+        return True
+    if str(wizard.locale or os.environ.get('LANG', '')).startswith('vi'):
+        title = 'Windows chưa tắt hẳn'
+        text = ('Windows trên %s chỉ đang ngủ và vẫn nhớ các ổ đĩa như lúc trước. Cài CaramOS bây giờ thì lần sau mở '
+                'Windows, dữ liệu của cả Windows và CaramOS có thể bị hỏng.\\n\\n'
+                'Bạn nên bấm Quay lại rồi thoát ra, vào Windows bấm Khởi động lại (Restart), đừng bấm Tắt máy (Shut down), '
+                'rồi khởi động từ USB và cài lại. Chỉ bấm Tiếp tục khi bạn không còn dùng Windows đó nữa.')
+    else:
+        title = 'Windows is not fully shut down'
+        text = ('The Windows on %s is only asleep and remembers the drives as they were. If you install CaramOS now, '
+                'files of both Windows and CaramOS can be damaged the next time Windows starts.\\n\\n'
+                'It is better to go back and quit, start Windows, choose Restart (not Shut down), then start from the USB '
+                'stick and install again. Continue only if you no longer use that Windows.')
+    answer = wizard.question_dialog(title, text % ', '.join(asleep), ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+    return answer == 'ubiquity/text/continue'
+
+
+'''
+beside_old = '''        else:
+            self.partition_container.show()
+            self.controller.allow_go_forward(True)
+'''
+beside_new = beside_old + '''        # CaramOS: and not while Windows still has this partition in its memory
+        state = caramos_windows_state(resize_path) if fs == 'ntfs' else ''
+        if state:
+            wizard = getattr(self.controller, '_wizard', None)
+            text = caramos_windows_text(state, str(getattr(wizard, 'locale', '') or os.environ.get('LANG', '')))
+            if resize_max_size < resize_min_size:
+                text = self.part_auto_allocate_label.get_text() + '\\n\\n' + text
+            self.part_auto_allocate_label.set_text(text)
+            self.partition_container.hide()
+            self.controller.allow_go_forward(False)
+'''
+edit_old = '''            if (size is not None or method is not None or fmt is not None or
+                    mountpoint is not None):
+                self.controller.allow_change_step(False)
+'''
+edit_new = '''            # CaramOS: the same for a partition made smaller by hand
+            if size is not None and partition['parted']['fs'] == 'ntfs':
+                state = caramos_windows_state(caramos_partition_path(partition))
+                if state:
+                    wizard = self.controller._wizard
+                    text = caramos_windows_text(state, str(wizard.locale or os.environ.get('LANG', '')),
+                                                partition['parted']['path'])
+                    wizard.error_dialog(self.controller.get_string('partition_edit_dialog'), text, fatal=False)
+                    return
+
+''' + edit_old
+link_old = "        self.custom_partitioning.set_active(True)\n        self.controller.go_forward()\n"
+link_new = """        self.custom_partitioning.set_active(True)
+        # CaramOS: the way out also of a page that does not go on
+        self.controller.allow_go_forward(True)
+        self.controller.go_forward()
+"""
+manual_old = """        if custom:
+            self.set_page_title(self.custom_partitioning.get_label())
+"""
+manual_new = """        # CaramOS: own partitions beside a sleeping Windows that stays
+        if custom and self.current_page == self.page_advanced:
+            stay = [caramos_partition_path(partition)
+                    for partition in self.controller.dbfilter.partition_cache.values()
+                    if partition.get('parted', {}).get('fs') == 'ntfs' and partition.get('method', 'keep') == 'keep']
+            if not caramos_go_on_beside(self.controller._wizard, stay):
+                return True
+
+""" + manual_old
+auto_old = """        # Return control to partman, which will call
+        # get_autopartition_choice and start partitioninging the device.
+"""
+auto_new = """        # CaramOS: the same for free space, another system's place, or another disk
+        erased = self.get_current_disk_partman_id() if use_device else None
+        stay = [partition.device for disk, partitions in self.disk_layout.items() if disk != erased
+                for partition in partitions if partition.filesystem == 'ntfs']
+        if not (use_device and one_disk) and not caramos_go_on_beside(self.controller._wizard, stay):
+            return True
+
+""" + auto_old
+changes = (("class PageBase(plugin.PluginUI):\n", functions + "class PageBase(plugin.PluginUI):\n"),
+           (beside_old, beside_new), (edit_old, edit_new), (link_old, link_new),
+           (manual_old, manual_new), (auto_old, auto_new))
+if marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước: Windows chưa tắt hẳn")
+elif all(source.count(old) == 1 for old, _new in changes):
+    for old, new in changes:
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] ubi-partman.py: không thu nhỏ Windows khi Windows chưa tắt hẳn")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được: không thấy chỗ thu nhỏ phân vùng của Windows")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# Bấm "Cài đặt ngay" rồi "Quay lại" ở hộp hỏi lần cuối: nút "Thoát" và dấu X của cửa sổ mất luôn, vì ubiquity tưởng việc cài đã bắt đầu. Sửa: chưa ghi gì thì
+# trả hai nút lại, như ubiquity vẫn làm khi bước chia ổ bị lỗi; và trả cả dấu X, chỗ ubiquity tính ra nhưng quên đặt.
+python3 - "$PARTMAN" /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py <<'PY'
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: nothing has begun yet"
+PATCHES = {
+    sys.argv[1]: ("""            else:
+                self.preseed(question, 'false', seen=False)
+                if self.autopartition_question is not None:
+                    # Try autopartitioning again.
+""", """            else:
+                self.preseed(question, 'false', seen=False)
+                """ + marker + """, so the person can quit again
+                if (getattr(self.frontend, 'installing', False) and
+                        hasattr(self.frontend, 'unlock_environment')):
+                    self.frontend.installing = False
+                    self.frontend.unlock_environment()
+                if self.autopartition_question is not None:
+                    # Try autopartitioning again.
+"""),
+    sys.argv[2]: ("""            Gdk.WMFunction.MOVE | Gdk.WMFunction.CLOSE
+        if 'UBIQUITY_ONLY' not in os.environ:
+            f |= Gdk.WMFunction.MINIMIZE
+        self.refresh()
+""", """            Gdk.WMFunction.MOVE | Gdk.WMFunction.CLOSE
+        if 'UBIQUITY_ONLY' not in os.environ:
+            f |= Gdk.WMFunction.MINIMIZE
+        """ + marker + """, or all is done: the window can be closed again
+        if self.live_installer.get_window():
+            self.live_installer.get_window().set_functions(f)
+        self.refresh()
+"""),
+}
+for name, (old, new) in PATCHES.items():
+    path = Path(name)
+    if not path.exists():
+        print(f"[BỎ QUA] không có {path.name}")
+        continue
+    source = path.read_text(encoding="utf-8")
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: nút Thoát sau khi quay lại")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, new), encoding="utf-8")
+        print(f"[OK] {path.name}: quay lại từ hộp hỏi lần cuối thì vẫn thoát được")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được: không thấy chỗ quay lại từ hộp hỏi lần cuối")
+PY
+python3 -m py_compile "$PARTMAN"
+[ ! -e /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py ] || python3 -m py_compile /usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py

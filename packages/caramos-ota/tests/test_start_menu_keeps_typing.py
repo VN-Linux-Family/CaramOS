@@ -214,7 +214,8 @@ class GuardTests(unittest.TestCase):
     def test_fallback_is_the_app_center_caramos_group(self) -> None:
         data = json.loads(APP_CENTER_PROTECTED.read_text(encoding="utf-8"))
         caramos = {name for name, why in data["packages"].items() if why == "caramos"}
-        self.assertEqual(caramos, set(guard.FALLBACK))
+        # From 1.4.6 on the App Center names the packages of the desktop too; the next test looks after those.
+        self.assertEqual(caramos - guard.DESKTOP_PACKAGES, set(guard.FALLBACK))
         locks = guard.read_locks(APP_CENTER_PROTECTED)
         self.assertTrue(locks.locked("fcitx5-frontend-gtk3"))
         self.assertTrue(locks.locked("nvidia-driver-580"))  # a package pattern

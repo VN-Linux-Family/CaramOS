@@ -32,14 +32,13 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
-               texts, timeshift)
+from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, series, sources, stopping,
+               support, texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
 from .finish import CACHE, result
 from .journal import FINISH_STAGE, JOURNAL, MINT_STAGE, Journal
 from .mint_upgrade import MintUpgrade, MintUpgradeError
-from .offer import MINT
 from .view import View, ViewError
 
 log = logging.getLogger("caramos_convert")
@@ -61,6 +60,8 @@ INHIBITOR_SECONDS = 10
 # So often the download and the rehearsal are done, when something newer has come out or somebody has changed the computer
 # meanwhile. After that nothing begins.
 ROUNDS = 5
+# Problems of an offer that only say that a source does not answer now (checks.py): after a yes they end the download.
+UNREADABLE = ("source", "offline")
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
@@ -135,6 +136,17 @@ def examine(view: View, say: Callable[[Mapping], None]) -> Found | dict:
 def _message(offer: Offer) -> dict:
     """As it comes out of a file or a pipe."""
     return json.loads(json.dumps({"type": "offer", **dataclasses.asdict(offer)}))
+
+
+def _only_unreadable(found: Found | dict) -> str:
+    """When the only problems that stop this offer are sources that cannot be read now (no network, a server away): their
+    lines, as _difference() writes them. "" otherwise."""
+    if not isinstance(found, Found):
+        return ""
+    stopping = [problem for problem in found.offer["problems"] if problem["stops"]]
+    if not stopping or any(problem["code"] not in UNREADABLE for problem in stopping):
+        return ""
+    return "\n".join(f"{problem['code']}: {problem['detail']}".rstrip(": ") for problem in stopping)
 
 
 def _difference(old: Mapping, new: Mapping) -> str:
@@ -303,6 +315,11 @@ class Engine:
             with contextlib.ExitStack() as held:
                 self._lock(held)
                 again = self._look(quiet=True)
+                if unreadable := _only_unreadable(again):
+                    # A server that does not answer now is no change of the offer: asked again, the person could only
+                    # say yes to the same thing once more, as often as the server is away. "Thử lại" of the result.
+                    log.warning("the sources cannot be read now, so the download ends here: %s", unreadable)
+                    return result("fetch-failed", unreadable)
                 if not isinstance(again, Found) or not again.fits(yes):
                     return again
                 # A newer version of something has come out since the download began: nobody has tried that one.
@@ -458,7 +475,7 @@ class Engine:
         mint_upgrade.use(self.view, MintUpgrade.of(made.upgrade) if made.stage == MINT_STAGE else None)
         with stopping.at_once():
             try:
-                if made.names or self.view.release == MINT and not sources.older_mint(self.root):
+                if made.names or self.view.release in series.READY and not sources.older_mint(self.root):
                     self.view.prepare(release=self.view.release)
                     self.view.update()
                 else:

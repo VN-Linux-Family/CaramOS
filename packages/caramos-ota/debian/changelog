@@ -55,6 +55,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The questions of Flatpak apps (screenshot, camera, location) are in
     Vietnamese, Xfce's log out window says "Ngủ", and the password question
     on Xfce asks for that of an administrator, not of "root".
+  * A Linux Mint 27 that has become CaramOS with caramos-convert gets the App
+    Center at its next check, once: no package source has it.
   * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
     the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
     px, as in Files and in the classic menu; Ctrl with +, - and 0 do the

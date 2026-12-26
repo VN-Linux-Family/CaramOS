@@ -13,12 +13,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import homes, mint_upgrade, rehearse, texts, trial
-from .offer import MINT, Offer, choose, input_methods
+from . import homes, mint_upgrade, rehearse, series, texts, trial
+from .offer import Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
 # With one of these the person may go on. Every other code stops: the window has no "Bắt đầu" then.
-WARNINGS = ("foreign-source", "battery", "metered", "home-unseen", "home-untried")
+WARNINGS = ("foreign-source", "battery", "metered", "home-unseen", "home-untried", "wayland")
 MIB = 1024 * 1024
 # What the install needs beyond the files: dpkg's own data, logs, the copy of the old sources.
 SPARE = 1024 * MIB
@@ -53,6 +53,8 @@ class Problem:
                      (texts.home_detail); one problem for all accounts
     home-unseen      the accounts whose home nobody can read now, one space between them
     home-untried     those whose home is on a drive that the rehearsal's copy does not have, such as a network drive
+    wayland          those who chose a Wayland session at their last login, where CaramOS's steps for an account do not run.
+                     Only on a Mint 27: up to 22.3 such a session is a trial of Mint's
     home-none        no account can be tried at all: `closed:<user>` or `drive:<user>` for each, one space between them
     """
 
@@ -76,11 +78,11 @@ def look(view: View, edition: str, release: str, codename: str = mint_upgrade.CO
     `release` and `codename` come from support.sh: `cinnamon`, `22.1`, `xia`."""
     view.release = release
     mint_upgrade.use(view, None)
-    found = _examine(view, edition, "" if release == MINT else codename)
+    found = _examine(view, edition, "" if release in series.READY else codename)
     offer = Offer(
         edition=edition,
         release=release,
-        upgrade_first=release != MINT,
+        upgrade_first=release not in series.READY,
         download_bytes=found.simulation.download_bytes,
         # The rehearsal unpacks everything once more, and its copy goes again before the real one begins.
         disk_bytes=max(found.simulation.disk_bytes, found.copy_bytes),
@@ -156,6 +158,8 @@ def _examine(view: View, edition: str, codename: str = "") -> _Found:
     for folder, needed, free in too_full:
         found.add("disk", f"{folder} {needed} {free}")
     _homes(root, edition, found)
+    if series.of(view.release) is series.RESOLUTE and (names := _on_wayland(root)):
+        found.add("wayland", " ".join(names))
     charge = _battery(root)
     if charge is not None and charge < LOW_BATTERY:
         found.add("battery", str(charge))
@@ -182,6 +186,22 @@ def _homes(root: Path, edition: str, found: _Found) -> None:
     for code, users in untried.items():
         if users:
             found.add(f"home-{code}", " ".join(users))
+
+
+def _on_wayland(root: Path) -> list[str]:
+    """The accounts whose chosen session is there for Wayland only, from the files of AccountsService that LightDM asks."""
+    x11, wayland = ({path.stem for path in (root / "usr/share" / folder).glob("*.desktop")}
+                    for folder in ("xsessions", "wayland-sessions"))
+    found = []
+    for path in sorted((root / "var/lib/AccountsService/users").glob("*")):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        chosen = re.findall(r"^X?Session=[ \t]*(\S+)[ \t]*$", text, re.MULTILINE)
+        if chosen and chosen[0] in wayland - x11:
+            found.append(texts.printable(path.name))
+    return found
 
 
 def _packages(view: View, edition: str, codename: str, found: _Found) -> None:

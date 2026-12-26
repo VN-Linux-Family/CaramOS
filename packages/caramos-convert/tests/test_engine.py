@@ -4,6 +4,7 @@ process of its own against the stand-ins of engines.py; what the stages do in de
 from __future__ import annotations
 
 import collections
+import dataclasses
 import fcntl
 import json
 import logging
@@ -267,6 +268,30 @@ class StartTests(EngineCase):
         story = [word for word in computer.story() if word.startswith("window")]
         self.assertEqual(story[story.index("window wait"):][:3],
                          ["window wait", "window progress:rehearse", "window progress:caramos"])
+
+    def test_a_source_that_does_not_answer_after_the_yes(self) -> None:
+        """The CaramOS PPA is away at the look after the download: the result with "Thử lại", not the same offer again
+        and again for as long as the server is away (rev-517-tail S4-4)."""
+        address = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"
+        for code, detail, ends in (("source", address, True), ("offline", "", True), ("disk", "/", False)):
+            with self.subTest(code=code):
+                computer = self.computer({"offer": [START, {"answer": "later"}], "result": ["close"]})
+                look, looks = engine.checks.look, []
+
+                def looked(*args: object, **how: object) -> object:
+                    offer, names = look(*args, **how)
+                    looks.append(offer)
+                    if len(looks) == 2:
+                        offer = dataclasses.replace(offer, problems=(*offer.problems, checks.Problem(code, detail, True)))
+                    return offer, names
+
+                with unittest.mock.patch.object(engine.checks, "look", looked):
+                    computer.run()
+                self.assertEqual(computer.story().count("window offer"), 1 if ends else 2)
+                if ends:
+                    self.assertEqual(computer.result()["code"], "fetch-failed")
+                    self.assertEqual(computer.result()["detail"], f"{code}: {detail}".rstrip(": "))
+                    self.assertNotIn("install", computer.story())
 
     def test_yes_to_the_second_offer(self) -> None:
         computer = self.computer({"offer": [START, START]})

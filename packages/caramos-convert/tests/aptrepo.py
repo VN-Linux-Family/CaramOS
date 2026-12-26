@@ -36,6 +36,7 @@ MINT = "http://packages.linuxmint.com"
 UBUNTU = "http://archive.ubuntu.com/ubuntu"
 PPA = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"
 LOTUS = "https://fcitx5-lotus.pages.dev/apt/noble"
+LOTUS_27 = "https://fcitx5-lotus.pages.dev/apt/resolute"
 FOREIGN = "https://apps.example.org/deb"
 # The key in Machine.repositories of the release that an older Mint has.
 OLD_MINT = f"{MINT} older"
@@ -241,13 +242,15 @@ DPkg::Options {{ "--root={self.root}"; "--force-not-root"; "--force-script-chroo
     "--log={self.root}/var/log/dpkg.log"; }};
 """)
 
-    def with_caramos(self, *, signed: bool = False) -> Machine:
-        """The servers as they are for a conversion, and Mint Cinnamon installed. publish() once more after a change.
+    def with_caramos(self, *, signed: bool = False, release: str = "22.3") -> Machine:
+        """The servers as they are for a conversion, and Mint Cinnamon of that release (22.3 or 27) installed. publish() once more after a change.
         Without `signed` CaramOS's and Lotus's sources are trusted as they are, which takes half the time to read."""
-        mint = self.repository(MINT, "zena", origin="linuxmint")
-        ubuntu = self.repository(UBUNTU, "noble", origin="Ubuntu")
-        ppa = self.repository(PPA, "noble", signed=signed)
-        lotus = self.repository(LOTUS, "noble", signed=signed)
+        codename, base = machines.RELEASES[release]
+        lotus_address = LOTUS if base == "noble" else LOTUS_27
+        mint = self.repository(MINT, codename, origin="linuxmint")
+        ubuntu = self.repository(UBUNTU, base, origin="Ubuntu")
+        ppa = self.repository(PPA, base, signed=signed, origin="LP-PPA-vietnamlinuxfamily-caram-os")
+        lotus = self.repository(lotus_address, base, signed=signed)
         for name in ("cinnamon", "xfce4-session"):
             mint.add(name)
         mint.add("mint-meta-cinnamon", depends="cinnamon")
@@ -266,17 +269,18 @@ DPkg::Options {{ "--root={self.root}"; "--force-not-root"; "--force-script-chroo
                 " caramos-branding (= 1.7.0), caramos-ota (>= 1.7.0~), fcitx5, fcitx5-lotus"))
         self.publish()
         self.write(f"/etc/apt/sources.list.d/{OFFICIAL}",
-                   f"deb [trusted=yes] {MINT} zena main\n\ndeb [trusted=yes] {UBUNTU} noble main\n")
-        self.write("/etc/apt/sources.list", "#deb cdrom:[Linux Mint 22.3]/ noble main\n")
+                   f"deb [trusted=yes] {MINT} {codename} main\n\ndeb [trusted=yes] {UBUNTU} {base} main\n")
+        self.write("/etc/apt/sources.list", f"#deb cdrom:[Linux Mint {release}]/ {base} main\n")
+        machines.mint(self.root, release)
         self.installed("cinnamon")
         self.installed("mint-meta-cinnamon", depends="cinnamon")
-        for file in (PACKAGE_DIR / "apt").iterdir():
+        for file in (*(PACKAGE_DIR / "apt").iterdir(), *(PACKAGE_DIR / "apt-resolute").iterdir()):
             data = file.read_bytes()
             if file.suffix == ".gpg":
                 data = signing_key().read_bytes() if signed else b""
             elif not signed:
                 data = data.replace(b"Types: deb\n", b"Types: deb\nTrusted: yes\n").replace(b"deb [", b"deb [trusted=yes ")
-            self.write(f"/usr/share/caramos-convert/apt/{file.name}", data)
+            self.write(f"/usr/share/caramos-convert/{file.parent.name}/{file.name}", data)
         return self
 
     def with_older_mint(self, release: str = "22.1", *, romeo: bool = False) -> Machine:

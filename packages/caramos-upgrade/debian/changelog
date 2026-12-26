@@ -11,5 +11,7 @@ caramos-upgrade (0.1.0) UNRELEASED; urgency=medium
     upgrade at the next start of the computer, before the login. It goes on
     after a power cut, and after three starts it asks whether to go back.
     `--disarm` calls it off before the restart.
+  * What it finds on the computer is shown in the window and in `--report`,
+    and its state file is root's.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

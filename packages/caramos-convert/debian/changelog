@@ -17,6 +17,8 @@ caramos-convert (1.0.2) UNRELEASED; urgency=medium
     written could be lost.
   * Xfce: the taskbar and the desktop come in the version that CaramOS has
     mended, as on a computer installed from the ISO.
+  * How far the conversion is can be read by everybody on the computer; what
+    it found, and its log, by the administrators alone.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 10:00:00 +0700
 

@@ -9,6 +9,7 @@ import dataclasses
 import hashlib
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -551,7 +552,105 @@ class HelperTests(unittest.TestCase):
                 change()
                 self.assertNotIn(stop, self.fake.calls, "a room with Veyon has nothing to stop")
 
+    def in_an_epoptes_room(self, cert: bytes = KEY.replace(b"PUBLIC KEY", b"CERTIFICATE"), host: str = "192.168.1.3") -> None:
+        file = self.root / "teacher.crt"
+        file.write_bytes(cert)
+        helper.epoptes_student(host, cert)
+        helper.write_state({"role": STUDENT, "backend": EPOPTES, "room": "Phòng máy 2"})
+
+    def sessions_ended(self) -> int:
+        ended = [call for call in self.fake.calls if call[0] == "pkill"]
+        self.assertEqual([["pkill", name, "-f", pattern] for name, pattern in helper.EPOPTES_SESSION]
+                         * (len(ended) // len(helper.EPOPTES_SESSION)), ended, "the shell goes before its connection")
+        return len(ended) // len(helper.EPOPTES_SESSION)
+
+    def test_epoptes_ends_in_the_open_sessions_too(self) -> None:
+        """Its service is one client, each account's session has another, and that one went on until the logout."""
+
+        self.in_an_epoptes_room()
+        self.fake.calls.clear()
+        self.in_an_epoptes_room()
+        self.assertEqual(0, self.sessions_ended(), "paired again with the same teacher: the screen stays")
+        self.in_an_epoptes_room(host="192.168.1.4")
+        self.assertEqual(1, self.sessions_ended(), "another teacher's computer")
+        helper.leave()
+        self.assertEqual(2, self.sessions_ended())
+        self.assertFalse(system.EPOPTES_CERT.exists(), "the teacher's certificate goes with the room")
+        self.assertFalse((self.root / "epoptes-client").exists())
+
+    def test_what_epoptes_runs_in_a_session(self) -> None:
+        """The command lines of Epoptes 23.08 on a student's computer."""
+
+        lines = ("epoptes-client", "socat -T 60 openssl-connect:192.168.1.2:789,cafile=/etc/epoptes/server.crt,openssl-no-sni",
+                 "x11vnc -q -nopw -noshm -24to32 -viewonly -connect_or_exit 192.168.1.2:5500",
+                 "/usr/bin/python3 ./lock_screen.py ", "xtigervncviewer -shared -viewonly -passwd /dev/stdin 192.168.1.2:5900")
+        self.assertEqual(["-QUIT"] + ["-TERM"] * 4, [name for name, _pattern in helper.EPOPTES_SESSION])
+        for (_name, pattern), line in zip(helper.EPOPTES_SESSION, lines, strict=True):
+            self.assertEqual([line], [other for other in lines if re.search(pattern, other)])
+            for own in ("nano epoptes-client", "x11vnc -forever", "xtigervncviewer 192.168.1.7", "python3 lock_screen.py"):
+                self.assertIsNone(re.search(pattern, own), own)
+
+    def test_leaving_stops_what_a_change_cut_short_left_behind(self) -> None:
+        stop_veyon = ["systemctl", "disable", "--now", "veyon.service"]
+        # From Epoptes to Veyon: Veyon was set up, the power went, the state still says Epoptes.
+        self.in_an_epoptes_room()
+        helper.veyon_student(KEY)
+        helper.leave()
+        self.assertIn(stop_veyon, self.fake.calls)
+        self.assertIn(["authkeys", "delete", f"{helper.KEY_NAME}/public"], self.veyon_calls()[-2:])
+        self.assertFalse((self.root / "epoptes-client").exists())
+        # From Veyon to Epoptes.
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", self.root / "teacher.crt")
+        helper.epoptes_student("192.168.1.3", KEY)
+        self.fake.calls.clear()
+        helper.leave()
+        self.assertIn(["systemctl", "disable", "--now", "epoptes-client.service"], self.fake.calls)
+        self.assertIn(stop_veyon, self.fake.calls)
+        self.assertFalse((self.root / "epoptes-client").exists())
+
+    def test_a_teachers_computer_keeps_its_own_key(self) -> None:
+        """Set up with Veyon, the power went before the state said so. Nobody else has that key: Veyon stops, no more."""
+
+        helper.teacher(EPOPTES, "Phòng máy 2")
+        helper.PRIVATE_KEY.write_bytes(b"private")
+        self.fake.calls.clear()
+        helper.leave()
+        self.assertIn(["systemctl", "disable", "--now", "veyon.service"], self.fake.calls)
+        self.assertEqual([], self.veyon_calls())
+
+    def test_a_teachers_key_without_its_public_half_is_made_anew(self) -> None:
+        def run(command, **kwargs):
+            if command[1:3] == ["authkeys", "create"]:
+                system.VEYON_PUBLIC_KEY.write_bytes(KEY)
+            return self.fake(command, **kwargs)
+
+        helper.PRIVATE_KEY.write_bytes(b"private")
+        system.VEYON_PUBLIC_KEY.unlink()
+        with mock.patch.object(helper, "run", run):
+            helper.teacher(VEYON, "Phòng máy 1")
+        self.assertEqual([["authkeys", "delete", "giaovien/private"], ["authkeys", "create", "giaovien"]],
+                         self.veyon_calls()[:2])
+
+    def test_an_epoptes_of_somebody_else_is_left_alone(self) -> None:
+        (self.root / "epoptes-client").write_text("SERVER=server\n", encoding="utf-8")
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", self.root / "server.crt")
+        helper.leave()
+        self.assertEqual(0, self.sessions_ended())
+        self.assertTrue((self.root / "epoptes-client").exists())
+
+    def test_a_students_computer_that_becomes_the_teachers_gets_a_certificate_of_its_own(self) -> None:
+        def run(command, **kwargs):
+            if command[0] == "dpkg-reconfigure":
+                system.EPOPTES_CERT.write_bytes(KEY)
+            return self.fake(command, **kwargs)
+
+        self.in_an_epoptes_room()
+        helper.leave()
+        with mock.patch.object(helper, "run", run):
+            self.assertEqual(KEY, helper.epoptes_teacher("cogiao"))
+
     def test_epoptes_has_no_veyon_check(self) -> None:
+        system.VEYON_PUBLIC_KEY.unlink()  # this computer never had Veyon
         helper.teacher(EPOPTES, "Phòng máy 2")
         self.assertNotIn("caramos-lab-veyon-check.timer", [call[-1] for call in self.fake.calls])
 

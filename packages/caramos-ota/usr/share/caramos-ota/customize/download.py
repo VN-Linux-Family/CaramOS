@@ -46,7 +46,8 @@ FOLDERS = {"icons": HOME / ".local/share/icons", "themes": HOME / ".local/share/
 # /usr/share/icons only (libXcursor; reach_cursor for an account's own). apply.SYSTEM_WALLPAPERS is the set in the last one.
 SYSTEM_FOLDERS = {"icons": pathlib.Path("/usr/share/icons"), "themes": pathlib.Path("/usr/share/themes"),
                   "wallpapers": pathlib.Path("/usr/share/caramos/look"), "fonts": pathlib.Path("/usr/local/share/fonts")}
-CACHE = HOME / ".cache/caramos/look"  # the last manifest that checked out, for the sizes CaramOS Looks shows offline
+CACHE = HOME / ".cache/caramos/look"  # the newest manifest so far, for the sizes CaramOS Looks shows offline
+NEWEST = HOME / ".local/state/caramos/look-release"  # the same, where no one empties it: an older one is not used after it
 PREFIX = "caramos-"
 SET = re.compile(r"^(icons|themes|wallpapers|fonts)/(caramos-[a-z0-9-]+)$")
 WALLS = "Hình nền giao diện"  # as apply.WALLS: the look holds a small copy of each wallpaper there
@@ -140,29 +141,47 @@ def get(name, limit, progress=None):
 
 
 def manifest():
-    """The release's manifest.json, once its signature checks out. A copy goes to CACHE."""
+    """The release's manifest.json, once its signature checks out; copies go to CACHE and NEWEST. When it is older than the
+    newest one that was here, that one counts: a set that both releases have is still installed, and one that is only in
+    the older release is not. By the version alone, so a computer whose clock is wrong gets the same answer. A release
+    that was taken back needs a new one with a higher version."""
     data = get("manifest.json", MANIFEST_MAX)
     sig = get("manifest.json.sig", SIG_MAX)
     m = checked(data, sig)
-    try:
-        CACHE.mkdir(parents=True, exist_ok=True)
-        for name, content in (("manifest.json", data), ("manifest.json.sig", sig)):
-            tmp = CACHE / f".{name}.new"
-            tmp.write_bytes(content)
-            tmp.replace(CACHE / name)
-    except OSError:
-        pass
+    newest = cached_manifest()
+    if newest and version(m) < version(newest):
+        return newest
+    for folder in (CACHE, NEWEST):
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            for name, content in (("manifest.json", data), ("manifest.json.sig", sig)):
+                tmp = folder / f".{name}.new"
+                tmp.write_bytes(content)
+                tmp.replace(folder / name)
+        except OSError:
+            pass
     return m
 
 
+def version(m):
+    """(0, 4, 0) of a manifest of the release 0.4.0; one without a version is older than all."""
+    v = str(m.get("version"))
+    return tuple(map(int, v.split("."))) if re.fullmatch(r"\d{1,9}(\.\d{1,9}){2}", v, re.ASCII) else ()
+
+
 def cached_manifest():
-    """The manifest CACHE holds, checked again against KEY; None when there is none or it does not check out."""
-    try:
-        data = (CACHE / "manifest.json").read_bytes()[:MANIFEST_MAX + 1]
-        sig = (CACHE / "manifest.json.sig").read_bytes()[:SIG_MAX + 1]
-        return checked(data, sig) if len(data) <= MANIFEST_MAX and len(sig) <= SIG_MAX else None
-    except (OSError, ValueError, DownloadError):
-        return None
+    """The newest manifest that CACHE and NEWEST hold, checked again against KEY; None when neither has one that checks
+    out."""
+    found = []
+    for folder in (CACHE, NEWEST):
+        try:
+            data = (folder / "manifest.json").read_bytes()[:MANIFEST_MAX + 1]
+            sig = (folder / "manifest.json.sig").read_bytes()[:SIG_MAX + 1]
+            if len(data) <= MANIFEST_MAX and len(sig) <= SIG_MAX:
+                found.append(checked(data, sig))
+        except (OSError, ValueError, DownloadError):
+            pass
+    return max(found, key=version, default=None)
 
 
 def to_download(keys, sets, system=False):

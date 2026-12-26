@@ -4,8 +4,10 @@ both editions of 2.0 found."""
 from __future__ import annotations
 
 import ast
+import configparser
 import os
 import runpy
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -71,6 +73,57 @@ class FixedWidthFontTests(unittest.TestCase):
         assert alias is not None
         self.assertEqual((alias.findtext("family"), alias.findtext("prefer/family")), ("monospace", "Noto Sans Mono"))
         self.assertIn("fonts-noto-mono", lines("caramos-settings-common", "recommends"))
+
+
+class LoginAccountsTests(unittest.TestCase):
+    """The login screen, on Xfce also the lock screen, shows the accounts. A computer from 1.x with automatic login keeps
+    the lightdm.conf that the installer changed, and lightdm 1.32 of Ubuntu 26.04 hides the accounts in a file of its own."""
+
+    OURS = "etc/lightdm/lightdm.conf.d/10-caramos-login-accounts.conf"
+    # lightdm 1.32.0+mint1+mint27, without the comments.
+    DEBIAN = "[Seat:*]\ngreeter-hide-users=true\nsession-wrapper=/etc/X11/Xsession\n"
+    SHIPPED = "[LightDM]\n\n[Seat:*]\ngreeter-hide-users=false\ngreeter-show-manual-login=false\n\n[XDMCPServer]\n\n[VNCServer]\n"
+    # What Ubiquity of 1.x leaves for "log in automatically".
+    INSTALLER = "[Seat:*]\nautologin-guest=false\nautologin-user=an\nautologin-user-timeout=0\n"
+
+    def seat(self, main: str, **files: str) -> dict[str, str]:
+        """[Seat:*] as lightdm puts it together (common/configuration.c): the .conf files of /usr/share, then of /etc,
+        each folder by name, then /etc/lightdm/lightdm.conf; the last word counts."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            payload = PACKAGE_DIR / "series/resolute/payload/caramos-settings-common"
+            shutil.copytree(payload / "etc/lightdm", root / "etc/lightdm")
+            parts = root / "etc/lightdm/lightdm.conf.d"
+            (parts / "01_debian.conf").write_text(self.DEBIAN, encoding="utf-8")
+            for name, text in files.items():
+                (parts / f"{name.lstrip('_')}.conf").write_text(text, encoding="utf-8")
+            (root / "etc/lightdm/lightdm.conf").write_text(main, encoding="utf-8")
+            shutil.copytree(PACKAGE_DIR.parent / "caramos-ota/usr/share/lightdm", root / "usr/share/lightdm")
+            read = configparser.ConfigParser(interpolation=None)
+            for path in (*sorted((root / "usr/share/lightdm/lightdm.conf.d").glob("*.conf")), *sorted(parts.glob("*.conf")),
+                         root / "etc/lightdm/lightdm.conf"):
+                read.read(path, encoding="utf-8")
+            return dict(read["Seat:*"])
+
+    def test_the_accounts_are_shown(self) -> None:
+        for name, main in (("automatic login from 1.x", self.INSTALLER), ("lightdm's own", self.SHIPPED), ("empty", "")):
+            with self.subTest(name):
+                self.assertEqual(self.seat(main)["greeter-hide-users"], "false")
+        self.assertEqual(self.seat(self.INSTALLER)["autologin-user"], "an")
+
+    def test_an_administrator_has_the_last_word(self) -> None:
+        for main in (self.INSTALLER + "greeter-hide-users=true\n", self.SHIPPED.replace("users=false", "users=true")):
+            self.assertEqual(self.seat(main)["greeter-hide-users"], "true")
+        # A file of a higher number wins only where lightdm.conf itself says nothing about the accounts.
+        hide = "[Seat:*]\ngreeter-hide-users=true\n"
+        self.assertEqual(self.seat(self.INSTALLER, _50_school=hide)["greeter-hide-users"], "true")
+        self.assertEqual(self.seat(self.SHIPPED, _50_school=hide)["greeter-hide-users"], "false")
+
+    def test_nothing_else_is_said_and_1_x_has_no_such_file(self) -> None:
+        read = configparser.ConfigParser(interpolation=None)
+        read.read(PACKAGE_DIR / "series/resolute/payload/caramos-settings-common" / self.OURS, encoding="utf-8")
+        self.assertEqual({name: dict(read[name]) for name in read.sections()}, {"Seat:*": {"greeter-hide-users": "false"}})
+        self.assertFalse((PACKAGE_DIR / "payload/caramos-settings-common" / self.OURS).exists())
 
 
 def in_use(path: str) -> str:

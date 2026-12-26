@@ -8,6 +8,26 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     button for a source that is off turns its test PPA on.
   * While the PPA has nothing for a computer's series yet, the Update Center
     no longer says that the computer has no connection.
+  * The mark that a trial version is being replaced lies on the disk: a
+    power cut between unpacking and configuring no longer leaves such a
+    computer on the test PPA.
+  * A person who starts the newest kernel by hand keeps it, also while a
+    driver does not build for it.
+  * After a logout that leaves processes behind, the login screen no longer
+    goes dark after a minute.
+  * Phòng máy asks the teacher to open Veyon Master again only when a new
+    computer joined the room, not at every rewrite of Veyon.conf.
+  * macOS look: the Launchpad closes before the notice that the Desktop is
+    read-only, which it hid.
+  * Control Center: Escape at the power question goes back to the power menu;
+    its screenshot button runs what Super+Shift+S runs, so it works with the
+    Flameshot from Flathub too.
+  * Suspend is "Ngủ" everywhere: the Control Center, the questions before a
+    logout of Xfce and Cinnamon, the power settings of both editions and the
+    login screen; "Ngủ đông" is only hibernate.
+  * The Printers window has its title and its button "Thêm" in Vietnamese,
+    and Esc during a screenshot no longer tells "Screenshot aborted." in
+    English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

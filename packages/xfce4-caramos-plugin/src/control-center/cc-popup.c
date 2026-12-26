@@ -1675,6 +1675,7 @@ fill_confirm (CcPopup *popup, const char *action)
   append (popup, cc_label_new (question, "caramos-cc-dialog-question", FALSE));
   unsaved = cc_empty_text (_("An app is busy or has unsaved work. What is not saved will be lost."));
   caramos_unsaved_work_watch (unsaved);
+  g_signal_connect_swapped (unsaved, "show", G_CALLBACK (make_room), popup); /* or the buttons go below the card */
   append (popup, unsaved);
   buttons = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
   gtk_box_set_homogeneous (GTK_BOX (buttons), TRUE);

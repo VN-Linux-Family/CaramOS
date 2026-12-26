@@ -2163,6 +2163,15 @@ body_power_menu_tells_of_unsaved_work (void)
       g_assert_false (gtk_widget_get_visible (find (card, is_label, UNSAVED)));
       pump (300);
       g_assert_cmpint (gtk_widget_get_visible (find (card, is_label, UNSAVED)), ==, has_unsaved);
+      {
+        /* The card grew with the line: its buttons are not below what is shown of it. */
+        GtkWidget *cancel = button_with_label (card, "Cancel");
+        GtkWidget *shown = gtk_widget_get_ancestor (cancel, GTK_TYPE_SCROLLED_WINDOW);
+        int y = -1;
+
+        g_assert_true (gtk_widget_translate_coordinates (cancel, shown, 0, 0, NULL, &y));
+        g_assert_cmpint (y + gtk_widget_get_allocated_height (cancel), <=, gtk_widget_get_allocated_height (shown));
+      }
       gtk_button_clicked (GTK_BUTTON (button_with_label (card, "Cancel")));
     }
   /* The question goes before the answer comes: nothing happens. */

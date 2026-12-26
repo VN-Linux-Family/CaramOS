@@ -598,7 +598,7 @@ mod tests {
         use crate::relay::{Answer, InboxEntry};
 
         let root = TempDir::new("sign-in-wait");
-        let (mut session, ctx, paths, _threads) = waiting_on_sign_in(root.path(), Duration::from_secs(10));
+        let (mut session, ctx, paths, _threads) = waiting_on_sign_in(root.path(), Duration::from_secs(6));
         // The admin locks the machine a moment after the round started waiting on the window.
         let request = "00000000-0000-4000-8000-000000000061";
         let (inbox_root, uid) = (paths.inbox.clone(), ctx.uid);
@@ -615,7 +615,7 @@ mod tests {
         assert_eq!(status.folders, FoldersState::Local, "the window is still open: {}", status.detail);
         let answer = ctx.runtime_dir.join("caramos-business/outbox").join(format!("{request}.json"));
         let answered = fs::metadata(&answer).unwrap().modified().unwrap().duration_since(started).unwrap();
-        assert!(answered < round_took, "the lock was answered after {answered:?}, while the round still waited");
+        assert!(answered < Duration::from_secs(3), "the lock was answered after {answered:?}, while the round still waited");
         let reply: Answer = serde_json::from_slice(&fs::read(&answer).unwrap()).unwrap();
         assert_eq!(reply.state, "failed", "a test has no desktop to lock: {}", reply.detail);
         stop_waiting(session);
@@ -628,14 +628,14 @@ mod tests {
         use crate::relay::InboxEntry;
 
         let root = TempDir::new("sign-in-takeover");
-        let (mut session, ctx, paths, (notice, reader)) = waiting_on_sign_in(root.path(), Duration::from_secs(12));
+        let (mut session, ctx, paths, (notice, reader)) = waiting_on_sign_in(root.path(), Duration::from_secs(5));
         let request = "00000000-0000-4000-8000-000000000065";
         let (inbox_root, uid, pid_file) = (paths.inbox.clone(), ctx.uid, session.pid_file.clone());
         let newer = thread::spawn(move || {
             thread::sleep(Duration::from_millis(500));
             fs::create_dir_all(pid_file.parent().unwrap()).unwrap();
             fs::write(&pid_file, format!("{}\n", std::process::id() + 1)).unwrap();
-            thread::sleep(Duration::from_secs(8)); // the threads look every second
+            thread::sleep(Duration::from_millis(1500));
             let entry = InboxEntry { id: request.into(), action: "lock".into(), args: json!({}), admin_name: "quan-ly".into(), expires: 0 };
             crate::relay::deliver(&inbox_root, uid, None, &entry).unwrap();
         });

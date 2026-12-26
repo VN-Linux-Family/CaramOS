@@ -44,6 +44,7 @@ class SizesOnTheBar(unittest.TestCase):
         window.mods, window._sel = self.mods, lambda: self.look("caramos", taskbar={"apps_icon": 56})
         window._auto_apply = lambda: False
         window.dirty, window.locked, window.applying = True, False, False
+        window._new_since = lambda: True
         window._sync_buttons = window._waits_for_button = lambda: False
         window.status = types.SimpleNamespace(set_label=lambda _text: None)
         self.assertTrue(download.wanted(self.mods, window._sel()), "the CaramOS look has sets of its own")
@@ -71,6 +72,33 @@ class SizesOnTheBar(unittest.TestCase):
             self.assertLessEqual(size, strip - 2 * margin, f"{size} px is cut off")
         self.assertEqual((56, 56), (height[24], height[36]), "the look's own bar")
         self.assertEqual(sorted(height.values()), list(height.values()))
+
+    def test_the_bar_holds_the_start_button_whatever_moves(self):
+        window = of_window("_set", "_hold_start", "_reset_target", "_reset_part", "_unreset_part", json=json,
+                           tr=lambda text: text, Adw=mock.MagicMock(), GLib=mock.MagicMock())
+        preset = engine.load_preset("caramos")
+        window.mods, window.toasts = self.mods, mock.MagicMock()
+        window.state = {"modules": json.loads(json.dumps(preset["modules"])), "variant": "light", "edited": False}
+        window._sel = lambda: engine.resolve(self.mods, window.state["modules"], "light")
+        window._reset_base = lambda: (preset["modules"], "CaramOS")
+        window._changed = window._rerender = lambda: None
+        window._parts_changed = lambda _edited: None
+
+        def seen():
+            look = window._sel()
+            height = int(engine.layout(self.mods, look)["panels-height"][0].split(":")[1])
+            return engine.start_size(self.mods, look), height - 2 * look["taskbar"]["float"]
+        window._set("taskbar", "apps_icon", 80)
+        window._set("start-button", "size", 72)
+        window._set("taskbar", "apps_icon", 28)
+        self.assertEqual((72, 80), seen(), "smaller apps leave Start its room")
+        window._reset_part(["taskbar"], "")
+        self.assertEqual((72, 80), seen(), "the bar's page reset")
+        before = json.loads(json.dumps({"start-button": window.state["modules"]["start-button"]}))
+        window._reset_part(["start-button"], "")
+        self.assertEqual((36, 48), seen(), "Start's page reset: the look's own bar again")
+        window._unreset_part(before, True)
+        self.assertEqual((72, 80), seen(), "its toast's Hoàn tác")
 
     def test_among_the_apps_start_is_as_big_as_they_are(self):
         sel = self.look("win-light", taskbar={"apps_icon": 48})

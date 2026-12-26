@@ -678,11 +678,17 @@ class Window(Adw.ApplicationWindow):
             self.auto_timer = 0
         # Owner's review (17/12): a change made while "Giữ giao diện này?" counts down waits for the answer; applied
         # then, it kept the risky look without anyone pressing Giữ. Giữ applies it (_keep); Quay lại drops it.
-        if self.dirty and not self.locked and not self.keep_timer and not self._missing_sets():
+        if self.dirty and not self.locked and not self.keep_timer and self._new_since() and not self._missing_sets():
             self.auto_timer = GLib.timeout_add(AUTO_APPLY_MS, self._auto_apply)
         self._sync_buttons()
         if not self.applying:
             self.status.set_label(self._dirty_text() if self._waits_for_button() else "")
+
+    def _new_since(self):
+        """Whether something was picked here since the last apply. A part changed by hand (a wallpaper of the person's own)
+        stays changed after it, so _needs_apply() stays true: without this one move of a slider applied without end."""
+        data = self._data()
+        return not engine.same_on_screen(self.mods, data, self.applied) or data["auto"] != autodark.settings(engine.CONF)
 
     def _missing_sets(self):
         """The sets of the look picked that are not on the computer yet. Those that are here need no network: up to
@@ -1436,6 +1442,7 @@ class Window(Adw.ApplicationWindow):
                 self.state["modules"][s] = json.loads(json.dumps(base[s]))
             else:
                 self.state["modules"].pop(s, None)
+        self._hold_start()
         self._parts_changed(base is not None and engine.resolve(self.mods, base, self.state["variant"]) != self._sel()
                             or base is None and edited)
         toast = Adw.Toast(title=tr("Đã đặt lại {part}").format(part=title), button_label=tr("Hoàn tác"), timeout=8)
@@ -1449,6 +1456,7 @@ class Window(Adw.ApplicationWindow):
                 self.state["modules"].pop(s, None)
             else:
                 self.state["modules"][s] = chosen
+        self._hold_start()
         self._parts_changed(edited)
 
     def _parts_changed(self, edited):
@@ -1616,15 +1624,25 @@ class Window(Adw.ApplicationWindow):
         self._changed()
         GLib.idle_add(self._rerender)
 
+    def _hold_start(self):
+        """The bar as high as a Start button of its own size needs, and no higher: whatever moved, that size, the icons
+        beside it or "Đặt lại" of either page."""
+        look = self._sel()
+        bar, start = look["taskbar"], look["start-button"]
+        if "start_icon" not in bar or "size" not in start or start.get("icon") == "caramos" or \
+                engine.start_with_apps(look) or "start" in engine.blocks_on_top(self.mods, look):
+            return
+        room = engine.start_room(bar, start["size"], self._reset_target("taskbar").get("start_icon", bar["start_icon"]))
+        if room != bar["start_icon"]:
+            self.state["modules"].setdefault("taskbar", {"use": bar["use"]})["start_icon"] = room
+
     def _set(self, slot, key, value):
         before = self._sel()[slot]
         self.state["modules"] = engine.blocks_look(self.mods, self.state["modules"])  # the blocks' options
         chosen = self.state["modules"].setdefault(slot, {"use": before["use"]})
         chosen[key] = value
-        bar = self._sel()["taskbar"]
-        if (slot, key) == ("start-button", "size") and "start_icon" in bar:  # a bar that holds it
-            self.state["modules"].setdefault("taskbar", {"use": bar["use"]})["start_icon"] = engine.start_room(
-                bar, value, self._reset_target("taskbar").get("start_icon", bar["start_icon"]))
+        if (slot, key) in (("start-button", "size"), ("taskbar", "apps_icon"), ("taskbar", "tray_icon"), ("taskbar", "pad")):
+            self._hold_start()
         # An option whose default follows this one ("default_by": Số cột, 5 for a grid, 1 for a list): still at the
         # default it had, it takes the new one; one picked by hand stays.
         follow = False

@@ -57,9 +57,8 @@ STARTS = 3
 CONVERTED, STOPPED, NOT_FINISHED, RUNNING = 0, 3, 4, 5
 # The stages in which the engine only looks and asks: a new start may replace it.
 ASKING = ("look", "ask")
-# How long the text form waits for the engine's lock. `lock_is_held` of a person (`--status`, the reminder) takes it for
-# a moment. The lock file can be opened by every account, so a stranger can hold it and delay a conversion: that is
-# accepted, it changes nothing on the computer, and root can see who holds it (M5 of the review).
+# How long the text form waits for the engine's lock: `lock_is_held` of root (`sudo caramos-convert --status`) takes it for
+# a moment. The other accounts cannot open the file.
 LOCK_WAIT = 2.0
 
 Look = Callable[[Path], dict]

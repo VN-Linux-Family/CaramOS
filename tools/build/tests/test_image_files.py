@@ -1514,6 +1514,13 @@ cat {fake}/$file
                                      env={"PATH": os.environ["PATH"], "T": str(self.root), "TMPDIR": str(self.root)})
                 self.assertEqual((run.returncode, run.stdout.strip()),
                                  (0, f"{self.root}/devices/=dev=sda//100-200\twords" if wanted else ""), run.stderr)
+        # In LVM or an opened LUKS partman would make a system without /etc/crypttab, which does not start: not offered.
+        self.assertIn('\t\t[ -e "$path" ] || continue\n\t\tcase "$path" in /dev/mapper/*|/dev/dm-*) continue ;; esac\n', script)
+        inside = script.replace("/dev/mapper/*", f"{self.root}/disk-*")
+        (self.root / "partitions").write_text(f"5 100-200 100 primary ext4 {self.root}/disk-CaramOS x\n\n", encoding="utf-8")
+        run = subprocess.run(["bash", "-c", inside], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+                             env={"PATH": os.environ["PATH"], "T": str(self.root), "TMPDIR": str(self.root)})
+        self.assertEqual((run.returncode, run.stdout), (0, ""), run.stderr)
 
     def test_what_is_offered_beside_an_older_caramos(self) -> None:
         self.assertEqual(self.run_hook().returncode, 0)
@@ -1575,6 +1582,7 @@ cat {fake}/$file
                            ("misc.py", "            oslist[res[0]] = res[1]", "# CaramOS: Windows by its name"),
                            ("ubi-partman.py", "        title = misc.find_in_os_prober(resize_path)", "# CaramOS: Windows by its name"),
                            ("ubi-partman.py", "x.lower().find('linux mint') != -1]", "# CaramOS: an older CaramOS"),
+                           ("25replace/choices", '[ -e "$path" ] || continue'),
                            ("25replace/choices", '= "LinuxMint" ]; then')):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):

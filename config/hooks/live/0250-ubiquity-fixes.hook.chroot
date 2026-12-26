@@ -1577,6 +1577,7 @@ reuse_old = """            reuse = self.calculate_reuse_option()
                 options['reuse'] = reuse
         else:
 """
+path_old = '\t\t[ -e "$path" ] || continue\n'
 mint_old = 'if [ "${release##DISTRIB_ID=}" = "LinuxMint" ]; then\n'
 PATCHES = {
     sys.argv[1]: ((name_old, name_old + f"                {marker}: its version once\n"
@@ -1594,7 +1595,9 @@ PATCHES = {
         else:
 """)),
     ),
-    sys.argv[3]: ((mint_old, f'{marker} too\n\t\t\tcase "${{release##DISTRIB_ID=}}" in LinuxMint|CaramOS) release=ours ;; esac\n'
+    # Not inside LVM or an opened LUKS: Ubiquity has no name for it, and without /etc/crypttab the new system would not start.
+    sys.argv[3]: ((path_old, path_old + '\t\tcase "$path" in /dev/mapper/*|/dev/dm-*) continue ;; esac\n'),
+                  (mint_old, f'{marker} too\n\t\t\tcase "${{release##DISTRIB_ID=}}" in LinuxMint|CaramOS) release=ours ;; esac\n'
                    '\t\t\tif [ "$release" = ours ]; then\n'),),
 }
 for name, changes in PATCHES.items():

@@ -713,6 +713,56 @@ else:
 PY
 python3 -m py_compile "$INSTALL"
 
+# Ubiquity chép từng tên tệp một, nên hai tên của cùng một tệp (hard link) thành hai tệp riêng trên máy đã cài. Trên Ubuntu 26.04, 115 lệnh của
+# coreutils (cat, ls, sleep…) là 115 tên của một tệp 11,8 MB: máy cài xong tốn thêm khoảng 1,3 GB, và mỗi lệnh lại đọc bản riêng của nó lúc mở máy.
+# Sửa: tên đầu tiên được chép và kiểm md5 như cũ, các tên sau nối vào tệp đó. Không nối được (ổ khác, FAT) thì chép như cũ.
+# filesystem.size (scripts/repack.sh, du) cũng chỉ tính tệp đó một lần, nên thanh tiến trình cũng vậy.
+python3 - "$INSTALL" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: two names of one file stay one file"
+begin = "        old_umask = os.umask(0)\n        for dirpath, dirnames, filenames in os.walk(self.source):\n"
+copy = """                elif stat.S_ISREG(st.st_mode):
+                    install_misc.copy_file(
+                        self.db, sourcepath, targetpath, md5_check)
+"""
+count = """                # Copy metadata.
+                copied_size += st.st_size
+"""
+if marker in source:
+    print("[OK] install.py giữ hard link đã được sửa từ trước")
+elif all(source.count(part) == 1 for part in (begin, copy, count)):
+    source = source.replace(begin, "        first_names = {}\n" + begin)
+    source = source.replace(copy, f"""                elif stat.S_ISREG(st.st_mode):
+                    {marker}
+                    file_id = (st.st_dev, st.st_ino)
+                    linked = False
+                    if st.st_nlink > 1 and file_id in first_names:
+                        try:
+                            os.link(first_names[file_id], targetpath)
+                            linked = True
+                        except OSError:
+                            pass  # another partition, or one without links
+                    if not linked:
+                        install_misc.copy_file(
+                            self.db, sourcepath, targetpath, md5_check)
+                        if st.st_nlink > 1:
+                            first_names.setdefault(file_id, targetpath)
+""")
+    source = source.replace(count, """                # Copy metadata.
+                if not (stat.S_ISREG(st.st_mode) and linked):
+                    copied_size += st.st_size
+""")
+    path.write_text(source, encoding="utf-8")
+    print("[OK] install.py: hai tên của một tệp vẫn là một tệp trên máy đã cài")
+else:
+    sys.exit("[LỖI] install.py khác bản đã biết, không sửa được: không thấy đoạn chép tệp")
+PY
+python3 -m py_compile "$INSTALL"
+
 # Câu tiếng Việt của ubiquity dịch sai hoặc khó hiểu ở những trang ai cũng đi qua: "Something else" thành "Vài thứ khác", "Turn off RST" (hãy
 # tắt RST) thành "Đã tắt RST", lời giải thích LVM không ai hiểu. "Khóa bảo mật" của ổ đĩa mã hoá thì lúc khởi động máy gọi là mật khẩu, nên ở
 # đây cũng gọi là mật khẩu. Sửa: viết lại các câu đó. Có câu không còn thấy thì dừng build: bản dịch mới đã khác, xem lại câu đó.

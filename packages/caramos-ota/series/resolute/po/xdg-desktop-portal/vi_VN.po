@@ -29,8 +29,10 @@ msgstr "Cho phép"
 msgid "Deny Access"
 msgstr "Từ chối"
 
+# Not "in the privacy settings", as the English has it: neither Cinnamon nor Xfce has such a page. What is true here:
+# the portal keeps the answer for this app.
 msgid "This permission can be changed at any time from the privacy settings"
-msgstr "Bạn đổi lại được bất cứ lúc nào trong phần cài đặt quyền riêng tư."
+msgstr "Máy sẽ nhớ câu trả lời này và lần sau không hỏi lại."
 
 #, c-format
 msgid "Allow %s to Take Screenshots?"
@@ -89,7 +91,7 @@ msgid "An app wants to use your location"
 msgstr "Một ứng dụng muốn biết bạn đang ở đâu."
 
 msgid "Location access can be changed at any time from the privacy settings"
-msgstr "Bạn đổi lại được bất cứ lúc nào trong phần cài đặt quyền riêng tư."
+msgstr "Máy sẽ nhớ câu trả lời này và lần sau không hỏi lại."
 
 #, c-format
 msgid "Allow %s to Run in the Background?"
@@ -103,8 +105,9 @@ msgstr "%s muốn tự mở khi bạn đăng nhập và chạy ngầm."
 msgid "%s wants to run in the background"
 msgstr "%s muốn chạy tiếp khi bạn đã đóng cửa sổ."
 
+# This one the portal does not keep (background.c: it asks only where "ask" is set, and leaves that as it is).
 msgid "The ‘run in background’ permission can be changed at any time from the app settings"
-msgstr "Bạn đổi lại được bất cứ lúc nào trong phần cài đặt ứng dụng."
+msgstr "Lần sau ứng dụng cần, máy sẽ hỏi lại bạn."
 
 #, c-format
 msgid "Allow %s to Set Backgrounds?"

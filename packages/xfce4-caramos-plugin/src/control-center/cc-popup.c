@@ -69,6 +69,7 @@ struct _CcPopup
   GtkWidget *inline_anchor; /* the row the inline card stands under */
   GPtrArray *aside; /* of GtkWidget (not owned): rows that make room for the inline card (make_room) */
   const char *confirming; /* a static action name, "" when not asking */
+  gint64 asked_at; /* when that question could be seen first (confirmed) */
 
   GtkWidget *header, *pill;
   GtkWidget *drives, *drive_rows;
@@ -1615,6 +1616,7 @@ on_session (GtkWidget *widget, gpointer data)
     {
       popup->confirming = action;
       refill (popup, "power");
+      popup->asked_at = g_get_monotonic_time ();
       return;
     }
   hide_popup (popup);
@@ -1635,7 +1637,12 @@ confirmed (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
   const char *action = popup->confirming;
+  int twice = 400;
 
+  /* As the launcher's on_menu_yes: the second click of a double click on "Restart…", or Enter held down, is no answer. */
+  g_object_get (gtk_widget_get_settings (widget), "gtk-double-click-time", &twice, NULL);
+  if (g_get_monotonic_time () - popup->asked_at < (gint64) MAX (twice, 400) * 1000)
+    return;
   hide_popup (popup);
   cc_session_run (action);
 }

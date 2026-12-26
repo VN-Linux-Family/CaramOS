@@ -46,8 +46,8 @@ entries (no empty or fuzzy `msgstr`; the tests check this):
 
 Two entries of the template are kept by hand: `caramos_ota_notifier/reboot_notice.py` holds its title and body as plain
 constants (`TITLE`, `BODY`), which xgettext does not see. After the first `xgettext`, put "System updates installed"
-and "Restart the computer when convenient to use the new kernel." back into the `.pot` (references
-`reboot_notice.py:30` and `:31`), or `msgmerge` turns their translations into obsolete `#~` entries. After `msgmerge`,
+and "Restart the computer when convenient to use the new kernel. Save your work first." back into the `.pot` (references
+`reboot_notice.py:34` and `:35`), or `msgmerge` turns their translations into obsolete `#~` entries. After `msgmerge`,
 check `grep -c '^#~' po/caramos-ota/vi.po` is 0.
 
 ```bash

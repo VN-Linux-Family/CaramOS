@@ -22,11 +22,11 @@ from caramos_ota_notifier import one_window
 
 class Window:
     def set_startup_id(self, value): print("id", value)
-    def present(self): print("present"); loop.quit()
+    def present(self): print("present"); GLib.idle_add(loop.quit)
 
 assert one_window.raise_open_window() is False
 loop = GLib.MainLoop()
-one_window.answer_for(Window())
+one_window.answer_for(Window(), lambda: print("raised"))
 second = subprocess.Popen([sys.executable, "-c",
     "import sys; from caramos_ota_notifier import one_window; sys.exit(0 if one_window.raise_open_window('launch_TIME7') else 1)"])
 GLib.timeout_add_seconds(20, loop.quit)
@@ -45,7 +45,7 @@ class OneWindowTests(unittest.TestCase):
         done = subprocess.run(["dbus-run-session", "--", sys.executable, "-c", TWO_STARTS],
                               env={**os.environ, "PYTHONPATH": str(PACKAGES), "PYTHONDONTWRITEBYTECODE": "1"},
                               capture_output=True, text=True, timeout=60)
-        self.assertEqual("id launch_TIME7\npresent\nsecond 0\n", done.stdout, done.stderr)
+        self.assertEqual("id launch_TIME7\npresent\nraised\nsecond 0\n", done.stdout, done.stderr)
 
     @unittest.skipUnless(has_gi(), "needs python3-gi")
     def test_without_a_session_bus_the_window_opens(self) -> None:

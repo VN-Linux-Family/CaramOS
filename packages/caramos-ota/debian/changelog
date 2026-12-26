@@ -28,6 +28,16 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The Printers window has its title and its button "Thêm" in Vietnamese,
     and Esc during a screenshot no longer tells "Screenshot aborted." in
     English.
+  * The notice after a new kernel restarts the computer through the session:
+    Cinnamon asks about unsaved work, on Xfce the notice says to save first.
+  * Update Center: why a computer whose turn has not come did not update
+    stands under the version, no longer below all the changes. Opened again
+    after an hour or more, an open window checks anew.
+  * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
+    computers: a click on a pupil's screen opened nothing.
+  * The folders of a new account are "Video" and "Công khai", not "Ảnh động"
+    and "Công"; the questions of Flatpak apps no longer name a page of
+    settings that is not there.
   * The boot animation that stays on until the login screen or the desktop no
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server

@@ -851,7 +851,7 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
     add_row(*auto_update_texts(), "enabled", model.on_toggle)
     add_row(*system_update_texts(), "system_enabled", model.on_system_toggle)
     note = waiting_text(model.note, model.note_detail) if model.enabled else ""
-    notes = [note] if note and not _waits_for_you(model) else []
+    notes = [note] if note and not _said_at_the_top(model) else []
     if model.system_enabled and (system_note := system_waits_text(model.system_waits)):
         notes.append(system_note)
     if not notes:
@@ -866,7 +866,7 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
 def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
     """The update waits for the person (disk, ppa-disabled, held, or a wait that needs help): its words and what to do
     stand at the top of the update page, under the version, where the notification's "See what to do" brings them; the
-    other waits end by themselves and are said dimly under the switches."""
+    other waits end by themselves (_said_at_the_top)."""
 
     from .auto_update import WAITS_FOR_YOU
 
@@ -874,8 +874,17 @@ def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
         (model.note in WAITS_FOR_YOU or needs_help(model.note, model.note_detail))
 
 
+def _said_at_the_top(model: AutoUpdateSwitch | None) -> bool:
+    """The wait's words stand under the version: those for the person (_waits_for_you), and those of a computer whose
+    turn has not come. Up to 2.0's trial the latter stood below all of "What's new", so a person saw a new version
+    and an Update button, and not why the computer had not updated. The other waits are said dimly under the switches."""
+
+    return _waits_for_you(model) or (model is not None and model.enabled and
+                                     model.note in system_auto_update.WAITS_ITS_TURN)
+
+
 def _waiting_block(Gtk, Adw, model: AutoUpdateSwitch):
-    """The words of a wait for the person, then what they can do about it (_waiting_actions)."""
+    """The words of a wait, then what they can do about it (_waiting_actions)."""
 
     block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     sentence = _label(Gtk, waiting_text(model.note, model.note_detail))
@@ -1060,7 +1069,7 @@ def build_update_page(update_info: dict[str, Any], on_accept, on_close, auto_upd
         extras.append(_details(Adw, details))
     sections, wide = _changes(Gtk, Adw, _("What's new"), changes, extras)
     children = [_intro(Gtk, headline, sentence)] + sections
-    if _waits_for_you(auto_update):
+    if _said_at_the_top(auto_update):
         children.insert(1, _waiting_block(Gtk, Adw, auto_update))
     later = _button(Gtk, _("Later"), on_close)
     buttons = [later, _button(Gtk, _("Update"), on_accept, suggested=True)]

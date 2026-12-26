@@ -6,6 +6,10 @@ xfce4-caramos-plugin (2.25.0) noble; urgency=medium
     icons as fit; the icons of lists and search results follow (16 to 64 px).
     One size for all of them, kept per account in
     ~/.config/caramos/menu-icon-size, as in the menus of Cinnamon.
+  * Control Center: a double click on "Restart…", "Shut down…" or "Log out…"
+    no longer answers the question that follows.
+  * Start menu: "desktop" finds only the apps that have the word, not every
+    app.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 14:45:00 +0700
 

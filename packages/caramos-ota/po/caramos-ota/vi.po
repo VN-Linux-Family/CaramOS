@@ -5032,5 +5032,7 @@ msgid "System updates installed"
 msgstr "Đã cài bản cập nhật hệ thống"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:35
-msgid "Restart the computer when convenient to use the new kernel."
-msgstr "Khởi động lại máy khi tiện để dùng kernel mới."
+msgid ""
+"Restart the computer when convenient to use the new kernel. Save your work "
+"first."
+msgstr "Lúc nào tiện, bạn lưu việc đang làm rồi khởi động lại máy để dùng kernel mới."

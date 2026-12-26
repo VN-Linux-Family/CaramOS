@@ -8,7 +8,8 @@ xfce4-caramos-plugin (2.24.2) noble; urgency=medium
   * Control Center and Start menu on Xfce 4.20: the question before a log
     out, a restart or a shutdown tells when an app is busy or has unsaved
     work. xfce4-session-logout ends such an app without asking, and unsaved
-    text was lost.
+    text was lost. The power and account menus of the Windows Start, which
+    act at once, have the same line over their entries.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 12:30:00 +0700
 

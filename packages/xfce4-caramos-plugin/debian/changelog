@@ -1,3 +1,13 @@
+xfce4-caramos-plugin (2.25.1) noble; urgency=medium
+
+  * The apps in the middle of the taskbar no longer lie over a film, a
+    browser or any other window in full screen. Their panel was kept above
+    every window; now it belongs to the bar under it, stays in front of that
+    bar after a click there, and lies below a window in full screen, also
+    after the taskbar was started again.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 00:20:00 +0700
+
 xfce4-caramos-plugin (2.25.0) noble; urgency=medium
 
   * Launcher, Windows Start and Launchpad: Ctrl and the wheel make the icons

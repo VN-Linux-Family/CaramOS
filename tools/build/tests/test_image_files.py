@@ -1124,18 +1124,23 @@ cat {fake}/$file
         end = source.index("                self.controller.dbfilter.edit_partition(devpart, **edits)\n", start)
         body = textwrap.dedent(source[start:end] + "                self.controller.dbfilter.edit_partition(devpart, **edits)\n")
 
-        def edited(state: str, size: str | None, fs: str = "ntfs") -> tuple[list[dict], list[str]]:
+        def edited(state: str, size: str | None, fs: str = "ntfs", ask: object = lambda wizard, stay: True) -> tuple[list[dict], list[str]]:
             edits: list[dict] = []
             said: list[str] = []
             wizard = types.SimpleNamespace(locale="vi_VN.UTF-8", error_dialog=lambda title, text, fatal: said.append(f"{fatal} {text}"))
             controller = types.SimpleNamespace(_wizard=wizard, get_string=lambda name: name, allow_change_step=lambda allowed: None,
-                                               dbfilter=types.SimpleNamespace(edit_partition=lambda devpart, **new: edits.append(new)))
-            names = self.windows_functions() | {"caramos_windows_state": lambda path: state}
+                                               dbfilter=types.SimpleNamespace(edit_partition=lambda devpart, **new: edits.append(new),
+                                                                              partition_cache={"C": {"parted": {"fs": "BitLocker", "path": "/dev/sda4"}}}))
+            names = self.windows_functions() | {"caramos_windows_state": lambda path: state, "caramos_go_on_beside": ask}
             exec("def edit(self, devpart, partition, size, method, fmt, mountpoint):\n" + textwrap.indent(body, "    "), names)  # pylint: disable=exec-used
             names["edit"](types.SimpleNamespace(controller=controller), "x", {"parted": {"fs": fs, "path": "/dev/sda3"}}, size, None, None, "/data")
             return edits, said
 
         self.assertEqual(edited("asleep", "30000.0")[0], [])
+        # Another file system: partman writes that at once, with every deletion before it, so a sleeping Windows is asked about here.
+        asked: list[object] = []
+        self.assertEqual(edited("", "30000.0", "fat32", lambda wizard, stay: asked.append(stay)), ([], []))
+        self.assertEqual(asked, [[("/dev/sda4", "BitLocker")]])
         (text,) = edited("asleep", "30000.0")[1]
         self.assertTrue(text.startswith("False Windows chưa tắt hẳn nên chưa đổi cỡ phân vùng /dev/sda3 được."), text)
         for state, size, fs in (("", "30000.0", "ntfs"), ("asleep", None, "ntfs"), ("asleep", "30000.0", "ext4")):
@@ -1151,7 +1156,7 @@ cat {fake}/$file
 
         def installs(choice: str, answer: str | None = go_back, *, disks: int = 1, erased: str = "=dev=sda", free: bool = False,
                      asleep: tuple[str, ...] = ("/dev/sda3",), locale: str = "vi_VN.UTF-8",
-                     methods: dict[str, str] | None = None) -> tuple[bool, list[str], list[str]]:
+                     methods: dict[str, str] | None = None, kind: str = "ntfs") -> tuple[bool, list[str], list[str]]:
             """Whether "Install now" goes on, the partitions looked at, and what was asked."""
             looked: list[str] = []
             asked: list[str] = []
@@ -1165,9 +1170,9 @@ cat {fake}/$file
             names["caramos_partition_path"] = lambda partition: partition["parted"]["path"]
             wizard = types.SimpleNamespace(locale=locale, question_dialog=lambda title, text, options: asked.append(text) or answer)
             part = types.SimpleNamespace
-            layout = {"=dev=sda": [part(device="/dev/sda1", filesystem="fat32"), part(device="/dev/sda3", filesystem="ntfs"),
+            layout = {"=dev=sda": [part(device="/dev/sda1", filesystem="fat32"), part(device="/dev/sda3", filesystem=kind),
                                    part(device="free", filesystem="free")], "=dev=sdb": [part(device="/dev/sdb1", filesystem="ntfs")]}
-            cache = {path: {"parted": {"path": path, "fs": "ntfs"}} | ({"method": method} if method else {})
+            cache = {path: {"parted": {"path": path, "fs": kind if path == "/dev/sda3" else "ntfs"}} | ({"method": method} if method else {})
                      for path, method in (methods or {"/dev/sda3": "", "/dev/sdb1": ""}).items()}
             cache["new"] = {"parted": {"path": "/dev/sda4", "fs": "ext4"}, "method": "format"}
             cache["free"] = {}
@@ -1191,8 +1196,16 @@ cat {fake}/$file
                     self.assertIn("Windows trên /dev/sda3 chỉ đang ngủ", asked[0])
                 self.assertIn("The Windows on /dev/sda3 is only asleep", installs(choice, locale="en_US.UTF-8", **how)[2][0])
                 self.assertEqual(installs(choice, asleep=(), **how)[::2], (True, []))  # Windows was restarted: nothing is asked
-        # Nothing to ask, and nothing read: the only disk is erased. The disk of Windows is erased: only the others are looked at.
-        self.assertEqual(installs("use_device"), (True, [], []))
+                # Nobody can look into BitLocker: the person says how Windows was closed.
+                for answer, wanted in ((go_back, False), (None, False), (go_on, True)):
+                    onward, looked, asked = installs(choice, answer, asleep=(), kind="BitLocker", **how)
+                    self.assertEqual((onward, len(asked), "/dev/sda3" in looked), (wanted, 1, False))
+                    self.assertIn("Ổ /dev/sda3 được khóa bằng BitLocker", asked[0])
+                self.assertIn("/dev/sda3 is locked with BitLocker", installs(choice, asleep=(), kind="BitLocker", locale="en_US.UTF-8", **how)[2][0])
+        # The disk of Windows is erased: only the others are looked at. The only disk to choose is not that of Windows: the USB image may lie on it.
+        self.assertEqual(installs("use_device"), (True, ["/dev/sdb1"], []))
+        self.assertEqual(installs("use_device", kind="BitLocker"), (True, ["/dev/sdb1"], []))
+        self.assertEqual([len(part_) for part_ in installs("use_device", erased="=dev=sdb")[1:]], [1, 1])
         self.assertEqual(installs("use_device", disks=2), (True, ["/dev/sdb1"], []))
         # Own partitions: Windows itself is formatted, or used as something else.
         for method_ in ("format", "swap"):

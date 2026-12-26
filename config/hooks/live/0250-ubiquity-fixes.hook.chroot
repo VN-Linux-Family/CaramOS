@@ -1157,13 +1157,35 @@ def caramos_windows_text(state, lang, partition=None):
     return why + 'CaramOS cannot be installed next to it yet. %s Nothing on the disk has been changed.' % how
 
 
-def caramos_go_on_beside(wizard, paths):
-    """CaramOS goes into free space, over another partition or on another disk, and the NTFS partitions at paths stay. A
-    Windows that sleeps there remembers all drives as they were, also the replaced one. Asks the person; True: go on."""
-    asleep = [path for path in paths if caramos_windows_sleeps(path)]
-    if not asleep:
+def caramos_stays(partitions):
+    """The device and file system of each partition of Windows that stays, from the page of own partitions."""
+    return [(caramos_partition_path(partition), partition['parted']['fs']) for partition in partitions
+            if partition.get('parted', {{}}).get('fs') in ('ntfs', 'BitLocker') and partition.get('method', 'keep') == 'keep']
+
+
+def caramos_go_on_beside(wizard, stay):
+    """CaramOS goes into free space, over another partition or on another disk, and these partitions (device, file system)
+    stay. A Windows that sleeps there remembers all drives as they were, also the replaced one. Nobody can look into
+    BitLocker, so there the person has to say it. Asks the person; True: go on."""
+    asleep = [path for path, fs in stay if fs == 'ntfs' and caramos_windows_sleeps(path)]
+    locked = [path for path, fs in stay if fs == 'BitLocker']
+    if not asleep and not locked:
         return True
-    if str(wizard.locale or os.environ.get('LANG', '')).startswith('vi'):
+    vietnamese = str(wizard.locale or os.environ.get('LANG', '')).startswith('vi')
+    if not asleep and vietnamese:
+        title = 'Windows đã tắt hẳn chưa?'
+        text = ('Ổ %s được khóa bằng BitLocker nên trình cài đặt không xem được Windows đã tắt hẳn hay chỉ đang ngủ. Nếu '
+                'Windows còn ngủ, lần sau mở lên, dữ liệu của cả Windows và CaramOS có thể bị hỏng.\\n\\n'
+                'Lần cuối dùng Windows, nếu bạn bấm Khởi động lại (Restart) thì bấm Tiếp tục. Nếu bạn bấm Tắt máy (Shut down) '
+                'hoặc không nhớ, bạn bấm Quay lại rồi thoát ra, vào Windows bấm Khởi động lại (Restart), rồi khởi động từ USB '
+                'và cài lại.')
+    elif not asleep:
+        title = 'Is Windows fully shut down?'
+        text = ('%s is locked with BitLocker, so the installer cannot see whether Windows is fully shut down or only asleep. '
+                'If it is asleep, files of both Windows and CaramOS can be damaged the next time it starts.\\n\\n'
+                'If you chose Restart the last time you used Windows, press Continue. If you chose Shut down, or are not sure, '
+                'go back and quit, start Windows, choose Restart, then start from the USB stick and install again.')
+    elif vietnamese:
         title = 'Windows chưa tắt hẳn'
         text = ('Windows trên %s chỉ đang ngủ và vẫn nhớ các ổ đĩa như lúc trước. Cài CaramOS bây giờ thì lần sau mở '
                 'Windows, dữ liệu của cả Windows và CaramOS có thể bị hỏng.\\n\\n'
@@ -1175,7 +1197,7 @@ def caramos_go_on_beside(wizard, paths):
                 'files of both Windows and CaramOS can be damaged the next time Windows starts.\\n\\n'
                 'It is better to go back and quit, start Windows, choose Restart (not Shut down), then start from the USB '
                 'stick and install again. Continue only if you no longer use that Windows.')
-    answer = wizard.question_dialog(title, text % ', '.join(asleep), ('ubiquity/text/go_back', 'ubiquity/text/continue'))
+    answer = wizard.question_dialog(title, text % ', '.join(asleep or locked), ('ubiquity/text/go_back', 'ubiquity/text/continue'))
     return answer == 'ubiquity/text/continue'
 
 
@@ -1208,6 +1230,10 @@ edit_new = '''            # CaramOS: the same for a partition made smaller by ha
                                                 partition['parted']['path'])
                     wizard.error_dialog(self.controller.get_string('partition_edit_dialog'), text, fatal=False)
                     return
+            elif size is not None:  # partman writes this at once, and every change made before it
+                if not caramos_go_on_beside(self.controller._wizard,
+                                            caramos_stays(self.controller.dbfilter.partition_cache.values())):
+                    return
 
 ''' + edit_old
 link_old = "        self.custom_partitioning.set_active(True)\n        self.controller.go_forward()\n"
@@ -1221,10 +1247,8 @@ manual_old = """        if custom:
 """
 manual_new = """        # CaramOS: own partitions beside a sleeping Windows that stays
         if custom and self.current_page == self.page_advanced:
-            stay = [caramos_partition_path(partition)
-                    for partition in self.controller.dbfilter.partition_cache.values()
-                    if partition.get('parted', {}).get('fs') == 'ntfs' and partition.get('method', 'keep') == 'keep']
-            if not caramos_go_on_beside(self.controller._wizard, stay):
+            if not caramos_go_on_beside(self.controller._wizard,
+                                        caramos_stays(self.controller.dbfilter.partition_cache.values())):
                 return True
 
 """ + manual_old
@@ -1233,9 +1257,9 @@ auto_old = """        # Return control to partman, which will call
 """
 auto_new = """        # CaramOS: the same for free space, another system's place, or another disk
         erased = self.get_current_disk_partman_id() if use_device else None
-        stay = [partition.device for disk, partitions in self.disk_layout.items() if disk != erased
-                for partition in partitions if partition.filesystem == 'ntfs']
-        if not (use_device and one_disk) and not caramos_go_on_beside(self.controller._wizard, stay):
+        stay = [(partition.device, partition.filesystem) for disk, partitions in self.disk_layout.items() if disk != erased
+                for partition in partitions if partition.filesystem in ('ntfs', 'BitLocker')]
+        if not caramos_go_on_beside(self.controller._wizard, stay):
             return True
 
 """ + auto_old

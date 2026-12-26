@@ -235,7 +235,7 @@ class OfferTests(Mint27Case):
         found = [item for item in self.look().problems if item.code == "wayland"]
         self.assertEqual([(item.detail, item.stops) for item in found], [("binh lan", False)])
         said = texts.problem("vi", "wayland", "binh lan")[0]
-        self.assertTrue(said.startswith("binh và lan đang dùng phiên Wayland."), said)
+        self.assertTrue(said.startswith("Tài khoản binh và lan đang dùng phiên Wayland."), said)
         # On a Mint 22 such a session is a trial of Mint's, and nothing is said, as before.
         with mock.patch.object(checks, "_file_system", lambda _: (1, 10**12)):
             old = checks.look(self.machine.view(), "cinnamon", "22.3", "zena", timeshift="ready")[0]

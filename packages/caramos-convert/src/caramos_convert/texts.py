@@ -340,8 +340,8 @@ PROBLEMS = {
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
         "metered": "Máy đang dùng mạng tính tiền theo dung lượng, mà việc chuyển phải tải khá nhiều.",
-        "wayland": "{names} đang dùng phiên Wayland. Ở phiên này CaramOS chưa đổi được giao diện và bộ gõ. "
-                   "Chuyển xong, ở màn hình đăng nhập, bạn chọn lại phiên không có chữ Wayland rồi đăng nhập.",
+        "wayland": "Tài khoản {names} đang dùng phiên Wayland. Ở phiên này CaramOS chưa đổi được giao diện và bộ gõ. "
+                   "Chuyển xong, ở màn hình đăng nhập, bạn chọn phiên không có chữ Wayland rồi hãy đăng nhập.",
         # Task 15: the lead; a line for each account follows (HOME).
         "home": "Có tài khoản trên máy chưa chuyển được:",
         "home-unseen": "Chưa xem được thư mục riêng của {names}, vì thư mục được mã hóa hoặc chỉ mở ra khi chủ tài "
@@ -379,8 +379,9 @@ PROBLEMS = {
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
-        "wayland": "In use with a Wayland session: {names}. CaramOS cannot change the look and the typing there yet. "
-                   "After the conversion, choose the session without Wayland in its name on the login screen, then log in.",
+        "wayland": "These accounts log in to a Wayland session: {names}. CaramOS cannot set up its look and Vietnamese "
+                   "typing there yet. After the conversion, pick the session without “Wayland” in its name on the login "
+                   "screen before logging in.",
         "home": "Some accounts on this computer cannot be converted yet:",
         "home-unseen": "These accounts cannot be tried first: {names}. Their home folders are encrypted, or mounted only "
                        "while their owner is logged in. If you say yes, the computer is converted all the same, and they "

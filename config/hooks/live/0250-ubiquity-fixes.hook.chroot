@@ -1767,9 +1767,12 @@ methods_new = """    def caramos_step_back(self):
 """ + methods_old
 begin_old = "        self.activating_crypto = False\n        self.bad_auto_size = False\n"
 begin_new = begin_old + "        self.caramos_agreed = self.caramos_refused = False\n"
+# "Quay lại" leaves the partition marked as encrypted, and choosing the same again counted as no change: OK did nothing. One that is encrypted cannot be edited.
+again_old = "            if method == current_method:\n                method = None\n"
+again_new = again_old.replace("current_method:", "current_method and method != 'crypto':")
 import_old = "import os\n"
 changes = ((import_old, "import glob\n" + import_old), (page, functions + page), (begin_old, begin_new), (start_old, start_new), (disk_old, disk_new),
-           (manual_old, manual_new), (early_old, early_new), (last_old, last_new), (back_old, back_new), (resize_old, resize_new), (methods_old, methods_new))
+           (manual_old, manual_new), (early_old, early_new), (last_old, last_new), (back_old, back_new), (resize_old, resize_new), (methods_old, methods_new), (again_old, again_new))
 if marker in source:
     print("[OK] ubi-partman.py đã được sửa từ trước: hỏi trước khi partman ghi")
 elif all(source.count(old) == 1 for old, _new in changes):

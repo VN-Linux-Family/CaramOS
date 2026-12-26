@@ -1710,6 +1710,18 @@ cat {fake}/$file
                 page.run("critical", "partman/confirm")
                 self.assertEqual([entry[0] for entry in page.log].count("ASKED"), 3)  # what follows is another thing
 
+    def test_a_partition_can_be_encrypted_after_going_back(self) -> None:
+        """It stayed marked as encrypted, so the same choice was no change and OK did nothing, 26 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["ubi-partman.py"]
+        start = "            if method == current_method"
+        self.assertEqual(source.count(start), 1)
+        lines = start + "\n".join(source.partition(start)[2].splitlines()[:2])
+        for method, before, wanted in (("crypto", "crypto", "crypto"), ("ext4", "ext4", None), ("ext4", "crypto", "ext4")):
+            names = {"method": method, "current_method": before}
+            exec(textwrap.dedent(lines), names)  # pylint: disable=exec-used
+            self.assertEqual(names["method"], wanted)
+
     def test_an_automatic_installation_is_asked_nothing_new(self) -> None:
         self.assertEqual(self.run_hook().returncode, 0)
         for beforehand, asked in ((("partman/confirm",), 0), (("partman/confirm_nooverwrite",), 0), ((), 1)):

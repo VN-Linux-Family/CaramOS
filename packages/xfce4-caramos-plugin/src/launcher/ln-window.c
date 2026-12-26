@@ -1420,8 +1420,7 @@ on_desktop_clicked (GtkButton *button, gpointer user_data)
     }
   g_message ("launcher: %s", error->message);
   {
-    const char *argv[] = { "notify-send", "--icon=dialog-error", _("The icon could not be put on the desktop"),
-                           error->message, NULL };
+    const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
 
     run_command (w, argv);
   }

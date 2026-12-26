@@ -17,7 +17,9 @@
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
 #include <string.h>
+#include <unistd.h>
 
+#include "ln-desktop.h"
 #include "ln-window.h"
 #include "test-app-menu.h"
 #include "ln-winstart.h"
@@ -764,6 +766,7 @@ test_app_menu (Fixture *f, gconstpointer data)
 {
   GtkWidget *card = ln_winstart_get_card (f->ws), *tile;
   g_autofree char *want = g_strdup_printf ("mint-remove-application %s", ln_model_lookup (f->model, "firefox.desktop")->path);
+  g_autofree char *icon = NULL;
   Account a;
 
   account_init (&a);
@@ -812,6 +815,22 @@ test_app_menu (Fixture *f, gconstpointer data)
   check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
   ln_winstart_hide (f->ws);
   g_assert_null (ln_winstart_get_flyout (f->ws));
+
+  /* An icon that cannot be written is told, and the Start closes: a broken link has taken its name after the menu
+   * offered it (as in test-launcher-window). */
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
+  icon = ln_desktop_icon (ln_model_lookup (f->model, "firefox.desktop")->path);
+  g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
+  g_clear_pointer (&f->command, g_free);
+  gtk_button_clicked (GTK_BUTTON (ln_winstart_get_flyout (f->ws)->pdata[0]));
+  g_assert_nonnull (f->command);
+  g_assert_true (g_str_has_prefix (f->command,
+                                   "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_false (ln_winstart_is_open (f->ws));
+  g_assert_cmpint (g_unlink (icon), ==, 0);
   account_clear (&a);
 }
 

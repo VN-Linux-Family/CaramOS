@@ -1109,7 +1109,7 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
   ws->fly_anchor = anchor;
 }
 
-/* The Start stays open, for the next app. */
+/* The Start stays open, for the next app; it closes to tell that the icon could not be written (as appmenu.js). */
 static void
 on_fly_desktop (GtkButton *button, gpointer user_data)
 {
@@ -1118,7 +1118,12 @@ on_fly_desktop (GtkButton *button, gpointer user_data)
 
   close_flyout (user_data);
   if (!ln_desktop_add (path, &error))
-    g_warning ("launcher: %s", error->message);
+    {
+      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+
+      g_message ("launcher: %s", error->message);
+      run (user_data, argv);
+    }
 }
 
 static void

@@ -33,6 +33,16 @@ class TableTests(unittest.TestCase):
         for field in ("ubuntu", "mint_name", "mint", "caramos", "ppa_suite", "version_suffix"):
             self.assertEqual(len(series.ALL), len({getattr(row, field) for row in series.ALL}), field)
 
+    def test_where_a_release_of_it_is_made(self) -> None:
+        """tools/release and build.yml read this. A second row on main would let a tag of 2.x go on a commit of 1.x."""
+
+        self.assertEqual([("main", True), ("caramos-2.0", False)], [(row.branch, row.iso_on_github) for row in series.ALL])
+        self.assertEqual(["22.3", "27"], [row.mint_version for row in series.ALL])
+
+    def test_the_series_of_a_linux_mint(self) -> None:
+        for number, row in (("22.3", NOBLE), ("22", NOBLE), ("27", RESOLUTE), ("27.1", RESOLUTE), ("2", NOBLE), ("270", NOBLE)):
+            self.assertIs(row, series.of_mint(number), number)
+
     def test_the_kernel_that_an_update_follows(self) -> None:
         """Mint 22.3 comes with linux-generic-hwe-24.04. Mint 27 comes with linux-generic (7.0): the ISO changes it."""
 
@@ -120,6 +130,15 @@ class CommandTests(unittest.TestCase):
 
     def test_a_name(self) -> None:
         self.assertEqual((0, "resolute\n", ""), self.run_main("ppa_suite", "resolute"))
+
+    def test_a_number_of_mint_or_of_caramos(self) -> None:
+        self.assertEqual((0, "27\n", ""), self.run_main("mint_version", "resolute"))
+        self.assertEqual((0, "resolute\n", ""), self.run_main("of_mint", "27"))
+        self.assertEqual((0, "resolute\n", ""), self.run_main("of_release", "2.0.0"))
+        self.assertEqual((0, "noble\n", ""), self.run_main("of_release", "1.7.0.4"))
+        code, out, err = self.run_main("of_release", "3.0.0")
+        self.assertEqual((1, ""), (code, out))
+        self.assertIn("3.0.0 belongs to no series", err)
 
     def test_the_file_runs_by_its_path(self) -> None:
         """As debian/rules runs it, without caramos_ota on the path."""

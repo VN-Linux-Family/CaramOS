@@ -239,6 +239,16 @@ check_work_tree() {
         error "Work tree trong $WORK_DIR lấy từ một ISO khác, không phải $MINT_ISO. Chạy make clean-work trước."
 }
 
+# Số của bản phát hành phải thuộc về Linux Mint đang dùng làm nền: một ISO mang số 2.0.0 trên nền Mint 22.3 là một bản chưa
+# từng có ai thử. Bản dựng thử (không có --release) thì không hỏi.
+check_release_series() {
+    local series
+    series="$(python3 -IB "$SERIES_TABLE" of_release "$CARAMOS_VERSION")" ||
+        error "CARAMOS_VERSION=$CARAMOS_VERSION trong scripts/config.sh không thuộc bản Ubuntu nào."
+    [ "$series" = "$UBUNTU_SERIES" ] ||
+        error "CaramOS $CARAMOS_VERSION không dựng trên Linux Mint $MINT_VERSION. Hãy chạy lại với MINT_VERSION=$(python3 -IB "$SERIES_TABLE" mint_version "$series")."
+}
+
 ensure_work_tree() {
     if [ ! -d "$WORK_DIR/squashfs" ] || [ ! -d "$WORK_DIR/custom" ]; then
         warn "Chưa có work tree. Đang prepare trước..."

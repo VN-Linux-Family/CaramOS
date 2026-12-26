@@ -35,6 +35,9 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     after an hour or more, an open window checks anew.
   * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
     computers: a click on a pupil's screen opened nothing.
+  * The folders of a new account are "Video" and "Công khai", not "Ảnh động"
+    and "Công"; the questions of Flatpak apps no longer name a page of
+    settings that is not there.
   * The boot animation that stays on until the login screen or the desktop no
     longer holds them up on a computer without a graphics card: it waits for
     the X server after each frame, draws only as many frames as the server

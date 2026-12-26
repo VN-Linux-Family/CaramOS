@@ -23,6 +23,7 @@
 #include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
+#include "ln-zoom.h"
 
 #define FADE_IN_MS 150
 #define FADE_OUT_MS 100
@@ -68,6 +69,7 @@ struct _LnPad
   GPtrArray *groups; /* ln_groups_arrange */
   LnSettings settings;
   LnPadGeometry geometry;
+  LnZoom *zoom;        /* Ctrl and the mouse wheel (ln-zoom.h) */
   int width, height;   /* the monitor's size the root view was built for; 0: not built */
   gboolean opaque;
 
@@ -114,11 +116,20 @@ static gboolean on_app_press (GtkWidget *item, GdkEventButton *event, gpointer u
 
 /* ---- rules ---- */
 
+/* The room of the grid: Launchpad keeps wide margins. */
+static void
+grid_size (int width, int height, int *grid_width, int *grid_height)
+{
+  *grid_width = MIN ((int) lround (width * 0.76), 1500);
+  *grid_height = (int) lround (height * 0.70);
+}
+
 void
 ln_pad_geometry (int width, int height, int columns, int rows, LnPadGeometry *g)
 {
-  int grid_width = MIN ((int) lround (width * 0.76), 1500), grid_height = (int) lround (height * 0.70);
+  int grid_width, grid_height;
 
+  grid_size (width, height, &grid_width, &grid_height);
   columns = MAX (columns, 1);
   rows = MAX (rows, 1);
   g->columns = columns;
@@ -133,6 +144,20 @@ ln_pad_geometry (int width, int height, int columns, int rows, LnPadGeometry *g)
   g->search_y = (int) lround (height * 0.055);
   g->title_y = (int) lround (height * 0.118);
   g->dots_y = (int) lround (height * 0.905);
+}
+
+void
+ln_pad_zoom (int width, int height, int level, LnPadGeometry *g)
+{
+  int usual = g->icon, grid_width, grid_height;
+
+  grid_size (width, height, &grid_width, &grid_height);
+  g->icon = ln_zoom_size (usual, level, &ln_zoom_grid);
+  g->columns = ln_zoom_cells (grid_width, g->columns, usual, g->icon, 66, 96);
+  g->rows = ln_zoom_cells (grid_height, g->rows, usual, g->icon, 41, 72);
+  g->cell_width = MAX (grid_width / g->columns, 1);
+  g->cell_height = MAX (grid_height / g->rows, 1);
+  g->grid_x = (int) lround ((width - g->cell_width * g->columns) / 2.0);
 }
 
 double
@@ -280,6 +305,8 @@ item_new (LnPad *p, const char *name, GtkWidget *icon)
   gtk_box_pack_start (GTK_BOX (box), label, FALSE, FALSE, 0);
   gtk_container_add (GTK_CONTAINER (button), box);
   atk_object_set_name (gtk_widget_get_accessible (button), name);
+  g_object_set_data (G_OBJECT (button), "ln-icon", icon); /* for another size (resize_item) */
+  g_object_set_data (G_OBJECT (button), "ln-label", label);
   ln_button_first_click (button);
   g_signal_connect (button, "clicked", G_CALLBACK (on_item_clicked), p);
   return button;
@@ -346,36 +373,71 @@ file_item_new (LnPad *p, LnFile *file)
   return item;
 }
 
+/* V's items on its pages, columns x rows of them on each. */
+static void
+view_lay (LnPad *p, PadView *v)
+{
+  int per = per_page (p), columns = p->geometry.columns;
+
+  v->pages = ln_pad_page_count (v->items->len, per);
+  for (int page = 0; page < v->pages; page++)
+    {
+      char name[16];
+      GtkWidget *grid;
+
+      g_snprintf (name, sizeof name, "%d", page);
+      grid = gtk_stack_get_child_by_name (GTK_STACK (v->stack), name);
+      if (grid == NULL)
+        {
+          grid = gtk_grid_new ();
+          gtk_widget_set_halign (grid, GTK_ALIGN_START);
+          gtk_widget_set_valign (grid, GTK_ALIGN_START);
+          gtk_widget_show (grid);
+          gtk_stack_add_named (GTK_STACK (v->stack), grid, name);
+        }
+      for (int i = page * per; i < (int) v->items->len && i < (page + 1) * per; i++)
+        {
+          GtkWidget *item = v->items->pdata[i], *parent = gtk_widget_get_parent (item);
+          int at = i - page * per;
+
+          if (parent == grid)
+            {
+              gtk_container_child_set (GTK_CONTAINER (grid), item, "left-attach", at % columns, "top-attach",
+                                       at / columns, NULL);
+              continue;
+            }
+          g_object_ref (item);
+          if (parent != NULL)
+            gtk_container_remove (GTK_CONTAINER (parent), item);
+          gtk_grid_attach (GTK_GRID (grid), item, at % columns, at / columns, 1, 1);
+          g_object_unref (item);
+        }
+    }
+  for (int page = v->pages;; page++)
+    {
+      char name[16];
+      GtkWidget *grid;
+
+      g_snprintf (name, sizeof name, "%d", page);
+      grid = gtk_stack_get_child_by_name (GTK_STACK (v->stack), name);
+      if (grid == NULL)
+        break;
+      gtk_widget_destroy (grid);
+    }
+}
+
 /* LIST (LnFolder when FOLDERS, else LnApp), then FILES (LnFile, may be NULL), in pages of columns x rows. */
 static void
 view_fill (LnPad *p, PadView *v, GPtrArray *list, gboolean folders, GPtrArray *files)
 {
-  int per = per_page (p);
-  int apps = list != NULL ? (int) list->len : 0, n = apps + (files != NULL ? (int) files->len : 0);
-
   view_clear (v);
-  v->pages = ln_pad_page_count (n, per);
-  for (int page = 0; page < v->pages; page++)
-    {
-      GtkWidget *grid = gtk_grid_new ();
-      char name[16];
-
-      gtk_widget_set_halign (grid, GTK_ALIGN_START);
-      gtk_widget_set_valign (grid, GTK_ALIGN_START);
-      for (int i = page * per; i < n && i < (page + 1) * per; i++)
-        {
-          GtkWidget *item = i >= apps ? file_item_new (p, files->pdata[i - apps])
-                            : folders ? folder_item_new (p, list->pdata[i])
-                                      : app_item_new (p, list->pdata[i]);
-          int at = i - page * per;
-
-          gtk_grid_attach (GTK_GRID (grid), item, at % p->geometry.columns, at / p->geometry.columns, 1, 1);
-          g_ptr_array_add (v->items, item);
-        }
-      g_snprintf (name, sizeof name, "%d", page);
-      gtk_widget_show_all (grid);
-      gtk_stack_add_named (GTK_STACK (v->stack), grid, name);
-    }
+  for (guint i = 0; list != NULL && i < list->len; i++)
+    g_ptr_array_add (v->items, folders ? folder_item_new (p, list->pdata[i]) : app_item_new (p, list->pdata[i]));
+  for (guint i = 0; files != NULL && i < files->len; i++)
+    g_ptr_array_add (v->items, file_item_new (p, files->pdata[i]));
+  for (guint i = 0; i < v->items->len; i++)
+    gtk_widget_show_all (v->items->pdata[i]);
+  view_lay (p, v);
 }
 
 /* ---- pages and the chosen item ---- */
@@ -521,6 +583,14 @@ update_sizes (LnPad *p)
   gtk_css_provider_load_from_data (p->sizes, css, -1, NULL);
 }
 
+/* Where things go now: the look's columns and rows, and the account's own size of the icons. */
+static void
+measure (LnPad *p)
+{
+  ln_pad_geometry (p->width, p->height, (int) p->settings.pad_columns, (int) p->settings.pad_rows, &p->geometry);
+  ln_pad_zoom (p->width, p->height, ln_zoom_level (p->zoom), &p->geometry);
+}
+
 /* The root view for a monitor of WIDTH x HEIGHT, unless it is built for that already. */
 static void
 build (LnPad *p, int width, int height)
@@ -531,7 +601,7 @@ build (LnPad *p, int width, int height)
     return;
   p->width = width;
   p->height = height;
-  ln_pad_geometry (width, height, (int) p->settings.pad_columns, (int) p->settings.pad_rows, &p->geometry);
+  measure (p);
   update_sizes (p);
   gtk_widget_set_size_request (p->fixed, width, height);
   gtk_widget_set_size_request (p->search_row, width, -1);
@@ -1160,6 +1230,8 @@ on_scroll (GtkWidget *widget, GdkEventScroll *event, gpointer user_data)
       close_menu (p);
       return TRUE;
     }
+  if (ln_zoom_scroll (p->zoom, event))
+    return TRUE;
   switch (event->direction)
     {
     case GDK_SCROLL_UP:
@@ -1233,6 +1305,8 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
           return FALSE;
         break;
       }
+  if (ln_zoom_key (p->zoom, event))
+    return TRUE;
   if (p->search_id != 0 && ln_files_key_chooses (event->keyval))
     ln_pad_flush_search (p);
   n = p->view != NULL ? (int) p->view->items->len : 0;
@@ -1407,6 +1481,83 @@ on_grab_broken (GtkWidget *widget, GdkEvent *event, gpointer user_data)
   return FALSE;
 }
 
+/* ---- bigger and smaller icons (ln-zoom.h) ---- */
+
+static int
+icons_shown (const LnZoomRange **range, gpointer data)
+{
+  LnPad *p = data;
+  LnPadGeometry usual;
+
+  *range = &ln_zoom_grid;
+  ln_pad_geometry (p->width, p->height, (int) p->settings.pad_columns, (int) p->settings.pad_rows, &usual);
+  return usual.icon;
+}
+
+static void
+resize_icon (GtkWidget *image, gpointer data)
+{
+  gtk_image_set_pixel_size (GTK_IMAGE (image), GPOINTER_TO_INT (data));
+}
+
+static void
+resize_line (GtkWidget *line, gpointer data)
+{
+  int icon = GPOINTER_TO_INT (data);
+
+  gtk_box_set_spacing (GTK_BOX (line), (int) lround (icon * 0.08));
+  gtk_container_foreach (GTK_CONTAINER (line), resize_icon, GINT_TO_POINTER ((int) lround (icon * 0.36)));
+}
+
+static void
+resize_view (LnPad *p, PadView *v)
+{
+  gpointer icon = GINT_TO_POINTER (p->geometry.icon);
+
+  for (guint i = 0; i < v->items->len; i++)
+    {
+      GtkWidget *item = v->items->pdata[i], *top = g_object_get_data (G_OBJECT (item), "ln-icon");
+
+      gtk_widget_set_size_request (item, p->geometry.cell_width, p->geometry.cell_height);
+      gtk_widget_set_size_request (g_object_get_data (G_OBJECT (item), "ln-label"),
+                                   MAX (p->geometry.cell_width - 16, 1), -1);
+      if (GTK_IS_IMAGE (top))
+        {
+          resize_icon (top, icon);
+          continue;
+        }
+      gtk_widget_set_size_request (top, p->geometry.icon, p->geometry.icon);
+      gtk_box_set_spacing (GTK_BOX (top), (int) lround (p->geometry.icon * 0.08));
+      gtk_container_foreach (GTK_CONTAINER (top), resize_line, icon);
+    }
+  view_lay (p, v);
+}
+
+/* The same items at the size chosen now, on the page that has the first one seen before. */
+static void
+on_zoom (gpointer data)
+{
+  LnPad *p = data;
+  int first = p->picked && p->selected >= 0 ? p->selected : p->page * per_page (p);
+  char name[16];
+
+  if (p->width == 0)
+    return;
+  close_menu (p);
+  measure (p);
+  update_sizes (p);
+  resize_view (p, &p->root);
+  resize_view (p, &p->other);
+  gtk_fixed_move (GTK_FIXED (p->fixed), p->root.stack, p->geometry.grid_x, p->geometry.grid_y);
+  gtk_fixed_move (GTK_FIXED (p->fixed), p->other.stack, p->geometry.grid_x,
+                  p->geometry.grid_y + (p->folder != NULL ? p->geometry.folder_dy : 0));
+  p->page = MIN (first / per_page (p), p->view->pages - 1);
+  gtk_stack_set_transition_type (GTK_STACK (p->view->stack), GTK_STACK_TRANSITION_TYPE_NONE);
+  g_snprintf (name, sizeof name, "%d", p->page);
+  gtk_stack_set_visible_child_name (GTK_STACK (p->view->stack), name);
+  build_dots (p);
+}
+
 /* What it shows when it opens again: the groups, an empty box. */
 static void
 reset_content (LnPad *p)
@@ -1437,6 +1588,8 @@ gone (LnPad *p)
 void
 ln_pad_show (LnPad *p, const GdkRectangle *geometry, guint32 time)
 {
+  gboolean resized;
+
   if (p->open || geometry == NULL)
     return;
   p->show_time = g_get_monotonic_time ();
@@ -1447,6 +1600,9 @@ ln_pad_show (LnPad *p, const GdkRectangle *geometry, guint32 time)
       stop_anim (p);
       reset_content (p);
     }
+  resized = ln_zoom_read (p->zoom); /* another menu may have changed it */
+  if (resized && p->width == geometry->width && p->height == geometry->height)
+    on_zoom (p);
   build (p, geometry->width, geometry->height);
   reset_content (p);
   gtk_widget_realize (p->window);
@@ -1473,6 +1629,7 @@ ln_pad_hide (LnPad *p)
   ln_files_stop (p->files);
   if (!p->open)
     return;
+  ln_zoom_rest (p->zoom);
   p->open = FALSE;
   close_menu (p);
   ungrab (p);
@@ -1550,6 +1707,7 @@ ln_pad_new (void (*launch) (const LnApp *app, gpointer data), void (*open_change
   p->files = ln_files_new (on_files_found, p);
   p->menu_items = g_ptr_array_new ();
   ln_settings_init (&p->settings);
+  p->zoom = ln_zoom_new (icons_shown, on_zoom, p);
 
   /* An opaque window: the picture covers it all, and the compositor blends nothing but the fade. */
   p->window = gtk_window_new (GTK_WINDOW_POPUP);
@@ -1632,6 +1790,7 @@ ln_pad_free (LnPad *p)
   g_clear_handle_id (&p->search_id, g_source_remove);
   g_clear_handle_id (&p->grab_retry, g_source_remove);
   ln_files_free (p->files);
+  ln_zoom_free (p->zoom);
   g_clear_object (&p->press_first);
   if (p->sizes != NULL)
     gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (p->window), GTK_STYLE_PROVIDER (p->sizes));

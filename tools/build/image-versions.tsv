@@ -15,8 +15,8 @@ resolute	both	language-pack-vi	any	Mint 27's image has no Vietnamese pack: witho
 resolute	both	language-pack-gnome-vi	any	the same, for the programs of GNOME
 resolute	both	hunspell-vi	any	the same: the spelling of Vietnamese text
 resolute	both	fastfetch	*caramos*	Mint 27's own does not know CaramOS
-resolute	xfce	xfdesktop4	4.20.1-1ubuntu3+mint27+caramos2	New ▸ Folder and our wallpaper; Mint pins its own at 700
-resolute	xfce	xfdesktop4-data	4.20.1-1ubuntu3+mint27+caramos2	goes with xfdesktop4
+resolute	xfce	xfdesktop4	4.20.1-1ubuntu3+mint27+caramos3	New ▸ Folder, our wallpaper, Ctrl and the wheel; Mint pins its own at 700
+resolute	xfce	xfdesktop4-data	4.20.1-1ubuntu3+mint27+caramos3	goes with xfdesktop4
 resolute	xfce	xfce4-panel	4.20.7-1caramos1	a taskbar after every restart; Xfce cured the tray icons itself in 4.20.4
 resolute	xfce	libxfce4panel-2.0-4	4.20.7-1caramos1	goes with xfce4-panel
 resolute	xfce	xfce4-settings	4.20.1-1ubuntu2+caramos1	a display scale typed in Vietnamese, and screenshots that stay on the clipboard

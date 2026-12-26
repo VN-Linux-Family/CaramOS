@@ -100,7 +100,13 @@
 /* The ring in the colour of every other patch on the bar (the apps', the tray's), as Cinnamon's circle. */
 #caramos-launcher-1 button:hover image,
 #caramos-launcher-1 button:checked image {
+/*@if icon <= 40@*/
   box-shadow: 0 0 0 @{ 4 + (36 - icon) // 2 }@px @TRAY_HOVER@;
+/*@end@*/
+/*@if icon > 40@*/
+  /* icons bigger than the khế's circle: it lies inside the picture's box, where a shadow is not drawn */
+  background-image: radial-gradient(circle, @TRAY_HOVER@ 22px, transparent 23px);
+/*@end@*/
 }
 
 /* The apps: a 40 px plate under the one in front, a patch when pointed at; docklike draws the marks (an orange bar

@@ -55,6 +55,16 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The questions of Flatpak apps (screenshot, camera, location) are in
     Vietnamese, Xfce's log out window says "Ngủ", and the password question
     on Xfce asks for that of an administrator, not of "root".
+  * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
+    the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
+    px, as in Files and in the classic menu; Ctrl with +, - and 0 do the
+    same. One size per account, kept through a change of look.
+  * CaramOS Looks: a size moved on the bar applies by itself in every look;
+    in a look with pictures of its own it waited for "Áp dụng", as if nothing
+    happened. The Start button has one size on both of its pages, and on Xfce
+    the apps of the CaramOS look grow past 32 px too.
+  * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
+    icon", "biểu tượng to" and "icon size".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

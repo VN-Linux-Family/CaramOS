@@ -17,6 +17,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     one is made: 73 to 87 MB less memory for everybody else.
   * The weekly check of XFS drives runs only on a computer that has one.
   * GRUB's menu after a start that did not end waits 10 seconds, not 30.
+  * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
+    "Screenshot aborted." in English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

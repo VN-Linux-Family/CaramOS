@@ -66,6 +66,21 @@ class SeriesWordsTests(unittest.TestCase):
         self.assertEqual(self.catalog("polkit-gnome-1")["Your authentication attempt was unsuccessful. Please try again."],
                          self.catalog("cinnamon")["Sorry, that didn't work. Please try again."])
 
+    def test_the_password_of_an_administrator_is_not_roots(self) -> None:
+        """The window for the password on Xfce says "the super user" where the only administrator is another account, and
+        asks for the password of that account below ("Mật khẩu cho" and its name)."""
+        asked = self.catalog("polkit-gnome-1")["An application is attempting to perform an action that requires privileges. "
+                                               "Authentication as the super user is required to perform this action."]
+        self.assertIn("tài khoản quản trị", asked)
+        self.assertNotIn("root", asked)
+
+    def test_a_flatpak_apps_wish_is_asked_in_vietnamese(self) -> None:
+        """Seen in English: "Allow Flameshot to Take Screenshots?", with Deny and Allow."""
+        portal = self.catalog("xdg-desktop-portal")
+        self.assertEqual("Cho Flameshot chụp màn hình?", portal["Allow %s to Take Screenshots?"] % "Flameshot")
+        self.assertEqual(("Từ chối", "Cho phép"), (portal["Deny"], portal["Allow"]))
+        self.assertIn("This permission can be changed at any time from the privacy settings", portal)
+
     def test_suspend_is_ngu_in_the_settings_and_at_login(self) -> None:
         """One word for one thing: the settings pages and the login screen say "Ngủ" for suspend, like the menus."""
 

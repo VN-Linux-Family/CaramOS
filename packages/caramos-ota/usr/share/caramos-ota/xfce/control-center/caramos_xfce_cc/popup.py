@@ -690,6 +690,8 @@ class Popup(CardPopup):
             "logout": (_("Log out of CaramOS?"), _("Log out")),
         }[action]
         self.inline.append(w.label(question, "caramos-cc-dialog-question", ellipsize=False))
+        if session.unsaved_work():
+            self.inline.append(w.empty_text(_("An app is busy or has unsaved work. What is not saved will be lost.")))
         buttons = Gtk.Box(spacing=10, homogeneous=True)
         cancel = w.styled(Gtk.Button(label=_("Cancel")), "caramos-cc-dialog-btn")
         cancel.connect("clicked", lambda *_: self._cancel_confirm())

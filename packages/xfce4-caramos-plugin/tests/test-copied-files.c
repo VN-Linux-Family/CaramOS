@@ -169,12 +169,12 @@ got_contents (GtkClipboard *clipboard, GtkSelectionData *selection, gpointer dat
   answer->done = TRUE;
 }
 
-/* Asks for TARGET without waiting in the call itself, then runs the main loop until it is answered (5 s at most). */
+/* Asks for TARGET without waiting in the call itself, then runs the main loop until it is answered (30 s at most). */
 static GtkSelectionData *
 request (GtkClipboard *clipboard, const char *target)
 {
   Answer answer = { NULL, FALSE };
-  gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
   gtk_clipboard_request_contents (clipboard, gdk_atom_intern (target, FALSE), got_contents, &answer);
   while (!answer.done && g_get_monotonic_time () < end)
@@ -199,12 +199,12 @@ iterate_for (guint ms)
     g_main_context_iteration (NULL, TRUE);
 }
 
-/* Polls until the clipboard serves the copied-files list without "\r" (the fix has taken it over), 5 s at most, so a
+/* Polls until the clipboard serves the copied-files list without "\r" (the fix has taken it over), 30 s at most, so a
  * slow builder only makes the test slower. */
 static void
 wait_for_fix (GtkClipboard *clipboard)
 {
-  gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
   while (g_get_monotonic_time () < end)
     {

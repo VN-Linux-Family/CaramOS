@@ -381,7 +381,7 @@ class AudioTests(unittest.TestCase):
                 return ""
 
         # Once it runs sleep, setpriv has asked for the signal (killed earlier, the parent would beat it to it).
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 30
         while proc("comm") != "sleep\n" and time.monotonic() < deadline:
             time.sleep(0.01)
         reached_sleep = proc("comm") == "sleep\n"
@@ -393,7 +393,7 @@ class AudioTests(unittest.TestCase):
             stat = proc("stat")
             return bool(stat) and stat.rsplit(")", 1)[1].split()[0] != "Z"  # a zombie has ended
 
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + 30
         while alive() and time.monotonic() < deadline:
             time.sleep(0.05)
         if alive():

@@ -277,6 +277,8 @@ class SystemUpdateTests(unittest.TestCase):
 class WindowTests(unittest.TestCase):
     def run_app(self, *argv: str) -> mock.Mock:
         with mock.patch.object(app, "has_display", return_value=True), \
+                mock.patch.object(app.one_window, "raise_open_window", return_value=False), \
+                mock.patch.object(app.one_window, "answer_for"), \
                 mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())), \
                 mock.patch.object(app, "moved_by_mint", return_value=True), \
                 mock.patch.object(app.reboot_notice, "at_login"), \

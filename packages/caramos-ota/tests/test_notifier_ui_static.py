@@ -11,6 +11,7 @@ import sys
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from caramos_ota_notifier import ui
 from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED, PENDING
@@ -102,6 +103,10 @@ class UpdatePageTextTests(unittest.TestCase):
                          ui.no_update_text({"current_version": "1.4.0"}))
         self.assertEqual("You are using the latest version.\nThe computer checks for new versions every day.",
                          ui.no_update_text({"current_version": "Unknown"}))
+        with mock.patch.object(ui, "trial_number", return_value="2.0.0~test2"):
+            self.assertEqual("You are using the latest trial version, 2.0.0~test2.\n"
+                             "The computer checks for new versions every day.",
+                             ui.no_update_text({"current_version": "2.0.0"}))
 
     def test_the_check_page_says_how_long_it_takes_in_both_languages(self) -> None:
         """A few seconds, and about a minute when the Update Center itself updates first."""

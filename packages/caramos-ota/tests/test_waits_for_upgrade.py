@@ -121,6 +121,7 @@ class WaitTests(unittest.TestCase):
         for argv, opens in (([], True), (["--autostart"], False)):
             with self.subTest(argv), mock.patch.object(app, "has_display", return_value=True), \
                     mock.patch.object(app, "import_gtk", return_value=(mock.Mock(), object(), mock.Mock())), \
+                    mock.patch.object(app, "one_window", **{"raise_open_window.return_value": False}), \
                     mock.patch.object(app, "resolve_available_update_now", side_effect=WentOn), \
                     mock.patch.object(app, "UpdateWindowController") as controller:
                 self.arm()

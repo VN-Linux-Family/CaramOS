@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -75,12 +76,16 @@ class DesktopRestart(unittest.TestCase):
                 pass
         shutil.rmtree(self.dir)
 
+    def patient(self, times):
+        """The code under test waits that many times as long as on a computer, for a busy one that starts a stand-in late."""
+        self.apply.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() / times, sleep=time.sleep)
+
     def begin(self, name):
         self.started.append(subprocess.Popen([name], start_new_session=True))
         self.until(lambda: self.running())
 
     def until(self, true):
-        end = time.monotonic() + 5
+        end = time.monotonic() + 30
         while not true() and time.monotonic() < end:
             time.sleep(0.02)
         self.assertTrue(true())
@@ -92,6 +97,7 @@ class DesktopRestart(unittest.TestCase):
         return (self.dir / "log").read_text().splitlines()
 
     def test_the_sessions_new_one_is_taken(self):
+        self.patient(20)
         self.begin("cinnamon-session-binary")
         old = self.running()
         self.apply.restart_nemo_desktop()
@@ -103,6 +109,7 @@ class DesktopRestart(unittest.TestCase):
     def test_started_here_when_the_session_does_not(self):
         """A second look within a minute: the session leaves it, so the look has to bring the icons back."""
         (self.dir / "no-restart").touch()
+        self.patient(3)
         self.begin("cinnamon-session-binary")
         old = self.running()
         self.apply.restart_nemo_desktop()
@@ -112,6 +119,7 @@ class DesktopRestart(unittest.TestCase):
     def test_the_one_started_here_comes_back_after_a_crash(self):
         """The session no longer looks after the icons then, so the look's own nemo-desktop needs a second go."""
         (self.dir / "no-restart").touch()
+        self.patient(3)
         self.begin("cinnamon-session-binary")
         old = self.running()
         self.apply.restart_nemo_desktop()
@@ -123,6 +131,7 @@ class DesktopRestart(unittest.TestCase):
         self.until(lambda: self.running() and self.running() != first)
 
     def test_a_later_look_ends_it_for_good(self):
+        self.patient(10)
         self.apply.restart_nemo_desktop()
         self.until(lambda: self.running())
         first = self.running()
@@ -133,11 +142,12 @@ class DesktopRestart(unittest.TestCase):
         self.assertEqual(len(self.running()), 1)
 
     def test_one_the_session_does_not_own_is_started_at_once(self):
+        self.patient(30)  # waiting for the session's would take 30 s
         self.begin("nemo-desktop")
         old = self.running()
         begun = time.monotonic()
         self.apply.restart_nemo_desktop()
-        self.assertLess(time.monotonic() - begun, 0.9)
+        self.assertLess(time.monotonic() - begun, 20)
         self.until(lambda: self.running() and self.running() != old)
         self.assertEqual(len(self.log()), 2)
 

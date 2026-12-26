@@ -245,6 +245,8 @@ fi
 # máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
 # Ô tên thành phố trên trang bản đồ: đang gõ dở một chữ (chữ còn gạch chân) mà bấm vào bản đồ hay một gợi ý thì bộ gõ trả chữ đó ra sau khi trang đã điền tên
 # thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
+# Chữ đó có khi ra muộn hơn, hoặc trang điền tên khi người dùng chọn gợi ý bằng phím mũi tên. Vì vậy, bất cứ lúc nào chữ vừa gõ
+# đứng hai lần liền nhau ở cuối ô, không có dấu cách ở giữa, thì cũng bỏ bớt một.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -254,6 +256,7 @@ path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
 bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
+twice = "# CaramOS: the word typed last stands there twice"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -302,6 +305,31 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
             self.city_entry.set_position(-1)
             if word:
                 GLib.timeout_add(200, self.only_the_city, model[iterator][0], word)
+"""),
+), twice: (
+    ("""        self.half_typed = word
+
+""", """        self.half_typed = word
+        self.last_word = word or self.last_word
+
+    def note_twice(self, unused_entry):
+        if len(self.last_word) > 1 and self.city_entry.get_text().endswith(self.last_word * 2):
+            GLib.idle_add(self.not_twice)   # the entry is still taking the word in
+
+    def not_twice(self):
+        text = self.city_entry.get_text()
+        if text.endswith(self.last_word * 2):
+            self.city_entry.set_text(text[:-len(self.last_word)])
+            self.city_entry.set_position(-1)
+        return False
+
+"""),
+    ("""        self.half_typed = ''
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+""", f"""        self.half_typed = ''
+        self.last_word = ''   {twice}
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+        self.city_entry.connect('changed', self.note_twice)
 """),
 )}
 for marker, changes in fixes.items():
@@ -386,7 +414,8 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
 # Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
-# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao".
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao". Vài chữ trong đó
+# ubiquity không có cả tiếng Anh, nên khi đổi từ tiếng Việt sang tiếng khác thì chữ tiếng Việt nằm lại: các chữ đó có thêm tiếng Anh ở đây.
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -437,6 +466,17 @@ new = f'''    {marker} has two answers that mean two things.
             'advanced_features_okbutton': '_Đồng ý',
         }}
         word = words.get(name.removeprefix('ubiquity/text/'))
+        if word is not None:
+            return word
+    elif map_widget_name(prefix, name) not in get_translations():
+        # Words of ours above without a template: they would stay Vietnamese when another language is chosen after it.
+        word = {{
+            'recovery_mismatch': 'Mismatch',
+            'disable_secureboot': 'Configure Secure Boot',
+            'secureboot_more_label': '<u>Learn more...</u>',
+            'advanced_features_cancelbutton': '_Cancel',
+            'advanced_features_okbutton': '_OK',
+        }}.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
             return word
 {old}'''
@@ -690,7 +730,87 @@ elif not path.exists():
 else:
     sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy đoạn bắt đầu chép hệ thống")
 PY
+
+# Nút "Skip" cạnh dòng tiến trình (hiện khi mở phần chi tiết lúc đang cài) giữ tiếng của phiên chạy thử, không theo tiếng người cài chọn: chọn tiếng
+# Việt trên bản Xfce thì vẫn là "Skip", chọn tiếng Anh trên bản Cinnamon thì lại là "Bỏ qua". Đổi ngôn ngữ thì ubiquity chỉ dịch lại các trang, các hộp
+# và những nút có tên trong language_questions, còn nút này nằm ngoài trang nào. Sửa: thêm tên nút vào danh sách đó.
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+name = "'progress_cancel_button',"
+old = "        self.language_questions = ('live_installer', "
+if old + name in source:
+    print("[OK] gtk_ui.py: nút Bỏ qua đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, f"{old}{name}\n                                   "), encoding="utf-8")
+    print("[OK] gtk_ui.py: nút Bỏ qua theo ngôn ngữ người cài chọn")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py, nút Bỏ qua để nguyên")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy danh sách language_questions")
+PY
+
+# Đang cài thì màn hình tự khóa (Cinnamon sau 25 phút, Xfce sau 30 phút), và người ngồi trước máy không biết mật khẩu nào để mở. Ubiquity chỉ
+# tắt khóa của GNOME. Sửa: tắt cả khóa của Cinnamon và của Xfce (light-locker) khi trình cài đặt chạy, thoát ra thì trả lại như cũ.
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: the lock of Cinnamon and of Xfce too"
+old = "    def disable_screensaver(self):\n"
+new = old + f"""        {marker}
+        for schema, key, off in (('org.cinnamon.desktop.screensaver', 'lock-enabled', False),
+                                 ('apps.light-locker', 'lock-after-screensaver', 0)):
+            before = gsettings.get(schema, key)
+            if before:
+                gsettings.set(schema, key, off)
+                atexit.register(gsettings.set, schema, key, before)
+
+"""
+if marker in source:
+    print("[OK] gtk_ui.py đã được sửa từ trước: không khóa màn hình khi đang cài")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] gtk_ui.py: không khóa màn hình khi đang cài")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy chỗ tắt màn hình khóa")
+PY
 [ ! -e "$GTK_UI" ] || python3 -m py_compile "$GTK_UI"
+
+# Cài bằng tiếng Anh mà vài dòng tiến trình vẫn là tiếng Việt ("Đang chạy dpkg"): ảnh Cinnamon có LANGUAGE=vi_VN:vi, tệp đó được chép sang máy mới, rồi
+# ubiquity đọc lại nó để dùng cho phần cài còn lại, và với apt thì LANGUAGE thắng LANG. 60caramos_language bỏ dòng đó khỏi máy mới, nhưng chạy sau bước
+# này. Sửa: LANGUAGE không cùng ngôn ngữ với LANG vừa chọn thì không lấy.
+LANGUAGE_PAGE=/usr/lib/ubiquity/plugins/ubi-language.py
+python3 - "$LANGUAGE_PAGE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: LANGUAGE of the image"
+old = "            for key, value in self._pam_env_parse_file(locale_file):\n"
+new = f"""            words = dict(self._pam_env_parse_file(locale_file))
+            {marker} is not the language that was chosen
+            if words.get("LANGUAGE", "")[:2] != words.get("LANG", "")[:2]:
+                words.pop("LANGUAGE", None)
+            for key, value in words.items():
+"""
+if marker in source:
+    print("[OK] ubi-language.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] ubi-language.py: các dòng tiến trình theo ngôn ngữ người cài chọn")
+else:
+    sys.exit("[LỖI] ubi-language.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$LANGUAGE_PAGE"
 
 # Có mạng thì ubiquity tải và cài adcli, realmd, sssd (hơn 20 gói, để đăng nhập bằng tài khoản công ty) rồi gỡ ngay vì không ai chọn: trang
 # người dùng của Mint không có ô chọn đó. Mỗi lần cài mất thêm vài phút. Sửa: không cài nữa.
@@ -776,6 +896,11 @@ WORDS = {
     # Trang chọn cách cài, và hộp "Các tính năng nâng cao"
     "Vài thứ khác": "Tự chia ổ đĩa",
     "Không chọn gì": "Chưa chọn",
+    # Máy đang có Linux Mint: nói "cài đặt lại" thì tưởng là cài lại Linux Mint. Câu tiếng Anh cũng vậy.
+    "Xóa ${CURDISTRO} và cài đặt lại": "Xóa ${CURDISTRO} rồi cài CaramOS",
+    "Description: Erase ${CURDISTRO} and reinstall": "Description: Erase ${CURDISTRO} and install CaramOS",
+    "hiện đang có hệ điều hành ${OS} . Bạn muốn làm gì?": "đang có ${OS}. Bạn muốn làm gì?",
+    "hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?": "đang có ${OS1} và ${OS2}. Bạn muốn làm gì?",
     "Việc này sẽ làm xóa toàn bộ": "Việc này sẽ xóa toàn bộ",
     "Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.":
         "Có LVM thì sau này đổi cỡ phân vùng dễ hơn, và lưu được trạng thái ổ đĩa để quay lại khi cần.",

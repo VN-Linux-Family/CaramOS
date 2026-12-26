@@ -124,6 +124,13 @@ const BRIGHTNESS_BUS_NAME = 'org.cinnamon.SettingsDaemon.Power.Screen';
 const SESSION_BUS_NAME = 'org.gnome.SessionManager';
 const SESSION_OBJECT_PATH = '/org/gnome/SessionManager';
 const SESSION_INTERFACE = 'org.cinnamon.SessionManager.EndSessionDialog';
+// What GetCapabilities answers is a row of yes and no without names, and its length is the only sign of its version:
+// seven up to cinnamon-session 6.6 (Mint 22), eight from 6.8 (Mint 27), with suspend-then-hibernate before suspend.
+const SESSION_CAPABILITIES = {
+    7: ['canSwitchUser', 'canShutdown', 'canRestart', 'canHybridSleep', 'canSuspend', 'canHibernate', 'canLogout'],
+    8: ['canSwitchUser', 'canShutdown', 'canRestart', 'canHybridSleep', 'canSuspendThenHibernate', 'canSuspend',
+        'canHibernate', 'canLogout'],
+};
 const POWER_PROFILES_CANDIDATES = [
     {
         name: 'org.freedesktop.UPower.PowerProfiles',
@@ -328,6 +335,24 @@ function unpackVariant(variant, fallback) {
     } catch (e) {
         return fallback;
     }
+}
+
+// An answer of another length keeps what has stayed in its place so far (the first three, and log out at the end); no
+// kind of sleep is offered then, because the wrong one could be a hibernate the computer cannot come back from.
+function sessionCapabilities(values) {
+    const state = {
+        canSwitchUser: !!values[0],
+        canShutdown: !!values[1],
+        canRestart: !!values[2],
+        canHybridSleep: false,
+        canSuspend: false,
+        canHibernate: false,
+        canLogout: !!values[values.length - 1],
+    };
+    (SESSION_CAPABILITIES[values.length] || []).forEach((name, index) => {
+        if (name in state) state[name] = !!values[index];
+    });
+    return state;
 }
 
 function dbusPathIsValid(path) {
@@ -1227,13 +1252,7 @@ class SessionBackend {
                         available: true,
                         pending: false,
                         error: '',
-                        canSwitchUser: !!values[0],
-                        canShutdown: !!values[1],
-                        canRestart: !!values[2],
-                        canHybridSleep: !!values[3],
-                        canSuspend: !!values[4],
-                        canHibernate: !!values[5],
-                        canLogout: !!values[6],
+                        ...sessionCapabilities(values),
                     };
                     this._onChanged(this._state);
                 } catch (e) {

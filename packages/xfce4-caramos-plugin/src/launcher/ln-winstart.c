@@ -21,6 +21,7 @@
 #include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-winstart.h"
+#include "../unsaved-work.h"
 
 #define OPEN_MS 240
 #define CLOSE_MS 150
@@ -1076,15 +1077,23 @@ fly_add (LnWinStart *ws, GtkWidget *fly, const char *icon, const char *text, GCa
   return button;
 }
 
-/* Opens ITEMS above ANCHOR, from its left edge or to its right one (ALIGN_RIGHT), 6 px over it, as winstart.js. */
+/* Opens ITEMS above ANCHOR, from its left edge or to its right one (ALIGN_RIGHT), 6 px over it, as winstart.js. Both
+ * menus end the session at one click: a line over the entries says so when a program has something unsaved. */
 static void
 flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_right)
 {
   GtkWidget *fly = fly_new ();
+  GtkWidget *unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. What is not saved will be lost.")),
+                               "caramos-ws-flyout-note");
   GtkAllocation card, a;
   int x = 0, y = 0;
 
   close_flyout (ws);
+  gtk_label_set_xalign (GTK_LABEL (unsaved), 0);
+  gtk_label_set_line_wrap (GTK_LABEL (unsaved), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (unsaved), 28);
+  caramos_unsaved_work_watch (unsaved);
+  gtk_box_pack_start (GTK_BOX (fly), unsaved, FALSE, FALSE, 0);
   for (const FlyItem *it = items; it->text != NULL; it++)
     g_object_set_data (G_OBJECT (fly_add (ws, fly, it->icon, it->text, G_CALLBACK (on_fly_clicked))), "ln-argv",
                        (gpointer) it->argv);
@@ -1109,7 +1118,7 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
   ws->fly_anchor = anchor;
 }
 
-/* The Start stays open, for the next app. */
+/* The Start stays open, for the next app; it closes to tell that the icon could not be written (as appmenu.js). */
 static void
 on_fly_desktop (GtkButton *button, gpointer user_data)
 {
@@ -1118,7 +1127,12 @@ on_fly_desktop (GtkButton *button, gpointer user_data)
 
   close_flyout (user_data);
   if (!ln_desktop_add (path, &error))
-    g_warning ("launcher: %s", error->message);
+    {
+      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+
+      g_message ("launcher: %s", error->message);
+      run (user_data, argv);
+    }
 }
 
 static void

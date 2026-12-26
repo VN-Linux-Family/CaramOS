@@ -89,7 +89,7 @@ spin (void)
 /* Runs the main loop until EXPR holds (FALSE after 5 s). */
 #define WAIT(expr) \
   ({ \
-    gint64 end_ = g_get_monotonic_time () + 5 * G_USEC_PER_SEC; \
+    gint64 end_ = g_get_monotonic_time () + 30 * G_USEC_PER_SEC; \
     while (!(expr) && g_get_monotonic_time () < end_) \
       { \
         spin (); \

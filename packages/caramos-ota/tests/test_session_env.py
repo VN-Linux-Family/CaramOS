@@ -112,7 +112,7 @@ class GtkTests(unittest.TestCase):
             self.addCleanup(server.wait, 10)
             self.addCleanup(server.terminate)
             socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
-            for _ in range(50):
+            for _ in range(300):
                 if socket.exists():
                     break
                 time.sleep(0.1)

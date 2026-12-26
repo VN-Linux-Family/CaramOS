@@ -131,6 +131,36 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         ):
             self.assertIn(capability, self.source)
 
+    def _session_capabilities(self, answers: list) -> list[dict]:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        parts = [re.search(r"^const SESSION_CAPABILITIES = .*?;\n", self.source, re.S | re.M),
+                 re.search(r"^function sessionCapabilities\(.*?^}\n", self.source, re.S | re.M)]
+        self.assertTrue(all(parts), "the applet does not read the answer by its length")
+        script = "".join(part.group(0) for part in parts) + (
+            f"console.log(JSON.stringify({json.dumps(answers)}.map(sessionCapabilities)));")
+        return json.loads(subprocess.run([node, "-e", script], check=True, capture_output=True, text=True).stdout)
+
+    def test_the_answer_of_either_session_manager_is_read_right(self) -> None:
+        """cinnamon-session 6.6 (Mint 22.3) answers seven values, 6.8 (Mint 27) eight: suspend-then-hibernate came in
+        before suspend, and read by the old places "suspend" was offered as "hibernate" and "log out" was missing."""
+        old, new, other = self._session_capabilities([
+            [True, True, True, False, True, False, True],
+            [True, True, True, False, False, True, False, True],    # as a computer with Mint 27 answered
+            [True, True, True, True, True, True, True, True, True],
+        ])
+        for state in (old, new):
+            self.assertEqual({"canSwitchUser": True, "canShutdown": True, "canRestart": True, "canHybridSleep": False,
+                              "canSuspend": True, "canHibernate": False, "canLogout": True}, state)
+        # An answer nobody knows yet: what every version has kept in its place, and no kind of sleep.
+        self.assertEqual({"canSwitchUser": True, "canShutdown": True, "canRestart": True, "canHybridSleep": False,
+                          "canSuspend": False, "canHibernate": False, "canLogout": True}, other)
+
+    def test_hibernate_follows_the_computer(self) -> None:
+        for answer in ([False, True, True, False, True, True, True], [False, True, True, True, True, True, True, True]):
+            self.assertTrue(self._session_capabilities([answer])[0]["canHibernate"])
+
     def test_backend_cleanup_is_present(self) -> None:
         for backend in (
             "_networkBackend",

@@ -73,12 +73,19 @@ class CodeTests(unittest.TestCase):
 class LanTests(unittest.TestCase):
     """The teacher's server and the student's side talking over the loopback network."""
 
+    def discover(self, **options) -> list[pairing.Teacher]:
+        """Asked again when nobody answered: on a busy computer the server's thread may come too late."""
+        for _ in range(20):
+            if teachers := pairing.discover(**options):
+                return teachers
+        return []
+
     def test_discover_download_and_register(self) -> None:
         registered: list[pairing.Student] = []
         server = pairing.TeacherServer("maygv", "Phòng máy 1", VEYON, KEY, registered.append, udp_port=0,
                                        http_port=0, bind="127.0.0.1").start()
         self.addCleanup(server.stop)
-        teachers = pairing.discover(timeout=1.0, port=server.udp_port, targets=["127.0.0.1"])
+        teachers = self.discover(timeout=1.0, port=server.udp_port, targets=["127.0.0.1"])
         self.assertEqual([pairing.Teacher("127.0.0.1", "maygv", "Phòng máy 1", VEYON, server.http_port)], teachers)
         key = pairing.fetch_key(teachers[0])
         self.assertEqual(KEY, key)
@@ -101,7 +108,7 @@ class LanTests(unittest.TestCase):
         self.addCleanup(server.stop)
         here = [{"local": "127.0.0.1", "prefixlen": 24, "scope": "global"}]
         with mock.patch.object(pairing, "ipv4_addresses", return_value=here):
-            teachers = pairing.discover(timeout=1.2, port=server.udp_port)
+            teachers = self.discover(timeout=1.2, port=server.udp_port)
         self.assertEqual([pairing.Teacher("127.0.0.5", "maygv", "Phòng máy 1", VEYON, server.http_port)], teachers)
 
     def test_the_addresses_searched(self) -> None:

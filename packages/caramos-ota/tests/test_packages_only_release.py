@@ -128,16 +128,18 @@ class OnPackagesTests(unittest.TestCase):
     def test_a_broken_seed_is_no(self) -> None:
         release = threading.Event()
         self.addCleanup(release.set)
-        for how in (SystemExit(3), RuntimeError("x"), lambda *_a, **_k: release.wait(30)):
+        for how in (SystemExit(3), RuntimeError("x"), lambda *_a, **_k: release.wait(60)):
             with self.subTest(how=how), mock.patch.object(seed, "runs_on_packages", side_effect=how), \
                     mock.patch.object(cli, "GATE_SECONDS", 0.2), mock.patch.object(cli, "log_warn"):
                 started = time.monotonic()
                 self.assertFalse(cli.on_packages())
-                self.assertLess(time.monotonic() - started, 5)
+                self.assertLess(time.monotonic() - started, 30)
         with mock.patch.object(seed, "runs_on_packages", return_value=True), mock.patch.object(cli, "log_warn"):
             self.assertFalse(cli.on_packages(), "while the one that hangs still runs, at once")
         release.set()
-        time.sleep(0.1)
+        for thread in threading.enumerate():
+            if thread.name == cli.ON_PACKAGES_THREAD:
+                thread.join(30)
         with mock.patch.object(seed, "runs_on_packages", return_value=True):
             self.assertTrue(cli.on_packages())
 

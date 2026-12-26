@@ -25,6 +25,7 @@
 #include "ln-pad.h"
 #include "ln-winstart.h"
 #include "ln-window.h"
+#include "../unsaved-work.h"
 
 #define DEFAULT_DATADIR "/usr/share/xfce4-caramos-plugin"
 #define RADIUS 24
@@ -1420,8 +1421,7 @@ on_desktop_clicked (GtkButton *button, gpointer user_data)
     }
   g_message ("launcher: %s", error->message);
   {
-    const char *argv[] = { "notify-send", "--icon=dialog-error", _("The icon could not be put on the desktop"),
-                           error->message, NULL };
+    const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
 
     run_command (w, argv);
   }
@@ -1867,22 +1867,30 @@ on_menu_power (GtkButton *button, gpointer user_data)
 {
   LnWindow *w = user_data;
   Power power = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ln-power"));
-  GtkWidget *menu, *question, *yes;
+  GtkWidget *menu, *question, *unsaved, *yes;
 
   if (power == POWER_SLEEP)
     {
       power_run (w, power);
       return;
     }
-  w->asked_at = g_get_monotonic_time ();
   menu = open_menu (w, w->power_button);
   question = styled (gtk_label_new (power_question (power)), "caramos-ln-menu-question");
   gtk_label_set_xalign (GTK_LABEL (question), 0);
   gtk_box_pack_start (GTK_BOX (menu), question, FALSE, FALSE, 0);
+  unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. What is not saved will be lost.")),
+                    "caramos-ln-menu-question");
+  gtk_label_set_xalign (GTK_LABEL (unsaved), 0);
+  gtk_label_set_line_wrap (GTK_LABEL (unsaved), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (unsaved), 28);
+  caramos_unsaved_work_watch (unsaved);
+  g_signal_connect_swapped (unsaved, "show", G_CALLBACK (show_power_menu), w); /* the menu grew: its place again */
+  gtk_box_pack_start (GTK_BOX (menu), unsaved, FALSE, FALSE, 0);
   yes = menu_item (w, menu, NULL, power_name (power), G_CALLBACK (on_menu_yes));
   g_object_set_data (G_OBJECT (yes), "ln-power", GINT_TO_POINTER (power));
   menu_item (w, menu, NULL, _("Cancel"), G_CALLBACK (on_menu_no));
   show_power_menu (w);
+  w->asked_at = g_get_monotonic_time (); /* from now on it can be seen; asking for the session bus above may take a while */
 }
 
 static void

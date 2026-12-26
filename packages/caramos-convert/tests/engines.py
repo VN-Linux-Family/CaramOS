@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import fcntl
 import json
 import os
 import shutil
@@ -97,11 +98,19 @@ elif program == "systemd-inhibit":
     note(["ends"])
 elif program == "timeshift":
     note(args)
+    # A window that the person closes at this stage has gone before this ends: else the next question may still reach it.
+    with open(f"{base}/window") as file:
+        closes = "progress:snapshot" in json.load(file)
+    end = time.monotonic() + 20
+    while closes and '"closes"' not in open(f"{base}/calls").read() and time.monotonic() < end:
+        time.sleep(0.01)
     if plan["timeshift_fails"]:
         print("E: Device not found")
         sys.exit(1)
     print("Tagged snapshot '2026-12-23_10-00-00': ondemand")
 elif program == "window":
+    here = open(f"{base}/window-here", "a")
+    fcntl.flock(here, fcntl.LOCK_SH)    # until it has ended: wait_for_the_window() below
     note(["opens"])
     time.sleep(plan["window_loads"])
     note(["ready"])
@@ -122,8 +131,9 @@ elif program == "window":
             with open(f"{base}/window", "w") as file:
                 json.dump(rules, file)
             if answer == "close":
+                os.close(0), os.close(1)    # gone for the engine before the story says so
                 note(["closes"])
-                break
+                os._exit(0)
             if answer == "hang":
                 time.sleep(5)
                 break
@@ -238,11 +248,22 @@ class EngineComputer(Computer):
         while time.monotonic() < end:
             done, status = os.waitpid(child, os.WNOHANG)
             if done:
+                self.wait_for_the_window()
                 return os.waitstatus_to_exitcode(status)
             time.sleep(0.01)
         os.kill(child, signal.SIGKILL)
         os.waitpid(child, 0)
         raise AssertionError(f"the engine did not end:\n{self.output()}\n{self.story()}")
+
+    def wait_for_the_window(self) -> None:
+        """Its last words may come after the engine has ended."""
+        end = time.monotonic() + 20
+        with open(self.base / "window-here", "a", encoding="utf-8") as file:
+            while time.monotonic() < end:
+                try:
+                    return fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    time.sleep(0.01)
 
     def run(self, *argv: str, **how: object) -> int:
         return self.wait(self.start(*argv, **how))

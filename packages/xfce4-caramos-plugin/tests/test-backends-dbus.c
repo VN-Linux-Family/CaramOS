@@ -369,7 +369,7 @@ pump (guint ms)
 static gboolean
 pump_until (const int *counter, int at_least)
 {
-  gint64 end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
   while (*counter < at_least && g_get_monotonic_time () < end)
     {
@@ -383,7 +383,7 @@ pump_until (const int *counter, int at_least)
 static gboolean
 pump_probe (void)
 {
-  gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
 
   while (!cc_xfconf_probe_done () && g_get_monotonic_time () < end)
     {
@@ -422,7 +422,7 @@ sync_events (const char *channel)
 static void
 wait_get (const char *channel, const char *property, const char *expected)
 {
-  gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+  gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
   char *value = get (channel, property);
 
   while (strcmp (value, expected) != 0 && g_get_monotonic_time () < end)
@@ -1293,7 +1293,7 @@ body_night_light (void)
 
   /* Turned on by another process: every change of the screens sets the warm ramps again. */
   put ("caramos-control-center", "/night-light", "bool", "true");
-  for (gint64 end = g_get_monotonic_time () + 10 * G_USEC_PER_SEC;
+  for (gint64 end = g_get_monotonic_time () + 30 * G_USEC_PER_SEC;
        !cc_night_light_enabled (light) && g_get_monotonic_time () < end;)
     pump (20);
   g_assert_true (cc_night_light_enabled (light));

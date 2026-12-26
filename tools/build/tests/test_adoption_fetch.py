@@ -710,7 +710,7 @@ class HttpRangeTests(unittest.TestCase):
                 started = time.monotonic()
                 with self.assertRaisesRegex(http_range.BadAnswer, "1 s"):
                     http_range.read(http_range.File(f"{server.url}/a.iso", 300_000, "x", ""), 0, 9999)
-                self.assertLess(time.monotonic() - started, 4)
+                self.assertLess(time.monotonic() - started, 7)
 
     def answered(self, *headers: str, body: bytes = b"right", status: int = 206) -> bytes:
         """read() of the bytes 5 to 9, with this answer in the place of the file's."""

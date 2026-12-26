@@ -49,8 +49,8 @@ class StartPanelDirs(unittest.TestCase):
             env = {"PATH": f"{bindir}:{os.environ['PATH']}", "OUT": str(out)}
             if env_dirs is not None:
                 env["XDG_CONFIG_DIRS"] = env_dirs.replace("OLD", str(old_dir)).replace("NEW", str(new_dir))
-            subprocess.run(["sh", str(script)], env=env, check=True, timeout=20)
-            for _ in range(50):
+            subprocess.run(["sh", str(script)], env=env, check=True, timeout=60)
+            for _ in range(600):
                 if out.exists():
                     break
                 time.sleep(0.1)

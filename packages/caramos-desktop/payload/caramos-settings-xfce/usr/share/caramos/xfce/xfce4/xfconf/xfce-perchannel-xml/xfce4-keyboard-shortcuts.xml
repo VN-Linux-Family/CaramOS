@@ -25,6 +25,7 @@
       <property name="XF86WWW" type="string" value="exo-open --launch WebBrowser"/>
       <property name="&lt;Super&gt;p" type="string" value="xfce4-display-settings --minimal"/>
       <property name="&lt;Primary&gt;Escape" type="string" value="xfdesktop --menu"/>
+      <property name="&lt;Primary&gt;&lt;Shift&gt;Escape" type="string" value="xfce4-taskmanager"/>
       <property name="Print" type="string" value="caramos-print-screen"/>
       <property name="&lt;Primary&gt;Print" type="string" value="caramos-print-screen --delay 5"/>
       <property name="&lt;Shift&gt;&lt;Super&gt;s" type="string" value="caramos-screenshot-area"/>

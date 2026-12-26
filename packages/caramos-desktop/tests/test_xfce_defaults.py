@@ -41,13 +41,14 @@ FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 # Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
 # caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). Two are no longer
-# the overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut)
-# and whose Super+Shift+S runs caramos-screenshot-area (test_screenshot_area.py), and
+# the overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut),
+# whose Super+Shift+S runs caramos-screenshot-area (test_screenshot_area.py) and whose Ctrl+Shift+Esc opens the task
+# manager since 2.0 (test_task_manager_shortcut), and
 # xfce4-power-manager.xml, whose monitor sleeps after 15 minutes since 1.7.0
 # (test_screen_dark_after_15_and_locked_after_30_minutes).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
-    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "24030e26a8680992dc8d6d1a6dc865de235ff9c9dd45e239875f462a96c2c86d",
+    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "8c6e112ae1e302e07e02ced3f8eb77051fa31f81ea2bffa46f6243f79f2897d3",
     f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
     f"{CHANNELS}/xfce4-power-manager.xml": "c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3",
     f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
@@ -488,6 +489,13 @@ class ValuesTests(SessionCase):
         root = self.fake_root()
         root.install(self.debs[PACKAGE])
         self.assertEqual(self.channel(root, "xfce4-keyboard-shortcuts")["/commands/default/<Alt>F1"], "caramos-launcher")
+
+    def test_task_manager_shortcut(self) -> None:
+        """Ctrl+Shift+Esc opened nothing, and people from Windows know it as the task manager's."""
+        root = self.fake_root()
+        root.install(self.debs[PACKAGE])
+        self.assertEqual(self.channel(root, "xfce4-keyboard-shortcuts")["/commands/default/<Primary><Shift>Escape"],
+                         "xfce4-taskmanager")
 
     def test_screen_dark_after_15_and_locked_after_30_minutes(self) -> None:
         """REG-10, migration 20261125130000: dark after 15 minutes, locked after half an hour. light-locker counts its

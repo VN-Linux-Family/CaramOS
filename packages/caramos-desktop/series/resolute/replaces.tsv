@@ -4,6 +4,7 @@ debian/caramos-branding.d/20-boot.line-back	ce69c6eb2db41d7292b4eec704dee00ab899
 debian/caramos-desktop-xfce.d/10-apps.recommends	c97029af35b18856c2248af48535deffa39e552647fffb8b2a6c020a566d31c7
 debian/caramos-settings-common.d/40-system.originals	66ae390bb6c63e1ba140a9b9eb3caf937c43fc4bcd2a527ea51ba6234927db70
 debian/caramos-settings-common.d/60-mintreport.patches	a2818cb145bb40f8e2006fa2b40faeb8e6fa3ce8ff33e05c0f77a2351e9576fd
+payload/caramos-settings-cinnamon/etc/dconf/db/local.d/01-caramos-shortcuts	d714b5035e82ed4ee4da140a83763c91811df505c634def1d3afdb1254064c6d
 payload/caramos-settings-common/etc/apt/sources.list.d/fcitx5-lotus.list	4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d
 payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml	c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3
 payload/caramos-settings-xfce/usr/share/xfce4/applications/xfce-settings-manager.desktop	9af6280040ed239709b76a38d84062ea6a7a9fa2ca499c3355d957f7eade1a9e

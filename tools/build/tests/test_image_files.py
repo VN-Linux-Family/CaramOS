@@ -1537,6 +1537,8 @@ cat {fake}/$file
                 (["Windows", "CaramOS 1.7.0 Xfce"], set(), {"manual": "advanced", "replace": "ubuntu_format CaramOS 1.7.0 Xfce",
                                                             "use_device": "multiple_os_format"}),
                 (["Windows"], {"resize"}, {"manual": "advanced", "use_device": "multiple_os_format", "resize": "single_os_resize"}),
+                # A drive with BitLocker: "beside it" comes first, as it did before CaramOS was known by name.
+                ([old], {"bitlocker"}, {**no_replace, "replace": "ubuntu_format " + old, "resize": "ubuntu_resize " + old}),
                 # partman found another partition than the one with this name, or a second one: nothing is offered for it.
                 ([old], set(), no_replace, "CaramOS 1.6.0 Xfce"),
                 (["Windows", old], set(), no_replace, "Windows"),

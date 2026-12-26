@@ -1581,6 +1581,9 @@ one_old = """                if 'replace' in self.extra_options:
                     q = 'ubiquity/partitioner/ubuntu_format'
 """
 two_old = one_old.replace("\n    ", "\n")[4:]
+one_resize_old = """                elif resize_option:
+                    q = 'ubiquity/partitioner/ubuntu_resize'
+"""
 found_old = """                    for option in replace:
                         self.extra_options['replace'].append(option[2])
 """
@@ -1611,6 +1614,8 @@ PATCHES = {
 """),
         (one_old, one_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(system):")),
         (two_old, two_old.replace("if 'replace' in self.extra_options:", "if self.caramos_can_replace(ubuntu):")),
+        # With BitLocker on another drive, "beside it" was the first entry before CaramOS was known by name; it stays so.
+        (one_resize_old, one_resize_old.replace("resize_option:", "resize_option or bitlocker:")),
         (options_old, """    def caramos_can_replace(self, name):
         paths = self.extra_options.get('replace_paths', [])
         return len(paths) == 1 and misc.find_in_os_prober(paths[0]) == name

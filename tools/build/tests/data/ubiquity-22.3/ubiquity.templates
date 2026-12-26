@@ -238,3 +238,26 @@ Description-vi.UTF-8: Không thể cài đặt GRUB vào ${BOOTDEV}
  Việc thực thi lệnh « grub-install ${BOOTDEV} » (cài đặt GRUB) bị lỗi.
  .
  Đây là lỗi trầm trọng.
+
+Template: ubiquity/partitioner/ubuntu_format
+Type: text
+Description: Erase ${CURDISTRO} and reinstall
+ <span foreground="darkred">Warning:</span> This will delete all your
+ ${CURDISTRO} programs, documents, photos, music, and any other files.
+Description-vi.UTF-8: Xóa ${CURDISTRO} và cài đặt lại
+ <span foreground="darkred">Cảnh báo:</span> Việc này sẽ xóa toàn bộ các chương trình, tài liệu, ảnh, nhạc và những tập tin khác trong ${CURDISTRO} của bạn.
+
+Template: ubiquity/partitioner/heading_one
+Type: text
+Description:
+ This computer currently has ${OS} on it. What would you like to do?
+Description-vi.UTF-8:
+ Máy tính này hiện đang có hệ điều hành ${OS} . Bạn muốn làm gì?
+
+Template: ubiquity/partitioner/heading_dual
+Type: text
+Description:
+ This computer currently has ${OS1} and ${OS2} on it. What would you like
+ to do?
+Description-vi.UTF-8:
+ Máy tính này hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?

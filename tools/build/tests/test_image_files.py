@@ -203,7 +203,7 @@ class InstallerHookTests(unittest.TestCase):
         text = self.files()["misc.py"]
         self.assertEqual(text.count("ReleaseInfo(name='CaramOS', version='1.7.0')"), 1)
         self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])  # as check-root will look at it
-        self.assertEqual(templates.read_text("utf-8").count("install CaramOS"), 1)
+        self.assertEqual(templates.read_text("utf-8").count("to install CaramOS"), 1)
         self.assertEqual(templates.read_text("utf-8").count("Linux Mint"), 1)
         self.assertNotEqual(self.run_hook("0200").returncode, 0)  # not without a version
 
@@ -428,14 +428,26 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                     self.assertEqual(space["get_string"](asked, "en_US.UTF-8"), "English")
         # The page puts the reason in.
         self.assertIn("${ERRORMSG}", space["get_string"]("ubiquity/text/save_recovery_key_info", "vi"))
-        # These have no template: without a word of ours the page keeps the English of its .ui file.
-        self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
-        self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+        # These have no template: ubiquity leaves such a label as it is, so it would stay Vietnamese for whoever chooses
+        # English after it (two labels of the codec page, seen on 26 December 2026). Their English is that of the .ui files.
+        for name, ours, theirs in (("recovery_mismatch", "Hai khóa không giống nhau", "Mismatch"),
+                                   ("disable_secureboot", "Thiết lập Secure Boot", "Configure Secure Boot"),
+                                   ("secureboot_more_label", "<u>Xem thêm</u>", "<u>Learn more...</u>")):
+            self.assertEqual([space["get_string"](name, language) for language in ("vi", "en_US.UTF-8", "fr_FR.UTF-8")],
+                             [ours, theirs, theirs])
+            if name != "recovery_mismatch":
+                self.assertIn(theirs.replace("<", "&lt;").replace(">", "&gt;"), self.files()["stepPrepare.ui"])
+        self.assertIsNone(space["get_string"]("a_label_of_their_own", "en_US.UTF-8"))
         # The buttons of the box "Các tính năng nâng cao" said Cancel and OK (the first trial of 2.0).
         self.assertEqual([space["get_string"](name, "vi_VN.UTF-8") for name in ("advanced_features_cancelbutton",
                                                                                "advanced_features_okbutton")],
                          ["_Hủy", "_Đồng ý"])
-        self.assertIsNone(space["get_string"]("advanced_features_okbutton", "en_US.UTF-8"))
+        self.assertEqual([space["get_string"](name, "en_US.UTF-8") for name in ("advanced_features_cancelbutton",
+                                                                                 "advanced_features_okbutton")],
+                         ["_Cancel", "_OK"])
+        # A template of its own, as 26.04 has for the first, stays the one that is asked.
+        space["get_translations"] = lambda: {"ubiquity/text/recovery_mismatch": {"c": "The keys differ"}}
+        self.assertEqual(space["get_string"]("recovery_mismatch", "en_US.UTF-8"), "The keys differ")
 
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
@@ -538,11 +550,18 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
             text = package.read_text(encoding="utf-8")
             self.assertIn("\nDescription-vi.UTF-8: Tự chia ổ đĩa\n", text)
             self.assertIn("Máy này chỉ có ${SIZE}.", text)
+            # Beside Linux Mint: the one that is installed is CaramOS, and no space before the full stop (26 December 2026).
+            self.assertIn("Description: Erase ${CURDISTRO} and install CaramOS\n", text)
+            self.assertIn("Description-vi.UTF-8: Xóa ${CURDISTRO} rồi cài CaramOS\n", text)
+            self.assertIn(" Máy tính này đang có ${OS}. Bạn muốn làm gì?\n", text)
+            self.assertIn(" Máy tính này đang có ${OS1} và ${OS2}. Bạn muốn làm gì?\n", text)
             self.assertIn("là chỗ chứa CaramOS.\n .\n Hãy chọn một phân vùng, bấm Đổi", text)
             text = kept.read_text(encoding="utf-8")
             self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
             self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
             self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+            self.assertIn("Description: Erase ${CURDISTRO} and install CaramOS\nDescription-vi.utf-8: Xóa ${CURDISTRO} rồi cài CaramOS\n", text)
+            self.assertIn("-vi.utf-8: Máy tính này đang có ${OS}. Bạn muốn làm gì?\n", text)
             # A partition kept without formatting: the title asks whether to go back to the partitioner, so the text says when.
             self.assertIn("Description-vi.utf-8: Bạn có muốn quay lại trình phân vùng đĩa?\nExtended_description: The file system", text)
             self.assertIn("vẫn giữ nguyên. Muốn định dạng phân vùng này thì bạn quay lại trình phân vùng.\\n\\nĐừng quên", text)

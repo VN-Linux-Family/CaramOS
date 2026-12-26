@@ -386,7 +386,8 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
 # Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
-# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao".
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao". Vài chữ trong đó
+# ubiquity không có cả tiếng Anh, nên khi đổi từ tiếng Việt sang tiếng khác thì chữ tiếng Việt nằm lại: các chữ đó có thêm tiếng Anh ở đây.
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -437,6 +438,17 @@ new = f'''    {marker} has two answers that mean two things.
             'advanced_features_okbutton': '_Đồng ý',
         }}
         word = words.get(name.removeprefix('ubiquity/text/'))
+        if word is not None:
+            return word
+    elif map_widget_name(prefix, name) not in get_translations():
+        # Words of ours above without a template: they would stay Vietnamese when another language is chosen after it.
+        word = {{
+            'recovery_mismatch': 'Mismatch',
+            'disable_secureboot': 'Configure Secure Boot',
+            'secureboot_more_label': '<u>Learn more...</u>',
+            'advanced_features_cancelbutton': '_Cancel',
+            'advanced_features_okbutton': '_OK',
+        }}.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
             return word
 {old}'''
@@ -776,6 +788,11 @@ WORDS = {
     # Trang chọn cách cài, và hộp "Các tính năng nâng cao"
     "Vài thứ khác": "Tự chia ổ đĩa",
     "Không chọn gì": "Chưa chọn",
+    # Máy đang có Linux Mint: nói "cài đặt lại" thì tưởng là cài lại Linux Mint. Câu tiếng Anh cũng vậy.
+    "Xóa ${CURDISTRO} và cài đặt lại": "Xóa ${CURDISTRO} rồi cài CaramOS",
+    "Description: Erase ${CURDISTRO} and reinstall": "Description: Erase ${CURDISTRO} and install CaramOS",
+    "hiện đang có hệ điều hành ${OS} . Bạn muốn làm gì?": "đang có ${OS}. Bạn muốn làm gì?",
+    "hiện có ${OS1} và ${OS2} . Bạn muốn làm gì?": "đang có ${OS1} và ${OS2}. Bạn muốn làm gì?",
     "Việc này sẽ làm xóa toàn bộ": "Việc này sẽ xóa toàn bộ",
     "Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.":
         "Có LVM thì sau này đổi cỡ phân vùng dễ hơn, và lưu được trạng thái ổ đĩa để quay lại khi cần.",

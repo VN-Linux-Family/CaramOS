@@ -19,6 +19,7 @@ const caramosSearch = require('./caramosSearch');
 const appmenu = require('./appmenu');   // a right click on an app
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
+const {Zoom, cells, resize, GRID} = require('./iconsize');   // Ctrl and the mouse wheel
 
 // Vietnamese as written, English for a session in any other language (as CaramOS Looks's words.py).
 const VI = GLib.get_language_names()[0].startsWith('vi');
@@ -33,7 +34,6 @@ const px = n => n * (global.ui_scale || 1);
 const OPTIONS = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'caramos', 'look', 'launchpad.json']);
 let COLS = 7;
 let ROWS = 5;
-let PER_PAGE = COLS * ROWS;
 let FLAT = false;
 
 function readOptions() {
@@ -44,7 +44,6 @@ function readOptions() {
     } catch (e) { /* none: Launchpad as it was */ }
     COLS = o.columns >= 4 && o.columns <= 10 ? o.columns : 7;
     ROWS = o.rows >= 3 && o.rows <= 7 ? o.rows : 5;
-    PER_PAGE = COLS * ROWS;
     FLAT = o.groups === 'flat';
 }
 
@@ -132,6 +131,44 @@ var Launchpad = class Launchpad {
     constructor(applet) {
         this.applet = applet;
         this.actor = null;
+        this._zoom = new Zoom(() => [this._usual, GRID], () => this._resize());
+    }
+
+    // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid (COLS x ROWS: the look's options), fewer cells
+    // on a page when the account wants the icons bigger, more when smaller (iconsize.js).
+    _measure() {
+        const mon = this.mon, u = px(1);
+        const gridW = Math.min(Math.round(mon.width * 0.76), px(1500));
+        const gridH = Math.round(mon.height * 0.70);
+        const usual = Math.round(Math.min(96, Math.floor(gridH / ROWS) * 0.62 / u, Math.floor(gridW / COLS) * 0.52 / u));
+        this._usual = usual;
+        this.iconSize = this._zoom.size(usual, GRID);
+        this.cols = cells(gridW, COLS, px(usual), px(this.iconSize), px(66), px(96));
+        this.perPage = this.cols * cells(gridH, ROWS, px(usual), px(this.iconSize), px(41), px(72));
+        this.cellW = Math.floor(gridW / this.cols);
+        this.cellH = Math.floor(gridH / (this.perPage / this.cols));
+        this.gridX = Math.round((mon.width - this.cellW * this.cols) / 2);
+        this.gridY = Math.round(mon.height * 0.135);
+    }
+
+    // The same tiles at the size chosen now, on the page that has the first one seen before.
+    _resize() {
+        if (!this.items) return;
+        this._closeMenu();
+        const first = this.page * this.perPage;
+        this._measure();
+        this.items.forEach((item, i) => {
+            item.set_size(this.cellW, this.cellH);
+            item._label.set_width(this.cellW - px(16));
+            if (this.shown[i].apps) this._drawFolder(item._icon);
+            else resize(item._icon, this.iconSize);
+        });
+        this._lay(0);
+        const at = this._picked && this.selected >= 0 ? this.selected : first;
+        this.page = Math.min(Math.floor(at / this.perPage), this._pageCount() - 1);
+        this.pages.remove_transition('translation-x');
+        this.pages.translation_x = -this.page * this.mon.width;
+        this._updateDots();
     }
 
     get isOpen() {
@@ -156,6 +193,8 @@ var Launchpad = class Launchpad {
     open() {
         if (this.isOpen) return;
         readOptions();
+        this._zoom.read();
+        this._picked = false;
         const mon = Main.layoutManager.primaryMonitor;
         this.mon = mon;
         this.page = 0;
@@ -185,14 +224,7 @@ var Launchpad = class Launchpad {
         dim.style = `background-color: rgba(0, 0, 0, ${dimFor(blur)});`;
         this.actor.add_child(dim);
 
-        // Grid geometry: Launchpad keeps wide side margins and a 7 x 5 grid (COLS x ROWS: the look's options).
-        const gridW = Math.min(Math.round(mon.width * 0.76), px(1500));
-        const gridH = Math.round(mon.height * 0.70);
-        this.cellW = Math.floor(gridW / COLS);
-        this.cellH = Math.floor(gridH / ROWS);
-        this.iconSize = Math.round(Math.min(96, this.cellH * 0.62 / px(1), this.cellW * 0.52 / px(1)));
-        this.gridX = Math.round((mon.width - this.cellW * COLS) / 2);
-        this.gridY = Math.round(mon.height * 0.135);
+        this._measure();
 
         this.search = new St.Entry({style_class: 'caramos-lp-search', hint_text: tr('Tìm kiếm', 'Search'), can_focus: true,
                                     track_hover: true});
@@ -264,6 +296,7 @@ var Launchpad = class Launchpad {
 
     close() {
         if (!this.isOpen) return;
+        this._zoom.rest();
         const actor = this.actor;
         this.actor = null;
         Main.popModal(actor);
@@ -285,7 +318,7 @@ var Launchpad = class Launchpad {
     }
 
     _pageCount() {
-        return Math.max(1, Math.ceil(this.shown.length / PER_PAGE));
+        return Math.max(1, Math.ceil(this.shown.length / this.perPage));
     }
 
     _build() {
@@ -304,7 +337,13 @@ var Launchpad = class Launchpad {
         this.items.splice(first).forEach(item => item.destroy());
         if (this.none) this.none.destroy();
         this.none = null;
-        const pageCount = this._pageCount(), pages = this.pages.get_children();
+        for (let i = first; i < this.shown.length; i++) this.items.push(this._item(this.shown[i], i));
+        this._lay(first);
+    }
+
+    // The items from the first-th on in their places, and as many pages and dots as they need.
+    _lay(first) {
+        const pageCount = this._pageCount(), pages = this.pages.get_children().filter(page => page !== this.none);
         for (let p = pages.length; p < pageCount; p++) {
             pages.push(new Clutter.Actor({x: p * this.mon.width, y: 0, width: this.mon.width, height: this.mon.height}));
             this.pages.add_child(pages[p]);
@@ -312,12 +351,16 @@ var Launchpad = class Launchpad {
         // An open folder's apps sit lower, under its name.
         const top = this.gridY + (this.folder ? Math.round(this.mon.height * 0.05) : 0);
         for (let i = first; i < this.shown.length; i++) {
-            const item = this._item(this.shown[i], i), at = i % PER_PAGE;
-            item.set_position(this.gridX + (at % COLS) * this.cellW, top + Math.floor(at / COLS) * this.cellH);
-            pages[Math.floor(i / PER_PAGE)].add_child(item);
-            this.items.push(item);
+            const item = this.items[i], at = i % this.perPage, page = pages[Math.floor(i / this.perPage)];
+            const had = item.get_parent();
+            item.set_position(this.gridX + (at % this.cols) * this.cellW,
+                              top + Math.floor(at / this.cols) * this.cellH);
+            if (had === page) continue;
+            if (had) had.remove_child(item);
+            page.add_child(item);
         }
-        if (this.shown.length === 0) {
+        pages.slice(pageCount).forEach(page => page.destroy());
+        if (this.shown.length === 0 && !this.none) {
             this.none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
             this.pages.add_child(this.none);
             this.none.set_position(Math.round(this.mon.width / 2 - px(120)), Math.round(this.mon.height * 0.4));
@@ -338,17 +381,28 @@ var Launchpad = class Launchpad {
 
     // A folder's icon: the first four icons of its apps, two by two, on a round plate the size of an app icon.
     _folderIcon(group) {
-        const small = Math.round(this.iconSize * 0.36);
-        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-lp-folder', width: px(this.iconSize),
-                                        height: px(this.iconSize)});
-        plate.style = `padding: ${Math.round(this.iconSize * 0.1)}px; spacing: ${Math.round(this.iconSize * 0.08)}px;`
-            + ` border-radius: ${Math.round(this.iconSize * 0.24)}px;`;
+        const plate = new St.BoxLayout({vertical: true, style_class: 'caramos-lp-folder'});
         for (let r = 0; r < 2; r++) {
-            const row = new St.BoxLayout({style: `spacing: ${Math.round(this.iconSize * 0.08)}px;`});
-            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(small)));
+            const row = new St.BoxLayout({});
+            group.apps.slice(r * 2, r * 2 + 2).forEach(app => row.add(app.create_icon_texture(this._smallIcon())));
             plate.add(row);
         }
+        this._drawFolder(plate);
         return plate;
+    }
+
+    _smallIcon() {
+        return Math.round(this.iconSize * 0.36);
+    }
+
+    _drawFolder(plate) {
+        const part = share => `${Math.round(this.iconSize * share)}px`;
+        plate.set_size(px(this.iconSize), px(this.iconSize));
+        plate.style = `padding: ${part(0.1)}; spacing: ${part(0.08)}; border-radius: ${part(0.24)};`;
+        for (const row of plate.get_children()) {
+            row.style = `spacing: ${part(0.08)};`;
+            row.get_children().forEach(icon => resize(icon, this._smallIcon()));
+        }
     }
 
     _item(app, index) {
@@ -363,7 +417,7 @@ var Launchpad = class Launchpad {
                                     x_align: Clutter.ActorAlign.CENTER});
         label.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         label.set_width(this.cellW - px(16));
-        label.clutter_text.set_line_alignment(Pango.Alignment.CENTER);
+        label.style = 'text-align: center;';   // in its style: a tile moved to another page has it read again
         box.add(label, {x_fill: true});
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
@@ -373,6 +427,8 @@ var Launchpad = class Launchpad {
             return Clutter.EVENT_STOP;
         });
         button._index = index;
+        button._icon = icon;
+        button._label = label;
         return button;
     }
 
@@ -452,6 +508,7 @@ var Launchpad = class Launchpad {
     }
 
     _onScroll(event) {
+        if (this._zoom.onScroll(event)) return Clutter.EVENT_STOP;
         const now = GLib.get_monotonic_time();
         if (this._lastScroll && now - this._lastScroll < 350000) return Clutter.EVENT_STOP;
         const dir = event.get_scroll_direction();
@@ -611,7 +668,7 @@ var Launchpad = class Launchpad {
         this.selected = index;
         if (index < 0 || !this.items[index]) return;
         this.items[index].add_style_pseudo_class('selected');
-        const page = Math.floor(index / PER_PAGE);
+        const page = Math.floor(index / this.perPage);
         if (page !== this.page) this._goto(page);
     }
 
@@ -619,7 +676,7 @@ var Launchpad = class Launchpad {
         const sym = event.get_key_symbol();
         const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
         if (inMenu === 'close') this._closeMenu();
-        if (inMenu) return Clutter.EVENT_STOP;
+        if (inMenu || this._zoom.onKey(event)) return Clutter.EVENT_STOP;
         // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
         if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape) {
@@ -637,9 +694,9 @@ var Launchpad = class Launchpad {
             this._appMenu(this.shown[this.selected], x + chosen.width / 2, y + chosen.height / 2);
             return Clutter.EVENT_STOP;
         }
-        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}[sym];
+        const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: this.cols, [Clutter.KEY_Up]: -this.cols}[sym];
         if (move !== undefined && n) {
-            const from = this.selected < 0 ? this.page * PER_PAGE - (move > 0 ? 1 : 0) : this.selected;
+            const from = this.selected < 0 ? this.page * this.perPage - (move > 0 ? 1 : 0) : this.selected;
             this._select(Math.max(0, Math.min(n - 1, from + move)));
             this._picked = true;
             return Clutter.EVENT_STOP;

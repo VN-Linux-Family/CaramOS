@@ -8,3 +8,5 @@
     right-click menu, its messages and its settings window.
   * The Vietnamese words of the patches are compiled: Mint's source has a
     compiled file, which the build took as it was.
+  * Ctrl and the wheel over the desktop change the size of its icons, as in
+    Files; Ctrl with +, - and 0 do the same after a click on the desktop.

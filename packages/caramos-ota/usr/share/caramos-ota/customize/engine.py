@@ -932,6 +932,10 @@ def compose(mods, sel, variant, build=True, labels=None):
         zones = []
         if "blocks" in m:
             env.update(blocks_env(sel[slot], lay, palette, by_variant(m.get("vars", {}), variant), variant))
+            # The circle round a Start button alone at the bar's end: 44 px, wider round a bigger picture.
+            start = sel["start-button"]
+            drawn = sel[slot]["start_icon"] if start.get("icon") == "caramos" else start_size(mods, sel)
+            env["START_BOX"] = max(44, int(drawn) + START_AIR)
             zones = blocks_zones(sel[slot], lay, env, variant)
             # Xfce's bars are the nearest style before the blocks (legacy_sel): their drawings too, for its CSS.
             old = legacy_sel(mods, sel, variant)[slot]
@@ -1300,7 +1304,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
         # START_SIZE: the size Cinnamon draws it at; Xfce draws it bigger (start-button/khe/xfce.css) in a place as big as
         # START_ICON, and the patch round it is that much wider on Cinnamon.
-        has["START_SIZE"] = start_size(mods, given)
+        has["START_SIZE"] = xfce_start_size(mods, given)
         # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
         # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
         has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
@@ -1334,7 +1338,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                **has, **palette, **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
         env.pop("use", None)
         if slot == "start-button":
-            env["size"] = start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
+            env["size"] = xfce_start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
             parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -2021,6 +2025,10 @@ def legacy_sel(mods, sel, variant="light"):
                if x["key"] == "mark_color" else None} - {None}
         if x.get("auto") and cleaned[x["key"]] in own:
             cleaned[x["key"]] = AUTO
+    if isinstance(old.get("icon"), int):
+        # The size picked, not the biggest that style had (32 px the shelf, 40 the islands, 48 the bar): past it "Cỡ biểu
+        # tượng" changed nothing on Xfce.
+        cleaned["icon"] = old["icon"]
     return {**sel, "taskbar": {"use": old["use"], **cleaned}}
 
 
@@ -2380,8 +2388,10 @@ def xfce_description(m):
 
 def xfce_option(o):
     """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một thanh nổi" is only
-    Cinnamon's). The same option when it has none."""
+    Cinnamon's), its slider only up to "xfce_max". The same option when it has neither."""
     have = plugin_features()
+    if "xfce_max" in o:
+        o = {**o, "max": o["xfce_max"]}
     if not any(xfce_off(c, have) for c in o.get("choices", [])):
         return o
     return {**o, "choices": [c for c in o["choices"] if not xfce_off(c, have)]}
@@ -3713,10 +3723,36 @@ def start_size(mods, sel):
     """The size Cinnamon draws the Start button's picture at (build_look): on the top bar as big as the bar's icons
     (top_start_size); among the apps as big as theirs (owner 17/12, "lệch size ở giữa": Windows, Unity); else its own
     "Cỡ". sel: the look's modules, the taskbar in blocks (not legacy_sel's)."""
+    return top_start_size(mods, sel) or int(
+        sel["taskbar"]["apps_icon"] if start_with_apps(sel) else sel["start-button"]["size"])
+
+
+def start_with_apps(sel):
+    """Whether the taskbar in blocks has the Start button among the apps: one of them, as big as they are."""
     tb = sel["taskbar"]
-    return top_start_size(mods, sel) or (
-        int(tb["apps_icon"]) if "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
-        else int(sel["start-button"]["size"]))
+    return "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
+
+
+START_AIR = 8  # px: the bar leaves half of it over and under the Start button's picture, and its circle is that much wider
+
+
+def start_room(tb, size, own):
+    """The "start_icon" of the taskbar in blocks for a Start button of this size, by which the bar's height counts it
+    (panel_size): the look's own while the other icons' bar holds it (36 px on the CaramOS look's 56 px bar), else what
+    makes the bar high enough."""
+    air = 2 * int(tb["pad"])
+    if int(size) + START_AIR <= max(int(tb["apps_icon"]), int(tb["tray_icon"]), int(own)) + air:
+        return own
+    return int(size) + START_AIR - air
+
+
+XFCE_START_MAX = 40  # xfce4-panel's button is as big as the bar's icons: a bigger picture is cut off (khe/xfce.css)
+
+
+def xfce_start_size(mods, sel):
+    """start_size() on Xfce, where a Start button apart from the apps has no room of its own."""
+    size = start_size(mods, sel)
+    return size if start_with_apps(sel) else min(size, XFCE_START_MAX)
 
 
 def top_start_size(mods, sel):

@@ -30,8 +30,8 @@ def raise_open_window(startup_id: str = "") -> bool:
     return True
 
 
-def answer_for(window) -> None:
-    """The next Update Center that is opened raises `window` for as long as this program runs."""
+def answer_for(window, raised=lambda: None) -> None:
+    """The next Update Center that is opened raises `window` for as long as this program runs; then raised() is called."""
 
     from gi.repository import Gio, GLib
 
@@ -41,6 +41,7 @@ def answer_for(window) -> None:
         if startup_id:
             window.set_startup_id(startup_id)
         window.present()
+        raised()
 
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)

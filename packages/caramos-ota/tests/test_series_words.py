@@ -79,7 +79,15 @@ class SeriesWordsTests(unittest.TestCase):
         portal = self.catalog("xdg-desktop-portal")
         self.assertEqual("Cho Flameshot chụp màn hình?", portal["Allow %s to Take Screenshots?"] % "Flameshot")
         self.assertEqual(("Từ chối", "Cho phép"), (portal["Deny"], portal["Allow"]))
-        self.assertIn("This permission can be changed at any time from the privacy settings", portal)
+        # The English sends people to "the privacy settings", a page that neither edition has.
+        for english, word in portal.items():
+            self.assertNotRegex(word, "quyền riêng tư|cài đặt ứng dụng", english)
+        self.assertIn("nhớ câu trả lời", portal["This permission can be changed at any time from the privacy settings"])
+        self.assertIn("sẽ hỏi lại", portal["The ‘run in background’ permission can be changed at any time from the app settings"])
+
+    def test_the_folders_of_a_new_account(self) -> None:
+        folders = self.catalog("xdg-user-dirs")
+        self.assertEqual({"Videos": "Video", "Public": "Công khai"}, {key: folders[key] for key in folders if key})
 
     def test_suspend_is_ngu_in_the_settings_and_at_login(self) -> None:
         """One word for one thing: the settings pages and the login screen say "Ngủ" for suspend, like the menus."""

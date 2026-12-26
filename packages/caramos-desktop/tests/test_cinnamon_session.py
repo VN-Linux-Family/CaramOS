@@ -22,7 +22,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fakepkg import composed_deb, failpoints, maintscripts
+from fakepkg import SERIES, composed_deb, failpoints, maintscripts
 from harness import KILLED, UNATTENDED, FakeRoot, debs, memory_folder, ota_deb, require_tools
 from realfiles import PRISTINE, apply_patch
 from test_divert import copy_of
@@ -99,7 +99,8 @@ def sha256(content: bytes) -> str:
 
 
 def shipped(path: str) -> bytes:
-    return (PAYLOAD / path.lstrip("/")).read_bytes()
+    own = PACKAGE_DIR / "series" / SERIES / "payload" / PACKAGE / path.lstrip("/")
+    return (own if own.exists() else PAYLOAD / path.lstrip("/")).read_bytes()
 
 
 def of_1x(path: str) -> bytes:
@@ -332,7 +333,7 @@ class DconfCase(unittest.TestCase):
                 key: self.dconf("read", f"{CUSTOM}/{name}/{key}", DCONF_PROFILE=str(profile))
                 for key in ("name", "command", "binding")
             }
-            for name in ("custom0", "custom1", "custom2")
+            for name in SHIPPED_SHORTCUTS
         }
 
 
@@ -341,6 +342,9 @@ SHIPPED_SHORTCUTS = {
     "custom1": {"name": "'Screenshot to clipboard'", "command": "'caramos-print-screen'", "binding": "['Print']"},
     "custom2": {"name": "'CopyQ'", "command": "'caramos-clipboard'", "binding": "['<Super>v']"},
 }
+if SERIES == "resolute":   # Ctrl+Shift+Esc, which opened nothing: people from Windows know it as the task manager's
+    SHIPPED_SHORTCUTS["custom3"] = {"name": "'System Monitor'", "command": "'superlight --page=processes'",
+                                    "binding": "['<Primary><Shift>Escape']"}
 # 1.x named the program itself, which only the Flameshot from Ubuntu has (test_screenshot_area.py).
 SHORTCUTS_1X = SHIPPED_SHORTCUTS | {"custom0": SHIPPED_SHORTCUTS["custom0"] | {"command": "'flameshot gui'"}}
 
@@ -367,11 +371,24 @@ class ShortcutTests(DconfCase):
             with self.subTest(name):
                 self.assertEqual(self.compiled(package | {name: text}), wanted)
 
+    @unittest.skipUnless(SERIES == "resolute", "1.x has three shortcuts, in the gschema override")
+    def test_the_list_names_every_shortcut(self) -> None:
+        database = self.tmp / "list.db"
+        folder = self.tmp / "list"
+        folder.mkdir()
+        (folder / Path(SHORTCUTS).name).write_bytes(shipped(SHORTCUTS))
+        self.dconf("compile", str(database), str(folder))
+        self.in_force(database)
+        listed = self.dconf("read", CUSTOM.rpartition("/")[0] + "/custom-list", DCONF_PROFILE=str(self.tmp / "profile"))
+        self.assertEqual(listed, str(sorted(SHIPPED_SHORTCUTS)))
+
     def test_1x_keyfiles_change_nothing(self) -> None:
         # Between the installation and the handover, which deletes them, all three are there.
         files = {path.name: path.read_text(encoding="utf-8") for path in OLD.glob("0*")}
         self.assertEqual(sorted(files), ["02-caramos-screenshot-keys", "03-caramos-clipboard-key"])
-        self.assertEqual(self.compiled(files), SHORTCUTS_1X)
+        nothing = dict.fromkeys(("name", "command", "binding"), "")
+        self.assertEqual(self.compiled(files), dict.fromkeys(SHIPPED_SHORTCUTS, nothing) |
+                         {name: SHORTCUTS_1X[name] for name in ("custom0", "custom1", "custom2")})
         self.assertEqual(self.compiled(files | {Path(SHORTCUTS).name: shipped(SHORTCUTS).decode()}), SHORTCUTS_1X)
 
     def test_1x_keyfiles_are_the_known_ones(self) -> None:

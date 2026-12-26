@@ -114,7 +114,7 @@ const key = sym => ({get_key_symbol: () => sym});
 const menuOf = (name, cls) => {
     const m = Object.create(load(name, cls).prototype);
     Object.assign(m, {actor: new Actor(), mon: {x: 0, y: 0, width: 1920, height: 1080}, rows: [], shown: [app], items: [],
-                      selected: -1, _fit: [], view: 'home', panel: {x: 50, y: 50, width: 640, height: 720}, cellW: 100, cellH: 100, iconSize: 64, search: {get_text: () => ''},
+                      selected: -1, _fit: [], view: 'home', _zoom: {onKey: () => false}, cols: 7, perPage: 35, panel: {x: 50, y: 50, width: 640, height: 720}, cellW: 100, cellH: 100, iconSize: 64, search: {get_text: () => ''},
                       close: () => ran.push('close')});
     app.create_icon_texture = () => new Actor();
     return m;

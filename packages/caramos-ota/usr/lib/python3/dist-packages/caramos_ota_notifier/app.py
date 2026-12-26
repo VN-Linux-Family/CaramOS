@@ -70,6 +70,16 @@ LOG_FLUSH_MS = 100      # queued output lines reach the progress view in one bat
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 AFTER_CHECK = "--after-check"
 BUSY_SECONDS = 5        # between two looks at whether another update has ended
+ANSWERS = frozenset({"no-update", "info", "check-failed"})   # the pages that say what a check found
+OLD_ANSWER_SECONDS = 3600
+
+
+def now() -> float:
+    """Seconds since the computer started, those asleep among them (time.monotonic leaves them out)."""
+
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
 # The check could not reach the CaramOS PPA: caramos-ota's own message (from 1.5.1), or what apt-get says.
 UNREACHABLE = (
     "could not reach the caramos update server",
@@ -290,6 +300,7 @@ class UpdateWindowController:
         self.loop = GLib.MainLoop()
         self.upgrade_running = False
         self.checking = False
+        self.answered_at = 0.0
         self.progress_bar = None
         self.stage_label = None
         self.log_view = None
@@ -330,6 +341,8 @@ class UpdateWindowController:
             self.stack.remove(old)
         self.stack.add_named(page, name)
         self.stack.set_visible_child_name(name)
+        if name in ANSWERS:
+            self.answered_at = now()
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
         held = auto_update_ui.held_release()
@@ -430,6 +443,15 @@ class UpdateWindowController:
         self._show_page("checking", build_checking_page(self.close))
         self.thread = threading.Thread(target=self._do_check, daemon=True)
         self.thread.start()
+
+    def look_again(self) -> None:
+        """The Update Center was opened from the menu while this window was open: an answer from hours or days ago is
+        asked for anew, as a new window would (check_first). A page that waits for the person or shows work going on
+        stays."""
+
+        if self.stack.get_visible_child_name() in ANSWERS and now() - self.answered_at >= OLD_ANSWER_SECONDS and \
+                check_first():
+            self.start_check()
 
     def _do_check(self) -> None:
         before = engine_version()
@@ -753,7 +775,7 @@ def open_window(controller: UpdateWindowController) -> None:
     """Show the window until it closes; an Update Center opened meanwhile raises it."""
 
     controller.show()
-    one_window.answer_for(controller.window)
+    one_window.answer_for(controller.window, controller.look_again)
     controller.run()
 
 

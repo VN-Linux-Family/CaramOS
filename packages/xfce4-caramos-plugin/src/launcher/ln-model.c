@@ -159,7 +159,8 @@ intern (LnModel *model, GarconMenuItem *item)
     g_string_append_printf (hay, " %s", garcon_menu_item_get_generic_name (item));
   for (GList *k = garcon_menu_item_get_keywords (item); k != NULL; k = k->next)
     g_string_append_printf (hay, " %s", (const char *) k->data);
-  g_string_append_printf (hay, " %s", id);
+  /* Without ".desktop": with it "desktop" found every app there is. */
+  g_string_append_printf (hay, " %.*s", (int) (strlen (id) - (g_str_has_suffix (id, ".desktop") ? strlen (".desktop") : 0)), id);
   app->hay = ln_fold (hay->str);
   g_string_free (hay, TRUE);
   app->folded = ln_fold (app->name);

@@ -136,7 +136,7 @@ class OldKernelTests(unittest.TestCase):
             self.assertEqual("", old_kernel.kept())
 
     def test_the_newest_kernel_started_by_hand_stands(self) -> None:
-        """rev-batch-1x: the driver does not build (its headers are missing), and the person picked the newest kernel
+        """The driver does not build (its headers are missing), and the person picked the newest kernel
         under "Advanced options" once. The old kernel went on starting at every later start; now the choice stands, and
         DKMS's switch stays while the driver does not build."""
 

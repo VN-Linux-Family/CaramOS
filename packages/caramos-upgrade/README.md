@@ -76,7 +76,7 @@ mời; người trông phòng máy nâng nó bằng tay (mục "Phòng máy" dư
 
 ## Phòng máy
 
-Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng Veyon 4.11 được cả hai chiều (lab2-report), nên phòng máy lên từng máy
+Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng Veyon 4.11 được cả hai chiều (đã thử trên một phòng thật gồm một máy giáo viên và hai máy học sinh, tháng 12/2026), nên phòng máy lên từng máy
 một. Trước hết mọi máy trong phòng cần “Veyon 4.11 (bản mới)” của App Center; máy còn giữ “Veyon 4.7 (bản cũ)” dừng ở
 `veyon-old`. Phòng còn dùng Epoptes thì chuyển sang Veyon trước, ngay trên 1.7 (`epoptes-lab`).
 

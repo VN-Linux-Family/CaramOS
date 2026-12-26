@@ -131,7 +131,7 @@ class LockedScreenTests(unittest.TestCase):
         self.assertEqual(self.xset(""), [])
 
     def test_not_after_a_logout_that_left_programs_behind(self):
-        """rev-batch-1x: logind lists the session that is closing for a while; nobody is logged in."""
+        """After a logout that leaves processes behind, logind lists the session that is closing for a while; nobody is logged in."""
         self.assertEqual(self.xset("c4:user:closing"), [])
         self.assertEqual(self.xset("c5:greeter:online c4:user:closing"), [])
 

@@ -518,8 +518,8 @@ class SeriesOfTheRootTests(IdentityTestCase):
             self.assertIn("CODENAME=adrien\n", (self.root / IDENTITY_DIR / name).read_text(encoding="utf-8"))
 
     def test_the_caramos_ota_of_1x_while_caramos_upgrade_runs(self) -> None:
-        """caramos-upgrade is at work: the caramos-ota of 1.x writes the names of 27 too (dropped in the join of 6a051356f,
-        rev-join-4)."""
+        """caramos-upgrade is at work: the caramos-ota of 1.x writes the names of 27 too (dropped once in the join of
+        6a051356f)."""
         self.make_diverted_root(distrib=MINT_OS_RELEASE)
         write_identity(VERSION, root=self.root, edition="Cinnamon")
         write(self.root / "var/lib/caramos/upgrading", "{}")

@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota_update import home_files
+from caramos_ota_update import context, home_files
 
 MIGRATIONS = "caramos_ota_update.migrations."
 ROOT = os.geteuid() == 0
@@ -424,9 +424,12 @@ class MigrationTests(Homes):
                           "20261119100200_lighten_xfce_session", "20261215210000_lighten_cinnamon_session",
                           "20261216100000_invite_to_new_look"}, found, "these five open each folder themselves")
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_a_command_of_an_account_gets_a_session_of_its_own(self) -> None:
+        with (mock.patch.object(context.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run,
+              mock.patch.object(context.MigrationContext, "log")):
+            for command in (["runuser", "-u", "an", "--", "true"], ["systemctl", "daemon-reload"]):
+                context.MigrationContext().run_command(command)
+        self.assertEqual([True, False], [call.kwargs["start_new_session"] for call in run.call_args_list])
 
 
 if __name__ == "__main__":

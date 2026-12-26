@@ -36,7 +36,7 @@ PROGRAM
     printf '%s\n' "$accounts" | while IFS=: read -r name uid home; do
         [ -n "$name" ] || continue
         status=0
-        timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_HOME=$DPKG_ROOT$home" sh -c "$program" \
+        setsid -w timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_HOME=$DPKG_ROOT$home" sh -c "$program" \
             < /dev/null || status=$?
         case $status in
             0) ;;

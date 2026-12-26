@@ -1380,10 +1380,10 @@ cat {fake}/$file
             self.assertEqual(names["grub_options"]()[-1], ["/dev/sda1", "Windows"])
 
     def words_about(self, function: str, locale: str, *, holds: bool = True, fs: str = "ntfs", esp: str = "Windows", disks: int = 1,
-                    erase: bool = True, more: str = ""):
+                    erase: bool = True, second: str = ""):
         """What caramos_resize_words or caramos_erase_words says about a disk with this Windows."""
         names = self.windows_functions()
-        found = {"/dev/sda1": esp, "/dev/sda4": "Windows Recovery Environment", "/dev/sda5": more}
+        found = {"/dev/sda1": esp, "/dev/sda4": "Windows Recovery Environment", "/dev/sda5": second}
         names["misc"].os_prober = lambda: (found if esp else {}, {})
         names["misc"].find_in_os_prober = lambda device: found.get(device, "")
         names["misc"].format_size = lambda size: f"{size / 10 ** 9:.1f} GB"
@@ -1433,7 +1433,7 @@ cat {fake}/$file
         for systems, wanted in ((["Windows"], "Windows"), (["Windows", "Ubuntu"], "Windows và Ubuntu"),
                                 (["Windows", "Ubuntu", "CaramOS 1.7.0"], "Windows, Ubuntu và CaramOS 1.7.0")):
             self.assertEqual(names(systems), wanted)
-        layout = {"esp": "Windows", "more": "CaramOS 1.7.0"}
+        layout = {"esp": "Windows", "second": "CaramOS 1.7.0"}
         self.assertIn("Windows và CaramOS 1.7.0 cùng mọi tệp", self.words_about("caramos_erase_words", "vi", **layout)[1])
         self.assertIn("Windows, CaramOS 1.7.0 and every file", self.words_about("caramos_erase_words", "en", **layout)[1])
 

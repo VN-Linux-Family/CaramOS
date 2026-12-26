@@ -14,8 +14,8 @@ removed or replaced by the user, or PENDING_DAYS have passed.
 
 Only a Zalo that CaramOS or the App Center installed is replaced: its sha256 is the one in STATE_FILE, or one
 of the pin's known CaramOS builds. A build that is already newer than the pin is kept. The download is
-checked against the pinned size and sha256, or, when upstream rebuilt the tag, against the sha256 GitHub
-gives for the same build of the same tag.
+checked against the pinned size and sha256. When upstream has built the tag again and taken the pinned file away,
+the Zalo in use stays, and the next version of CaramOS or the App Center brings a newer one.
 """
 
 from __future__ import annotations
@@ -29,7 +29,6 @@ import shutil
 import subprocess
 import tempfile
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -69,17 +68,8 @@ class Pin(NamedTuple):
     size: int
     known_builds: tuple[str, ...] = ()   # sha256 of builds CaramOS installed, for a missing state file
 
-    def download_url(self, name: str | None = None) -> str:
-        return f"https://github.com/{self.repository}/releases/download/{self.tag}/{urllib.parse.quote(name or self.asset)}"
-
-    @property
-    def rebuilt_pattern(self) -> re.Pattern[str]:
-        """The same build of the same tag with another commit hash: upstream CI may rebuild a tag."""
-
-        match = re.fullmatch(r"(Zalo-.+?\+ZaDark-)[0-9.]+-[0-9a-f]{7}(-x86_64\.AppImage)", self.asset)
-        if match is None:
-            return re.compile(re.escape(self.asset))
-        return re.compile(re.escape(match.group(1)) + r"[0-9.]+-[0-9a-f]{7}" + re.escape(match.group(2)))
+    def download_url(self) -> str:
+        return f"https://github.com/{self.repository}/releases/download/{self.tag}/{urllib.parse.quote(self.asset)}"
 
 
 class Asset(NamedTuple):
@@ -263,25 +253,6 @@ def _open(url: str, accept: str | None = None):
     return urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=TIMEOUT_SECONDS)
 
 
-def resolve_rebuilt_asset(pin: Pin) -> Asset:
-    """Find the build of the pinned tag in the release when the pinned file has been replaced."""
-
-    api_url = f"https://api.github.com/repos/{pin.repository}/releases/tags/{pin.tag}"
-    with _open(api_url, accept="application/vnd.github+json") as response:
-        release = json.load(response)
-    matches = [item for item in release.get("assets", []) if pin.rebuilt_pattern.fullmatch(str(item.get("name", "")))]
-    if len(matches) != 1:
-        raise MigrationContextError(f"expected one Zalo AppImage in release {pin.tag}, found {len(matches)}")
-    item = matches[0]
-    digest = str(item.get("digest") or "")
-    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-        raise MigrationContextError(f"release {pin.tag} gives no sha256 for {item['name']}")
-    url = str(item.get("browser_download_url", ""))
-    if url != pin.download_url(item["name"]):
-        raise MigrationContextError(f"unexpected download URL for {item['name']}: {url}")
-    return Asset(item["name"], url, digest.removeprefix("sha256:"), int(item["size"]))
-
-
 def download(asset: Asset, directory: Path) -> Path:
     """Download asset next to its destination and return the verified, executable temporary file."""
 
@@ -310,22 +281,12 @@ def download(asset: Asset, directory: Path) -> Path:
 
 
 def fetch(context: MigrationContext, pin: Pin, directory: Path) -> tuple[Asset, Path]:
-    pinned = asset = Asset(pin.asset, pin.download_url(), pin.sha256, pin.size)
+    asset = Asset(pin.asset, pin.download_url(), pin.sha256, pin.size)
     last_error: Exception | None = None
     for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
         try:
             context.log(f"download {asset.url} ({asset.size // (1024 * 1024)} MiB), attempt {attempt}")
             return asset, download(asset, directory)
-        except urllib.error.HTTPError as error:
-            last_error = error
-            if error.code == 404 and asset == pinned:
-                context.log(f"{asset.name} is no longer published; looking up the {pin.tag} release")
-                try:
-                    asset = resolve_rebuilt_asset(pin)
-                except (OSError, ValueError, KeyError, MigrationContextError) as resolve_error:
-                    last_error = resolve_error
-                else:
-                    continue
         except (OSError, MigrationContextError) as error:
             last_error = error
         context.log(f"download did not work: {last_error}")

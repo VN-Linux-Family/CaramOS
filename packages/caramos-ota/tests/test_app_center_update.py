@@ -43,6 +43,9 @@ class AppCenterUpdateTests(unittest.TestCase):
         cls._tmp.cleanup()
 
     def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.wanted = Path(folder.name) / "app-center-wanted"
         self.installed = "0.1.0"
         self.apt_calls: list[list[str]] = []
         self.fetched: list[str] = []
@@ -51,6 +54,7 @@ class AppCenterUpdateTests(unittest.TestCase):
         patches = [
             patch.object(app_center, "installed_version", lambda _package: self.installed),
             patch.object(app_center, "run_command", self.fake_run),
+            patch.object(app_center, "WANTED", self.wanted),
         ]
         for patcher in patches:
             patcher.start()
@@ -135,11 +139,30 @@ class AppCenterUpdateTests(unittest.TestCase):
         self.assertEqual([], self.fetched)
         self.assertEqual("installed", self.update(install_missing=True))
 
+    def test_the_daily_check_installs_it_once_where_a_conversion_asks_for_it(self) -> None:
+        self.installed = ""
+        daily = patch.object(app_center.update_app_center, "__kwdefaults__",
+                             app_center.update_app_center.__kwdefaults__ | {"keyring": self.keys["release"][1],
+                                                                            "fetch": self.fetch})
+        with daily, patch.object(app_center, "log_error"):
+            app_center.update_installed_app_center()
+            self.assertEqual(self.apt_calls, [])
+            self.wanted.touch()
+            manifest, self.manifest = self.manifest, b"{}"  # What was fetched does not verify: asked for again next time.
+            app_center.update_installed_app_center()
+            self.assertEqual((self.apt_calls, self.wanted.exists()), ([], True))
+            self.manifest = manifest
+            app_center.update_installed_app_center()
+            self.assertEqual([call[:2] for call in self.apt_calls], [["apt-get", "install"]])
+            self.assertFalse(self.wanted.exists())
+            app_center.update_installed_app_center()  # Removed by its owner since: it stays away.
+        self.assertEqual(len(self.apt_calls), 1)
+
     def test_daily_check_logs_failures_instead_of_raising(self) -> None:
         def offline(url, _target, _limit):
             raise app_center.AppCenterUpdateError(f"cannot download {url}")
 
-        with patch.object(app_center, "update_app_center", lambda: offline("x", None, 0)), \
+        with patch.object(app_center, "update_app_center", lambda **_: offline("x", None, 0)), \
                 patch.object(app_center, "log_error") as log_error:
             app_center.update_installed_app_center()
         log_error.assert_called_once()

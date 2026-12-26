@@ -52,6 +52,9 @@ class FakeStack:
     def set_visible_child_name(self, name: str) -> None:
         self.visible = name
 
+    def get_visible_child_name(self):
+        return self.visible
+
     def get_child_by_name(self, name: str):
         return self.children.get(name)
 
@@ -254,6 +257,25 @@ class CheckingControllerTests(unittest.TestCase):
             done(*result)
         self.assertEqual("no-update", self.stack.visible)
 
+    def test_an_old_answer_is_asked_for_anew(self) -> None:
+        """The window stood open for days and said "up to date" when it was opened again from the menu."""
+
+        clock = mock.Mock(return_value=1000.0)
+        with mock.patch.object(app, "now", clock):
+            controller = self.controller()
+            controller.look_again()   # checking still: nothing starts beside it
+            self.assertEqual(1, FakeThread.started.count(controller._do_check))
+            with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})):
+                controller.on_check_done(CHECKED, "")
+            self.assertEqual("no-update", self.stack.visible)
+            clock.return_value += app.OLD_ANSWER_SECONDS - 1
+            controller.look_again()
+            self.assertEqual("no-update", self.stack.visible)
+            clock.return_value += 1
+            controller.look_again()
+        self.assertEqual("checking", self.stack.visible)
+        self.assertEqual(2, FakeThread.started.count(controller._do_check))
+
     def test_another_update_is_waited_for(self) -> None:
         """The window opened again, or by a second person, while the check of the first one goes on as root: it says so,
         and finds the end by itself."""
@@ -432,7 +454,7 @@ class MainTests(unittest.TestCase):
         """A second window opened beside the first, and one of them then waited for the other's check."""
         self.run_main([], open_already=True).assert_not_called()
         controller = self.run_main([])
-        self.answers.assert_called_once_with(controller.return_value.window)
+        self.answers.assert_called_once_with(controller.return_value.window, controller.return_value.look_again)
         # What was asked for by name has its own page; the window that opened itself again is the open one.
         for argv in (["--after-check"], ["--show-auto-update"]):
             with mock.patch.object(app.auto_update_ui.auto_update, "read_result", return_value=None):

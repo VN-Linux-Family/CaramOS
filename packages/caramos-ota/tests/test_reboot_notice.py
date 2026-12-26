@@ -233,13 +233,13 @@ class NotificationAndButtonTests(RebootNoticeTestCase):
         self.assertEqual([("open", reboot_notice.notification_texts()[2])], note.actions)
         run.assert_not_called()
 
-    def test_pressing_the_button_runs_systemctl_reboot_without_pkexec(self) -> None:
+    def test_pressing_the_button_restarts_through_the_session(self) -> None:
+        """`systemctl reboot` went past the session manager: a text that was not saved was lost without a question."""
         self.write_notice(f"{NEW_KERNEL}\n")
-        _note, run, loop = self.show_with_fake_notify("cinnamon", click_button=True)
-        run.assert_called_once()
-        command = run.call_args.args[0]
-        self.assertEqual(["systemctl", "reboot"], command)
-        self.assertNotIn("pkexec", command)
+        with mock.patch.object(reboot_notice.session_restart, "restart_computer") as restart:
+            _note, run, loop = self.show_with_fake_notify("cinnamon", click_button=True)
+        restart.assert_called_once_with()
+        run.assert_not_called()
         self.assertGreaterEqual(loop.quits, 1)
 
 

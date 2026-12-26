@@ -5,8 +5,8 @@ caramos-ota-reboot-notice.path runs `caramos-ota-notifier --reboot-notice` when 
 login autostart checks as well (at_login()).
 
 When the computer already runs that kernel (os.uname().release), nothing happens. Otherwise one notification asks the
-user to restart when convenient, with a "Khởi động lại" button that runs `systemctl reboot` (logind allows the active
-desktop user without pkexec). Each kernel release is shown at most once per user (~/.local/state/caramos/reboot-notice.json),
+user to restart when convenient, with a "Khởi động lại" button that restarts as the menu's Restart does
+(session_restart: programs can still say that they have unsaved work, and nobody is asked for a password). Each kernel release is shown at most once per user (~/.local/state/caramos/reboot-notice.json),
 and nothing ever restarts the computer by itself.
 
 The same call has a second notice: a computer that waits for a new kernel because of a driver (system_update's "waits" and
@@ -22,17 +22,16 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from caramos_ota import system_update
+from caramos_ota import session_restart, system_update
 from caramos_ota.i18n import _
 
 from . import auto_update, problem, ui
 
 NOTICE_FILE = system_update.NOTICE_FILE
 NOTIFIER = auto_update.NOTIFIER
-REBOOT_COMMAND = ("systemctl", "reboot")
 
 TITLE = "System updates installed"
-BODY = "Restart the computer when convenient to use the new kernel."
+BODY = "Restart the computer when convenient to use the new kernel. Save your work first."
 BUTTON = "Restart"
 OLD_KERNEL_DAYS = 90
 
@@ -108,13 +107,10 @@ def notification_texts() -> tuple[str, str, str]:
 
 
 def reboot() -> None:
-    """Restart the computer when the user presses the notification button (no pkexec; logind allows the active user)."""
+    """The notification's button. Through the session, not `systemctl reboot`: that goes past the session manager, and
+    unsaved text was lost without a question."""
 
-    try:
-        subprocess.run(list(REBOOT_COMMAND), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=30, check=False)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    session_restart.restart_computer()
 
 
 def old_kernel(seen_path: Path | None = None) -> tuple[str, str]:

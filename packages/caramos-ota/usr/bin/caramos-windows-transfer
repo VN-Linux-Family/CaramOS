@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Command entrypoint for Chuyển dữ liệu từ Windows, installed in /usr/share/caramos-ota/windows-transfer."""
 
 import sys

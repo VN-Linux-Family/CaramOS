@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Files (Nemo) > right-click > Create a desktop shortcut, for files and folders wherever they are (ticket H-1190).
 
 The menu item comes from the spice create-desktop-shortcut@anaximeno (cinnamon-spices-actions), which CaramOS installs

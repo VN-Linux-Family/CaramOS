@@ -165,8 +165,6 @@ UNATTENDED_ENV = {
     "UCF_FORCE_CONFFOLD": "1",
     "NEEDRESTART_SUSPEND": "1",
     "APT_CONFIG": APT_CONFIG,
-    # caramos-ota writes to a pipe here: unbuffered, its lines stay in order with the warnings it sends to stderr.
-    "PYTHONUNBUFFERED": "1",
 }
 
 # Why an automatic update waited; the Update Center words each one.

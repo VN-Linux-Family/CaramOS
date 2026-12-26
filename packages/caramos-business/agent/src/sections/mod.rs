@@ -57,11 +57,16 @@ impl System {
     /// whatever LANGUAGE says, with names such as "Máy in tầng 2" kept whole); a test system pretends it worked and
     /// printed nothing.
     pub fn run(&self, program: &str, args: &[&str], timeout: Duration) -> Result<Output, String> {
+        self.run_env(program, args, &BTreeMap::new(), timeout)
+    }
+
+    /// The same, with more variables in the command's environment.
+    fn run_env(&self, program: &str, args: &[&str], environment: &BTreeMap<String, String>, timeout: Duration) -> Result<Output, String> {
         if !self.commands {
             return Ok(Output { status: success_status(), stdout: String::new(), stderr: String::new() });
         }
         let mut command = std::process::Command::new(program);
-        command.args(args).env("LC_ALL", "C.UTF-8");
+        command.args(args).env("LC_ALL", "C.UTF-8").envs(environment);
         process::run_command(command, timeout).map_err(|error| format!("{program}: {error}"))
     }
 
@@ -77,7 +82,12 @@ impl System {
 
     /// Runs a command and turns a failure into its message.
     pub fn check(&self, program: &str, args: &[&str], timeout: Duration) -> Result<String, String> {
-        let output = self.run(program, args, timeout)?;
+        self.check_env(program, args, &BTreeMap::new(), timeout)
+    }
+
+    /// The same, with more variables in the command's environment.
+    pub fn check_env(&self, program: &str, args: &[&str], environment: &BTreeMap<String, String>, timeout: Duration) -> Result<String, String> {
+        let output = self.run_env(program, args, environment, timeout)?;
         if output.success() {
             Ok(output.stdout)
         } else {

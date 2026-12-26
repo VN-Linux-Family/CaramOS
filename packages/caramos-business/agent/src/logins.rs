@@ -30,20 +30,40 @@ pub const AGENT_PROGRAM: &str = "/usr/lib/caramos-business/caramos-business-agen
 pub const AUTOSTART_GRACE_SECONDS: i64 = 30;
 /// Session managers whose autostart programs carry the login's environment.
 const SESSION_MANAGERS: [&str; 3] = ["cinnamon-sessio", "xfce4-session", "gnome-session-b"];
-/// Variables of the login that are the service manager's or the shell's, not the login's.
-const NOT_PASSED: [&str; 12] = [
-    "INVOCATION_ID",
-    "JOURNAL_STREAM",
-    "MANAGERPID",
-    "SYSTEMD_EXEC_PID",
-    "NOTIFY_SOCKET",
-    "LISTEN_PID",
-    "LISTEN_FDS",
-    "LISTEN_FDNAMES",
-    "WATCHDOG_PID",
-    "WATCHDOG_USEC",
-    "PWD",
-    "OLDPWD",
+/// What a session part gets of the login's environment, besides every `LC_…`: the screen, the desktop, the language, the
+/// typing and the scale. The rest comes from the user's own systemd (HOME, PATH, the bus, what the login gave it), or is
+/// nothing it uses, such as the names and keys that people keep in their environment. No name that would change how the
+/// `systemd-run` of root itself runs may be here: it has these in its own environment (start_command).
+const PASSED: [&str; 29] = [
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "XDG_SESSION_ID",
+    "XDG_SESSION_TYPE",
+    "XDG_SESSION_CLASS",
+    "XDG_SESSION_DESKTOP",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SEAT",
+    "XDG_VTNR",
+    "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_STATE_HOME",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_DIRS",
+    "DESKTOP_SESSION",
+    "LANG",
+    "LANGUAGE",
+    "GTK_IM_MODULE",
+    "QT_IM_MODULE",
+    "XMODIFIERS",
+    "GDK_SCALE",
+    "GDK_DPI_SCALE",
+    "QT_SCALE_FACTOR",
+    "QT_AUTO_SCREEN_SCALE_FACTOR",
+    "XCURSOR_SIZE",
+    "XCURSOR_THEME",
+    "GSK_RENDERER",
 ];
 
 /// A graphical login: logind's session id, its user, when it started (Unix time) and its desktop (`DESKTOP=`).
@@ -156,7 +176,7 @@ pub fn environment(proc_root: &Path, login: &Login) -> Option<BTreeMap<String, S
         }
     }
     let (_, _, mut variables) = best?;
-    variables.retain(|name, _| !NOT_PASSED.contains(&name.as_str()));
+    variables.retain(|name, _| PASSED.contains(&name.as_str()) || name.starts_with("LC_"));
     if !variables.contains_key("XDG_CURRENT_DESKTOP") {
         // As the login's session file names it (DESKTOP=cinnamon or xfce).
         let desktop = match login.desktop.as_str() {
@@ -194,7 +214,8 @@ fn parent_of(dir: &Path) -> Option<u32> {
 
 /// The command that starts a login's session part as its user, under the user's systemd (so that it outlives neither
 /// the user's logins nor a restart of the service, which would kill a child of its own): a transient unit
-/// `caramos-business-session-<login>-<unix>`.
+/// `caramos-business-session-<login>-<unix>`. It names the variables of `environment`, and systemd-run takes their values
+/// from its own environment: every account can read a command line.
 pub fn start_command(login: &Login, environment: &BTreeMap<String, String>, now: i64) -> Vec<String> {
     let mut command = vec![
         "--user".to_string(),
@@ -204,8 +225,8 @@ pub fn start_command(login: &Login, environment: &BTreeMap<String, String>, now:
         format!("--unit=caramos-business-session-{}-{now}", login.id),
         "--description=CaramOS Business, started in a login that was open at pairing".to_string(),
     ];
-    for (name, value) in environment {
-        command.push(format!("--setenv={name}={value}"));
+    for name in environment.keys() {
+        command.push(format!("--setenv={name}"));
     }
     command.push(AGENT_PROGRAM.to_string());
     command.push("session".to_string());
@@ -277,17 +298,18 @@ mod tests {
         let found = environment(proc_root.path(), &login).unwrap();
         assert_eq!(found.get("XDG_CURRENT_DESKTOP").map(String::as_str), Some("X-Cinnamon"), "from the session file");
         // A program it started has the rest; another login's program, and an ssh shell, are not looked at.
-        process(1437, 975, "caramos-evoluti", "XDG_SESSION_ID=c1 DISPLAY=:0 XDG_CURRENT_DESKTOP=X-Cinnamon INVOCATION_ID=x 1BAD=y");
+        process(1437, 975, "caramos-evoluti", "XDG_SESSION_ID=c1 DISPLAY=:0 XDG_CURRENT_DESKTOP=X-Cinnamon LC_TIME=vi_VN INVOCATION_ID=x 1BAD=y MY_KEY=k LD_PRELOAD=/x.so PATH=/x");
         process(2000, 1, "xterm", "XDG_SESSION_ID=c2 DISPLAY=:1 XDG_CURRENT_DESKTOP=XFCE");
         process(2001, 4330, "bash", "XDG_SESSION_ID=c1 HOME=/home/caram");
         let found = environment(proc_root.path(), &login).unwrap();
         assert_eq!(found.get("XDG_CURRENT_DESKTOP").map(String::as_str), Some("X-Cinnamon"));
-        assert!(!found.contains_key("INVOCATION_ID") && !found.contains_key("1BAD"), "{found:?}");
+        assert_eq!(found.keys().map(String::as_str).collect::<Vec<_>>(), ["DISPLAY", "LC_TIME", "XDG_CURRENT_DESKTOP", "XDG_SESSION_ID"]);
         assert!(!found.contains_key("HOME"), "the autostart program's, not the manager's: {found:?}");
 
         let command = start_command(&login, &found, 1795500000);
         assert_eq!(&command[..5], ["--user", "--machine=caram@.host", "--quiet", "--collect", "--unit=caramos-business-session-c1-1795500000"]);
-        assert!(command.contains(&"--setenv=XDG_SESSION_ID=c1".to_string()));
+        assert!(command.contains(&"--setenv=XDG_SESSION_ID".to_string()));
+        assert!(command.iter().filter(|word| word.starts_with("--setenv=")).all(|word| word.matches('=').count() == 1), "{command:?}");
         assert_eq!(&command[command.len() - 2..], [AGENT_PROGRAM, "session"]);
     }
 }

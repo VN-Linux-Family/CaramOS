@@ -1146,7 +1146,7 @@ impl Daemon {
             };
             let args = logins::start_command(login, &environment, now);
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            match self.system.check("systemd-run", &args, TOOL_TIMEOUT) {
+            match self.system.check_env("systemd-run", &args, &environment, TOOL_TIMEOUT) {
                 Ok(_) => {
                     log!("started the session part of {} in their login {}, open since before pairing", login.user, login.id);
                     running.insert(login.uid);

@@ -63,7 +63,7 @@ class Found:
     veyon-old        empty: Veyon 4.7, held by App Center's pin
     mysql, mariadb   empty: the server of a database whose data gets another form with its new version
     postgresql       <version> <cluster>, of a version that the new release has not got: it stays, and nothing moves its data
-    mysql-setting    <file>:<line> <setting>, a line for each that the new server refuses
+    mysql-setting, mariadb-setting   <file>:<line> <setting>, a line for each that the new server refuses
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
                      that somebody has put there by hand has no version
     dkms-kernel      packages of drivers that the new release has, and that do not build for its kernel yet (dkms.TOO_OLD)

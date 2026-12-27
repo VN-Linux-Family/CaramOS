@@ -613,6 +613,27 @@ class PackageTests(CheckCase):
         main.write_text("[client]\nssl\n[mysqld]\n!include /srv/db/own.cnf\nold\n!includedir /srv/none\n", encoding="utf-8")
         self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", "/srv/db/own.cnf:4 ssl\n/etc/mysql/my.cnf:5 old")])
 
+    def test_settings_that_the_new_mariadb_refuses(self) -> None:
+        """MariaDB 11.8 does not start with them either, and its package does not even say so: a dead server after the upgrade, found
+        with the packages in a container. MySQL's list is none of its business, and the other way round."""
+        self.machine.installed("mariadb-server", "1:10.11")
+        self.machine.new[UBUNTU].add("mariadb-server", "1:11.8")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.machine.write("/etc/mysql/my.cnf", "[client-server]\n!includedir /etc/mysql/conf.d/\n!includedir /etc/mysql/mariadb.conf.d/\n")
+        path = self.machine.write("/etc/mysql/mariadb.conf.d/50-server.cnf", "[mysqld]\n# max_tmp_tables = 10\nloose_max_tmp_tables=1\nexpire_logs_days = 10\n"
+                                  "innodb_doublewrite = ON  # as it was\nskip-innodb_doublewrite\noptimizer_switch='mrr=on'\nlarge_pages=1\nloose-innodb_doublewrite=TRUE\n"
+                                  "optimizer_adjust_secondary_key_costs=10M\ninnodb_file_format=Barracuda\n[mysqld-10.11]\nmax_tmp_tables=1\n[mariadb-dump]\nold_alter_table\n")
+        self.assertEqual(self.found(), [("mariadb", "")])
+        self.machine.write("/etc/mysql/conf.d/cũ.cnf", "[mariadb]\nMAX_TMP_TABLES=5\nskip-old-alter-table\n[mariadbd-11.8]\ninnodb-change-buffer-max-size = 25\n")
+        path.write_text(path.read_text() + "[server]\ninnodb_doublewrite = 'TRUE'\noptimizer_switch=mrr=on,engine_condition_pushdown=off\n"
+                        "optimizer_adjust_secondary_key_costs=fix_card_multiplier\n", encoding="utf-8")
+        lines = ["/etc/mysql/conf.d/cũ.cnf:2 MAX_TMP_TABLES", "/etc/mysql/conf.d/cũ.cnf:3 skip-old-alter-table", "/etc/mysql/conf.d/cũ.cnf:5 innodb-change-buffer-max-size",
+                 *(f"/etc/mysql/mariadb.conf.d/50-server.cnf:{number} {name}" for number, name in
+                   ((17, "innodb_doublewrite"), (18, "optimizer_switch"), (19, "optimizer_adjust_secondary_key_costs")))]
+        self.assertEqual(self.found(), [("mariadb", ""), ("mariadb-setting", "\n".join(lines))])
+        self.assertTrue(self.examine().stops)
+
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
         self.assertEqual(self.found(), [("held", "fcitx5"), ("behind", "fcitx5-lotus")])

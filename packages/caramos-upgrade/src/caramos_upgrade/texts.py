@@ -243,6 +243,8 @@ PROBLEMS = {
                          "máy không nâng xong:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
                    "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
+        "mariadb-setting": "MariaDB 11.8 không còn nhận những cài đặt dưới đây. Chỉ cần sót một dòng là sau khi nâng, MariaDB không "
+                           "khởi động được:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "postgresql": "Dữ liệu PostgreSQL {version} trên máy (cụm {cluster}) vẫn nằm yên và vẫn dùng được sau khi nâng, nhưng PostgreSQL "
                       "{version} không được cập nhật nữa. Bạn đừng gỡ nó khi chưa chuyển dữ liệu. Nâng xong, bạn chạy dòng lệnh dưới đây "
                       "để chuyển dữ liệu sang PostgreSQL 18.",
@@ -342,6 +344,8 @@ PROBLEMS = {
                          "upgrade would not finish:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
         "mariadb": "The upgrade brings MariaDB 11.8, which rewrites your databases in a form that MariaDB 10.11 cannot read. Save a "
                    "copy in your own folder first, with the line below.",
+        "mariadb-setting": "MariaDB 11.8 no longer accepts the settings below. After the upgrade it would not start while one of them "
+                           "is there:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
         "postgresql": "Your databases in PostgreSQL {version} (cluster {cluster}) stay as they are and go on working after the "
                       "upgrade, but PostgreSQL {version} gets no more updates. Keep it until the data is moved: after the upgrade, "
                       "the line below moves it to PostgreSQL 18.",
@@ -613,7 +617,7 @@ def problem(lang: str, code: str, detail: str, *, names: Names | None = None, wi
         values["names"] = ", ".join(DRIVERS[one][lang].format(name=one) if one in DRIVERS else named(lang, one, names) for one in words)
     elif code == "postgresql":
         values |= {"version": words[0], "cluster": words[1]}
-    elif code == "mysql-setting":
+    elif code in ("mysql-setting", "mariadb-setting"):
         lines = re.findall(r"(?m)^(.+):(\d+) (\S+)$", detail)
         values["lines"] = "\n".join(f"• {word(lang, 'line-of', file=printable(file), number=number)}: {one}" for file, number, one in lines)
     elif code == "dkms":

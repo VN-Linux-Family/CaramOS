@@ -13,7 +13,7 @@ from caramos_upgrade.finding import Finding
 SOURCE = Path(texts.__file__).parent
 DETAILS = {"disk": "/ 2000000000 1000000000", "boot": "400000000 100000000", "foreign-pkg": "https://a.example.org x y",
            "no-way": "drive 0 0", "file-system": "/var zfs", "battery": "20", "nvidia470": "470", "encrypted-home": "lan minh",
-           "efi": "20971520 1000000", "postgresql": "16 main", "mysql-setting": "/etc/mysql/conf.d/a.cnf:4 expire_logs_days",
+           "efi": "20971520 1000000", "postgresql": "16 main", "mysql-setting": "/etc/mysql/conf.d/a.cnf:4 expire_logs_days", "mariadb-setting": "/etc/mysql/my.cnf:4 max_tmp_tables",
            "home": "lan:foreign-owner:/home/lan/ minh:locked:/home/minh/.config/dconf/user"}
 VIETNAMESE = re.compile("[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]")
 
@@ -129,9 +129,11 @@ class TextTests(unittest.TestCase):
         detail = "/etc/mysql/conf.d/my logs.cnf:2 expire-logs-days\n/etc/mysql/my.cnf:11 default_authentication_plugin"
         for lang, lines in (("vi", ["• /etc/mysql/conf.d/my logs.cnf, dòng 2: expire-logs-days", "• /etc/mysql/my.cnf, dòng 11: default_authentication_plugin"]),
                             ("en", ["• /etc/mysql/conf.d/my logs.cnf, line 2: expire-logs-days", "• /etc/mysql/my.cnf, line 11: default_authentication_plugin"])):
-            sentence, command, words = texts.problem(lang, "mysql-setting", detail, window=True)
-            self.assertEqual(sentence.split("\n")[1:-1], lines)
-            self.assertEqual((command, words), ("", ""))
+            for code, name in (("mysql-setting", "MySQL 8.4 "), ("mariadb-setting", "MariaDB 11.8 ")):
+                sentence, command, words = texts.problem(lang, code, detail, window=True)
+                self.assertTrue(sentence.startswith(name), sentence)
+                self.assertEqual(sentence.split("\n")[1:-1], lines)
+                self.assertEqual((command, words), ("", ""))
 
     def test_a_postgresql_that_stays(self) -> None:
         for lang in ("vi", "en"):

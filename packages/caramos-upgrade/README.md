@@ -158,6 +158,7 @@ trong `texts.py`.
 | `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới, hay VirtualBox của Oracle cài từ file | dừng |
 | `dkms-kernel` | gói driver có trong 26.04 mà không dựng được cho nhân của CaramOS 2 (bảng `TOO_OLD` của `dkms.py`: `broadcom-sta-dkms`, `virtualbox-dkms`, `evdi-dkms`, `virtualbox-7.1` của Oracle) | dừng |
 | `mysql-setting` | cài đặt mà MySQL 8.4 không còn (danh sách ở `mysql.py`): còn một dòng thì máy chủ không khởi động được, gói cài lỗi giữa chừng | dừng |
+| `mariadb-setting` | cài đặt hay giá trị mà MariaDB 11.8 không nhận nữa (danh sách ở `mysql.py`): còn một dòng thì nâng xong máy chủ không khởi động được | dừng |
 | `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |
 | `old-address` | địa chỉ kho có ghi tên bản cũ, nên không tự đổi được | báo |

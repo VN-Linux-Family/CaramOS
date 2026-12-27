@@ -15,6 +15,9 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     upgrade. No page asks anybody any more to move the files of a program.
     MariaDB with its data in a folder of one's own stops the upgrade before
     anything changes: its new package would go back to /var/lib/mysql.
+  * Settings that MariaDB 11.8 no longer accepts are named before the
+    upgrade, with the file and the line. With one of them the server would not
+    have started again on CaramOS 2, and nobody would have said so.
   * After a power cut the database servers start only when the upgrade is
     done. The old MySQL held the databases, and the new one could not be set
     up however often it was tried.

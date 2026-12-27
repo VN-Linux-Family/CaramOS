@@ -125,6 +125,8 @@ def _databases(root: Path, found: Found) -> None:
             found.add("mysql-setting", "\n".join(lines))
     if "mariadb-server" in found.simulation.upgrades:
         found.add("mariadb")
+        if lines := mysql.refused_by_mariadb(root):
+            found.add("mariadb-setting", "\n".join(lines))
 
 
 def _old_clusters(root: Path, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:

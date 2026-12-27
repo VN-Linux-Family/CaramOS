@@ -31,7 +31,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from . import person
+from . import person, series, support
 
 if TYPE_CHECKING:
     from .mint_upgrade import MintUpgrade
@@ -41,9 +41,11 @@ log = logging.getLogger("caramos_convert")
 # Whose a file is that has to move. "own": the person's source or key of Lotus, which the way back names. "caramos": one
 # of CaramOS's PPA, which it never names, because that source would bring CaramOS's packages back.
 OWN, CARAMOS = "own", "caramos"
-# The files that caramos-ota and caramos-settings-common bring. apt/ of this package has a copy of each.
+PPA_SOURCES = "caramos-ppa.sources"
+# The files that caramos-ota and caramos-settings-common bring. apt/ of this package has a copy of each, and apt-resolute/ of
+# the two sources for a Mint 27.
 OUR_FILES = {
-    Path("/etc/apt/sources.list.d/caramos-ppa.sources"): CARAMOS,
+    Path(f"/etc/apt/sources.list.d/{PPA_SOURCES}"): CARAMOS,
     Path("/usr/share/keyrings/caramos-archive-keyring.gpg"): CARAMOS,
     Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): OWN,
     Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): OWN,
@@ -54,9 +56,12 @@ MINT_LISTS = (Path("/etc/apt/sources.list.d/official-package-repositories.list")
 # With one of them there the new caramos-ota does not seed its ledger, and refuses every later update or runs the
 # migrations of 1.x over the packages.
 LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations.json"))
-SHARE = "usr/share/caramos-convert/apt"
-# More sources, for a test computer that takes the packages from the test PPA.
+SHARE = series.SHARE
+# More sources, and pins with them, for a test computer that takes the packages from the test PPA.
 EXTRA = "etc/caramos-convert.d"
+# With this file in EXTRA support.sh lets a Mint 27 in before CaramOS 2 is out. Our PPA has nothing for it then and does not
+# answer: the sources in EXTRA take its place (README.md, "Linux Mint 27").
+TEST_OF_2 = "caramos-2.0-test"
 
 # apt reads it after the computer's own settings, so these win. Every update of a list, every simulation and the install
 # itself goes through it. The cleared index targets are pictures and descriptions for Software Manager and the like: more
@@ -500,10 +505,32 @@ class View:
             folder.chmod(mode)
         (self.work / "apt.conf").write_text(CONFIG.format(work=self.work), encoding="utf-8")
         (self.work / "look.conf").write_text(LOOK, encoding="utf-8")
+        self._pins()
         if self.root != Path("/"):
             # Read before everything else, so that apt looks for the settings of that computer and not for ours.
             (self.work / "root.conf").write_text(
                 f'Dir "{self.root}/";\nDir::State::status "{self.root}/var/lib/dpkg/status";\n', encoding="utf-8")
+
+    def _series(self) -> series.Series:
+        return series.of(self.release or support.release(self.root)[0])
+
+    def _pins(self) -> None:
+        """The pins that apt needs with CaramOS's sources, beside those of the computer: the package that brings them comes too
+        late for its own installation. Only where there are any. A file of the same name on this computer comes before ours."""
+        share = self._series().share
+        if share == SHARE:
+            return
+        folder = self.work / "preferences.d"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(mode=0o755)
+        for place in (share, "etc/apt/preferences.d", EXTRA):
+            for path in sorted((self.root / place).glob("*")):
+                if place == EXTRA and not (path.suffix == ".pref" and _only_root_writes(path) and _only_root_writes(path.parent)):
+                    continue
+                if path.is_file() and (path.suffix == ".pref" or place != share):
+                    shutil.copyfile(path, folder / path.name)
+        with (self.work / "apt.conf").open("a", encoding="utf-8") as config:
+            config.write(f'Dir::Etc::PreferencesParts "{folder}";\n')
 
     def _add(self, name: str, text: str) -> None:
         """A file of sources for the view, beside one of the same name."""
@@ -514,10 +541,13 @@ class View:
             file.write(text.encode("utf-8", "surrogateescape"))
 
     def _add_ours(self) -> None:
+        share = self._series().share
+        mark = self.root / EXTRA / TEST_OF_2
+        test = share != SHARE and mark.exists() and _only_root_writes(mark) and _only_root_writes(mark.parent)
         for place in OUR_FILES:
-            if place.suffix == ".gpg":
+            if place.suffix == ".gpg" or place.name == PPA_SOURCES and test:
                 continue
-            text = _read(self.root / SHARE / place.name)
+            text = _read(self.root / share / place.name)
             for key in OUR_FILES:
                 if key.suffix == ".gpg":
                     text = text.replace(str(key), str(self.root / SHARE / key.name))

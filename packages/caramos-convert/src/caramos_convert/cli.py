@@ -177,7 +177,7 @@ def second_start(lang: str, status: Mapping | None) -> list[str]:
 
 def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
     """The offer page as text. `asks`: the question comes after it."""
-    lines = [texts.word(lang, "offer-title"), "", texts.word(lang, "offer-lead"), ""]
+    lines = [texts.word(lang, "offer-title"), "", texts.lead(lang, offer), ""]
     lines += [texts.flat(line) for line in texts.offer_lines(lang, offer)]
     stopping, notes = texts.offer_problems(lang, offer, terminal=True)
     for heading, items in ((texts.word(lang, "problems"), stopping), (texts.word(lang, "notes"), notes)):

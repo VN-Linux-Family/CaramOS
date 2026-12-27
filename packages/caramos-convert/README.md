@@ -1,6 +1,7 @@
 # caramos-convert
 
-Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài lại máy. Người dùng tải một file `.deb` từ trang
+Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài lại máy. Đường cho Linux Mint 27 đã có nhưng còn đóng
+(mục "Linux Mint 27"). Người dùng tải một file `.deb` từ trang
 CaramOS rồi mở lên, hoặc gõ một dòng lệnh (mục "Một dòng lệnh trên trang"). Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
@@ -24,7 +25,7 @@ chuyển đổi đọc chính file đó ở `/usr/lib/caramos-convert/support.sh
 | Không phải Linux Mint | `not-mint` | từ chối |
 | LMDE (file thông tin ghi "Cinnamon", nhưng không có bản Ubuntu bên dưới) | `lmde` | từ chối |
 | Mint 19, 20, 21 | `mint-old` | từ chối, chỉ cách nâng lên Mint 22 |
-| Mint 27 | `mint-27` | từ chối, CaramOS 2.0 sẽ hỗ trợ |
+| Mint 27 | `mint-27` | từ chối cho tới khi CaramOS 2.0 ra (mục "Linux Mint 27") |
 | Bản Mint khác | `mint-new` | từ chối |
 | Bản MATE, bản khác | `mate`, `edition` | từ chối |
 
@@ -42,6 +43,49 @@ Mint bản nào, và gói `mint-info-…` nào đang có để biết là Cinnam
 
 Khi Mint có bản 22.x mới, thêm bản đó vào `caramos_convert_answer` và `caramos_convert_release`, vào câu trả lời
 `mint-new` và vào `tests/machines.py`, rồi ra bản mới của gói này.
+
+## Linux Mint 27
+
+Một gói lo cả hai: Mint 22 thành CaramOS 1.7, Mint 27 thành CaramOS 2. Người dùng chỉ tải một file, `support.sh` xem máy
+là Mint nào, còn `series.py` ghi những gì khác nhau. Mọi thứ còn lại dùng chung: chạy thử trên bản sao trước, nhật ký, làm
+tiếp sau khi mất điện, bản sao lưu Timeshift.
+
+| | Mint 22 | Mint 27 |
+| --- | --- | --- |
+| Lên bản Mint khác trước | 22, 22.1, 22.2 lên 22.3 | không: chỉ đúng bản 27 (`adrien`) được nhận |
+| Nguồn của CaramOS và Lotus | `apt/` (`noble`) | `apt-resolute/` (`resolute`); khóa vẫn lấy ở `apt/` |
+| Thứ tự ưu tiên của apt | của máy | của máy, thêm `apt-resolute/*.pref`: Mint 27 ưu tiên kho `upstream` của mình, bản `xfdesktop4` của CaramOS sẽ không vào |
+| Gói Xfce được thay | `xfce4-panel`, `xfdesktop4` | thêm `xfce4-settings`, `xfce4-helpers`, `xfce4-taskmanager` |
+| Cài thêm như ISO | không | gói tiếng Việt: `language-pack-vi`, `language-pack-gnome-vi`, `hunspell-vi` |
+| App Center | không cài | `finish.py` để lại dấu `/var/lib/caramos-ota/app-center-wanted`, lần kiểm tra kế tiếp của `caramos-ota` cài bản đã ký rồi xóa dấu |
+| Nhân Linux, driver, ứng dụng của Mint | giữ nguyên | giữ nguyên |
+
+Tài khoản nào đang dùng phiên Wayland thì trang xem trước nói tên (`wayland`) và chỉ cách chọn lại phiên thường: phần đổi
+giao diện của CaramOS chỉ chạy trong phiên X11. Điều này không cản việc chuyển.
+
+**Công tắc.** Trong `support/support.sh` có dòng `CARAMOS_CONVERT_MINT_27=closed`. Khi còn `closed`, máy Mint 27 bị từ chối
+với mã `mint-27`, y như trước. Biến môi trường cùng tên không có tác dụng. Để thử trên máy của mình, tạo bằng root:
+
+    /etc/caramos-convert.d/caramos-2.0-test     file rỗng: mở cho Mint 27, và không hỏi PPA chính (chưa có gì cho 26.04)
+    /etc/caramos-convert.d/test-ppa.sources     PPA thử, kèm khóa ở `Signed-By`
+    /etc/caramos-convert.d/test-ppa.pref        nếu cần: ưu tiên của `xfdesktop4` cho PPA thử, vì file có sẵn chỉ nói tới PPA chính
+
+Thư mục và file phải của root, người khác không ghi được (0755 và 0644). Không đúng vậy thì coi như không có, kể cả file
+mở cho Mint 27. Máy chuyển xong vẫn cần PPA thử trong
+`/etc/apt/sources.list.d` thì mới có bản cập nhật, cho tới khi PPA chính có gói cho 26.04.
+
+Ngày CaramOS 2.0 ra:
+
+1. Đợi PPA chính có **đủ** gói cho `resolute` ở trạng thái Published: `caramos-ota`, các gói `caramos-desktop`,
+   `caramos-artwork`, fcitx5, và mọi gói Xfce ở bảng trên. Thiếu gói bắt buộc thì máy người dùng bị từ chối ngay ở trang xem
+   trước, chưa đổi gì. Thiếu một gói Xfce dựng lại thì máy vẫn chuyển, nhưng dùng bản của Mint cho tới lần cập nhật sau.
+2. Đổi `closed` thành `open`, và sửa `test_closed_for_people` trong `tests/test_mint27.py`.
+3. Thêm "27" vào phần mô tả trong `debian/control`, vào bảng ở trên, và một mục mới trong `debian/changelog` với số cao hơn
+   mọi số đã phát, kể cả của nhánh 1.x.
+4. Dựng file, rồi chuyển thử bằng **chính file đó** một máy Mint 27 Cinnamon, một máy Mint 27 Xfce và một máy Mint 22.3, trên
+   máy không có `/etc/caramos-convert.d`: các gói phải về từ PPA chính. Sau lần kiểm tra cập nhật kế tiếp, App Center phải có.
+5. Đăng file lên trang, cùng với câu mới dành cho người dùng Mint, theo [release-process.md](../../docs/release-process.md),
+   mục `caramos-convert`. File này lấy thẳng bản mới nhất trên PPA, không hỏi tỷ lệ phát.
 
 ## Xem trước khi hỏi
 

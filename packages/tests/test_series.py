@@ -162,6 +162,15 @@ class Numbers(unittest.TestCase):
         noble = {row.source for row in series_list.rows(TOP, ppa.OLDEST)} - set(tool.OWN_RELEASE)
         self.assertEqual(noble & rows.keys(), LEFT_BY_1X.keys(), "a package for both series has no row in LEFT_BY_1X")
 
+    def test_the_package_for_linux_mint(self):
+        """caramos-convert goes to no PPA: one file for Mint 22 and 27, so one number without +26.04, above 1.x's last."""
+
+        line = (PACKAGES / "caramos-convert/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        version, distribution = re.match(r"caramos-convert \(([^)]+)\) (\S+);", line).groups()
+        self.assertEqual(distribution, "noble")
+        self.assertNotIn("+", version)
+        self.assert_rising("1.0.1", "1.0.2", "1.0.3", version)
+
     def test_the_numbers_of_the_releases(self):
         """caramos-ota and caramos-desktop: from 1.7.0.1 or a hotfix after it, through the test builds of 2.0.0, to 2.0.0."""
 

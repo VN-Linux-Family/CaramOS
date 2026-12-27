@@ -270,6 +270,37 @@ class FailureTests(unittest.TestCase):
         self.assertEqual(event["message"], "ValueError: hỏng")  # the detail, shown under "Chi tiết"
 
 
+class TokenGoneTests(unittest.TestCase):
+    """lab-20: a token pulled out at the PIN window gave the raw text CKR_GENERAL_ERROR under "Chi tiết"."""
+
+    class Error(Exception):
+        def __init__(self, value):
+            super().__init__(f"CKR_GENERAL_ERROR (0x{value:08X})")
+            self.value = value
+
+    class Session:
+        def __init__(self, value):
+            self.value = value
+
+        def login(self, pin):
+            raise TokenGoneTests.Error(self.value)
+
+    def test_at_the_pin(self):
+        for value in (0x05, 0x30, 0x32, 0xB0, 0xB3, 0xE0):
+            with self.subTest(value=hex(value)):
+                event = worker.login_once(self.Session(value), "1234", lambda: 0, self.Error)
+                self.assertEqual({"event": "error", "code": "token_gone", "message": ""}, event)
+        self.assertEqual("login", worker.login_once(self.Session(0x06), "1234", lambda: 0, self.Error)["code"],
+                         "another fault keeps its details")
+
+    def test_while_signing(self):
+        event = worker.failure(self.Error(0x32), Path("/x/b.pdf"))
+        self.assertEqual(("token_gone", "", "/x/b.pdf"), (event["code"], event["message"], event["file"]))
+        wrapped = RuntimeError("signing failed")
+        wrapped.__cause__ = self.Error(0x05)
+        self.assertEqual("token_gone", worker.failure(wrapped, Path("b.pdf"))["code"])
+
+
 class WorkerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

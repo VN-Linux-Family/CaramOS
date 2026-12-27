@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ky-so\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 21:52+0700\n"
+"POT-Creation-Date: 2026-12-27 00:09+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -156,13 +156,13 @@ msgstr ""
 msgid "Needs attention"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:110
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:159
 #: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:18
 #, python-format
 msgid "%(time)s on %(date)s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:122
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/common.py:171
 msgid "PDF files"
 msgstr ""
 
@@ -171,7 +171,7 @@ msgid "Sign PDF"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:63
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:384
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:413
 msgid "Signing…"
 msgstr ""
 
@@ -194,7 +194,7 @@ msgid "Add files…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:89
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:225
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:254
 #: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
 msgid "Certificate"
 msgstr ""
@@ -262,139 +262,163 @@ msgstr ""
 msgid "Token library"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:127
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:358
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:129
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:387
 msgid "Sign"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:130
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:132
 msgid "Choose the files and a certificate."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:144
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:145
+msgid "Use the USB token in Chrome"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:147
+msgid "Set up"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:149
+msgid ""
+"Chrome knows the USB token now. Close Chrome and open it again to use it."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:154
+msgid ""
+"Firefox knows the token already. Chrome learns it for your account only, "
+"when you click Set up."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:161
+#, python-format
+msgid "Chrome could not learn the token: %s"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:173
 #, python-format
 msgid "From %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:145
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:174
 msgid ""
 "Automatic: Ban Cơ yếu's server for Ban Cơ yếu certificates; for the others "
 "an international service (DigiCert or Sectigo)."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:155
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:184
 msgid "Choose PDF files"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:176
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:205
 msgid "No file chosen yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:181
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:210
 msgid "Remove from the list"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:190
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:219
 msgid "Looking for USB tokens…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:214
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:243
 #, python-format
 msgid "Issued by %(issuer)s, valid until %(end)s. Token: %(token)s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:215
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:244
 #: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
 msgid "an unknown issuer"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:218
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:247
 #, python-format
 msgid "Expired on %(end)s. Token: %(token)s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:221
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:250
 #, python-format
 msgid "This certificate is not for signing. Token: %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:253
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:282
 msgid "Chosen for each token"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:277
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:306
 msgid "Add the PDF files to sign."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:279
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:308
 msgid "Choose a certificate."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:282
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:311
 #, python-format
 msgid "%d file will be signed. The original stays as it is."
 msgid_plural "%d files will be signed. The originals stay as they are."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:300
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:329
 msgid "Getting a test timestamp…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:331
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:360
 msgid "No timestamp available"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:332
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:361
 msgid ""
 "No timestamp server answered (the computer may be offline). You can still "
 "sign without a timestamp, but some checkers, such as Ban Cơ yếu's, may then "
 "say there is not enough information to validate the signature."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:335
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:357
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:364
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:386
 msgid "Cancel"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:336
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:365
 msgid "Sign without a timestamp"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:348
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:377
 msgid "PIN"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:354
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:383
 msgid "Type the PIN"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:355
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:384
 #, python-format
 msgid "Token “%s”. The PIN is used once to sign and is never saved."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:386
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:415
 msgid "Follow the token's light; do not unplug it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:387
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:416
 msgid "Type the PIN on the card reader's keypad."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:414
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:443
 #, python-format
 msgid "Signing file %(n)d of %(total)d…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:427
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:456
 #, python-format
 msgid "Saved %s next to the original."
 msgid_plural "Saved %s next to the originals."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:431
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:460
 #, python-format
 msgid ""
 "The timestamp comes from %s, an international service. If the recipient "
@@ -402,100 +426,100 @@ msgid ""
 "provider's timestamp server address under Advanced."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:434
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:463
 msgid "Check the signature"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:435
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:464
 msgid "Open the folder"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:436
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:465
 msgid "Sign other files"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:437
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:466
 #, python-format
 msgid "Signed %d file"
 msgid_plural "Signed %d files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:449
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:478
 msgid "Wrong PIN"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:450
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:479
 msgid ""
 "Signing stopped after this one try and did not try again. The wrong try "
 "still counts toward the token's limit, so check the PIN before you try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:455
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:484
 msgid "The token is locked"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:456
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:485
 msgid ""
 "The PIN was typed wrong too many times. Ask your signature provider to "
 "unlock the token."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:459
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:488
 msgid "Could not sign"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:461
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:490
 msgid ""
 "The token was unplugged or the reader stopped answering. Plug it in again "
 "and try again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:463
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:492
 msgid "The token has no private key for this certificate."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:464
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:493
 msgid "This file has a password, so it cannot be signed yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:465
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:494
 msgid ""
 "Could not write to this folder. Copy the file to a folder of yours, for "
 "example Documents, and sign again."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:467
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:496
 msgid "The token library could not open the token."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:468
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:497
 msgid ""
 "The token asks for a new PIN. Change it with your provider's tool first."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:469
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:498
 msgid "Something went wrong while signing."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:471
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:500
 #, python-format
 msgid "“%s” was not signed."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:473
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:502
 #, python-format
 msgid "Details: %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:475
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:504
 #, python-format
 msgid "%d file was signed before it stopped."
 msgid_plural "%d files were signed before it stopped."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:477
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:506
 msgid "Back"
 msgstr ""
 

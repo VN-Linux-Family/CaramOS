@@ -32,6 +32,10 @@ CKR_PIN_LEN_RANGE = 0xA2
 CKR_PIN_EXPIRED = 0xA3
 CKR_PIN_LOCKED = 0xA4
 CKR_USER_ALREADY_LOGGED_IN = 0x100
+# What a token that was pulled out, or a reader that stopped answering, says: CKR_GENERAL_ERROR (OpenSC, at the PIN),
+# CKR_DEVICE_ERROR, CKR_DEVICE_REMOVED, CKR_SESSION_CLOSED, CKR_SESSION_HANDLE_INVALID, CKR_TOKEN_NOT_PRESENT. The window
+# said "CKR_GENERAL_ERROR" in its details (lab-20).
+TOKEN_GONE = frozenset((0x05, 0x30, 0x32, 0xB0, 0xB3, 0xE0))
 
 
 def emit(event: dict, out=None) -> None:
@@ -60,6 +64,8 @@ def login_once(session, pin: Optional[str], read_flags: Callable[[], int], error
             return {"event": "pin_locked"}
         if code == CKR_PIN_EXPIRED:
             return {"event": "error", "code": "pin_expired", "message": str(error)}
+        if code in TOKEN_GONE:
+            return {"event": "error", "code": "token_gone", "message": ""}
         return {"event": "error", "code": "login", "message": str(error)}
 
 
@@ -67,6 +73,8 @@ def failure(error: Exception, source: Path) -> dict:
     """The event for a file that was not signed: a code the window explains in plain words, the detail kept."""
 
     code = "sign"
+    if getattr(error, "value", None) in TOKEN_GONE or getattr(error.__cause__, "value", None) in TOKEN_GONE:
+        return {"event": "error", "code": "token_gone", "message": "", "file": str(source)}
     if error.__class__.__name__ in ("EncryptedPdf", "PdfKeyNotAvailableError"):
         code = "encrypted"
     elif isinstance(error, OSError) and error.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
@@ -112,11 +120,14 @@ def run(request: dict, out=None) -> int:
         lib.load(request["module"])
         slot, info = find_slot(lib, request["serial"], request["label"])
         if slot is None:
-            emit({"event": "error", "code": "token_gone", "message": "token not found"}, out)
+            emit({"event": "error", "code": "token_gone", "message": ""}, out)
             return 1
         session = lib.openSession(slot, p11.CKF_SERIAL_SESSION)
     except p11.PyKCS11Error as error:
-        emit({"event": "error", "code": "token", "message": str(error)}, out)
+        if getattr(error, "value", None) in TOKEN_GONE:
+            emit({"event": "error", "code": "token_gone", "message": ""}, out)
+        else:
+            emit({"event": "error", "code": "token", "message": str(error)}, out)
         return 1
     try:
         if has_pin_pad(int(info.flags)):

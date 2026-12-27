@@ -68,7 +68,7 @@ class Case(unittest.TestCase):
         # Whatever happens, nothing here reaches the machine it runs on.
         self.env = {"PATH": f"{self.bin}:{os.environ['PATH']}", "LC_ALL": "C.UTF-8", "CARAMOS_EFIVARS": str(self.vars),
                     "CARAMOS_RTC": str(self.root / "rtc"), "CARAMOS_SYSRQ": str(self.root / "sysrq"),
-                    "CARAMOS_WINDOWS_START": str(START)}
+                    "CARAMOS_WINDOWS_START": str(START), "CARAMOS_GRUB_CFG": str(self.root / "grub.cfg")}
 
     def command(self, name: str, script: str) -> None:
         (self.bin / name).write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
@@ -128,6 +128,19 @@ class StartTests(Case):
         self.start(WINDOWS)
         self.assertIn("|This computer cannot start it directly.", self.start(WINDOWS))
         self.assertFalse((self.vars / f"BootNext-{GLOBAL}").exists())
+        self.assertEqual((self.vars / TRIES).read_bytes(), b"\x07\0\0\0never")
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
+    def test_a_firmware_that_takes_no_new_variable(self) -> None:
+        self.firmware("0003", entry(WINDOWS))
+        self.vars.chmod(0o555)  # full, or read-only
+        self.addCleanup(self.vars.chmod, 0o755)
+        for again in ("", "1"):
+            self.assertIn("|This computer cannot start it directly.", self.start(WINDOWS, again))
+
+    def test_the_message_is_gone_before_caramos_starts(self) -> None:
+        last = START.read_text(encoding="utf-8").rpartition("\nsleep 9\n")[2]
+        self.assertTrue(last.startswith("printf '\\033[2J\\033[H' > /dev/tty1"))
 
     def test_no_endless_restarts_when_the_menu_remembers_windows(self) -> None:
         self.firmware("0003", entry(WINDOWS))
@@ -162,12 +175,15 @@ class FinderTests(Case):
         return {"name": f"{self.root}/{name}", "parttype": None, "fstype": None, "uuid": None, "partuuid": None, "rm": rm, "children": [
             dict(zip(("name", "parttype", "fstype", "uuid", "partuuid"), part), rm=rm) for part in parts]}
 
-    def finder(self, *disks: dict, skip: str = "") -> list[str]:
+    def finder(self, *disks: dict, skip: str = "", quiet: bool = True) -> list[str]:
         (self.root / "disks").write_text(json.dumps({"blockdevices": disks}), encoding="utf-8")
         self.command("lsblk", f"cat '{self.root}/disks'")
         result = subprocess.run(["python3", "-IB", str(FINDER)], env={**self.env, "GRUB_OS_PROBER_SKIP_LIST": skip},
                                 capture_output=True, text=True)
-        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if quiet:
+            self.assertEqual(result.stderr, "")
+        self.assertNotIn("Traceback", result.stderr)
         return result.stdout.split()
 
     def computer(self, pcrs: int | None = FIRMWARE_KEY, name: str = "sda", loader: str = WINDOWS, ident: str = "1E9B-D545") -> dict:
@@ -181,6 +197,34 @@ class FinderTests(Case):
     def test_a_key_that_opens_behind_our_menu_stays_there(self) -> None:
         self.assertEqual(self.finder(self.computer(MENU_KEY)), [])
         self.assertEqual(self.finder(self.computer(None)), [])
+
+    def test_a_key_bound_anew_while_the_firmware_started_it_stays_there(self) -> None:
+        (self.root / "grub.cfg").write_text(f"\t# caramos-windows: {WINDOWS}\n", encoding="utf-8")
+        self.assertEqual(self.finder(self.computer(MENU_KEY)), [f"1E9B-D545|{WINDOWS}|/dev/sda1|one"])
+        self.assertEqual(self.finder(self.computer(None)), [])
+        (self.root / "grub.cfg").write_text(f"\t# caramos-windows: {OTHER}\n", encoding="utf-8")
+        self.assertEqual(self.finder(self.computer(MENU_KEY)), [])
+
+    def test_a_firmware_that_ignored_bootnext_is_left_alone(self) -> None:
+        computer = self.computer()
+        (self.vars / TRIES).write_bytes(b"\x07\0\0\x001 1000")
+        self.assertEqual(len(self.finder(computer)), 1)
+        (self.vars / TRIES).write_bytes(b"\x07\0\0\0never")
+        self.assertEqual(self.finder(computer), [])
+
+    def test_a_damaged_drive_beside_a_good_one(self) -> None:
+        good = header(FIRMWARE_KEY)
+        damaged = {"far away": good[:0xB0] + b"\xff" * 24 + good[0xC8:], "cut off": good[:4096 + 70], "one sector": good[:100],
+                   "endless records": good[:4096 + 112] + bytes(400), "short key": good[:4096 + 112] + struct.pack("<4H", 12, 2, 8, 1) + bytes(400)}
+        for name, content in damaged.items():
+            with self.subTest(name):
+                computer = self.computer()
+                self.drive("sda2", content)
+                bad = dict(computer["children"][1], name=str(self.root / "sda2"))
+                gone = dict(bad, name=str(self.root / "not there"))
+                computer["children"][1:1] = [bad, gone]
+                result = self.finder(computer, quiet=False)
+                self.assertEqual(result, [f"1E9B-D545|{WINDOWS}|/dev/sda1|one"])
 
     def test_no_bitlocker_no_entry_no_uefi(self) -> None:
         plain = self.disk("sda", ("/dev/sda1", EFI, "vfat", "1E9B-D545", WINDOWS), ("/dev/sda3", DATA, "ntfs", "X", OTHER))
@@ -311,6 +355,13 @@ class MenuTests(Case):
             self.assertEqual(result.stdout, f"1E9B-D545|{WINDOWS}|/dev/sda1|one/ 1E9B-D545@/EFI/Microsoft/Boot/bootmgfw.efi\n" if skipped else "/\n")
 
 
+class PackageTests(unittest.TestCase):
+    def test_the_package_asks_for_the_program_s_python(self) -> None:
+        self.assertTrue(FINDER.read_text(encoding="utf-8").startswith("#!/usr/bin/python3 "))
+        depends = PACKAGE_DIR / "series/resolute/debian/caramos-branding.d/25-windows.depends"
+        self.assertIn("python3", depends.read_text(encoding="utf-8").splitlines())
+
+
 class RefreshTests(Case):
     """windows-with-bitlocker --refresh, once after each start."""
 
@@ -333,6 +384,12 @@ class RefreshTests(Case):
     def test_a_menu_that_cannot_be_written_stays(self) -> None:
         for update_grub in ('echo half > "$2"; exit 1', ': > "$2"'):
             self.assertEqual(self.refresh("old\n", f"1E9B-D545|{WINDOWS}|/dev/sda1|one", update_grub), (1, "old\n"))
+
+    def test_a_menu_that_somebody_else_writes_meanwhile_stays(self) -> None:
+        # apt with a new kernel; and the package's own script, which has its half menu under the name .caramos-new
+        other = f'echo half > "{self.root}/grub.cfg.caramos-new"; echo kernel > "{self.root}/x"; mv "{self.root}/x" "{self.root}/grub.cfg"'
+        line = f"1E9B-D545|{WINDOWS}|/dev/sda1|one"
+        self.assertEqual(self.refresh("old\n", line, f'{other}; echo new > "$2"; rm "{self.root}/grub.cfg.caramos-new"'), (0, "kernel\n"))
 
 
 if __name__ == "__main__":

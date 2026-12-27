@@ -82,7 +82,9 @@ firmware start such a Windows:
    Vietnamese and English, and CaramOS starts.
 
 A Windows that was locked while it was started from our menu is bound to PCR 0, 2, 4 and 11: there GRUB's entry asks for
-nothing and the firmware's would. Windows changes the binding by itself after its key was entered, so
+nothing and the firmware's would. After its key was entered Windows binds itself to the way it was just started, without
+Secure Boot also to 0, 2, 4 and 11; so where our menu already has the firmware start it, that entry stays. A firmware that
+does not follow `BootNext` gets GRUB's entry back. Windows can change the binding while CaramOS is off, so
 `caramos-windows-menu.timer` looks once after each start and writes the menu again only when it no longer fits.
 `tests/test_windows_bitlocker.py` tests the three programs with files made there; the start itself needs a real Windows.
 

@@ -81,10 +81,12 @@ start_windows() {
     [ -d "$vars" ] && [ -n "$(ls "$vars" 2>/dev/null)" ] || mount -t efivarfs efivarfs "$vars" 2>/dev/null
     why="Danh sách khởi động của máy không có Windows.|This computer's boot list has no Windows."
     number=$(find_entry "$1") || return 1
-    # A firmware deletes BootNext before it follows it. Still there: this one does not follow it.
+    # A firmware deletes BootNext before it follows it. Still there: this one does not follow it. The mark tells CaramOS
+    # (windows-with-bitlocker), whose menu then starts Windows behind GRUB again: better with its key than not at all.
     why="Máy này không nhận lệnh mở thẳng Windows.|This computer cannot start it directly."
     if [ -e "$vars/BootNext-$global" ]; then
         rm -f "$vars/BootNext-$global"
+        printf '\007\000\000\000never' 2>/dev/null > "$tries"
         return 1
     fi
     if [ -n "$2" ] && too_often; then
@@ -144,6 +146,7 @@ setfont -C /dev/tty1 /caramos-windows.psf 2>/dev/null
 sleep 1
 setfont -C /dev/tty1 /caramos-windows.psf 2>/dev/null
 sleep 9
+printf '\033[2J\033[H' > /dev/tty1  # CaramOS's start loads the kernel's font again, in which these words are rubbish
 umount /sys/firmware/efi/efivars 2>/dev/null
 umount /sys
 umount /proc

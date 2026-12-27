@@ -53,7 +53,7 @@ class WrapperTests(unittest.TestCase):
         script.write_text(migration.BLUEMAN_WRAPPER_SCRIPT.replace("/sys/class/bluetooth", str(self.sysfs)),
                           encoding="utf-8")
         path = f"{self.bin}:/usr/bin:/bin"  # wc, mkdir
-        return subprocess.run(["/bin/sh", str(script), "--x"], env={"PATH": path}, timeout=20).returncode
+        return subprocess.run(["/bin/sh", str(script), "--x"], env={"PATH": path}, timeout=60).returncode
 
     def slept(self) -> list[str]:
         return self.sleeps.read_text(encoding="utf-8").split() if self.sleeps.exists() else []

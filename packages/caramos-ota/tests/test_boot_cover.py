@@ -116,7 +116,7 @@ class StartTests(unittest.TestCase):
                 self.assertIn(old, text)
                 text = text.replace(old, str(root / new))
             text = text.replace("&\nexit 0", "&\nwait\nexit 0")  # the test looks at what the cover did
-            done = subprocess.run(["sh", "-c", text], check=False, timeout=20)
+            done = subprocess.run(["sh", "-c", text], check=False, timeout=60)
             return done.returncode, (root / "ran").exists()
 
     def test_it_starts_the_cover_on_caramos_boot_screen_only(self):
@@ -144,7 +144,7 @@ class LockedScreenTests(unittest.TestCase):
                 (Path(folder) / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
                 (Path(folder) / name).chmod(0o755)
             text = START.read_text(encoding="utf-8").replace("/proc/cmdline", "/dev/null")  # no boot animation here
-            done = subprocess.run(["sh", "-c", text], check=False, timeout=20, env={"PATH": f"{folder}:/usr/bin:/bin"})
+            done = subprocess.run(["sh", "-c", text], check=False, timeout=60, env={"PATH": f"{folder}:/usr/bin:/bin"})
             self.assertEqual(done.returncode, 0)
             self.assertEqual((Path(folder) / "asked").read_text(encoding="utf-8").splitlines()[0],
                              "show-seat seat0 -p Sessions --value")

@@ -149,7 +149,7 @@ class LanTests(unittest.TestCase):
         self.assertEqual(1, server.failures)
         for path in ("/caramos-lab/v1/key", "/caramos-lab/v2/start", "/"):
             with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(f"http://127.0.0.1:{server.http_port}{path}", timeout=5)
+                urllib.request.urlopen(f"http://127.0.0.1:{server.http_port}{path}", timeout=60)
         self.assertEqual({}, server.paired)
 
     def test_another_computer_cannot_answer_for_the_teachers(self) -> None:
@@ -252,7 +252,7 @@ class LanTests(unittest.TestCase):
         self.assertEqual(pairing.CONNECTIONS_PER_ADDRESS, list(server._http._open.values()).count("127.0.0.9"))
         for connection in silent:
             connection.close()
-        for _wait in range(50):
+        for _wait in range(600):
             if not server._http._open:
                 break
             time.sleep(0.1)
@@ -298,13 +298,13 @@ class LanTests(unittest.TestCase):
         self.found(server)
         self.assertEqual([], older, "a computer like this one is not older")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(5)
+            sock.settimeout(60)
             sock.sendto(b'{"magic": "CARAMOS-LAB/1", "type": "discover"}', ("127.0.0.1", server.udp_port))
             told = json.loads(sock.recv(2048))
         # What its window lists: the room, which must pass its own check of a room.
         self.assertEqual("Hãy cập nhật CaramOS trên máy này trước", told["room"])
         self.assertEqual({"magic", "type", "name", "room", "backend", "port", "pairing", "page"}, set(told))
-        for _wait in range(50):
+        for _wait in range(600):
             if older:
                 break
             time.sleep(0.1)

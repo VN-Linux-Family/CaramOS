@@ -77,7 +77,7 @@ from . import auto_update, diskspace, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
-from .release import between_two_bases, moved_by_mint
+from .release import between_two_bases, moved_by_mint, waits_for_the_upgrade
 from .system_update_apt import (APT_GET, auto_installed, build_packages, builds_drivers, candidate_kernel_release,
                                 command, needs, restore_auto_command,
                                 sources_by_size, without)
@@ -298,9 +298,14 @@ def metered() -> bool:
     return any("yes" in states.get(device, "") for device in _default_devices(routes))
 
 
+UPGRADE_WAITS = "this computer is about to be upgraded to the next CaramOS"
+
+
 def skip_reason() -> str | None:
     """Why this run does nothing (for the log); None when it can go on."""
 
+    if waits_for_the_upgrade():
+        return UPGRADE_WAITS
     if not is_enabled():
         return f"system updates are off ({auto_update.SETTINGS_FILE})"
     if not on_ac_power():
@@ -882,6 +887,9 @@ def _update() -> int:
     if stopped is not None:
         _finish(state, stopped != EXIT_OK)
         return stopped
+    if waits_for_the_upgrade():   # somebody clicked while the lists came
+        log_info(f"System update stops: {UPGRADE_WAITS}")
+        return _finish(state, failed=False)
     if not moved_by_mint():
         _old_kernel("hold", run_command)    # a kernel finished by hand without the driver of the running one
     _old_kernel("look_again", run_command)

@@ -74,12 +74,14 @@ import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 sys.path.insert(0, str(root / "usr/lib/python3/dist-packages"))
+from caramos_ota import series
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity
 command = sys.argv[2]
 if command == "contents":
     version = sys.argv[3] if len(sys.argv) > 3 else PRODUCT_VERSION
-    contents = {edition: identity.identity_contents(version, edition) for edition in ("Cinnamon", "Xfce")}
+    contents = {edition: identity.identity_contents(version, edition, series.here(root))
+                for edition in ("Cinnamon", "Xfce")}
     print(json.dumps({"version": version, "contents": contents}))
 elif command == "write":
     version, edition = sys.argv[3], sys.argv[4]

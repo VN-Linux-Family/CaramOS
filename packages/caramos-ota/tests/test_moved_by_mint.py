@@ -12,7 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, release, stats, system_update
+from caramos_ota import auto_update, cli, release, stats, system_update, upgrade_look, upgrade_offer
 from caramos_ota.constants import EXIT_ERROR, EXIT_OK
 from caramos_ota_notifier import app, ui
 from caramos_ota_update import cli as runner_cli
@@ -52,6 +52,30 @@ class DetectionTests(Rooted):
         ):
             with self.subTest(what):
                 self.assertIs(moved, release.moved_by_mint(self.computer(**files)))
+
+    def test_caramos_own_upgrade_is_not_mints(self) -> None:
+        journal, program = "var/lib/caramos/upgrading", "usr/bin/caramos-upgrade"
+        for what, files, under_way in (("no journal", {program: ""}, False), ("a left-over", {journal: "{}"}, False),
+                                       ("under way", {journal: "{}", program: ""}, True)):
+            with self.subTest(what):
+                root = self.computer(**{OS_RELEASE: OURS, ORIGINAL: RESOLUTE}, **files)
+                self.assertEqual((under_way, not under_way), (release.upgrading(root), release.moved_by_mint(root)))
+
+    def test_the_caramos_ota_of_2_x_is_at_home_on_27(self) -> None:
+        with mock.patch.object(release, "TOOL_VERSION", "2.0.0-0caramos1"):
+            self.assertFalse(release.moved_by_mint(self.computer(**{OS_RELEASE: RESOLUTE, STARTED: ""})))
+
+    def test_this_caramos_ota_accepts_a_caramos_of_both_series(self) -> None:
+        for codename, accepted in (("noble", True), ("resolute", True), ("plucky", False)):
+            root = self.computer(**{"etc/caramos-release": f"NAME=CaramOS\nVERSION=2.0.0\nCODENAME={codename}\n"
+                                                           f"UBUNTU_CODENAME={codename}\nCHANNEL=stable\n"})
+            with self.subTest(codename), mock.patch.object(release, "RELEASE_FILE", root / "etc/caramos-release"), \
+                    mock.patch.object(release, "log_error"), mock.patch.object(release, "log_info"), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                if accepted:
+                    self.assertEqual(codename, release.detect_caramos().codename)
+                else:
+                    self.assertRaises(SystemExit, release.detect_caramos)
 
     def test_between_the_two(self) -> None:
         """Mint's tool changes the package sources before it looks at the disk and downloads, and never puts them back:
@@ -107,6 +131,19 @@ class CountTests(Rooted):
                     live=lambda: False, root=root, update_state=root / "state.json",
                     rollout_file=root / "rollout.json", mac=lambda: "52:54:00:00:00:01"))
             self.assertEqual(wait, sent[0].get("wait"))
+            self.assertEqual("resolute" if wait else "noble", sent[0]["series"])
+
+    def test_it_is_counted_once(self) -> None:
+        """In `wait`, and never as a hindrance besides: the site would count such a computer twice."""
+
+        root = self.computer(**{OS_RELEASE: OURS, ORIGINAL: RESOLUTE})
+        look = root / "upgrade-look.json"
+        look.write_text(json.dumps({"day": stats.today(), "codes": ["disk"]}), encoding="utf-8")
+        self.assertEqual({"series": "resolute"}, stats.about_the_upgrade(root, look=look))
+        with mock.patch.object(upgrade_offer, "ask") as asked:
+            upgrade_look.after_count(root=root, file=look)
+        asked.assert_not_called()
+        self.assertFalse(look.exists())
 
 
 class CommandTests(unittest.TestCase):
@@ -153,9 +190,11 @@ class CommandTests(unittest.TestCase):
                 said = self.run_cli("--check")[1].strip()
                 title, sentence = ui.moved_texts()
                 self.assertEqual(sentence, said)
-                self.assertEqual(unfinished, "Timeshift" in said)
-                self.assertEqual(unfinished, "Feedback & Help" in said)
-                self.assertEqual(unfinished, "CaramOS 2.0" not in said)
+                # A way on in both: back to a snapshot, or a person who helps. No promise of what is not there yet.
+                self.assertIn("Timeshift", said)
+                self.assertIn("Feedback & Help", said)
+                self.assertNotIn("CaramOS 2.0", said)
+                self.assertEqual(unfinished, "Your own files are still there" not in said)
                 self.assertEqual(unfinished, title != "This computer was upgraded to Linux Mint 27")
 
     def test_the_units_do_nothing_and_do_not_fail(self) -> None:
@@ -227,11 +266,25 @@ class WindowTests(unittest.TestCase):
         self.run_app("--autostart").assert_not_called()
 
     def test_its_page(self) -> None:
+        for help_there in (True, False):
+            with self.subTest(help_there=help_there), \
+                    mock.patch.object(app, "build_update_window", return_value=(mock.Mock(), mock.Mock())), \
+                    mock.patch.object(app.problem, "help_available", return_value=help_there), \
+                    mock.patch.object(app, "build_moved_page") as page:
+                controller = app.UpdateWindowController(mock.Mock(), mock.Mock(), None, None, moved=True)
+            page.assert_called_once_with(controller.close, controller.help_after_mint if help_there else None)
+            self.assertFalse(controller.checking)
+
+    def test_its_button_asks_for_help_with_what_happened(self) -> None:
         with mock.patch.object(app, "build_update_window", return_value=(mock.Mock(), mock.Mock())), \
-                mock.patch.object(app, "build_moved_page") as page:
-            controller = app.UpdateWindowController(mock.Mock(), mock.Mock(), None, None, moved=True)
-        page.assert_called_once_with(controller.close)
-        self.assertFalse(controller.checking)
+                mock.patch.object(app, "build_moved_page"), tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(app.problem, "failure_log_path", return_value=Path(folder, "log")), \
+                mock.patch.object(app.problem.subprocess, "Popen") as started:
+            app.UpdateWindowController(mock.Mock(), mock.Mock(), None, None, moved=True).help_after_mint()
+            title, sentence = ui.moved_texts()
+            command = started.call_args.args[0]
+            self.assertEqual(title, command[command.index("--message") + 1])
+            self.assertIn(sentence, Path(folder, "log").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

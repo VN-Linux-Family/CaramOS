@@ -183,9 +183,15 @@ class PatchFilesTest(unittest.TestCase):
         self.assertEqual({patch.path: patch.name for patch in patches}, PATCHED)
         for patch in patches:
             with self.subTest(path=patch.path):
-                series = "1.6" if patch.name == "mintreport-look" else "6.6"
-                self.assertEqual(list(patch.files), [series])  # the .1x- forms are not patches to check
-                self.assertEqual(patch.files[series].name, f"{Path(patch.path).name}.patch")
+                # Three patches have a form for Cinnamon 6.8 besides (Mint 27): there it is tried first, on 6.6 never.
+                series = {"1.6"} if patch.name == "mintreport-look" else {"6.6"}
+                if patch.name in ("lunar", "running-dot", "taskbar-room"):
+                    series.add("6.8")
+                self.assertEqual(set(patch.files), series)  # the .1x- forms are not patches to check
+                for file in patch.files.values():
+                    self.assertEqual(file.name, f"{Path(patch.path).name}.patch")
+                if patch.name != "mintreport-look":
+                    self.assertEqual("6.6", cinnamon_patch_check.candidates(patch.files, "6.6.4+zena")[0].parent.name)
 
     def test_a_broken_patch_folder_is_refused(self) -> None:
         # A bug of the checkout, never a report about Mint: main() lets it out as a traceback, exit 2.
@@ -214,7 +220,8 @@ class PatchFilesTest(unittest.TestCase):
                 "patches: no patch file",
             ),
             "a name without a series": (
-                lambda patches: shutil.rmtree(patches / "running-dot/6.6"), "running-dot: no series folder"
+                lambda patches: [shutil.rmtree(series) for series in (patches / "running-dot").iterdir()],
+                "running-dot: no series folder"
             ),
             "an empty series": (lambda patches: remove_patches(patches / "taskbar-room/6.6"),
                                 "taskbar-room/6.6: no patch file"),

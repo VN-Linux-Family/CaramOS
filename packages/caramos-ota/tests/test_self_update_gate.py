@@ -846,10 +846,15 @@ class StartTests(unittest.TestCase):
     # while one does not exist yet.
     IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished",
                    # The daily count asks whether a handover has begun (stats.version_to_count).
-                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed")
+                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed",
+                   # After the count, and only when the site asks: what stands in the way of the next CaramOS.
+                   "caramos_ota.upgrade_look", "caramos_ota.upgrade_offer")
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
+    # The one newer module that the start cannot do without: a table, by which the engine knows whether this is a
+    # CaramOS at all. Its only code that runs then, here(), has an answer for any computer (test_series.py).
+    NEEDED = {"caramos_ota.series"}
 
     def check(self, names: tuple[str, ...], how: str = "missing") -> list:
         """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
@@ -857,7 +862,7 @@ class StartTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             environment = {**os.environ, "PYTHONPATH": str(LIBRARY), "PYTHONDONTWRITEBYTECODE": "1",
-                           rollout.URL_ENV: "", rollout.BUCKET_ENV: ""}
+                           rollout.URL_ENV: "", rollout.BUCKET_ENV: "", "CARAMOS_OTA_OFFER_URL": NOWHERE}
             result = subprocess.run([sys.executable, "-c", CHECK, json.dumps([names, BROKEN[how], folder])],
                                     env=environment, capture_output=True, text=True, timeout=60)
         self.assertEqual(0, result.returncode, result.stderr)
@@ -885,10 +890,11 @@ class StartTests(unittest.TestCase):
         inside, and what an install that fails needs."""
 
         loaded = set(self.check(())[3])
-        self.assertEqual(set(), loaded - self.OF_1_6 - set(self.NEW),
+        self.assertEqual(set(), loaded - self.OF_1_6 - self.NEEDED - set(self.NEW),
                          "a new module loads before caramos-ota can update itself. When it is broken, its fix cannot "
                          "come: import it where it is used and guard that, then add it to NEW, which breaks it here")
-        self.assertEqual(set(), self.OF_1_6 - loaded, "no longer loaded before the self-update: take it off the list")
+        self.assertEqual(set(), (self.OF_1_6 | self.NEEDED) - loaded,
+                         "no longer loaded before the self-update: take it off the list")
 
 
 if __name__ == "__main__":

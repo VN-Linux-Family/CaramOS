@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 13:02+0700\n"
+"POT-Creation-Date: 2026-12-25 12:55+0700\n"
 "PO-Revision-Date: 2026-10-12 00:00+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -580,11 +580,28 @@ msgstr "Máy này đã nâng lên Linux Mint 27"
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:558
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py:264
 msgid ""
-"This CaramOS does not support Linux Mint 27. This computer needs the fix "
-"that comes with CaramOS 2.0; until then, CaramOS does not update here."
+"CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here "
+"any more. Your own files are still there. To get CaramOS back, open "
+"Timeshift and restore a snapshot from before the upgrade. If there is none, "
+"write to us in Feedback & Help."
 msgstr ""
-"Bản CaramOS này chưa hỗ trợ Linux Mint 27. Máy cần bản sửa đi cùng CaramOS "
-"2.0, từ giờ tới lúc đó CaramOS không lên bản mới trên máy này."
+"CaramOS 1.7 chưa hỗ trợ Linux Mint 27 nên máy này không lên bản CaramOS mới "
+"nữa. Tài liệu của bạn vẫn còn nguyên. Muốn dùng lại CaramOS như trước, bạn "
+"mở Timeshift rồi khôi phục bản sao lưu có từ trước lúc nâng cấp. Nếu không "
+"có bản sao lưu nào, bạn nhắn bọn mình qua Góp ý & hỗ trợ nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:567
+msgid "The upgrade to CaramOS 2 is under way"
+msgstr "Máy đang trên đường lên CaramOS 2"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:568
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py:272
+msgid ""
+"This computer is about to be upgraded to CaramOS 2, so other updates are "
+"paused. They resume once the upgrade is finished or called off."
+msgstr ""
+"Máy này sắp nâng lên CaramOS 2 nên tạm dừng các bản cập nhật khác. Nâng "
+"xong, hoặc bạn thôi không nâng nữa, thì máy lại cập nhật như thường."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:564
 #, python-format
@@ -750,9 +767,86 @@ msgid ""
 "background."
 msgstr "CaramOS đang kiểm tra hoặc cập nhật ở một cửa sổ khác hoặc chạy ngầm."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1191
+msgid "CaramOS 2 is here"
+msgstr "Đã có CaramOS 2"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1192
+msgid ""
+"Computers on CaramOS 2 and on 1.7 work together in the lab, so the students' "
+"computers can follow one by one, or stay on 1.7. Have a look first: nothing "
+"changes until you agree."
+msgstr ""
+"Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng được, nên máy học sinh có "
+"thể lên sau từng máy một, hoặc ở lại 1.7. Bạn cứ xem trước, chưa đồng ý thì máy "
+"chưa đổi gì."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1194
+msgid ""
+"Updates until April 2031. Have a look first: nothing changes until you agree."
+msgstr ""
+"Được cập nhật tới tháng 4/2031. Bạn cứ xem trước, chưa đồng ý thì máy chưa "
+"đổi gì."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1196
+msgid "View"
+msgstr "Xem"
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1195
 msgid "CaramOS is up to date"
 msgstr "CaramOS đã được cập nhật"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1250
+msgid "Open the upgrade"
+msgstr "Mở phần nâng cấp"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1257
+msgid "Getting the upgrade ready…"
+msgstr "Đang chuẩn bị phần nâng cấp…"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1258
+msgid ""
+"The program that upgrades this computer is being downloaded. It then looks "
+"at the computer and tells you what would change."
+msgstr ""
+"Máy đang tải chương trình nâng cấp. Tải xong, chương trình sẽ xem máy của "
+"bạn và cho biết những gì sẽ thay đổi."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1266
+msgid ""
+"It needs an administrator's password. Nothing on this computer has changed."
+msgstr ""
+"Phần này cần mật khẩu của người quản trị máy. Máy vẫn như cũ, chưa có gì "
+"thay đổi."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1267
+msgid "CaramOS is already checking or updating. Try again in a few minutes."
+msgstr "CaramOS đang kiểm tra hoặc cập nhật. Bạn thử lại sau vài phút nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1268
+msgid ""
+"Another program is installing software. When it has finished, click Try "
+"again."
+msgstr ""
+"Một chương trình khác đang cài phần mềm. Khi nào xong, bạn bấm Thử lại nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1269
+msgid ""
+"The upgrade is not open for this computer right now. Nothing has changed."
+msgstr ""
+"Máy này hiện chưa được mở nâng cấp. Máy vẫn như cũ, chưa có gì thay đổi."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1270
+msgid ""
+"Nothing on this computer has changed. Check the internet connection, then "
+"click Try again."
+msgstr ""
+"Máy vẫn như cũ, chưa có gì thay đổi. Bạn xem lại kết nối mạng rồi bấm Thử "
+"lại nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1274
+msgid "Could not open the upgrade to CaramOS 2"
+msgstr "Chưa mở được phần nâng lên CaramOS 2"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1226
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:171

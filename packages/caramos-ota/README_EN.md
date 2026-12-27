@@ -49,6 +49,7 @@ caramos_ota_update/migrations/
 caramos-ota --check             # caramos-ota-check.timer: daily, and 10 to 20 minutes after each start
   ├── verify CaramOS identity
   ├── count this computer among those in use, once a day (caramos_ota/stats.py; off: /etc/caramos-ota/stats.conf STATS=no)
+  ├── with the count: is the upgrade to CaramOS 2 open? While it is, look at what would stop it (caramos_ota/upgrade_look.py)
   ├── repair CaramOS packages that a power cut left half-installed (caramos_ota/unfinished.py)
   ├── verify PPA/keyring, apt-get update
   ├── ask the rollout (caramos_ota/rollout.py); on "go", update caramos-ota and continue in the new version
@@ -182,13 +183,15 @@ On a test computer, two environment variables decide which computer it plays:
 - `CARAMOS_OTA_ROLLOUT_BUCKET`: its group, 0 to 99.
 
 Set `CARAMOS_OTA_STATS_URL` as well. The check also reports to the daily count, and a test computer has no place in the
-real numbers. `tests/fake_landing.py` answers at both addresses. This puts a VM in group 4 while 1.7.0~test5 is at 5%:
+real numbers. After the count the check asks whether the upgrade to CaramOS 2 is open: `CARAMOS_OTA_OFFER_URL` keeps that
+question from the real site too. `tests/fake_landing.py` answers at all three addresses. This puts a VM in group 4 while 1.7.0~test5 is at 5%:
 
 ```bash
 echo '{"mode": "ok", "rows": {"1.7.0~test5": 5}}' > rows.json
 python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl &
 sudo env CARAMOS_OTA_ROLLOUT_URL=http://127.0.0.1:8017/api/rollout \
          CARAMOS_OTA_STATS_URL=http://127.0.0.1:8017/api/active \
+         CARAMOS_OTA_OFFER_URL=http://127.0.0.1:8017/api/upgrade-offer \
          CARAMOS_OTA_ROLLOUT_BUCKET=4 caramos-ota --check
 ```
 
@@ -218,6 +221,7 @@ sudo caramos-ota --upgrade --yes
 sudo caramos-ota --repair
 sudo caramos-ota --auto-update off   # or on (the default)
 sudo caramos-ota --stats off         # do not count this computer among the CaramOS computers in use (on: the default)
+sudo caramos-ota --upgrade-offer on  # be invited to CaramOS 2 among the first (off: the default; ask: is this computer invited?)
 sudo caramos-ota-update --dry-run
 sudo caramos-ota-update
 ```

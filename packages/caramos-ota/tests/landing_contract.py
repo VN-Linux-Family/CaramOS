@@ -39,6 +39,10 @@ NO_ROW = "999.999.999.999~test9999"           # nobody makes a row for this one
 BAD_RELEASES = ("", "1", "x", "1.7.0.2.1", "1.7.0.2-0caramos1", "1.7.0~beta1")
 CODES = ("rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held", "boot-fat",
          "half-installed", "up-byhand")
+# The fields from 1.7.0.3 on. A site that does not know them refuses the whole report (400), and those computers would
+# vanish from the count: the site has to know them before that release goes out.
+FIELDS = (("series", {"series": "noble"}), ("up, nothing in the way", {"series": "noble", "up": []}),
+          ("up", {"series": "noble", "up": ["nvidia470", "boot"]}), ("upgrade", {"series": "resolute", "upgrade": "upgraded"}))
 ACCEPTED = (200, 201, 202, 204)
 ONLY_THE_PAGE = ("Look at the statistics page for each of these codes: a site that does not know one takes it too and "
                  "stores it as \"other\". " + ", ".join(CODES))
@@ -83,6 +87,28 @@ def _fetch(url: str, data: bytes | None = None) -> tuple[int, Any, bytes]:
             return response.status, response.headers, body
     except (OSError, http.client.HTTPException) as error:
         raise NoAnswer from error
+
+
+def _offer(base: str) -> list[str]:
+    """What is wrong with the answers about the offer of CaramOS 2: a site without a row for it must say that nobody is
+    invited, and one with a row has the same form. caramos-ota takes anything else for a closed offer."""
+
+    status, headers, body = _fetch(f"{base}/api/upgrade-offer?to=2")
+    if status != 200:
+        return [f"the offer of CaramOS 2: status {status}, not 200"]
+    wrong = [] if "no-store" in (headers.get("Cache-Control") or "").lower() else [
+        "the offer of CaramOS 2: no Cache-Control: no-store"]
+    try:
+        said = json.loads(body.decode("utf-8")) if len(body) <= MAX_BYTES else None
+    except (ValueError, RecursionError):
+        said = None
+    if not isinstance(said, dict) or type(said.get("schema")) is not int or said["schema"] != 1 or said.get("to") != "2" \
+            or type(said.get("look")) is not bool or type(said.get("volunteers")) is not bool \
+            or type(said.get("percent")) is not int or not 0 <= said["percent"] <= 100:
+        wrong.append("the offer of CaramOS 2: not the expected form")
+    if (status := _fetch(f"{base}/api/upgrade-offer?to=3")[0]) != 400:
+        wrong.append(f"the offer of a CaramOS that does not exist: status {status}, not 400")
+    return wrong
 
 
 def _answer(base: str, release: str, percent: int, what: str) -> list[str]:
@@ -134,11 +160,13 @@ def problems(base_url: str, row: tuple[str, int], *, reports: bool, own_database
             status = _fetch(f"{base}/api/rollout?release={quote(release)}")[0]
             if status != 400:
                 wrong.append(f"{what}: status {status}, not 400")
-        for code in CODES if reports else ():
+        what = "the offer of CaramOS 2"
+        wrong += _offer(base)
+        for code, more in ((*((code, {"wait": code}) for code in CODES), *FIELDS) if reports else ()):
             what = f"a report with the code {code}"
             # An id like a computer's, the same each time, so that a second run on that day counts nothing more.
             made_up = hashlib.sha256(f"landing contract check:{code}".encode()).hexdigest()
-            report = {"id": made_up, "version": "1.7.0", "edition": "cinnamon", "wait": code, "setting": "home"}
+            report = {"id": made_up, "version": "1.7.0", "edition": "cinnamon", "setting": "home", **more}
             status = _fetch(f"{base}/api/active", json.dumps(report).encode())[0]
             if status not in ACCEPTED:
                 wrong.append(f"{what}: status {status}; the site must take it (204)")

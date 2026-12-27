@@ -10,6 +10,10 @@ makes a file of the same kind for the tests.
 tests/data/noble-xfce/ holds, in the same form, the files of the Xfce edition's packages that caramos-settings-xfce
 patches or hides.
 
+tests/data/mint-27/ holds the files of Linux Mint 27's Cinnamon (6.8) that the patches in the folders 6.8 are for. The
+packages of 1.x have those patches for the middle of an upgrade to CaramOS 2.0, when Mint's new Cinnamon is there before
+our new packages; on Cinnamon 6.6 they do nothing.
+
 In all three indexes a path is the absolute path on an installed system, "-" stands for no patch, and lines that start
 with "#" are comments.
 """
@@ -27,6 +31,7 @@ TESTS = Path(__file__).resolve().parent
 PATCHES = TESTS.parent / "patches"
 MINT = TESTS / "data/mint-22.3"
 XFCE = TESTS / "data/noble-xfce"
+MINT_27 = TESTS / "data/mint-27"
 FORMS_INDEX = TESTS / "data/forms-1.x/index.tsv"
 # The options the packages call patch with, on a temporary copy. --batch alone would take a patch out again when the
 # file already has it, and exit 0; with --forward it exits 1. --fuzz=0: a patch applies exactly or not at all.
@@ -86,6 +91,21 @@ def _form(path: str, sha256: str, where: str, diff: str) -> Form:
 
 PRISTINE: list[MintFile] = [_mint_file(MINT, *row) for row in _rows(MINT / "index.tsv")]
 PRISTINE_XFCE: list[MintFile] = [_mint_file(XFCE, *row) for row in _rows(XFCE / "index.tsv")]
+_APPLETS = "/usr/share/cinnamon/applets"
+# As the index of the branch of CaramOS 2.0 has them; md5 from the package's md5sums on linuxmint-27-cinnamon-64bit.iso.
+PRISTINE_27: list[MintFile] = [
+    _mint_file(MINT_27, path, "cinnamon-common", "6.8.7+mint27", md5, patch, patched_sha256)
+    for path, md5, patch, patched_sha256 in (
+        (f"{_APPLETS}/calendar@cinnamon.org/applet.js", "8c4ddce00c863185362eeae1e94c5fc1", "lunar",
+         "d6794a1f30192060ca81d71daa96c21c72456057a87deae2b77d87b85afcfd1e"),
+        (f"{_APPLETS}/calendar@cinnamon.org/calendar.js", "f740b474bfa8ef5f7d2073e44de327a4", "lunar",
+         "a68e715086a9532726a798c13d8c112dc1b0dea60afc869a8b2b5b3a1b9cf282"),
+        (f"{_APPLETS}/grouped-window-list@cinnamon.org/appGroup.js", "d6e8ec1e1d32e4b283524da26a421c00", "running-dot",
+         "e079341811967f03ccc3e593c3d291cfb5aeb387551717eadd5b681c3ca869ae"),
+        ("/usr/share/cinnamon/js/ui/panel.js", "7f0351542cc5762e564ebc49fd6eb4af", "taskbar-room",
+         "5de5468dcbd59f3d7139537429f04e1ffbe7301fb73f30114fcde6f09c72c5e8"),
+    )
+]
 FORMS: list[Form] = [_form(*row) for row in _rows(FORMS_INDEX)]
 
 

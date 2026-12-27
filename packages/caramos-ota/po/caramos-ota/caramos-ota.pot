@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 13:02+0700\n"
+"POT-Creation-Date: 2026-12-25 12:55+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -520,8 +520,21 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:558
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py:264
 msgid ""
-"This CaramOS does not support Linux Mint 27. This computer needs the fix "
-"that comes with CaramOS 2.0; until then, CaramOS does not update here."
+"CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here "
+"any more. Your own files are still there. To get CaramOS back, open "
+"Timeshift and restore a snapshot from before the upgrade. If there is none, "
+"write to us in Feedback & Help."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:567
+msgid "The upgrade to CaramOS 2 is under way"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:568
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py:272
+msgid ""
+"This computer is about to be upgraded to CaramOS 2, so other updates are "
+"paused. They resume once the upgrade is finished or called off."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:564
@@ -683,8 +696,72 @@ msgid ""
 "background."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1191
+msgid "CaramOS 2 is here"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1192
+msgid ""
+"Computers on CaramOS 2 and on 1.7 work together in the lab, so the students' "
+"computers can follow one by one, or stay on 1.7. Have a look first: nothing "
+"changes until you agree."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1194
+msgid ""
+"Updates until April 2031. Have a look first: nothing changes until you agree."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1196
+msgid "View"
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1195
 msgid "CaramOS is up to date"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1250
+msgid "Open the upgrade"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1257
+msgid "Getting the upgrade ready…"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1258
+msgid ""
+"The program that upgrades this computer is being downloaded. It then looks "
+"at the computer and tells you what would change."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1266
+msgid ""
+"It needs an administrator's password. Nothing on this computer has changed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1267
+msgid "CaramOS is already checking or updating. Try again in a few minutes."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1268
+msgid ""
+"Another program is installing software. When it has finished, click Try "
+"again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1269
+msgid ""
+"The upgrade is not open for this computer right now. Nothing has changed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1270
+msgid ""
+"Nothing on this computer has changed. Check the internet connection, then "
+"click Try again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1274
+msgid "Could not open the upgrade to CaramOS 2"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1226

@@ -79,15 +79,17 @@ def help_message(update_info: dict[str, Any] | None, *, checking: bool = False) 
     return _("The Update Center could not install the update.")
 
 
-def ask_for_help(detail: str, update_info: dict[str, Any] | None, *, checking: bool = False) -> bool:
-    """Save the log and open Feedback & Help with it; False when that did not work."""
+def ask_for_help(detail: str, update_info: dict[str, Any] | None, *, checking: bool = False,
+                 message: str = "") -> bool:
+    """Save the log and open Feedback & Help with it; False when that did not work. message: the first words of the
+    request, in place of help_message()."""
 
     path = failure_log_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(failure_log_text(detail, update_info, checking=checking), encoding="utf-8")
-        subprocess.Popen([HELP_COMMAND, "--type", "bug", "--message", help_message(update_info, checking=checking),
-                          "--log", str(path)],
+        subprocess.Popen([HELP_COMMAND, "--type", "bug",
+                          "--message", message or help_message(update_info, checking=checking), "--log", str(path)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
     except OSError:

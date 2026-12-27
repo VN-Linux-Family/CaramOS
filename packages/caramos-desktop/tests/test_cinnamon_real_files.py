@@ -22,7 +22,7 @@ from pathlib import Path
 
 from fakepkg import make_deb, recomposed, repacked, usurper
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
-from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
+from realfiles import FORMS, PRISTINE, PRISTINE_27, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of, frozen_points
 from test_patches import watching_points, without_patches_sums
 from test_seed_in_fakeroot import deb_of
@@ -294,6 +294,22 @@ class RealFilesTests(CinnamonCase):
         for path in TARGETS:
             self.assertTrue(self.content(root, path).startswith(NEW_TOP), path)
         self.assertBothInstalled(root, *NEXT)
+
+    def test_the_cinnamon_of_mint_27_before_our_new_packages(self) -> None:
+        """The middle of an upgrade to CaramOS 2.0: the names whose patch of 6.6 does not fit have one of 6.8 here."""
+        root, before = self.installed("new")
+        self.assertNotIn("6.8", before)
+        new = {item.path: item.file.read_bytes() for item in PRISTINE_27}
+        output = self.install(root, self.owner("cinnamon-common", PRISTINE_27[0].version, new))
+        self.assertNotIn("skipped", output)
+        for name in {item.patch for item in PRISTINE_27}:
+            self.assertIn(f"patch: applied {name} (6.8)", output)
+        for item in PRISTINE_27:
+            self.assertEqual(sha256(self.content(root, item.path)), item.patched_sha256, item.path)
+        self.assertPatched(root, None, *new)
+        # And back: the way back of the upgrade.
+        root.install("--force-downgrade", *UNATTENDED, self.owner("cinnamon-common"))
+        self.assertPatched(root)
 
     def test_1x_files_undone_then_patched(self) -> None:
         for version in ("6.6.4+zena", "6.6.9+zena"):

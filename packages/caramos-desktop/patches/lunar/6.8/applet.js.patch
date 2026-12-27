@@ -1,0 +1,30 @@
+--- a/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js
++++ b/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js
+@@ -118,6 +118,12 @@
+                 }
+             );
+             this.go_home_button.add_actor(this._date);
++            // CARAMOS_LUNAR_START (ticket H-1178): today's lunar date, under today's date and lighter.
++            this._caramosLunar = new St.Label({ style_class: "calendar-today-date-label",
++                                                 style: "font-size: 1em; font-weight: normal; padding-top: 0.2em;" });
++            this._caramosLunar.opacity = 200;
++            this.go_home_button.add_actor(this._caramosLunar);
++            // CARAMOS_LUNAR_END
+ 
+             this._calendar = new Calendar.Calendar(this.settings, this.events_manager);
+             this._calendar.connect("selected-date-changed", Lang.bind(this, this._updateClockAndDate));
+@@ -289,6 +295,14 @@
+ 
+         this._day.set_text(dayFormatted);
+         this._date.set_text(dateFormattedShort);
++        // CARAMOS_LUNAR_START (ticket H-1178): today's lunar date, at the top of the calendar and in the tooltip; in
++        // Vietnamese, today's date in the Vietnamese order above it.
++        let caramosLanguage = GLib.get_language_names()[0];
++        let caramosLunarToday = Calendar.caramosLunarText(new Date(), caramosLanguage);
++        if (String(caramosLanguage).startsWith('vi')) this._date.set_text(Calendar.caramosVietnameseDate(new Date()));
++        if (this._caramosLunar) this._caramosLunar.set_text(caramosLunarToday);
++        dateFormattedTooltip += "\n" + caramosLunarToday;
++        // CARAMOS_LUNAR_END
+         this.set_applet_tooltip(dateFormattedTooltip);
+ 
+         this.events_manager.select_date(this._calendar.getSelectedDate());

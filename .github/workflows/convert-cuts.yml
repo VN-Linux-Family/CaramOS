@@ -26,6 +26,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/models.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
       # The stamp of the packages of the tests (make test-debs).
@@ -56,6 +57,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/models.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
       # The stamp of the packages of the tests (make test-debs).

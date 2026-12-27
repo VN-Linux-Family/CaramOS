@@ -577,6 +577,8 @@ class ControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_result_page", return_value="result"),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "system_enabled", return_value=True),
+            # "No updates" asks the site for the offer of CaramOS 2: never the real one from a test.
+            mock.patch.object(app.UpdateWindowController, "_ask_for_offer"),
         ]
         for patcher in self.patches:
             patcher.start()

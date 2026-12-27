@@ -13,7 +13,7 @@ from caramos_ota.i18n import _
 
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota import session_restart
-from caramos_ota.release import moved_by_mint
+from caramos_ota.release import moved_by_mint, waits_for_the_upgrade
 
 from . import auto_update as auto_update_ui
 from . import problem, reboot_notice
@@ -47,6 +47,7 @@ from .ui import (
     build_busy_page,
     build_check_failed_page,
     build_checking_page,
+    build_getting_upgrade_page,
     build_moved_page,
     build_no_update_page,
     build_progress_page,
@@ -55,7 +56,10 @@ from .ui import (
     build_still_installing_page,
     build_update_page,
     build_update_window,
+    build_upgrade_failed_page,
+    build_upgrading_page,
     import_gtk,
+    moved_texts,
     needs_help,
     source_text,
     waiting_text,
@@ -273,11 +277,12 @@ class UpdateWindowController:
 
     auto_result: the result of the last automatic update (caramos_ota.auto_update), shown instead: what it installed,
     or the failure page with Ask for help. moved: Linux Mint's own tool moved this computer to Mint 27; the window says
-    that and nothing else.
+    that and nothing else. upgrading: caramos-upgrade is taking it to CaramOS 2; the window says that and nothing else.
     """
 
     def __init__(self, Gtk, GLib, update_info: dict[str, Any] | None, no_update_status: dict[str, str] | None,
-                 auto_result: dict[str, Any] | None = None, check: bool = False, moved: bool = False):
+                 auto_result: dict[str, Any] | None = None, check: bool = False, moved: bool = False,
+                 upgrading: bool = False):
         self.Gtk = Gtk
         self.GLib = GLib
         self.update_info = update_info
@@ -299,7 +304,9 @@ class UpdateWindowController:
         self.window.connect("close-request", self._on_close_request)
 
         if moved:
-            self._show_page("moved", build_moved_page(self.close))
+            self._show_page("moved", build_moved_page(self.close, self.help_after_mint if problem.help_available() else None))
+        elif upgrading:
+            self._show_page("upgrading", build_upgrading_page(self.close, self.open_upgrade_window))
         elif auto_result is not None:
             self._show_auto_result(auto_result)
         elif update_info is None and check:
@@ -325,8 +332,64 @@ class UpdateWindowController:
         self.stack.set_visible_child_name(name)
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
+        held = auto_update_ui.held_release()
         self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch(),
-                                                          held=auto_update_ui.held_release()))
+                                                          held=held))
+        if not held:
+            threading.Thread(target=lambda: self._ask_for_offer(status), daemon=True).start()
+
+    def _ask_for_offer(self, status: dict[str, str] | None) -> None:
+        """Is this computer invited to CaramOS 2? Asked anew each time the page shows, away from GTK's thread."""
+
+        try:
+            from . import upgrade_offer
+
+            who = upgrade_offer.invited()
+        except Exception:   # noqa: BLE001 - the page stays as it is
+            return
+        if who:
+            self.GLib.idle_add(self.on_offer, status, who)
+
+    def on_offer(self, status: dict[str, str] | None, who: str) -> bool:
+        if self.stack.get_visible_child_name() == "no-update":
+            self._show_page("no-update", build_no_update_page(
+                status, self.close, auto_update=self.auto_update_switch(), on_upgrade=self.open_upgrade, lab=who == "lab"))
+        return False
+
+    def open_upgrade(self) -> None:
+        """View on the invitation: bring caramos-upgrade, then open its window."""
+
+        self._show_page("getting-upgrade", build_getting_upgrade_page(self.close))
+        self.thread = threading.Thread(target=self._get_upgrade, daemon=True)
+        self.thread.start()
+
+    def _get_upgrade(self) -> None:
+        from . import upgrade_offer
+
+        self.GLib.idle_add(self.on_upgrade_there, *upgrade_offer.get())
+
+    def on_upgrade_there(self, outcome: str, output: str) -> bool:
+        if outcome == DONE:
+            self.open_upgrade_window()
+        else:
+            self._show_page("upgrade-failed", build_upgrade_failed_page(outcome, output, self.close, self.open_upgrade))
+        return False
+
+    def open_upgrade_window(self) -> None:
+        """To the window of caramos-upgrade; this one goes."""
+
+        from . import upgrade_offer
+
+        if upgrade_offer.open_window():
+            self.close()
+        else:
+            self._show_page("upgrade-failed", build_upgrade_failed_page(FAILED, "", self.close, self.open_upgrade))
+
+    def help_after_mint(self) -> None:
+        """Ask for help on a computer that Mint's own tool moved."""
+
+        title, sentence = moved_texts()
+        problem.ask_for_help(sentence, None, checking=True, message=title)
 
     def _show_update(self, update_info: dict[str, Any]) -> None:
         self.update_info = update_info
@@ -718,6 +781,13 @@ def main(argv: list[str] | None = None) -> int:
         controller = UpdateWindowController(Gtk, GLib, None, None, moved=True)
         controller.show()
         controller.run()
+        return 0
+
+    if waits_for_the_upgrade():
+        if not args.autostart:
+            controller = UpdateWindowController(Gtk, GLib, None, None, upgrading=True)
+            controller.show()
+            controller.run()
         return 0
 
     auto_result = None

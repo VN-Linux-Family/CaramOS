@@ -36,9 +36,14 @@ from caramos_ota_update.registry import (
     _descriptor,
     discover_migrations,
 )
+from computer_1x import on_noble
 from host_files import keep_host_files_out
 
-setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
+
+def setUpModule() -> None:  # noqa: N802 - unittest's name
+    keep_host_files_out()   # the engine never reads the host's /etc/caramos-release
+    on_noble()
+
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"

@@ -216,7 +216,7 @@ LAYOUT_CHECK = textwrap.dedent(
     """
     import json, sys, time
     from caramos_ota_notifier import ui
-    from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED
+    from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED, PENDING
     Gtk, Adw, GLib = ui.import_gtk()
     if not Gtk.init_check():
         print("SKIP"); sys.exit(0)
@@ -235,7 +235,12 @@ LAYOUT_CHECK = textwrap.dedent(
         "still-installing": ui.build_still_installing_page(noop),
         "checking": ui.build_checking_page(noop),
         "busy-check": ui.build_busy_page(noop),
-        "moved": ui.build_moved_page(noop),
+        "moved": ui.build_moved_page(noop, noop),
+        "invited": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, on_upgrade=noop),
+        "upgrading": ui.build_upgrading_page(noop, noop),
+        "getting-upgrade": ui.build_getting_upgrade_page(noop),
+        "upgrade-failed": ui.build_upgrade_failed_page(FAILED, "", noop, noop),
+        "upgrade-closed": ui.build_upgrade_failed_page(PENDING, "", noop, noop),
         "auto-updated": ui.build_auto_updated_page({"update": info, "restart": True}, noop, auto_update=switch),
         "auto-restart": ui.build_auto_updated_page({"update": info, "restart": True}, noop, auto_update=switch,
                                                    on_restart=noop),
@@ -283,14 +288,12 @@ class SmallWindowLayoutTests(unittest.TestCase):
     The pages are measured once, in one process; each test looks at its own."""
 
     EXPECTED = {"update": ["Later", "Update"], "none": ["Close"], "auto-updated": ["Close"],
-                "still-installing": ["Close"], "checking": ["Close"], "busy-check": ["Close"], "moved": ["Close"],
+                "still-installing": ["Close"], "checking": ["Close"], "busy-check": ["Close"], "moved": ["Close", "Ask for help"],
+                "invited": ["Close", "View"], "upgrading": ["Close", "Open the upgrade"],
+                "getting-upgrade": ["Close"], "upgrade-failed": ["Close", "Try again"], "upgrade-closed": ["Close"],
                 "held": ["Copy the command", "Close"], "auto-restart": ["Later", "Restart"], DONE: ["Close"],
                 FAILED: ["Close", "Ask for help"], CANCELLED: ["Close", "Try again"], BUSY: ["Close", "Try again"],
                 "progress": []}
-    # The page of a computer that Linux Mint moved to Mint 27 is too tall: Close ends at 378 px of 350 with Noto Sans
-    # (review of before-1701e, m3; already so in 1.7.0). Its own test, so that the others hold in CI until it is
-    # mended with the Mint 27 work.
-    TOO_TALL = frozenset({"moved"})
     measured: dict | None = None
 
     @classmethod
@@ -329,6 +332,9 @@ class SmallWindowLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(button["x"], 0)
             self.assertGreaterEqual(button["y"], 0)
             self.assertLessEqual(button["x"] + button["w"], page["width"])
+            if button["label"] == "View":    # in a row under Close, as the switches: the page scrolls to it
+                self.assertTrue(button["scrolled"])
+                continue
             self.assertLessEqual(button["y"] + button["h"], page["height"])
         if name in ("update", "auto-updated"):
             # In the fixed bar, not in the scrolled list of changes.
@@ -336,15 +342,8 @@ class SmallWindowLayoutTests(unittest.TestCase):
 
     def test_buttons_are_fully_visible_in_the_smallest_window(self) -> None:
         for name, page in self.measure().items():
-            if name not in self.TOO_TALL:
-                with self.subTest(page=name):
-                    self.check(name, page)
-
-    @unittest.expectedFailure
-    def test_the_mint_27_page_in_the_smallest_window(self) -> None:
-        """Passes once the page is mended: then take it out of TOO_TALL and this test away."""
-
-        self.check("moved", self.measure()["moved"])
+            with self.subTest(page=name):
+                self.check(name, page)
 
 
 WIDE_CHECK = textwrap.dedent(

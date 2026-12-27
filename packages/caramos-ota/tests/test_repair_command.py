@@ -41,6 +41,7 @@ class RepairTests(unittest.TestCase):
         self.patch(mock.patch.object(cli, "drive_full", side_effect=lambda: self.full))
         self.moved = self.patch(mock.patch.object(cli, "moved_by_mint", return_value=False))
         self.hold = self.patch(mock.patch.object(old_kernel, "hold", return_value=False))
+        self.upgrading = self.patch(mock.patch.object(cli, "waits_for_the_upgrade", return_value=False))
         for name in ("log_info", "log_error", "log_warn"):
             self.patch(mock.patch.object(cli, name))
 
@@ -110,7 +111,7 @@ class RepairTests(unittest.TestCase):
         """Moved to Mint 27 by Mint's own tool: a check installs nothing there, so the repair
         does not either. What dpkg and apt can finish with the files they have is still finished."""
 
-        for where, words in ((self.moved, cli.moved_sentence()),):
+        for where, words in ((self.moved, cli.moved_sentence()), (self.upgrading, cli.upgrade_sentence())):
             for options in ({}, {"skip_self_update": True}):
                 with self.subTest(words=words[:30], options=options):
                     where.return_value, self.states, self.steps = True, ENGINE | DRIVER, []

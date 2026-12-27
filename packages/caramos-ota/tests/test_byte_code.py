@@ -102,10 +102,12 @@ class CutShortTests(unittest.TestCase):
             with self.subTest(program=name):
                 # An older caramos-ota on the full drive: modules that the program imports at once, and one of later.
                 code = "import caramos_ota.cli, caramos_ota_update.cli, caramos_ota_update.leftovers"
-                self.assertEqual(0, self.run_program("-c", code, room=ROOM).returncode)
+                # Cut here by hand, as Python 3.12 leaves them; Python 3.14 deletes what it could not write whole.
+                self.assertEqual(0, self.run_program("-c", code).returncode)
+                for written in self.root.rglob("*.pyc"):
+                    os.truncate(written, min(ROOM, written.stat().st_size))
                 cut = self.root / MODULES / "caramos_ota_update/__pycache__"
-                cut = cut / f"leftovers.{sys.implementation.cache_tag}.pyc"
-                self.assertEqual(ROOM, cut.stat().st_size)
+                self.assertEqual(ROOM, (cut / f"leftovers.{sys.implementation.cache_tag}.pyc").stat().st_size)
                 self.assertIn("marshal data too short", self.run_program("-c", code).stderr)
                 program = self.launcher(name)
                 self.assertEqual((0, ""), (program.returncode, program.stderr))

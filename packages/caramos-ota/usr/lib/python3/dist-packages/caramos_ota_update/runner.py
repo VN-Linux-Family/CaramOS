@@ -21,6 +21,7 @@ from .registry import (
     MigrationPlan,
     MigrationRegistryError,
     discover_migrations,
+    for_this_series,
     resolve_plan,
     version_lt,
 )
@@ -116,7 +117,7 @@ class MigrationRunner:
 
     def discover(self) -> list[MigrationDescriptor]:
         try:
-            return discover_migrations()
+            return for_this_series(discover_migrations())
         except MigrationRegistryError as exc:
             raise MigrationRunnerError(str(exc)) from exc
 

@@ -85,6 +85,12 @@ Center. Bảng nổi ở góc dưới bên trái, cách mép màn hình và than
 Phím: mũi tên để chọn, Enter để mở, Tab qua lại giữa ô tìm và lưới, Esc xóa chữ đang tìm, rồi lùi một cấp, rồi đóng.
 Super (Alt+F1) mở và đóng bảng.
 
+Cỡ biểu tượng (từ bản 2.25.0, `src/launcher/ln-zoom.c`): giữ Ctrl và lăn chuột thì biểu tượng to ra hay nhỏ lại, mỗi nấc
+khoảng một phần mười, từ 24 tới 128 px; trong danh sách và kết quả tìm từ 16 tới 64 px. Ctrl với + và − cũng vậy, Ctrl+0
+về cỡ thường. Số cột đổi theo cho vừa. Bảng ứng dụng, Start kiểu Windows và Launchpad dùng chung một mức, giữ trong
+`~/.config/caramos/menu-icon-size` (một số nguyên, không có tệp là cỡ thường), nên đổi giao diện vẫn còn. Cinnamon làm
+y như vậy (`iconsize.js` của CaramOS Looks) và đọc cùng tệp đó.
+
 Màu theo giao diện sáng/tối của GTK (`data/launcher.css`). Khi xfwm4 bật compositor, nền bảng có độ đặc 0,98, đủ để
 chữ trên màn hình nền không lộ qua; không có compositor thì đặc hẳn. Có compositor thì bảng trồi lên và hiện dần khi mở
 (200 ms), chìm xuống và mờ dần khi đóng (120 ms), như bản Cinnamon; tắt hiệu ứng của GTK (`gtk-enable-animations`)

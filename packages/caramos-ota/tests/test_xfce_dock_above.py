@@ -4,7 +4,8 @@ The CaramOS and the Windows looks have a bar along the whole edge and the apps i
 xfwm4 raises the panel that is clicked, so after one click on the start button the bar was over the apps: they went
 pale and a click on them opened nothing (1.6.0 in a virtual machine, 23/12). customize/xfce.py's keep_middle_above()
 keeps the apps' panel above, but nothing started it at a normal login: customize/session.py had something to do only
-after a change without "Giữ" and for broken bars.
+after a change without "Giữ" and for broken bars. Up to 1.7.0.2 it was kept above every window, films in full screen
+too (26/12): now it belongs to its bar, and xfwm4 raises the two together, below a window in full screen.
 
 The logins here run the real session.py, with stubs beside it that write their names down: "session" is the engine
 started for its session step, "gi" is the wait for the panel's windows, which begins with loading GTK. The stub says
@@ -324,7 +325,10 @@ class Window:
 
     def __init__(self, number: int, geometry: tuple, name: str = "xfce4-panel", kind: str = "dock") -> None:
         self.number, self.geometry, self.name, self.kind = number, geometry, name, kind
-        self.asked, self.deaf = 0, 0  # asked: times make_above() came; deaf: how many of them xfwm4 does not hear
+        self.owner: Window | None = None  # WM_TRANSIENT_FOR
+        self.asked, self.deaf = 0, 0  # asked: times it was given an owner; deaf: how many of them are lost
+        self.raised = 0
+        self.above = False  # _NET_WM_STATE_ABOVE, over full-screen windows too
 
     def get_xid(self) -> int:
         return self.number
@@ -338,11 +342,32 @@ class Window:
     def get_class_instance_name(self) -> str:
         return self.name
 
+    def get_transient(self) -> Window | None:
+        return self.owner
+
     def is_above(self) -> bool:
-        return self.asked > self.deaf
+        return self.above
 
     def make_above(self) -> None:
-        self.asked += 1
+        self.above = True
+
+    def unmake_above(self) -> None:
+        self.above = False
+
+
+class Foreign:
+    """The same window as Gdk has it."""
+
+    def __init__(self, window: Window) -> None:
+        self.window = window
+
+    def set_transient_for(self, bar: Foreign) -> None:
+        self.window.asked += 1
+        if self.window.asked > self.window.deaf:
+            self.window.owner = bar.window
+
+    def raise_(self) -> None:
+        self.window.raised += 1
 
 
 class KeepMiddleAboveTests(unittest.TestCase):
@@ -369,13 +394,16 @@ class KeepMiddleAboveTests(unittest.TestCase):
         gi.require_version = asked.__setitem__
         repository = types.ModuleType("gi.repository")
         repository.Gdk = types.SimpleNamespace(Display=types.SimpleNamespace(get_default=lambda: display))
+        found = {window.get_xid(): Foreign(window) for _since, window in self.windows}
+        repository.GdkX11 = types.SimpleNamespace(X11Window=types.SimpleNamespace(
+            foreign_new_for_display=lambda _display, xid: found.get(xid)))
         repository.Gtk = types.SimpleNamespace(events_pending=lambda: False, main_iteration=lambda: None)
         repository.Wnck = types.SimpleNamespace(Screen=types.SimpleNamespace(get_default=lambda: screen),
                                                 WindowType=types.SimpleNamespace(DOCK="dock"))
         with mock.patch.dict(sys.modules, {"gi": gi, "gi.repository": repository}):
             above = self.xfce.keep_middle_above(count, **options)
         if count:
-            self.assertEqual({"Gdk": "3.0", "Gtk": "3.0", "Wnck": "3.0"}, asked)
+            self.assertEqual({"Gdk": "3.0", "GdkX11": "3.0", "Gtk": "3.0", "Wnck": "3.0"}, asked)
         return above
 
     def bar(self, since: float = 0.0, x: int = 0, width: int = 1920, y: int = 1032) -> tuple[Window, Window]:
@@ -386,13 +414,15 @@ class KeepMiddleAboveTests(unittest.TestCase):
         self.windows += [(since, whole), (since, middle)]
         return whole, middle
 
-    def test_only_the_panel_over_the_bar_goes_above(self) -> None:
+    def test_only_the_panel_over_the_bar_belongs_to_it(self) -> None:
         whole, middle = self.bar()
         others = [Window(90, (900, 1032, 100, 48), name="plank"), Window(91, (900, 500, 300, 200), kind="normal"),
                   Window(92, (900, 0, 200, 40)), Window(93, (2000, 1032, 200, 48))]  # another edge, another monitor
         self.windows += [(0.0, window) for window in others]
         self.assertEqual(1, self.wait(1))
-        self.assertEqual([0, 1, 0, 0, 0, 0], [window.asked for window in (whole, middle, *others)])
+        self.assertEqual([None, whole, None, None, None, None],
+                         [window.owner for window in (whole, middle, *others)])
+        self.assertEqual([0, 1, 0, 0, 0, 0], [window.raised for window in (whole, middle, *others)])
         self.assertLess(self.now, 2)
 
     def test_a_panel_along_the_side_stays_as_it_is(self) -> None:
@@ -408,18 +438,37 @@ class KeepMiddleAboveTests(unittest.TestCase):
                 self.assertEqual(1, self.wait(1))
                 self.assertEqual([0, 0, 1], [window.asked for window in (side, whole, middle)])
 
-    def test_one_that_is_above_already_is_left_alone(self) -> None:
-        """The second of two that wait, after a repair or a look for every account."""
-        _whole, middle = self.bar()
-        middle.make_above()
+    def test_no_panel_lies_over_a_film(self) -> None:
+        """_NET_WM_STATE_ABOVE, which the panels had up to 1.7.0.2, lies over a window in full screen (26/12)."""
+        whole, middle = self.bar()
         self.assertEqual(1, self.wait(1))
-        self.assertEqual((1, 0.0), (middle.asked, self.now))
+        self.assertFalse(whole.is_above() or middle.is_above())
+        middle.make_above()  # left by the version before, in a session that goes on after the update
+        self.assertEqual(1, self.wait(1))
+        self.assertFalse(middle.is_above())
+        self.assertIs(whole, middle.owner)
+
+    def test_one_that_belongs_to_its_bar_already_is_left_alone(self) -> None:
+        """The second of two that wait, after a repair or a look for every account."""
+        whole, middle = self.bar()
+        middle.owner = whole
+        self.assertEqual(1, self.wait(1))
+        self.assertEqual((0, 0, 0.0), (middle.asked, middle.raised, self.now))
+
+    def test_a_panel_that_went_to_another_bar(self) -> None:
+        first, middle = self.bar()
+        second = Window(90, (0, 0, 1920, 48))
+        self.windows.append((0.0, second))
+        self.assertEqual(1, self.wait(1))
+        middle.geometry = (860, 0, 200, 48)
+        self.assertEqual(1, self.wait(1))
+        self.assertIs(second, middle.owner)
 
     def test_a_panel_that_comes_late(self) -> None:
         """A slow disk at login: up to 1.6.0 the wait ended after 20 s."""
-        _whole, middle = self.bar(since=70)
+        whole, middle = self.bar(since=70)
         self.assertEqual(1, self.wait(1))
-        self.assertTrue(middle.is_above())
+        self.assertIs(whole, middle.owner)
         self.assertLess(self.now, 72)
 
     def test_a_panel_that_never_comes(self) -> None:
@@ -431,22 +480,22 @@ class KeepMiddleAboveTests(unittest.TestCase):
         for x in (0, 1920):
             with self.subTest(monitor=x):
                 self.windows.clear()
-                _whole, middle = self.bar(x=x)
+                whole, middle = self.bar(x=x)
                 self.assertEqual(1, self.wait(1))
-                self.assertTrue(middle.is_above())
+                self.assertIs(whole, middle.owner)
 
     def test_a_bar_at_both_edges(self) -> None:
         """The windows come one after the other: the first pair is not the end."""
-        _bar, clock = self.bar(y=0)
-        _bar, apps = self.bar(since=3)
+        above, clock = self.bar(y=0)
+        below, apps = self.bar(since=3)
         self.assertEqual(2, self.wait(2))
-        self.assertTrue(clock.is_above() and apps.is_above())
+        self.assertEqual((above, below), (clock.owner, apps.owner))
 
     def test_a_window_manager_that_was_not_there_yet(self) -> None:
-        _whole, middle = self.bar()
+        whole, middle = self.bar()
         middle.deaf = 3
         self.assertEqual(1, self.wait(1))
-        self.assertTrue(middle.is_above())
+        self.assertIs(whole, middle.owner)
 
     def test_nothing_to_put_above_loads_nothing(self) -> None:
         with mock.patch.dict(sys.modules, {"gi": None}), mock.patch.object(self.xfce, "over_bars", return_value=0):

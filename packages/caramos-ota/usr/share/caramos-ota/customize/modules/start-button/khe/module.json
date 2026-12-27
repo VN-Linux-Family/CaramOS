@@ -210,7 +210,8 @@
       },
       "default": 22,
       "min": 14,
-      "max": 40,
+      "max": 80,
+      "xfce_max": 40,
       "step": 2,
       "unit": "px",
       "applies": {

@@ -157,6 +157,7 @@ typedef struct
   int cell_height;
   int icon;          /* the apps' icons; 0: none (list) */
   int folder_icon;   /* the four small icons of a folder's plate, which is as big as an app's icon */
+  int content;       /* the width the columns share */
 } LnLayout;
 
 /* The bubble and its cells for SETTINGS on a monitor GEOMETRY with a shelf (the panel) at SHELF (its top or bottom
@@ -165,6 +166,10 @@ typedef struct
  * edge is the button's, kept 8 px inside the screen: 8 px from the edge for a Start button at the left end. */
 void ln_layout_compute (const LnSettings *settings, const GdkRectangle *geometry, const GdkRectangle *shelf,
                         gboolean at_top, int button_x, LnLayout *layout);
+
+/* LAYOUT's icons LEVEL steps bigger or smaller, as the account chose with Ctrl and the wheel (ln-zoom.h), and the cells
+ * that fit with them: a grid has fewer columns for bigger icons, more for smaller ones; a list keeps its own. */
+void ln_layout_zoom (const LnSettings *settings, int level, LnLayout *layout);
 
 #define LN_MIN_HEIGHT 320 /* the bubble as its home view sets it is never lower */
 

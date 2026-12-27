@@ -48,6 +48,9 @@ typedef struct
 } LnPadGeometry;
 
 void ln_pad_geometry (int width, int height, int columns, int rows, LnPadGeometry *geometry);
+/* GEOMETRY's icons LEVEL steps bigger or smaller, as the account chose with Ctrl and the wheel (ln-zoom.h): fewer cells
+ * on a page for bigger ones, more for smaller ones, in the same room (launchpad.js _measure). */
+void ln_pad_zoom (int width, int height, int level, LnPadGeometry *geometry);
 
 /* How dark the layer over a blurred wallpaper of mean LIGHTNESS (0 to 1) is: 0.30 on a dark or middling picture, up
  * to 0.55 on a light one (launchpad.js dimForLightness). */

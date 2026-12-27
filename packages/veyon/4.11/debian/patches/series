@@ -3,6 +3,10 @@
 1003_tests-without-home-directory.patch
 1004_demo-shares-the-primary-screen-by-default.patch
 1005_tests-skip-portal-activation-test-in-the-test-function.patch
+1006_websites-open-with-the-session-s-config-dirs.patch
+1007_all-computers-only-when-more-than-one.patch
+1008_demo-ends-when-the-teacher-stays-away.patch
+1009_vietnamese-for-veyon-master.patch
 2001_disable-CPackDefinitions-cmake.patch
 2001_disable-upstream-Git-version-detection.patch
 2002_no-Werror.patch

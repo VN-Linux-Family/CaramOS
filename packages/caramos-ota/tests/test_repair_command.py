@@ -11,7 +11,7 @@ import io
 import unittest
 from unittest import mock
 
-from caramos_ota import apt, cli, unfinished
+from caramos_ota import apt, cli, old_kernel, unfinished
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK
 
 ENGINE = {"caramos-ota": ("iHR", "1.6.0.1-0caramos2")}
@@ -40,6 +40,7 @@ class RepairTests(unittest.TestCase):
         self.patch(mock.patch.object(cli.auto_update, "apt_busy", side_effect=lambda *_locks: self.locked))
         self.patch(mock.patch.object(cli, "drive_full", side_effect=lambda: self.full))
         self.moved = self.patch(mock.patch.object(cli, "moved_by_mint", return_value=False))
+        self.hold = self.patch(mock.patch.object(old_kernel, "hold", return_value=False))
         for name in ("log_info", "log_error", "log_warn"):
             self.patch(mock.patch.object(cli, name))
 
@@ -148,6 +149,56 @@ class RepairTests(unittest.TestCase):
                 self.assertIn("Another program is installing", self.out.getvalue())
                 self.assertNotIn(TICK, self.out.getvalue())
                 self.assertNotIn("firefox", self.out.getvalue())
+
+    def test_a_kernel_stuck_on_a_driver_is_finished_as_by_the_system_update(self) -> None:
+        # Seen on CaramOS 2.0 (25/12/2026): evdi and VirtualBox do not build on 7.3. The background run freed the
+        # computer, this command left it as it was.
+        kernel = {"linux-image-7.3.0-23-generic": ("iF", "7.3"), "linux-headers-7.3.0-23-generic": ("iF", "7.3")}
+
+        def dpkg() -> bool:
+            self.steps.append("dpkg")
+            if "free" in self.steps:
+                self.states.clear()
+            return not self.states
+
+        def free(_run) -> bool:
+            self.steps.append("free")
+            return True
+
+        with mock.patch.object(cli, "repair_dpkg", side_effect=dpkg), \
+                mock.patch.object(old_kernel, "free", side_effect=free):
+            self.states = dict(kernel)
+            self.assertEqual(EXIT_OK, self.repair())
+            self.assertEqual(["mend", "dpkg", "free", "dpkg", "apt"], self.steps)
+            self.assertIn(TICK, self.out.getvalue())
+            self.assertNotIn("dpkg configure had errors", self.out.getvalue())
+            for name, state in (("another program is in the middle of the kernel", {"locked": True}),
+                                ("moved by Mint's own tool", {"moved": True})):
+                with self.subTest(name):
+                    self.states, self.steps = dict(kernel), []
+                    self.locked, self.moved.return_value = state.get("locked", False), state.get("moved", False)
+                    self.assertNotEqual(EXIT_OK, self.repair())
+                    self.assertNotIn("free", self.steps)
+
+    def test_a_kernel_finished_by_hand_without_its_driver_is_not_started_next(self) -> None:
+        # UP-3 of batch 1: "RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a" first, then this command.
+        self.assertEqual(EXIT_OK, self.repair())
+        self.hold.assert_called_once()
+        self.hold.reset_mock()
+        self.moved.return_value = True
+        self.repair()
+        self.hold.assert_not_called()
+        self.moved.return_value = False
+        self.hold.side_effect = OSError("broken")
+        self.assertEqual(EXIT_OK, self.repair())
+        self.assertIn(TICK, self.out.getvalue())
+
+    def test_a_fault_in_freeing_the_kernel_does_not_stop_the_repair(self) -> None:
+        self.states = dict(DRIVER)
+        with mock.patch.object(cli, "repair_dpkg", return_value=False), \
+                mock.patch.object(old_kernel, "free", side_effect=ValueError("broken")):
+            self.assertEqual(EXIT_APT, self.repair())
+        self.assertIn("apt", self.steps)
 
     def test_another_program_that_starts_later_is_no_fault_either(self) -> None:
         self.states = dict(DRIVER)

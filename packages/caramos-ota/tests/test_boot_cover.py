@@ -102,26 +102,38 @@ class StartTests(unittest.TestCase):
 
 class LockedScreenTests(unittest.TestCase):
     def xset(self, sessions: str, code: int = 0) -> list[str]:
-        """What the script asks of the X server that LightDM started, by the sessions that logind names on the seat."""
+        """What the script asks of the X server that LightDM started, by the sessions that logind names on the seat:
+        "c4:user:active" is session c4 of class user in state active."""
         with tempfile.TemporaryDirectory() as folder:
-            for name, text in (("loginctl", f'echo "$*" >>{folder}/asked; echo "{sessions}"'),
+            answers = "".join(f'"show-session {name} -p Class --value") echo {kind} ;; '
+                              f'"show-session {name} -p State --value") echo {state} ;; '
+                              for name, kind, state in (word.split(":") for word in sessions.split()))
+            ids = " ".join(word.split(":")[0] for word in sessions.split())
+            seat = f'"show-seat seat0 -p Sessions --value") echo "{ids}" ;; '
+            for name, text in (("loginctl", f'echo "$*" >>{folder}/asked; case "$*" in {seat}{answers}esac'),
                                ("xset", f'echo "$*" >>{folder}/set; exit {code}')):
                 (Path(folder) / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
                 (Path(folder) / name).chmod(0o755)
             text = START.read_text(encoding="utf-8").replace("/proc/cmdline", "/dev/null")  # no boot animation here
             done = subprocess.run(["sh", "-c", text], check=False, timeout=20, env={"PATH": f"{folder}:/usr/bin:/bin"})
             self.assertEqual(done.returncode, 0)
-            self.assertEqual((Path(folder) / "asked").read_text(encoding="utf-8"),
-                             "show-seat seat0 -p Sessions --value\n")
+            self.assertEqual((Path(folder) / "asked").read_text(encoding="utf-8").splitlines()[0],
+                             "show-seat seat0 -p Sessions --value")
             written = Path(folder) / "set"
             return written.read_text(encoding="utf-8").splitlines() if written.exists() else []
 
     def test_the_login_screen_of_a_locked_computer_goes_dark(self):
-        self.assertEqual(self.xset("c4 2"), ["+dpms dpms 60 60 60"])
-        self.assertEqual(self.xset("c4 2", code=1), ["+dpms dpms 60 60 60"])  # an X server without DPMS
+        for sessions in ("c4:user:active", "c3:user:closing c4:user:online"):
+            self.assertEqual(self.xset(sessions), ["+dpms dpms 60 60 60"])
+        self.assertEqual(self.xset("c4:user:active", code=1), ["+dpms dpms 60 60 60"])  # an X server without DPMS
 
     def test_not_at_the_start_of_the_computer(self):
         self.assertEqual(self.xset(""), [])
+
+    def test_not_after_a_logout_that_left_programs_behind(self):
+        """rev-batch-1x: logind lists the session that is closing for a while; nobody is logged in."""
+        self.assertEqual(self.xset("c4:user:closing"), [])
+        self.assertEqual(self.xset("c5:greeter:online c4:user:closing"), [])
 
 
 class PackageTests(unittest.TestCase):

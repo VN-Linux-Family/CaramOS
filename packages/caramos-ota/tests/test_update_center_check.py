@@ -105,6 +105,9 @@ class CheckOutcomeTests(unittest.TestCase):
         self.assertEqual(FAILED, app.check_outcome(1, "[WARN] No log: /var/log/caramos-ota/x.log cannot be written (Read-only "
                                                       "file system)\nFileNotFoundError: [Errno 2] No usable temporary "
                                                       "directory found in ['/tmp', '/var/tmp', '/usr/tmp', '/']"))
+        # caramos-ota measured the drive as full: a read-only file system elsewhere (a snap's squashfs, a USB stick) in
+        # the output does not hide that (rev-last-1703, S4 8).
+        self.assertEqual("disk-full", app.check_outcome(EXIT_APT, "W: /snap/core22/x: Read-only file system\n" + FULL))
         # A full /boot, in what a package's script says: emptying the Trash does not help there.
         self.assertEqual(FAILED, app.check_outcome(EXIT_APT, "cp: error writing '/boot/initrd.img-6.8.0-90-generic': "
                                                              "No space left on device\nError: Failed to update"))

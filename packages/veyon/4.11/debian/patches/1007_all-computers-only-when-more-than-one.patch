@@ -1,0 +1,31 @@
+Description: Ask about "ALL" computers only when there is more than one
+ Veyon Master asks "Do you really want to reboot ALL computers?" (power down
+ and log off alike) when the computers chosen are all of the room. In a room
+ with one student's computer, choosing that one computer gave the question in
+ capitals about all computers (seen in a CaramOS test lab, 2026-12-25). With
+ one computer the question now speaks of the selected computers, as it does
+ for a part of a larger room.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+---
+--- a/plugins/powercontrol/PowerControlFeaturePlugin.cpp
++++ b/plugins/powercontrol/PowerControlFeaturePlugin.cpp
+@@ -168,6 +168,7 @@ bool PowerControlFeaturePlugin::startFeature(VeyonMasterInterface& master, const
+ 	}
+ 
+ 	const auto executeOnAllComputers =
++		computerControlInterfaces.size() > 1 &&
+ 		computerControlInterfaces.size() >= master.filteredComputerControlInterfaces().size();
+ 
+ 	if (confirmFeatureExecution(feature, executeOnAllComputers, master.mainWindow()) == false)
+--- a/plugins/usersessioncontrol/UserSessionControlPlugin.cpp
++++ b/plugins/usersessioncontrol/UserSessionControlPlugin.cpp
+@@ -101,6 +101,7 @@ bool UserSessionControlPlugin::startFeature(VeyonMasterInterface& master, const
+ 	else if (feature == m_userLogoffFeature)
+ 	{
+ 		const auto executeOnAllComputers =
++			computerControlInterfaces.size() > 1 &&
+ 			computerControlInterfaces.size() >= master.filteredComputerControlInterfaces().size();
+ 
+ 		if (confirmFeatureExecution(feature, executeOnAllComputers, master.mainWindow()) == false)

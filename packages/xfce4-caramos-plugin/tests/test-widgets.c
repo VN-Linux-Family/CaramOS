@@ -643,6 +643,43 @@ test_set_only_when_changed (void)
   g_object_unref (image);
 }
 
+/* IN-14 of batch 1: a part with a long list (the Wi-Fi networks) on a low screen (1366x768) made the Control Center
+ * taller than the screen. The list now gets the room it is given and scrolls, and as much as all its rows otherwise. */
+static void
+test_inline_card_list_takes_the_room_it_is_given (void)
+{
+  GtkWidget *card = cc_inline_card_new (NULL, NULL);
+  GtkRequisition size;
+  int body;
+
+  g_object_ref_sink (card);
+  cc_inline_card_set_heading (card, "network-wireless-symbolic", "Wi-Fi");
+  for (int i = 0; i < 20; i++)
+    {
+      char *name = g_strdup_printf ("Network %d", i);
+
+      cc_inline_card_append (card, gtk_button_new_with_label (name));
+      g_free (name);
+    }
+  gtk_widget_show_all (card);
+  body = cc_inline_card_body_height (card);
+  g_assert_cmpint (body, >, 300);
+
+  cc_inline_card_set_room (card, -1);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  cc_inline_card_set_room (card, 120);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, <, 120 + 60);
+  cc_inline_card_set_room (card, 10 * body);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  cc_inline_card_set_room (card, -1);
+  gtk_widget_get_preferred_size (card, &size, NULL);
+  g_assert_cmpint (size.height, >=, body);
+  g_object_unref (card);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -656,6 +693,8 @@ main (int argc, char **argv)
     }
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/widgets/tile-classes", test_tile_classes);
+  g_test_add_func ("/widgets/inline-card-list-takes-the-room-it-is-given",
+                   test_inline_card_list_takes_the_room_it_is_given);
   g_test_add_func ("/widgets/tile-badge", test_tile_badge);
   g_test_add_func ("/widgets/tile-badge-follows-enabled", test_tile_badge_follows_enabled);
   g_test_add_func ("/widgets/tile-icon-centred", test_tile_icon_centred);

@@ -49,15 +49,111 @@ def console_name(backend: str) -> str:
     return "Veyon Master" if backend == VEYON else "Epoptes"
 
 
-def open_console(backend: str) -> None:
-    """Veyon Master, or Epoptes with the epoptes group the teacher joined before their next login."""
+# Where veyon-cli keeps the room's computers (the helper adds the students there). Veyon Master reads it once, at its start.
+VEYON_CONFIG = Path("/etc/xdg/Veyon Solutions/Veyon.conf")
+
+
+# What the room was when this window started Veyon Master: {"pid": ..., "room": [the room's lines]}. A rewrite of
+# Veyon.conf for another reason (a key, a setting) leaves the room as it was, and Veyon Master shows it all.
+MASTER_ROOM = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "caramos-lab" / "master-room.json"
+
+
+def room_lines(config: Path = VEYON_CONFIG) -> list[str] | None:
+    """The lines of the section that holds the room's computers ([BuiltinDirectory]); None when it cannot be read."""
+
+    try:
+        text = config.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    lines, inside = [], False
+    for line in text.splitlines():
+        if line.startswith("["):
+            inside = line.strip() == "[BuiltinDirectory]"
+        elif inside and line.strip():
+            lines.append(line.strip())
+    return lines
+
+
+def master_process(proc: Path = Path("/proc")) -> tuple[int, float] | None:
+    """This user's Veyon Master that runs: its process id and when it started (seconds since 1970); None when none."""
+
+    try:
+        boot = next(float(line.split()[1]) for line in (proc / "stat").read_text().splitlines()
+                    if line.startswith("btime "))
+        ticks = os.sysconf("SC_CLK_TCK")
+    except (OSError, StopIteration, ValueError, IndexError):
+        return None
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if (entry / "comm").read_text().strip() != "veyon-master" or entry.stat().st_uid != os.getuid():
+                continue
+            fields = (entry / "stat").read_text().rsplit(")", 1)[1].split()
+            if fields[0] in "ZX":     # closed; this window started it and has not asked for its end yet
+                continue
+            return int(entry.name), boot + int(fields[19]) / ticks     # field 22 of proc(5): the start, after the boot
+        except (OSError, IndexError, ValueError):
+            continue
+    return None
+
+
+def master_started(proc: Path = Path("/proc")) -> float | None:
+    """When this user's Veyon Master started (seconds since 1970), None when none runs."""
+
+    found = master_process(proc)
+    return found[1] if found else None
+
+
+def _room_changed(pid: int, started: float, config: Path, remembered: Path) -> bool:
+    """The room has another computer than when that Veyon Master started. Known when this window started it: the room
+    of then is remembered. Else a change of the file after its start is all there is to go by."""
+
+    try:
+        then = json.loads(remembered.read_text(encoding="utf-8"))
+        if then.get("pid") == pid and isinstance(then.get("room"), list):
+            now = room_lines(config)
+            return now is not None and now != then["room"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        return config.stat().st_mtime > started
+    except OSError:
+        return False
+
+
+def _remember_room(pid: int, room: list[str] | None, remembered: Path) -> None:
+    try:
+        if room is None:
+            remembered.unlink(missing_ok=True)
+            return
+        remembered.parent.mkdir(parents=True, exist_ok=True)
+        remembered.write_text(json.dumps({"pid": pid, "room": room}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def open_console(backend: str, *, config: Path = VEYON_CONFIG, proc: Path = Path("/proc"),
+                 remembered: Path = MASTER_ROOM) -> str:
+    """Veyon Master, or Epoptes with the epoptes group the teacher joined before their next login. A Veyon Master that
+    is open already is not opened a second time (LAB-7 of batch 1): what to tell the teacher then, else ""."""
 
     if backend == VEYON:
-        subprocess.Popen(["veyon-master"], start_new_session=True)
+        found = master_process(proc)
+        if found is None:
+            room = room_lines(config)    # before the start: a student who joins meanwhile is not taken for seen
+            started = subprocess.Popen(["veyon-master"], start_new_session=True)
+            _remember_room(started.pid, room, remembered)
+            return ""
+        if _room_changed(*found, config, remembered):
+            return _("Veyon Master was opened before the last student's computer joined, and does not show it yet. Close "
+                     "Veyon Master, then open it again here.")
+        return _("Veyon Master is open already: you find it on the taskbar.")
     elif shutil.which("sg"):
         subprocess.Popen(["sg", "epoptes", "-c", "epoptes"], start_new_session=True)
     else:
         subprocess.Popen(["epoptes"], start_new_session=True)
+    return ""
 
 
 def teacher_line(teacher: pairing.Teacher) -> str:
@@ -210,6 +306,11 @@ def build_window(app):
             outer.append(box)
             return outer
 
+        def open_console(self, backend: str) -> None:
+            told = open_console(backend)
+            if told:
+                self.toast(told)
+
         def toast(self, message: str) -> None:
             self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=6))
 
@@ -269,7 +370,7 @@ def build_window(app):
             hint = label(_("{console} shows the students' screens, locks them and shows yours.").format(
                 console=console_name(backend)), "dim-label")
             console = button(_("Open Veyon Master") if backend == VEYON else _("Open Epoptes"),
-                             lambda: open_console(backend), primary=True)
+                             lambda: self.open_console(backend), primary=True)
             return self.page(_("Computer Lab"), scrolled(box), "home", bar=self.bar(hint, [console]))
 
         def home_student(self, state: dict) -> Adw.NavigationPage:
@@ -488,7 +589,7 @@ def build_window(app):
             group.add(empty)
             count = label(_("Keep this page open while the students pair."), "dim-label")
             console = button(_("Open Veyon Master") if backend == VEYON else _("Open Epoptes"),
-                             lambda: open_console(backend), primary=True)
+                             lambda: self.open_console(backend), primary=True)
             done = button(_("Done"), lambda: self.nav.pop())
             self.push(self.page(_("Pair students' computers"), scrolled(box), "pairing",
                                 bar=self.bar(count, [done, console])))

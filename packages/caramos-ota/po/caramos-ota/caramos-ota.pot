@@ -3318,6 +3318,14 @@ msgstr ""
 msgid "{console} shows the students' screens, locks them and shows yours."
 msgstr ""
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:85
+msgid "Veyon Master was opened before the last student's computer joined, and does not show it yet. Close Veyon Master, then open it again here."
+msgstr ""
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:85
+msgid "Veyon Master is open already: you find it on the taskbar."
+msgstr ""
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:271
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:490
 msgid "Open Veyon Master"

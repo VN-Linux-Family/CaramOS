@@ -875,6 +875,22 @@ def go_on_with_repair(left: dict[str, bool], *, skip_self_update: bool) -> None:
         repair_apt()    # a package of somebody else, whose file the lists of before did not have
 
 
+def free_kernel() -> bool:
+    """After a dpkg --configure -a that failed: a kernel that a driver keeps unfinished can be finished without it now, as
+    in the background run of the system updates, and dpkg is worth asking again (old_kernel.free). Not while another
+    program installs: the kernel is then in the middle of that program's work."""
+
+    if auto_update.apt_busy() or moved_by_mint():
+        return False
+    try:
+        from . import old_kernel
+
+        return old_kernel.free(system_update.run_command)
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not look for a driver that keeps the kernel unfinished: {type(error).__name__}: {error}")
+        return False
+
+
 def do_repair(*, skip_self_update: bool = False) -> None:
     """Repair APT and dpkg. EXIT_APT, with what is left, when something is still not installed at the end: up to 1.7.0
     it ended with 0, and could print a tick, while caramos-ota itself was half installed after a power cut.
@@ -888,7 +904,10 @@ def do_repair(*, skip_self_update: bool = False) -> None:
     # WPS Office's scripts stopped dpkg --configure -a too (ticket H-1252).
     mend_package_scripts()
     print("Running dpkg --configure -a ...")
-    print_repair_result(repair_dpkg(), "dpkg configure completed", "dpkg configure had errors")
+    configured = repair_dpkg()
+    if not configured and free_kernel():
+        configured = repair_dpkg()
+    print_repair_result(configured, "dpkg configure completed", "dpkg configure had errors")
 
     print("\nRunning apt-get --fix-broken install ...")
     # It waits for dpkg's lock; dpkg above does not. Where a check installs nothing (below), it fetches nothing either.
@@ -923,6 +942,14 @@ def do_repair(*, skip_self_update: bool = False) -> None:
         print(f"Log: {current_log_file()}")
         raise SystemExit(EXIT_APT)
 
+    if not moved_by_mint() and not auto_update.apt_busy():
+        try:
+            from . import old_kernel
+
+            # "RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a", told on forums, finishes a kernel without its driver.
+            old_kernel.hold(system_update.run_command)
+        except Exception as error:   # noqa: BLE001 - the repair itself is done
+            log_warn(f"Could not look for a driver that the newest kernel lacks: {type(error).__name__}: {error}")
     print("\nRepair finished. Check log for details:")
     print(f"  {current_log_file()}")
 

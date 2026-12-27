@@ -107,6 +107,8 @@ GtkWidget *cc_inline_card_new (GCallback on_close, gpointer data);
 void cc_inline_card_set_heading (GtkWidget *card, const char *icon_name, const char *title);
 void cc_inline_card_clear (GtkWidget *card);
 void cc_inline_card_append (GtkWidget *card, GtkWidget *widget);
+void cc_inline_card_set_room (GtkWidget *card, int height);
+int cc_inline_card_body_height (GtkWidget *card);
 
 /* ---- style sheet ---- */
 

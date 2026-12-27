@@ -557,6 +557,81 @@ class WatchdogTests(unittest.TestCase):
 APP = LAB / "caramos_lab/app.py"
 
 
+class ConsoleTests(unittest.TestCase):
+    """LAB-7 of batch 1: "Mở Veyon Master" opened a second window when one was open, and the open one never showed a
+    student's computer that joined after its start."""
+
+    def setUp(self) -> None:
+        from caramos_lab import app
+
+        self.app = app
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.proc = self.root / "proc"
+        self.proc.mkdir()
+        (self.proc / "stat").write_text("cpu  1 2 3\nbtime 1000\n")
+        self.config = self.root / "Veyon.conf"
+        self.config.write_text("[NetworkObjects]\n")
+        os.utime(self.config, (1500, 1500))
+        self.started = self.enterContext(mock.patch.object(app.subprocess, "Popen"))
+        self.started.return_value.pid = 42
+        self.remembered = self.root / "cache/caramos-lab/master-room.json"
+
+    def process(self, pid: int, comm: str, ticks: int, state: str = "S") -> None:
+        folder = self.proc / str(pid)
+        folder.mkdir()
+        (folder / "comm").write_text(f"{comm}\n")
+        fields = [state] + ["0"] * 18 + [str(ticks)] + ["0"] * 10
+        (folder / "stat").write_text(f"{pid} ({comm} with) spaces) " + " ".join(fields) + "\n")
+
+    def open(self) -> str:
+        return self.app.open_console(VEYON, config=self.config, proc=self.proc, remembered=self.remembered)
+
+    def test_it_starts_when_none_runs(self) -> None:
+        self.process(41, "bash", 100)
+        self.assertEqual("", self.open())
+        self.started.assert_called_once()
+
+    def test_a_closed_one_is_opened_again(self) -> None:
+        """This window started it, so it stays in /proc as a zombie after the teacher has closed it."""
+        self.process(43, "veyon-master", 100, state="Z")
+        self.assertEqual("", self.open())
+        self.started.assert_called_once()
+
+    def test_an_open_one_is_not_opened_again(self) -> None:
+        ticks = os.sysconf("SC_CLK_TCK")
+        self.process(42, "veyon-master", 600 * ticks)      # started at 1600, after the room's last change
+        self.assertEqual(1600, self.app.master_started(self.proc))
+        self.assertIn("taskbar", self.open())
+        os.utime(self.config, (1700, 1700))                 # a student's computer joined after that
+        self.assertIn("Close Veyon Master", self.open())
+        self.started.assert_not_called()
+
+    def test_only_a_new_computer_in_the_room_asks_for_a_new_start(self) -> None:
+        """rev-batch-1x: any rewrite of Veyon.conf asked the teacher to open Veyon Master again. When this window started
+        it, the room of then is known; another setting or key changes nothing."""
+        room = "[BuiltinDirectory]\nNetworkObjects=@Variant(pc1)\n"
+        self.config.write_text(f"[Authentication]\nMethod=1\n\n{room}")
+        self.assertEqual("", self.open())
+        self.process(42, "veyon-master", 600 * os.sysconf("SC_CLK_TCK"))
+        os.utime(self.config, (1700, 1700))
+        self.assertIn("taskbar", self.open(), "nothing written since")
+        self.config.write_text(f"[Authentication]\nMethod=0\n\n{room}\n[Service]\nAutostart=true\n")
+        os.utime(self.config, (1800, 1800))
+        self.assertIn("taskbar", self.open(), "the same room, other settings")
+        self.config.write_text(room.replace("(pc1)", "(pc1,pc2)"))
+        self.assertIn("Close Veyon Master", self.open())
+        self.assertEqual(1, self.started.call_count)
+
+    def test_another_veyon_master_goes_by_the_time_of_the_file(self) -> None:
+        """Started from the menu, not here: what the room was then is not known."""
+        self.remembered.parent.mkdir(parents=True)
+        self.remembered.write_text('{"pid": 7, "room": []}')
+        self.process(42, "veyon-master", 600 * os.sysconf("SC_CLK_TCK"))
+        self.assertIn("taskbar", self.open())
+        os.utime(self.config, (1700, 1700))
+        self.assertIn("Close Veyon Master", self.open())
+
+
 def lab_msgids() -> set[str]:
     import ast
 

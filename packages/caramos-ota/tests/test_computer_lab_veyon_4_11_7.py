@@ -86,7 +86,7 @@ class PackagingTests(unittest.TestCase):
         if not changelog.exists():
             self.skipTest("packages/veyon/4.11 is not next to this package")
         first = changelog.read_text(encoding="utf-8").splitlines()[0]
-        recipe = re.match(r"veyon \(([^)]+)\) noble;", first).group(1)
+        recipe = re.match(r"veyon \(([^)]+)\) (?:noble|UNRELEASED);", first).group(1)
         result = subprocess.run(["dpkg", "--compare-versions", recipe, "ge", migration.VERSION], check=False)
         self.assertEqual(0, result.returncode, f"packages/veyon/4.11 builds {recipe}, older than {migration.VERSION}")
 

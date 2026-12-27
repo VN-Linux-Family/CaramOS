@@ -3634,6 +3634,14 @@ msgstr "{software} sẽ dừng trên máy bạn. Bạn có thể thiết lập l
 msgid "{console} shows the students' screens, locks them and shows yours."
 msgstr "Xem, khóa màn hình học sinh và chiếu màn hình của bạn trong {console}."
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:85
+msgid "Veyon Master was opened before the last student's computer joined, and does not show it yet. Close Veyon Master, then open it again here."
+msgstr "Veyon Master mở từ trước khi thêm máy học sinh vừa rồi nên chưa thấy máy đó. Bạn đóng Veyon Master rồi bấm mở lại ở đây."
+
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:85
+msgid "Veyon Master is open already: you find it on the taskbar."
+msgstr "Veyon Master đang mở rồi, bạn tìm nó trên thanh tác vụ."
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:271
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:490
 msgid "Open Veyon Master"

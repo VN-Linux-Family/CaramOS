@@ -202,7 +202,10 @@ def check_outcome(return_code: int, output: str) -> str:
     if return_code == APT_LOCKED:
         return APT_BUSY
     text = output.lower()
-    if any(marker in text for marker in DRIVE_FULL) and not any(marker in text for marker in READ_ONLY):
+    # caramos-ota's own line measured the free room: a read-only file system somewhere else in the output does not
+    # hide it (rev-last-1703, S4 8). Python's words alone can come from a failing disk.
+    if DRIVE_FULL[0] in text or (any(marker in text for marker in DRIVE_FULL)
+                                 and not any(marker in text for marker in READ_ONLY)):
         return DISK_FULL
     if any(marker in text for marker in UNREACHABLE):
         return OFFLINE

@@ -296,6 +296,7 @@ static void
 rows_back (CcPopup *popup)
 {
   gtk_widget_set_size_request (GTK_WIDGET (popup), -1, -1);
+  cc_inline_card_set_room (popup->inline_card, -1);
   if (popup->aside->len == 0)
     return;
   for (guint i = 0; i < popup->aside->len; i++)
@@ -304,6 +305,8 @@ rows_back (CcPopup *popup)
   apply_visibility (popup);
   tahoe_show (popup);
 }
+
+#define INLINE_ROW 40 /* about the height of a row of a part (a network, a sound output) */
 
 /* On a low screen (1280x800, 1366x768) the card fits, but not with a part open: its last rows lay below the screen. The
  * rows nearest its end now stand aside until the part closes, and the card keeps the height it had, so the button
@@ -332,6 +335,15 @@ make_room (CcPopup *popup)
       total = window_height (popup);
     }
   g_list_free (children);
+  /* No row is left to stand aside, and the list of the part is still too long (Wi-Fi at 1366x768): it scrolls, with
+   * room for two rows at least. */
+  if (total > room)
+    {
+      int body = cc_inline_card_body_height (popup->inline_card);
+
+      cc_inline_card_set_room (popup->inline_card, MAX (MIN (body, 2 * INLINE_ROW), body - (total - room)));
+      total = window_height (popup);
+    }
   /* Tahoe draws no card and has its buttons at the end: nothing to keep in place. */
   if (total < plain && popup->quick != LAYOUT_TAHOE)
     gtk_widget_set_size_request (GTK_WIDGET (popup), -1, plain);

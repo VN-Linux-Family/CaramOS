@@ -1,0 +1,106 @@
+Description: Websites open in the session's browser on Xfce
+ LinuxPlatformPlugin removes XDG_CONFIG_DIRS from the environment of every
+ Veyon program, so that the global configuration is read from /etc/xdg. The
+ worker that opens a website for the teacher passes that environment on to
+ xdg-open. On Xfce exo-open then misses the preferred browser that the
+ distribution sets in a directory of XDG_CONFIG_DIRS, and falls back to
+ /etc/xdg/xfce4/helpers.rc. On CaramOS 2.0 that ended in a terminal window
+ saying "Failed to execute child process www-browser" instead of a page. Seen
+ on 2026-12-25 with Veyon 4.11.7.
+ .
+ Keep the value in VEYON_XDG_CONFIG_DIRS and give it back for the moment in
+ which the website is opened. A server running as root never sees the
+ session's value: LinuxSessionEnvironment holds it back.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+---
+--- a/plugins/desktopservices/DesktopServicesFeaturePlugin.cpp
++++ b/plugins/desktopservices/DesktopServicesFeaturePlugin.cpp
+@@ -5,6 +5,7 @@
+ #include <QDesktopServices>
+ #include <QKeyEvent>
+ #include <QMenu>
++#include <QScopeGuard>
+ #include <QToolButton>
+ #include <QUrl>
+ 
+@@ -390,6 +391,20 @@
+ 		return false;
+ 	}
+ 
++	// the URL handler of the desktop (e.g. xdg-open and exo-open on Xfce) reads the preferred browser
++	// from the configuration directories of the session, which LinuxPlatformPlugin takes away
++	const auto configDirs = qgetenv("VEYON_XDG_CONFIG_DIRS");
++	if (configDirs.isEmpty() == false)
++	{
++		qputenv("XDG_CONFIG_DIRS", configDirs);
++	}
++	const auto unsetConfigDirs = qScopeGuard([&configDirs]() {
++		if (configDirs.isEmpty() == false)
++		{
++			qunsetenv("XDG_CONFIG_DIRS");
++		}
++	});
++
+ 	if (QDesktopServices::openUrl(url) == false)
+ 	{
+ 		vWarning() << "could not open URL" << url << "via QDesktopServices - trying native generic URL handler";
+--- a/plugins/platform/linux/LinuxPlatformPlugin.cpp
++++ b/plugins/platform/linux/LinuxPlatformPlugin.cpp
+@@ -12,7 +12,13 @@
+ 	QObject(parent)
+ {
+ 	// make sure to load global config from default config dirs independent of environment variables
+-	qunsetenv("XDG_CONFIG_DIRS");
++	// but keep them for the programs started for the user, see DesktopServicesFeaturePlugin::openWebsite()
++	const auto configDirs = qgetenv("XDG_CONFIG_DIRS");
++	if (configDirs.isEmpty() == false)
++	{
++		qputenv("VEYON_XDG_CONFIG_DIRS", configDirs);
++		qunsetenv("XDG_CONFIG_DIRS");
++	}
+ 
+ 	// don't abort with SIGPIPE when writing to closed sockets e.g. while shutting down VncConnection
+ 	::signal(SIGPIPE, SIG_IGN);
+--- a/tests/unit/DesktopServicesFeatureTest.cpp
++++ b/tests/unit/DesktopServicesFeatureTest.cpp
+@@ -26,11 +26,13 @@
+ 	Q_OBJECT
+ public:
+ 	QList<QUrl> urls;
++	QList<QByteArray> configDirs;
+ 
+ public Q_SLOTS:
+ 	void record(const QUrl& url)
+ 	{
+ 		urls.append(url);
++		configDirs.append(qgetenv("XDG_CONFIG_DIRS"));
+ 	}
+ };
+ 
+@@ -58,6 +60,8 @@
+ 		qputenv("HOME", m_home.path().toUtf8());
+ 		qputenv("XDG_CONFIG_HOME", m_home.filePath(QStringLiteral(".config")).toUtf8());
+ 
++		qputenv("XDG_CONFIG_DIRS", ConfigDirs);
++
+ 		m_core = std::make_unique<VeyonCore>(QCoreApplication::instance(), VeyonCore::Component::Worker,
+ 											 QStringLiteral("DesktopServicesFeatureTest"));
+ 	}
+@@ -119,9 +123,15 @@
+ 		TestWorker worker;
+ 		QVERIFY(plugin.handleFeatureMessage(worker, incomingMessage));
+ 		QCOMPARE(recorder.urls, expectedUrls);
++
++		// the browser's helper sees the configuration directories of the session, the worker itself doesn't
++		QCOMPARE(recorder.configDirs, QList<QByteArray>(expectedUrls.size(), ConfigDirs));
++		QVERIFY(qEnvironmentVariableIsSet("XDG_CONFIG_DIRS") == false);
+ 	}
+ 
+ private:
++	static constexpr auto ConfigDirs = "/usr/share/example/xfce:/etc/xdg";
++
+ 	QTemporaryDir m_home;
+ 	std::unique_ptr<VeyonCore> m_core;
+ };

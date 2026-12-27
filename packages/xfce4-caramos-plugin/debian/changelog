@@ -1,10 +1,5 @@
-xfce4-caramos-plugin (2.25.1) noble; urgency=medium
+xfce4-caramos-plugin (2.25.2) noble; urgency=medium
 
-  * The apps in the middle of the taskbar no longer lie over a film, a
-    browser or any other window in full screen. Their panel was kept above
-    every window; now it belongs to the bar under it, stays in front of that
-    bar after a click there, and lies below a window in full screen, also
-    after the taskbar was started again.
   * Start menu, Windows Start and Launchpad: the app that is called what is
     typed comes first, then those whose name begins so. In the Windows Start
     the settings stand above the apps when the name typed is there: "trợ năng"
@@ -18,6 +13,16 @@ xfce4-caramos-plugin (2.25.1) noble; urgency=medium
     right click no longer doubles the word being typed.
   * "The icon could not be put on the desktop" gives its reason in the
     language of the session, not in English.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 13:48:28 +0700
+
+xfce4-caramos-plugin (2.25.1) noble; urgency=medium
+
+  * The apps in the middle of the taskbar no longer lie over a film, a
+    browser or any other window in full screen. Their panel was kept above
+    every window; now it belongs to the bar under it, stays in front of that
+    bar after a click there, and lies below a window in full screen, also
+    after the taskbar was started again.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 00:20:00 +0700
 

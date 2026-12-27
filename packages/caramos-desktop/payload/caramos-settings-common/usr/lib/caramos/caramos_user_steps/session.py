@@ -26,6 +26,7 @@ from .stamp import read_regular, sync_folder, write_file
 USER_ONLY_PROFILE = Path("usr/share/caramos/user-steps/user-only.dconf-profile")
 LOOK_ACTIVE = Path("caramos/look/active.json")
 XFCONF_FOLDER = Path("xfce4/xfconf/xfce-perchannel-xml")
+SHORTCUTS = "xfce4-keyboard-shortcuts"
 COMMAND_TIMEOUT = 15
 MAX_FILE_BYTES = 16 * 1024 * 1024
 
@@ -135,19 +136,26 @@ class Session:
         self._checked(["xfconf-query", "-c", channel, "-p", property, "-r"])
         self._xfconf_changed[(channel, property)] = None
 
-    def follow_xfconf(self, channel: str, property: str, *, look: bool = True) -> bool:
-        """Reset the property while the account's value is an old CaramOS default; whether it changed something."""
+    def follow_xfconf(self, channel: str, property: str, *, to: tuple[str, Any] | None = None, look: bool = True) -> bool:
+        """Reset the property while the account's value is an old CaramOS default; whether it changed something. `to`: a
+        type and a value that it gets instead, for Xfce's shortcuts: Xfce runs only what stands under `custom`, which is
+        its copy of `default` from the first login, so a shortcut that is reset does nothing any more."""
+        if to is None and channel == SHORTCUTS and "/custom/" in property:
+            raise ValueError(f"a shortcut that is reset is dead, it needs its new command: {property}")
         if look and self.uses_look():
             return False
         value = self.xfconf_read(channel, property)
         if value is None or not self.old_defaults.has_xfconf(channel, property, value):
             return False
         try:
-            self.xfconf_reset(channel, property)
+            if to is None:
+                self.xfconf_reset(channel, property)
+            else:
+                self.xfconf_write(channel, property, *to)
         except StepCommandError:
-            self.log(f"follow: xfconf refused to reset {channel} {property}, left as it is")
+            self.log(f"follow: xfconf refused to {'reset' if to is None else 'change'} {channel} {property}, left as it is")
             return False
-        self.log(f"follow: reset xfconf {channel} {property}")
+        self.log(f"follow: {'reset' if to is None else 'changed'} xfconf {channel} {property}")
         return True
 
     # --- files ---------------------------------------------------------------------------------------------------

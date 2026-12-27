@@ -42,8 +42,11 @@ test_hidden (void)
 static void
 test_wayland (void)
 {
+  GdkDisplay *other = g_object_new (GDK_TYPE_DISPLAY, NULL); /* no X11 one, as Wayland's */
+
   g_assert_false (cc_order_works_on (NULL));
-  g_assert_false (cc_order_works_on (g_object_new (GDK_TYPE_DISPLAY, NULL))); /* no X11 one, as Wayland's */
+  g_assert_false (cc_order_works_on (other));
+  g_object_unref (other);
 }
 
 /* A window as the panel makes its own. */

@@ -215,6 +215,7 @@ class SliderValueTests(unittest.TestCase):
             self.assertIn(selector, css)
 
     @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
+    @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "no screen here")
     def test_the_value_follows_the_slider(self) -> None:
         # In a process of its own: other tests load GTK 4, and a process has one GTK.
         check = textwrap.dedent('''\

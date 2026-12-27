@@ -7,6 +7,10 @@
 1007_all-computers-only-when-more-than-one.patch
 1008_demo-ends-when-the-teacher-stays-away.patch
 1009_vietnamese-for-veyon-master.patch
+1010_a-file-that-is-there-already-keeps-its-name.patch
+1011_messages-as-desktop-notifications.patch
+1012_login-types-the-password-for-the-account-shown.patch
+1013_vietnamese-for-qt-s-own-buttons.patch
 2001_disable-CPackDefinitions-cmake.patch
 2001_disable-upstream-Git-version-detection.patch
 2002_no-Werror.patch

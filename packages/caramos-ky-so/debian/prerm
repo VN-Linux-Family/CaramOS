@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# The device this package added to Firefox's policies goes with the package; the rest of the file stays.
+if [ "$1" = remove ]; then
+    python3 -I -B -m caramos_ky_so.browsers firefox-remove || true
+fi
+
+#DEBHELPER#
+
+exit 0

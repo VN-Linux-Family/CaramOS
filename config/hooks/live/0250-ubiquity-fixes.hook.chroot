@@ -391,15 +391,23 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         else:
             self.city_popover.popdown()
 
+    def take(self, loc):
+        from types import SimpleNamespace
+
+        self.tzmap.set_timezone(loc.zone)
+        if self.timezone != loc.zone:  # the map does not know every place (Yangon, Kyiv): it shows the nearest one, the zone is still the right one
+            self.tzmap.set_coords(loc.longitude, loc.latitude)
+            self.select_city(None, SimpleNamespace(get_property=lambda _name: loc.zone))
+
     def city_clicked(self, _list, row):
-        self.tzmap.set_timezone(self.cities_shown[row.get_index()][1].zone)
+        self.take(self.cities_shown[row.get_index()][1])
 
     def enter_pressed(self, entry):
         text = entry.get_text()
         found = text != self.city_chosen and self.cities(text)
         if found:
             entry.stop_emission_by_name('activate')
-            self.tzmap.set_timezone(found[0][1].zone)
+            self.take(found[0][1])
 
     def changed(self, entry):
 """),
@@ -1533,6 +1541,11 @@ def caramos_resize_words(ui, wizard):
             'Once started, this cannot be stopped. It may take a few minutes.')
 
 
+def caramos_names(names):
+    \"\"\"'A, B và C': the names in a Vietnamese sentence.\"\"\"
+    return ' và '.join(filter(None, [', '.join(names[:-1]), names[-1]]))
+
+
 def caramos_erase_words(ui, wizard, early=False):
     \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.
     early: also for a disk on which no system was found.\"\"\"
@@ -1554,7 +1567,7 @@ def caramos_erase_words(ui, wizard, early=False):
     if lang == 'vi':
         which = 'ổ' if len(disks) == 1 else 'ổ ' + disk.replace('=', '/')
         return ('Xóa hết ổ đĩa này?', '%s trên %s (%s) sẽ mất và không lấy lại được.' % (
-            ', '.join(systems) + ' cùng mọi tệp' if systems else 'Mọi thứ', which, size[0].replace('.', ',')))
+            caramos_names(systems) + ' cùng mọi tệp' if systems else 'Mọi thứ', which, size[0].replace('.', ',')))
     which = 'this disk' if len(disks) == 1 else disk.replace('=', '/')
     return ('Erase this whole disk?', '%s on %s (%s) will be gone for good.' % (
         ', '.join(systems) + ' and every file' if systems else 'Everything', which, size[0]))
@@ -1922,7 +1935,7 @@ marker = "# CaramOS: the clock that Windows keeps"
 changes = {
     sys.argv[1]: ("log-output -t clock-setup hwclock --systohc --debug --noadjfile $UTC &\n", f"""{marker} is in local time. The live session reads it as UTC:
 # without a time server its own time is wrong, and the right one has to come from there.
-db_get time/zone
+db_get time/zone || RET=
 caramos_clock () {{
 	log-output -t clock-setup env TZ="$zone" hwclock "$@" --noadjfile
 }}
@@ -1935,6 +1948,7 @@ caramos_set_clock () {{
 	else
 		[ "$synced" = yes ] || [ ! -e /run/caramos-windows ] || caramos_clock --hctosys --localtime
 		caramos_clock --systohc --utc
+		rm -f /run/caramos-windows   # from here on it is in UTC, also for a second installation in this live session
 	fi
 }}
 zone=$RET
@@ -1964,3 +1978,34 @@ for name, (old, new) in changes.items():
 PY
 sh -n "$CLOCK"
 python3 -m py_compile "$MISC"
+
+# Đĩa cài đặt hỏng một tệp: hộp hỏi ghi sẵn "Abort", "Retry", "Skip" trong mã, ngôn ngữ nào cũng là tiếng Anh. Sửa: cài bằng tiếng Việt thì ba nút
+# là tiếng Việt; câu trả lời gửi về cho trình cài đặt vẫn như cũ.
+COPYING=/usr/lib/ubiquity/ubiquity/components/install.py
+python3 - "$COPYING" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: a file that was not copied well"
+title = "            response = self.frontend.question_dialog(\n                self.description(question),\n"
+buttons = "                ('Abort', 'Retry', 'Skip'),\n                use_templates=False)\n"
+new = f"""            {marker}
+            import os
+            answers = ('Abort', 'Retry', 'Skip')
+            words = answers
+            if str(getattr(self.frontend, 'locale', '') or os.environ.get('LANG', '')).startswith('vi'):
+                words = ('Dừng cài đặt', 'Thử lại', 'Bỏ qua tệp này')
+"""
+if marker in source:
+    print("[OK] components/install.py đã được sửa từ trước")
+elif source.count(title) == 1 and source.count(buttons) == 1:
+    source = source.replace(title, new + title).replace(
+        buttons, "                words,\n                use_templates=False)\n            response = dict(zip(words, answers)).get(response)\n")
+    path.write_text(source, encoding="utf-8")
+    print("[OK] components/install.py: hộp hỏi khi đĩa cài đặt hỏng có nút tiếng Việt")
+else:
+    sys.exit("[LỖI] components/install.py khác bản đã biết, không sửa được: không thấy hộp hỏi khi đĩa cài đặt hỏng")
+PY
+python3 -m py_compile "$COPYING"

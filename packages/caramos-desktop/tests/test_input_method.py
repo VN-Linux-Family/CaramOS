@@ -57,16 +57,16 @@ UNIT_FILE = f"/usr/lib/systemd/system/{UNIT}"
 SHA256 = {
     SOURCE: "4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d",
     KEY: "5920b30200a770e98260fd1b9dd7a7bcc9557f1fd8275fa630a4963ab5a0a9f2",
-    PROFILE: "8d5fd9d4d272520efedd942405677503ab8d0241c2078ca0b8b6a61a406535ed",
+    PROFILE: "52acd364d465fb1e749cacb48a3433d49768cfa76e5e92ab7e9961f0deb54cd9",
     SKEL_ENVIRONMENT: "4575fe69f8f7efe16c5dc3bdf6d4dc7edd4be14adc110c98f02bed2842a56a89",
     SKEL_CONFIG: "dfef1ddbb74ff9f72be19bd99efc2eff22e130041b8d531d473bc2ba3af4f622",
     SKEL_LOTUS: "fc0153998e087a1ab93b7e5dc73c1b2035c1c909da6cec83d78fcea80b8eb00e",
     SKEL_PROFILE: "e1f8848e8310e4b90a771c5acfae76c0b2116e7adf16c5560e37d35d9ad57b09",
-    SKEL_XINPUTRC: "29b905231d020c86f1ec58403f5325e2d968b5727fa6a8f9a79222313859c040",
+    SKEL_XINPUTRC: "443c2ade2af1e88d83cde21cc7d95eb836d373166b934ec1d73ade26ac554ad1",
     AUTOSTART_FCITX: "18822b0e1cdd336b15885266d0ae12fbfd5afe29dc61aad617c29f59010a85be",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "bc6e75280e0d408c2b0f3876be4cd2c265bcc7a991501e9568f87903c2f1248a",
+    LOGIN_PROGRAM: "c0f5d6a3bca7338a4c7f51ba74d5448cc8b24dd1eb5b96db6fb165f254f02b67",
     BOOT_PROGRAM: "73394b4a320c4985",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -95,6 +95,8 @@ CHANGED = {
 }
 OLD_PROFILE_SHA256 = "4533f8bf6b8bf0d3d26af50140a7f9e30326ed48ba28fa04f73928d5bfbc8bc0"
 OLD_FCITX_SHA256 = "ed4e0cdf14610690000fc862f858976924b8ffbfc675c7ce9f3943b4d5c522e8"
+# ~/.xinputrc of a new account up to 2.0.0~test4, without im-config's signature line (lab-20, fault 4).
+OLD_XINPUTRC_SHA256 = "29b905231d020c86f1ec58403f5325e2d968b5727fa6a8f9a79222313859c040"
 WANTS = f"/etc/systemd/system/multi-user.target.wants/{UNIT}"
 RELATIVE_LINK = f"../{UNIT}"  # what migration v1_0_12 made, on both ISOs
 LINKS_OF_1X = (RELATIVE_LINK, OLD_UNIT_FILE)  # and what `systemctl enable` of a person makes
@@ -155,6 +157,8 @@ def old_text(path: str) -> bytes:
     today = {OLD_LOGIN_PROGRAM: LOGIN_PROGRAM, OLD_BOOT_PROGRAM: BOOT_PROGRAM, OLD_UNIT_FILE: UNIT_FILE}
     if today.get(path, path) in CHANGED:
         return written_by_1x(today.get(path, path)).encode("utf-8")
+    if path == SKEL_XINPUTRC:  # without im-config's signature line up to 2.0.0~test4 (lab-20, fault 4)
+        return b"run_im fcitx5\n"
     text = shipped(today.get(path, path)).decode("utf-8", "surrogateescape")
     text = text.replace(LOGIN_PROGRAM, OLD_LOGIN_PROGRAM) if path == AUTOSTART_LOTUS else text
     if path == AUTOSTART_FCITX:  # today it starts the program of the other entry, when that is there
@@ -187,7 +191,7 @@ def input_method_deb(
     areas = {name: text for kind in ("preinst", "postinst", "prerm", "postrm") for name, text in area(kind).items()}
     checksums = {path: [SHA256[path]] for path in CONFFILES if path != AUTOSTART_LOTUS}
     checksums |= {AUTOSTART_LOTUS: [OLD_AUTOSTART_SHA256], PROFILE: [OLD_PROFILE_SHA256],
-                  AUTOSTART_FCITX: [OLD_FCITX_SHA256]}
+                  AUTOSTART_FCITX: [OLD_FCITX_SHA256], SKEL_XINPUTRC: [OLD_XINPUTRC_SHA256]}
     return composed_deb(folder, PACKAGE, files, version=version, areas=areas, checksums=checksums)
 
 
@@ -321,13 +325,16 @@ class FilesTests(unittest.TestCase):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
 
     def test_login_program_is_that_of_1x(self) -> None:
-        """But for five parts: it does nothing while the computer is being converted, it only starts Fcitx for an
+        """But for seven parts: it does nothing while the computer is being converted, it signs ~/.xinputrc of an old
+        account and steps aside for an input method chosen in Input Method (ChosenInInputMethodTests), it only starts Fcitx for an
         account that keeps its own input method, a folder that cannot be made does not end it, it copies a default
         under another name first and takes an empty one for missing, and it looks once more 20 seconds later (LoginProgramTests, test_second_look_*). That it does the same where nothing fails is tested in
         test_user_steps_input_method.py (LoginProgramTests)."""
         today = shipped(LOGIN_PROGRAM).decode()
         defaults = r"^# The CaramOS defaults, .*?^\}\n"
         for part, instead in ((r"^# While the computer is .*?^fi\n\n", ""), (defaults, ""),
+                              (r"^# ~/\.xinputrc as CaramOS gave it .*?^fi\n\n", ""),
+                              (r"^# The person chose another input method .*?^esac\n\n", ""),
                               (r"^# An account that keeps its own .*?^fi\n\n", ""),
                               (r"^# IBus is stopped, .*?\n(mkdir -p [^\n]*) \|\| true$", r"\1"),
                               (r"^# The second look \(--look-again.*?^fi\n\n", ""),

@@ -183,10 +183,18 @@ class OldKernelTests(RebootNoticeTestCase):
         self.assertEqual(reboot_notice.ask_about_the_kernel, self.shown()[0].args[3])
 
     def test_the_button_asks_for_help(self) -> None:
-        with mock.patch.object(reboot_notice.subprocess, "Popen") as popen:
+        with mock.patch.dict(os.environ), mock.patch.object(reboot_notice.subprocess, "Popen") as popen:
+            os.environ.pop("INVOCATION_ID", None)
             reboot_notice.ask_about_the_kernel()
         self.assertEqual("/usr/bin/caramos-help", popen.call_args.args[0][0])
         self.assertIn("evdi, virtualbox", popen.call_args.args[0][-1])
+
+    def test_the_window_for_help_outlives_the_service_of_the_notice(self) -> None:
+        with mock.patch.dict(os.environ, {"INVOCATION_ID": "x"}), \
+                mock.patch.object(reboot_notice.subprocess, "Popen") as popen:
+            reboot_notice.ask_about_the_kernel()
+        self.assertEqual(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", "/usr/bin/caramos-help",
+                          "--message"], popen.call_args.args[0][:-1])
 
 
 class NotificationAndButtonTests(RebootNoticeTestCase):

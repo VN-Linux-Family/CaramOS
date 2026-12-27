@@ -46,6 +46,10 @@ msgstr "Ngủ"
 msgid "Hibernate"
 msgstr "Ngủ đông"
 
+# The list of the power page: Mint's catalog has "Khoá Màn hình".
+msgid "Lock Screen"
+msgstr "Khóa màn hình"
+
 # The window that asks for the password, after a wrong one: Mint's says "Xin lỗi, điều đó không hiệu quả…". The same
 # words as the one of Xfce (polkit-gnome-1).
 msgid "Sorry, that didn't work. Please try again."

@@ -869,6 +869,21 @@ class WindowTests(unittest.TestCase):
         """Their titles as a person reads them: they are markup."""
         return [unescape(title) for title in self.result[page]["rows"]]
 
+    def test_one_password_question_for_the_life_of_the_window(self) -> None:
+        """lab-20, fault 3: each visit of the pairing page started one more pkexec, and the questions piled up."""
+        adder = self.result["adder"]
+        self.assertEqual(1, adder["visits"], "three visits of the pairing page, one helper")
+        self.assertEqual(1, len(adder["sent"]))
+        self.assertIn("may-hs01", adder["sent"][0])
+        message = _("The students' computers that paired are not in the room yet, because the password was not given.")
+        self.assertEqual([message], adder["refused"], "a refused password is said on the page")
+        self.assertEqual(1, adder["after_refusal"], "a later visit does not ask by itself")
+        self.assertEqual([message], adder["refused_again"])
+        self.assertEqual(2, adder["retried"], "Try again asks once more")
+        self.assertIn("may-hs01", "".join(adder["resent"]), "the waiting computer is sent to the new helper")
+        self.assertEqual([], adder["banner_after_retry"])
+        self.assertEqual(["EOF"], adder["closed"], "closing the window ends the helper")
+
     def test_first_page(self) -> None:
         from xml.sax.saxutils import escape
 

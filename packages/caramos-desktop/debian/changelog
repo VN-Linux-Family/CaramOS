@@ -32,6 +32,15 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     graphics card driver, in the window and in full screen. Seven of ten
     starts in full screen were black there; mpv now scales the picture the
     simple way on such a computer, and nothing changes on any other.
+  * The boot menu, written by hand (update-grub) beside a kernel that is not
+    finished and has no initrd, still starts the newest kernel that can start.
+  * An input method chosen in Input Method stays: IBus was lost at the next
+    login, and the window said "None" while Lotus ran. Whoever chose nothing
+    types with Lotus as before, and so does an account whose choice was
+    removed since.
+  * Xfce: the window that asks for an administrator's password takes plain
+    letters, also with IBus and its Vietnamese on.
+  * The Start menu finds Input Method by "unikey", "ibus" and "bộ gõ".
   * A Windows with BitLocker starts from the boot menu without its recovery
     key: the entry "Windows" has the firmware itself start it.
 

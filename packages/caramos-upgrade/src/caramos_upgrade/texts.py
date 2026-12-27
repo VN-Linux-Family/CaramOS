@@ -232,6 +232,12 @@ PROBLEMS = {
                  "{names}. Bạn không phải làm gì trước khi nâng. Nâng xong mà không mở được thì bạn cài lại.",
         "dropped": "CaramOS 2 không còn phần mềm này: {names}. Bản đang có vẫn ở lại máy nhưng không được cập nhật nữa. Không "
                    "dùng tới thì bạn nên gỡ đi.",
+        "mysql": "Nâng xong, MySQL trên máy là bản 8.4. Bản này đổi dữ liệu sang kiểu mới, MySQL 8.0 không đọc lại được. Bạn chạy "
+                 "dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn. Tài khoản MySQL còn đăng nhập "
+                 "kiểu cũ (mysql_native_password, hay gặp ở trang web PHP lâu năm) sẽ không vào được nữa, nên bạn đổi kiểu đăng nhập "
+                 "cho các tài khoản đó trước.",
+        "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
+                   "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
         "local-pkg": "Phần mềm này không có trong kho nào, thường là do bạn tự cài từ file: {names}. Nâng xong, máy vẫn giữ bản "
@@ -320,6 +326,11 @@ PROBLEMS = {
                  "What does not open afterwards has to be installed again.",
         "dropped": "CaramOS 2 no longer has this software: {names}. It stays on the computer and gets no more updates. If you do "
                    "not use it, please remove it.",
+        "mysql": "The upgrade brings MySQL 8.4, which rewrites your databases in a form that MySQL 8.0 cannot read. Save a copy in "
+                 "your own folder first, with the line below. MySQL accounts that still log in the old way (mysql_native_password, "
+                 "common with older PHP sites) will be locked out, so change those before you upgrade.",
+        "mariadb": "The upgrade brings MariaDB 11.8, which rewrites your databases in a form that MariaDB 10.11 cannot read. Save a "
+                   "copy in your own folder first, with the line below.",
         "foreign-pkg": "This software from {place} does not exist for CaramOS 2 yet: {names}. Remove it, or wait for "
                        "the repository, then {again}.",
         "local-pkg": "No repository has this software, which was probably installed from a file: {names}. It keeps its old "
@@ -504,6 +515,8 @@ COMMANDS = {
     "dpkg-broken": "sudo dpkg --configure -a && sudo apt --fix-broken install",
     "held": "sudo apt-mark unhold {detail}",
     "dkms-kernel": "sudo apt remove {detail}",
+    "mysql": "sudo mysqldump --all-databases --routines --events --single-transaction > ~/mysql.sql",
+    "mariadb": "sudo mariadb-dump --all-databases --routines --events --single-transaction > ~/mariadb.sql",
 }
 # Drivers that no menu shows, as people speak of them.
 BROADCOM = {"vi": "driver Wi-Fi Broadcom ({name})", "en": "Broadcom's Wi-Fi driver ({name})"}

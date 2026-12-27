@@ -92,6 +92,7 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
             or BOOT.fullmatch(name) or name in left or name in used)]
     if lost:
         found.add("removes", " ".join(lost))
+    _databases(found)
     # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
     # version from a source that is gone.
     stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
@@ -106,6 +107,16 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         found.add("stays", " ".join(stays))
     if gone := [name for name in dropped if name in stay]:
         found.add("dropped", " ".join(gone))
+
+
+def _databases(found: Found) -> None:
+    """The servers whose new version rewrites the data at its first start, so that the old one cannot read it any more (seen with
+    the packages of 24.04 and 26.04). The person has to save a copy before, as nothing but the way back brings it again."""
+    comes = {*found.simulation.installs, *found.simulation.upgrades}
+    if "mysql-server" in comes and "mysql-server-8.0" in found.simulation.removals:
+        found.add("mysql")
+    if "mariadb-server" in found.simulation.upgrades:
+        found.add("mariadb")
 
 
 def _new_already(root: Path) -> list[str]:

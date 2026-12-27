@@ -477,6 +477,29 @@ class PackageTests(CheckCase):
         self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: old-tool\n")
         self.assertEqual(self.found(), [("removes", "old-tool")])
 
+    def test_a_database_that_is_converted(self) -> None:
+        """MySQL 8.4 rewrites the data of 8.0 at its first start, MariaDB 11.8 that of 10.11, and the old one cannot read it any more.
+        The person hears of it before, and nothing stops. The programs without a server have no data."""
+        def one(name: str, old: str, new: str, **more: str) -> None:
+            self.machine.installed(name, old, **more)
+            self.machine.new[UBUNTU].add(name, new, fields="Breaks: mysql-server-8.0\nReplaces: mysql-server-8.0\n" if name == "mysql-server" else "")
+
+        one("mysql-client", "8.0", "8.4")
+        one("mariadb-client", "1:10.11", "1:11.8")
+        self.assertEqual(self.found(), [])
+        one("mariadb-server", "1:10.11", "1:11.8")
+        self.assertEqual(self.found(), [("mariadb", "")])
+        self.machine = Caramos17(self.tmp / "mysql")
+        # The person has asked for `mysql-server`, which brought the server of its version.
+        self.machine.repositories[UBUNTU].add("mysql-server-8.0", "8.0")
+        self.machine.installed("mysql-server-8.0", "8.0")
+        self.machine.write("/var/lib/apt/extended_states", "Package: mysql-server-8.0\nArchitecture: amd64\nAuto-Installed: 1\n")
+        one("mysql-server", "8.0", "8.4", depends="mysql-server-8.0")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.assertEqual(self.found(), [("mysql", "")])
+        self.assertFalse(self.examine().stops)
+
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
         self.assertEqual(self.found(), [("held", "fcitx5"), ("behind", "fcitx5-lotus")])

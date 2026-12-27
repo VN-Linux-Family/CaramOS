@@ -10,7 +10,8 @@ from caramos_convert.view import Simulation
 # With one of these the person may go on. Every other code stops. `veyon-lab` and `veyon-pupil` are the computers of a lab with
 # Veyon: 2.0 and 1.7 work together in one room, so the lab goes one computer at a time (tried with a teacher and
 # a pupil on virtual machines, 2.0 and 1.7 in both directions, December 2026); a pupil's computer goes when its administrator says so.
-NOTES = ("veyon-lab", "veyon-pupil", "untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
+NOTES = ("veyon-lab", "veyon-pupil", "untried", "foreign-src", "old-address", "new-address", "local-pkg", "stays", "dropped", "mysql", "mariadb",
+         "encrypted-home", "unseen-home", "battery", "metered",
          "metered-unknown")
 # What is about one account. Its name comes before the other words.
 OF_AN_ACCOUNT = ("place", "account", "closed", "away")
@@ -60,6 +61,7 @@ class Found:
     veyon-pupil      empty: a pupil's computer of a lab with Veyon, which its administrator takes up
     epoptes-lab      `teacher` or `student`
     veyon-old        empty: Veyon 4.7, held by App Center's pin
+    mysql, mariadb   empty: the server of a database whose data gets another form with its new version
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
                      that somebody has put there by hand has no version
     dkms-kernel      packages of drivers that the new release has, and that do not build for its kernel yet (dkms.TOO_OLD)

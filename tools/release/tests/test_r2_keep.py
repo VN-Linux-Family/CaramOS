@@ -21,6 +21,15 @@ WORKFLOWS = REPO / ".github/workflows"
 R2 = "https://download.caramos.vietnamlinuxfamily.net/"
 
 
+# The bucket as the tag build of v1.7.0.2 left it (run 51799654486, 25/12/2026: it deleted 1.6.0 and 1.7.0 of each
+# edition, after uploading 1.7.0.2 and its sums file). The trial sheet of 2.0 (`r2 s3 ls`) finds the same: 1.7.x, the
+# sums, nothing named 2.0.0. No test asks the bucket itself.
+REAL_R2 = ["CaramOS-1.7.0.1-cinnamon-amd64.iso", "CaramOS-1.7.0.1-xfce-amd64.iso", "CaramOS-1.7.0.2-cinnamon-amd64.iso",
+           "CaramOS-1.7.0.2-xfce-amd64.iso", "SHA256SUMS", "SHA256SUMS-xfce"]
+# What the trial of 2.0 puts there (plan of the trial day: the names keep -testN, and a sums file of their own).
+TRIAL = ["CaramOS-2.0.0-test2-cinnamon-amd64.iso", "CaramOS-2.0.0-test2-xfce-amd64.iso", "CaramOS-2.0.0-test2.sha256"]
+
+
 def iso(number: str, edition: str = "cinnamon") -> str:
     return f"CaramOS-{number}-{edition}-amd64.iso"
 
@@ -112,6 +121,74 @@ class ProgramTests(unittest.TestCase):
         tests = isos("1.7.0-test5", "1.9.0-test0")
         self.assert_deletes(isos("1.5.4"), tests + isos("1.5.4", "1.6.0", "1.7.0"), new="1.7.0", offered="1.7.0")
         self.assert_refuses(tests + isos("1.6.0", "1.7.0"), iso("1.7.0-test5"), R2 + iso("1.6.0"), "is not on R2")
+
+    def test_the_highest_of_every_line_stays(self) -> None:
+        # Two releases after 2.0.0, the last ISO of 1.x is still there; the 2.x below the two highest goes.
+        self.assert_deletes(isos("1.7.0.2", "2.0.0"), isos("1.7.0.2", "1.7.0.3", "2.0.0", "2.0.1", "2.0.2"),
+                            new="2.0.2", offered="2.0.1")
+        self.assert_deletes(isos("2.0.0", "2.0.1"), isos("1.7.0.3", "2.0.0", "2.0.1", "2.0.2", "2.1.0"),
+                            new="2.1.0", offered="2.1.0")
+        self.assert_deletes(isos("1.9.0", "2.0.0", "2.0.9"),
+                            isos("1.9.0", "1.10.0", "2.0.0", "2.0.9", "2.0.10", "3.0.0", "3.0.1"),
+                            new="3.0.1", offered="3.0.1")
+        for edition in ("cinnamon", "xfce"):
+            with self.subTest(edition=edition):
+                self.assert_deletes([], isos("1.7.0.3", "2.0.0", "2.0.1", edition=edition), new="2.0.1",
+                                    offered="2.0.1", edition=edition)
+                # The other edition's 1.7.0.3 does not stand in for this one's: here 1.7.0.2 is the 1.x that stays.
+                self.assert_deletes(isos("2.0.0", edition=edition),
+                                    isos("1.7.0.3", edition="xfce" if edition == "cinnamon" else "cinnamon")
+                                    + isos("1.7.0.2", "2.0.0", "2.0.1", "2.0.2", edition=edition),
+                                    new="2.0.2", offered="2.0.2", edition=edition)
+
+    def test_a_1x_iso_after_2_0(self) -> None:
+        # A hotfix of 1.x with an ISO of its own: it becomes the 1.x that stays, the one before it goes.
+        self.assert_deletes(isos("1.7.0.3"), isos("1.7.0.3", "1.7.0.4", "2.0.0", "2.0.1"), new="1.7.0.4", offered="2.0.1")
+        # The button may still be on 1.x when 2.0.0 comes (the offer to people opens later).
+        self.assert_deletes(isos("1.7.0.2"), isos("1.7.0.2", "1.7.0.3", "2.0.0"), new="2.0.0", offered="1.7.0.3")
+
+    def test_the_real_bucket(self) -> None:
+        for edition in ("cinnamon", "xfce"):
+            with self.subTest(edition=edition):
+                on_r2 = REAL_R2 + [iso("1.7.0.3", edition), iso("1.7.0.3", "xfce" if edition == "cinnamon" else
+                                                                  "cinnamon")]
+                # The tag of 1.7.0.3: the button is on 1.7.0.2, or already on 1.7.0.3; on 1.7.0.1 nothing may go.
+                for offered in ("1.7.0.2", "1.7.0.3"):
+                    self.assert_deletes(isos("1.7.0.1", edition=edition), on_r2, new="1.7.0.3", offered=offered,
+                                        edition=edition)
+                self.assert_deletes([], on_r2, new="1.7.0.3", offered="1.7.0.1", edition=edition)
+
+    def test_the_way_through_2_0_with_the_trial_on_r2(self) -> None:
+        """From the bucket of today, through the trial, 1.7.0.3, 2.0.0 and three releases of 2.x after it: the trial's
+        files are never deleted and never count, and the last ISO of 1.7 is there at every step."""
+        for edition in ("cinnamon", "xfce"):
+            with self.subTest(edition=edition):
+                on_r2 = REAL_R2 + TRIAL
+                steps = (("1.7.0.3", "1.7.0.2", isos("1.7.0.1", edition=edition)),
+                         ("2.0.0", "1.7.0.3", isos("1.7.0.2", edition=edition)),
+                         ("2.0.1", "2.0.0", []),
+                         ("2.0.2", "2.0.1", isos("2.0.0", edition=edition)),
+                         ("2.1.0", "2.0.2", isos("2.0.1", edition=edition)))
+                for new, offered, expected in steps:
+                    on_r2 = on_r2 + [iso(new, edition)]
+                    self.assert_deletes(expected, on_r2, new=new, offered=offered, edition=edition)
+                    on_r2 = [name for name in on_r2 if name not in expected]
+                    self.assertIn(iso("1.7.0.3", edition), on_r2)
+                    self.assertLessEqual(set(TRIAL), set(on_r2))
+                self.assertEqual(sorted(name for name in on_r2 if name.endswith(f"-{edition}-amd64.iso")
+                                        and name not in TRIAL),
+                                 isos("1.7.0.3", "2.0.2", "2.1.0", edition=edition))
+
+    def test_what_the_trial_sheet_relies_on(self) -> None:
+        # The trial's name keeps -testN: it is neither deleted nor counted, so 1.7.0.3's tag deletes only 1.7.0.1.
+        for offered in ("1.7.0.2", "1.7.0.3"):
+            self.assert_deletes(isos("1.7.0.1"), REAL_R2 + TRIAL + [iso("1.7.0.3")], new="1.7.0.3", offered=offered)
+        # A trial file without -testN would count as a release, and push 1.7.0.2 out: hence the sheet's rule.
+        self.assert_deletes(isos("1.7.0.1", "1.7.0.2"), REAL_R2 + isos("2.0.0", "1.7.0.3"), new="1.7.0.3",
+                            offered="1.7.0.3")
+        # And a trial ISO is not the highest of 2.x: the first 2.0.0 tag finds no 2.x but its own.
+        self.assert_deletes(isos("1.7.0.2"), isos("1.7.0.2", "1.7.0.3", "2.0.0") + TRIAL
+                            + isos("2.0.0-test9", "2.9.9-test1"), new="2.0.0", offered="1.7.0.3")
 
     def test_new_iso_missing(self) -> None:
         self.assert_refuses(isos("1.5.4", "1.6.0"), iso("1.7.0"), R2 + iso("1.6.0"), f"{iso('1.7.0')} is not on R2")

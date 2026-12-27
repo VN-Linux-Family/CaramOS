@@ -48,7 +48,7 @@ RETRY = ("/usr/bin/caramos-convert", "--window")
 
 # Through the session, as CaramOS's own windows restart: the desktop asks when a program has unsaved work, which
 # `systemctl reboot` alone would lose. A computer that was converted has caramos-ota; without it, the plain way.
-RESTART = ("sh", "-c", '/usr/bin/python3 -c "import sys; from caramos_ota import session_restart; '
+RESTART = ("sh", "-c", '/usr/bin/python3 -I -c "import sys; from caramos_ota import session_restart; '
                        'sys.exit(not session_restart.restart_computer())" || exec systemctl reboot')
 
 

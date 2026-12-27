@@ -20,6 +20,8 @@ OWN_SOURCE = Path(__file__).parents[4] / "share/caramos-ota/source/caramos-ppa.s
 # this computer is then CaramOS's own upgrade, not Mint's tool, and every update waits for it.
 UPGRADING = Path("/var/lib/caramos/upgrading")
 UPGRADE_PROGRAM = Path("/usr/bin/caramos-upgrade")
+# Held while one of its programs works or has its window open (caramos_upgrade.only_one).
+UPGRADE_LOCK = Path("/run/caramos-upgrade.lock")
 # The number of a trial version, written by debian/rules (trial.py). It is read here and not there: the engine names it
 # at its start, before it can update itself, and may need no newer module for that (test_self_update_gate.py).
 TRIAL_FILE = Path("usr/share/caramos-ota/trial")

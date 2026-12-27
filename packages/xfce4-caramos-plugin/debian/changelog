@@ -1,3 +1,11 @@
+xfce4-caramos-plugin (2.25.4) noble; urgency=medium
+
+  * Start menu, Windows Start and Launchpad: an app that has every word as it
+    was typed comes before one whose words only begin so. "Cỡ icon" and Enter
+    opened the settings of Xfce's panel, not CaramOS Looks.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:50:00 +0700
+
 xfce4-caramos-plugin (2.25.3) noble; urgency=medium
 
   * Start menu: Esc at "Shut down now?" goes back to the menu it came from; a

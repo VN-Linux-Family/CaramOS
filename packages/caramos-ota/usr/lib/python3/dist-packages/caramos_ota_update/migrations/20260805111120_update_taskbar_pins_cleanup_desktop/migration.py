@@ -14,12 +14,12 @@ import ast
 import json
 import os
 import pwd
-import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, home_files
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.desktop import CINNAMON
 
@@ -285,16 +285,25 @@ def _update_spice_config(
     instance: str,
     target: list[str],
 ) -> bool:
-    config_dir = home / ".config" / "cinnamon" / "spices" / GROUPED_WINDOW_LIST_UUID
-    path = config_dir / f"{instance}.json"
+    relative = f".config/cinnamon/spices/{GROUPED_WINDOW_LIST_UUID}/{instance}.json"
+    path = home / relative
     data: dict[str, object] = {}
-    if path.is_symlink() or (path.exists() and not path.is_file()):
+    if "/" in instance or path.is_symlink() or (path.exists() and not path.is_file()):
         context.log(f"warning: skipped non-regular grouped-window-list config: {path}")
         return False
-    if path.is_file():
+    try:
+        with home_files.file_in(home, relative) as file:
+            found = file.info() is not None
+            content = file.read()
+    except FileNotFoundError:
+        found, content = False, None
+    except home_files.NotUsable as exc:
+        context.log(f"warning: {user} keeps their pins: {exc}")
+        return False
+    if found:
         try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            loaded = json.loads(content or b"")
+        except ValueError:
             context.log(f"warning: malformed grouped-window-list config kept unchanged: {path}")
             return False
         if not isinstance(loaded, dict):
@@ -311,12 +320,16 @@ def _update_spice_config(
     context.log(f"update grouped-window-list pinned apps for live user: {user}, instance {instance}")
     if getattr(context, "dry_run", False):
         return True
-    config_dir.mkdir(parents=True, exist_ok=True)
     data["pinned-apps"] = {"value": updated}
-    _atomic_write_text(path, json.dumps(data, indent=4, ensure_ascii=False) + "\n", 0o644)
-    if os.geteuid() == 0:
-        shutil.chown(config_dir, user=user, group=user)
-        shutil.chown(path, user=user, group=user)
+    owner = (uid, pwd.getpwuid(uid).pw_gid) if os.geteuid() == 0 else None
+    try:
+        with home_files.file_in(home, relative, make=owner or True) as file:
+            file.write(json.dumps(data, indent=4, ensure_ascii=False) + "\n", 0o644, owner)
+            if owner is not None:
+                os.fchown(file.folder, *owner)
+    except home_files.NotUsable as exc:
+        context.log(f"warning: {user} keeps their pins: {exc}")
+        return False
     return True
 
 
@@ -352,41 +365,52 @@ def _apply_live_user(
         _reload_cinnamon_applets(context, user, env)
 
 
-def _is_stock_desktop_shortcut(path: Path) -> bool:
-    required = DESKTOP_SHORTCUT_FINGERPRINTS.get(path.name)
-    if required is None:
+def _is_stock_desktop_shortcut(name: str, data: bytes | None) -> bool:
+    required = DESKTOP_SHORTCUT_FINGERPRINTS.get(name)
+    if required is None or data is None:
         return False
     try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        content = data.decode("utf-8")
+    except UnicodeDecodeError:
         return False
     return all(marker in content for marker in required)
 
 
-def _remove_stock_desktop_shortcut(context, path: Path) -> bool:
+def _remove_stock_desktop_shortcut(context, home: Path, name: str) -> bool:
+    """home: an account's, or /etc/skel. The launcher goes from its Desktop."""
+
+    path = home / "Desktop" / name
     if path.is_symlink():
         context.log(f"kept symlink desktop launcher: {path}")
         return False
-    if not path.exists():
+    try:
+        with home_files.file_in(home, f"Desktop/{name}") as file:
+            info = file.info()
+            if info is None:
+                return False
+            if not stat.S_ISREG(info.st_mode):
+                context.log(f"kept non-regular desktop launcher: {path}")
+                return False
+            if not _is_stock_desktop_shortcut(name, file.read()):
+                context.log(f"kept custom desktop launcher: {path}")
+                return False
+            context.log(f"remove stock desktop launcher: {path}")
+            if not getattr(context, "dry_run", False):
+                file.remove()
+    except FileNotFoundError:    # no Desktop folder
         return False
-    if not path.is_file():
-        context.log(f"kept non-regular desktop launcher: {path}")
+    except home_files.NotUsable as exc:
+        context.log(f"kept desktop launcher {path}: {exc}")
         return False
-    if not _is_stock_desktop_shortcut(path):
-        context.log(f"kept custom desktop launcher: {path}")
-        return False
-    context.log(f"remove stock desktop launcher: {path}")
-    if not getattr(context, "dry_run", False):
-        path.unlink()
     return True
 
 
 def _cleanup_desktops(context: MigrationContext, waiting: frozenset[int] = frozenset()) -> None:
-    desktop_dirs = [SKEL_DESKTOP]
-    desktop_dirs.extend(home / "Desktop" for _, uid, home in _all_desktop_users() if uid not in waiting)
-    for desktop_dir in desktop_dirs:
+    homes = [SKEL_DESKTOP.parent]
+    homes.extend(home for _, uid, home in _all_desktop_users() if uid not in waiting)
+    for home in homes:
         for filename in DESKTOP_SHORTCUT_FINGERPRINTS:
-            _remove_stock_desktop_shortcut(context, desktop_dir / filename)
+            _remove_stock_desktop_shortcut(context, home, filename)
 
 
 def run(context: MigrationContext) -> None:
@@ -409,7 +433,7 @@ def pins_at_login(session: deferred.Session) -> None:
     if session.desktop != CINNAMON:
         return
     for filename in DESKTOP_SHORTCUT_FINGERPRINTS:
-        _remove_stock_desktop_shortcut(session, session.home / "Desktop" / filename)
+        _remove_stock_desktop_shortcut(session, session.home, filename)
     target = _effective_stock_pins(session)
     for instance in _grouped_window_list_instances(session.username, None, run=session.run):
         _update_spice_config(session, session.username, session.uid, session.home, instance, target)

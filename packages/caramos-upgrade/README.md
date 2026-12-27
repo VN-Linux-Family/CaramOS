@@ -157,12 +157,15 @@ trong `texts.py`.
 | `unmeasured` | không đo được hệ thống chiếm bao nhiêu chỗ, nên không biết ổ đĩa có đủ chỗ cho Timeshift không | dừng |
 | `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |
 | `dkms-kernel` | gói driver có trong 26.04 mà không dựng được cho nhân của CaramOS 2 (bảng `TOO_OLD` của `dkms.py`: `broadcom-sta-dkms`, `virtualbox-dkms`, `evdi-dkms`) | dừng |
+| `mysql-setting` | cài đặt mà MySQL 8.4 không còn (danh sách ở `mysql.py`): còn một dòng thì máy chủ không khởi động được, gói cài lỗi giữa chừng | dừng |
 | `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |
 | `old-address` | địa chỉ kho có ghi tên bản cũ, nên không tự đổi được | báo |
 | `stays` | gói khác ở lại bản đang có, vì bị ghim hoặc bản trong kho mới thấp hơn | báo |
 | `local-pkg` | gói cài từ file, ở lại bản cũ | báo |
 | `dropped` | gói của Ubuntu hay Mint mà bản mới không còn, ở lại bản cũ | báo |
+| `mysql`, `mariadb` | máy có máy chủ dữ liệu mà bản mới đổi dữ liệu sang kiểu bản cũ không đọc lại được | báo |
+| `postgresql` | PostgreSQL bản cũ có dữ liệu: ở lại máy, chạy tiếp, không được cập nhật nữa; chủ máy tự chuyển dữ liệu sau khi nâng | báo |
 | `encrypted-home` | thư mục riêng đang khóa vì mã hóa | báo |
 | `unseen-home` | thư mục riêng lúc này không có trên máy, hoặc tài khoản do máy chủ quản lý | báo |
 | `battery`, `metered` | pin yếu, mạng tính tiền theo dung lượng | báo |

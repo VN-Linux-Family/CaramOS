@@ -170,11 +170,14 @@ class EditionTests(WholeCase):
                 self.assertIn("window result:converted", computer.story())
                 # As a CaramOS computer that got the same packages without a conversion: apart from what the conversion
                 # leaves for the way back and for the runner, and caramos-ota's lock file, which the conversion held and
-                # which caramos-ota opens anew, empty, at its first check (caramos_ota/privilege.py).
+                # which caramos-ota opens anew, empty, at its first check (caramos_ota/privilege.py). The wish for the App
+                # Center is the conversion's alone: the ISO has it already, and that check takes the wish away.
                 converted, made = computer.end_state(), self.fresh(edition).end_state()
                 for state in (converted, made):
                     state["files"] = {name: entry for name, entry in state["files"].items()
                                       if not name.startswith((ASIDE, ACCOUNTS, "var/lib/caramos-ota/lock"))}
+                self.assertIn(str(finish.APP_CENTER), converted["files"])
+                del converted["files"][str(finish.APP_CENTER)]
                 self.assertEqual(differences(converted, made), [])
                 self.assertEqual(computer.manual(), self.fresh_manual)
 

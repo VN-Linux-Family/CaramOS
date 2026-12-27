@@ -237,12 +237,41 @@ class ConditionTests(unittest.TestCase):
         fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.close(fd)
 
+    def test_the_window_asks_the_kernel_who_holds_the_locks_of_apt(self) -> None:
+        """The lock files of apt and dpkg are root's alone, and the Update Center runs as the person."""
+        lock, other, real = self.file("lock-frontend", ""), self.file("other", ""), os.open
+
+        def refused(path, *args, **more):
+            if path in (lock, other):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        with mock.patch.object(auto_update.os, "open", refused):
+            self.assertFalse(auto_update.apt_busy((lock, other)))
+            self.hold(lock, "fcntl")
+            self.assertTrue(auto_update.apt_busy((other, lock)))
+            self.assertFalse(auto_update.apt_busy((other,)))
+
     def test_the_ota_lock_of_another_run(self) -> None:
         lock = self.file("lock", "")
         self.assertFalse(auto_update.ota_busy(lock))
         self.assertFalse(auto_update.ota_busy(self.tmp / "missing"))
         self.hold(lock, "flock")
         self.assertTrue(auto_update.ota_busy(lock))
+
+    def test_the_window_asks_the_kernel_who_holds_the_lock_of_root(self) -> None:
+        lock, real = self.file("lock", ""), os.open
+
+        def refused(path, *args, **more):
+            if path == lock:
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        with mock.patch.object(auto_update.os, "open", refused):
+            self.assertFalse(auto_update.ota_busy(lock))
+            self.hold(lock, "flock")
+            self.assertTrue(auto_update.ota_busy(lock))
+            self.assertFalse(auto_update.ota_busy(self.file("another", "")))
 
     def test_low_disk_uses_the_free_space_check_of_driver_check(self) -> None:
         with mock.patch.object(auto_update, "shortages", return_value=[Shortage("/", 1536 * MIB, 900 * MIB)]) as check:
@@ -473,9 +502,17 @@ class RunTests(unittest.TestCase):
         self.assertTrue(result["restart"])
         self.assertEqual(UPDATE, result["update"])
         self.assertEqual(auto_update.update_key(UPDATE), result["update_key"])
-        self.assertEqual("Update complete.\n", result["output"])
         self.assertTrue(result["id"])
         self.assertEqual(0o644, (self.tmp / "auto-update.json").stat().st_mode & 0o777)
+        # What the update said is beside it, for the administrators.
+        self.assertNotIn("output", result)
+        self.assertEqual(0o640, (self.tmp / auto_update.OUTPUT_NAME).stat().st_mode & 0o777)
+        self.assertEqual({**result, "output": "Update complete.\n"}, auto_update.read_result())
+        for other in ("", "another-id\nThe output of another update\n"):
+            (self.tmp / auto_update.OUTPUT_NAME).write_text(other, encoding="utf-8")
+            self.assertEqual(result, auto_update.read_result())
+        (self.tmp / auto_update.OUTPUT_NAME).unlink()
+        self.assertEqual(result, auto_update.read_result())
         self.assertEqual([auto_update.RUNNING, auto_update.DONE], [state[auto_update.STATUS_KEY]["outcome"]
                                                                   for state in self.saved])
 
@@ -491,7 +528,7 @@ class RunTests(unittest.TestCase):
         result = json.loads((self.tmp / "auto-update.json").read_text(encoding="utf-8"))
         self.assertEqual(auto_update.FAILED, result["outcome"])
         self.assertEqual(1, result["exit_code"])
-        self.assertEqual(auto_update.OUTPUT_LIMIT, len(result["output"]))
+        self.assertEqual(auto_update.OUTPUT_LIMIT, len(auto_update.read_result()["output"]))
         self.assertEqual(auto_update.FAILED, self.last_try()["outcome"])
 
     def test_a_manual_update_that_took_the_lock_first_means_try_again(self) -> None:

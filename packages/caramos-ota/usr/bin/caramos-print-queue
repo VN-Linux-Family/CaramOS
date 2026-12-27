@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Print Queue: the print jobs of every printer in one window, to cancel them or move them to another printer.
 
 A job sent to a printer that is switched off or not connected waits in that printer's queue, also after the same

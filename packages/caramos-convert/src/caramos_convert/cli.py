@@ -39,6 +39,9 @@ UNIT = "caramos-convert.service"
 RESUME_UNIT = "caramos-convert-resume.service"
 RUN = "run/caramos-convert"
 STATUS = f"{RUN}/status.json"
+# The same for the other accounts of the computer, without what root found out about programs and accounts.
+STAGE = f"{RUN}/stage.json"
+FOR_EVERYBODY = ("type", "done", "total", "ok", "code", "changed", "by_itself")
 ANSWER = f"{RUN}/answer.json"
 LOCK = f"{RUN}/lock"
 ASKED_BY = f"{RUN}/asked-by"
@@ -54,9 +57,8 @@ STARTS = 3
 CONVERTED, STOPPED, NOT_FINISHED, RUNNING = 0, 3, 4, 5
 # The stages in which the engine only looks and asks: a new start may replace it.
 ASKING = ("look", "ask")
-# How long the text form waits for the engine's lock. `lock_is_held` of a person (`--status`, the reminder) takes it for
-# a moment. The lock file can be opened by every account, so a stranger can hold it and delay a conversion: that is
-# accepted, it changes nothing on the computer, and root can see who holds it (M5 of the review).
+# How long the text form waits for the engine's lock: `lock_is_held` of root (`sudo caramos-convert --status`) takes it for
+# a moment. The other accounts cannot open the file.
 LOCK_WAIT = 2.0
 
 Look = Callable[[Path], dict]
@@ -103,14 +105,30 @@ def _write(path: Path, text: str, mode: int) -> None:
 
 
 def write_status(root: Path, stage: str, message: Mapping) -> None:
-    """/run/caramos-convert/status.json, 0644 in a folder of 0755."""
+    """/run/caramos-convert/status.json, for root alone, and stage.json for everybody, in a folder of 0755."""
     _run_folder(root)
-    _write(root / STATUS, status_text(stage, message), 0o644)
+    _write_both(root, status_text(stage, message))
+
+
+def _write_both(root: Path, status: str) -> None:
+    _write(root / STATUS, status, 0o600)
+    said = json.loads(status)
+    _write(root / STAGE, status_text(said.get("stage", ""), {key: said[key] for key in FOR_EVERYBODY if key in said}), 0o644)
+
+
+def remove_status(root: Path) -> None:
+    for name in (STATUS, STAGE):
+        (root / name).unlink(missing_ok=True)
 
 
 def read_status(root: Path) -> dict | None:
+    """All of it for root, and what is for everybody for another account."""
     try:
-        value = json.loads((root / STATUS).read_text(encoding="utf-8"))
+        try:
+            text = (root / STATUS).read_text(encoding="utf-8")
+        except PermissionError:
+            text = (root / STAGE).read_text(encoding="utf-8")
+        value = json.loads(text)
     except (OSError, ValueError):
         return None
     return value if isinstance(value, dict) else None
@@ -124,9 +142,11 @@ def write_answer(root: Path, offer: Mapping, snapshot: bool) -> None:
 
 
 def take_lock(root: Path, *, wait: float = 0) -> int | None:
-    """flock on /run/caramos-convert/lock, the engine's own; None when somebody else holds it after `wait` seconds."""
+    """flock on /run/caramos-convert/lock, the engine's own; None when somebody else holds it after `wait` seconds. The
+    file is root's alone, as the one of caramos-ota."""
     _run_folder(root)
-    fd = os.open(root / LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
+    fd = os.open(root / LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    os.fchmod(fd, 0o600)
     deadline = time.monotonic() + wait
     while True:
         try:
@@ -139,10 +159,22 @@ def take_lock(root: Path, *, wait: float = 0) -> int | None:
         time.sleep(0.2)
 
 
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks")) -> bool:
+    """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 00:1a:1048 0 EOF`."""
+    try:
+        inode = str(path.stat().st_ino)
+        lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
+    except OSError:
+        return False
+    return any(len(words) > 5 and words[1] == "FLOCK" and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+
+
 def lock_is_held(root: Path) -> bool:
-    """Whether an engine (or a terminal that asks) holds the lock. Works without root: the file is 0644."""
+    """Whether an engine (or a terminal that asks) holds the lock. Without root the kernel's list of locks says so."""
     try:
         fd = os.open(root / LOCK, os.O_RDONLY | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(root / LOCK)
     except OSError:
         return False
     try:
@@ -264,11 +296,10 @@ def _engine_look(root: Path) -> dict:
 
 def _restore(root: Path, before: str | None) -> None:
     """Put status.json back as it was before this program looked (a `--check`, or "Để sau")."""
-    path = root / STATUS
     if before is None:
-        path.unlink(missing_ok=True)
+        remove_status(root)
     else:
-        _write(path, before, 0o644)
+        _write_both(root, before)
 
 
 def unfinished(root: Path) -> dict:

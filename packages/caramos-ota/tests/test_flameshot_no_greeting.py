@@ -12,6 +12,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 DEFAULTS = ROOT / "etc/xdg/flameshot/flameshot.ini"
+# recognizedGeneralOptions in src/utils/confighandler.cpp of Flameshot 13.3.0, the one of Ubuntu 26.04. Its own answer to a file:
+# `QT_QPA_PLATFORM=offscreen flameshot config --check`. The one of 24.04 (12.1.0) has another list, without showAbortNotification.
+KNOWN = set("""
+allowMultipleGuiInstances antialiasingPinZoom autoCloseIdleDaemon buttons checkForUpdates contrastOpacity contrastUiColor
+copyOnDoubleClick copyPathAfterSave copyURLAfterUpload disabledGrimWarning disabledTrayIcon drawCircleCounterSize drawColor
+drawFontSize drawMarkerSize drawPixelateSize drawRectangleSize drawThickness filenamePattern fontFamily
+historyConfirmationToDelete ignoreUpdateToVersion insecurePixelate jpegQuality keepOpenAppLauncher
+predefinedColorPaletteLarge reverseArrow saveAfterCopy saveAsFileExtension saveLastRegion savePath savePathFixed
+showAbortNotification showDesktopNotification showHelp showMagnifier showQuitPrompt showSelectionGeometry
+showSelectionGeometryHideTime showSidePanelButton showStartupLaunchMessage squareMagnifier startupLaunch uiColor uiLanguage
+undoLimit uploadClientSecret uploadHistoryMax uploadWithoutConfirmation useGrimAdapter useJpgForClipboard userColors
+""".split())
 
 
 class FlameshotNoGreetingTests(unittest.TestCase):
@@ -22,6 +34,13 @@ class FlameshotNoGreetingTests(unittest.TestCase):
         # No English "Screenshot aborted." after Esc either: Flameshot 13.3 has no catalog with that text.
         self.assertEqual({"General": {"showStartupLaunchMessage": "false", "showAbortNotification": "false"}},
                          {name: dict(ini[name]) for name in ini.sections()})
+
+    def test_the_flameshot_of_this_release_knows_every_key(self) -> None:
+        """With one key that it does not know, Flameshot takes no picture for any account."""
+        ini = configparser.ConfigParser(comment_prefixes=(";",), interpolation=None)
+        ini.optionxform = str
+        ini.read(DEFAULTS, encoding="utf-8")
+        self.assertEqual(set(), set(ini["General"]) - KNOWN)
 
     def test_only_qt_comments(self) -> None:
         # Comments as Qt's INI reader knows them, lines that start with ";" (checked: Flameshot then greets no more).

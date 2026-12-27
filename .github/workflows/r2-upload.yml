@@ -6,9 +6,9 @@
 # the tag's "Build CaramOS ISO" run while its ISO artifacts are kept, 7 days): the runner takes the ISOs from that
 # run's artifacts, or else from SourceForge (slow: 45 KB/s from GitHub's network too on 2026-11-25), checks them against
 # the release's SHA256SUMS files, uploads them with those files, then deletes the ISOs of the same edition that R2 no
-# longer needs. tools/release/r2_keep.py says which: the one just uploaded, those of the last two releases and the one
-# that the site's download button leads to stay. When the site does not answer, nothing is deleted and the run is red,
-# although the ISO is up.
+# longer needs. tools/release/r2_keep.py says which: the one just uploaded, those of the last two releases, the last
+# release of every major line (1.x, 2.x) and the one that the site's download button leads to stay. When the site does
+# not answer, nothing is deleted and the run is red, although the ISO is up.
 # build.yml does the same right after building, for each new tag.
 #
 # Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on

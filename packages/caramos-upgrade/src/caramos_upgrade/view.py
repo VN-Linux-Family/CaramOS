@@ -35,6 +35,16 @@ UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 # The apt of 24.04 says this in a simulation of the change to the coreutils and the sudo of 26.04, and then does it
 # without trouble (upgrade-facts.md, 3a). The list of changes is whole. Of any other package it is a real fault.
 HARMLESS = re.compile(r"E: Conf Broken (?:coreutils-from-uutils|sudo-common)(?::[a-z0-9]+)?")
+# An old package of 24.04 and a new one of 26.04 that has files of it and does not say so (Replaces): dpkg stops there, in Ubuntu's
+# own upgrade as well. The first comes with Octave and ParaView, the second with ParaView, the other two with Kdenlive. The files
+# belong to the new one from then on: dpkg takes them out of its list of the old one, which then goes or stays without them. Only a
+# computer that has the old one and gets the new one tells dpkg to go on (steps.packages), and a clash of two others still stops the
+# trial run. mysql-client-core-8.0 and mysql-server-core have files in common as well, and are not here on purpose: apt takes the old one
+# away first, so there was no clash where it was tried. Should there be one, the trial run stops before anything touches the databases,
+# which the script of the new server writes anew for 8.4 and 8.0 cannot read any more.
+CLASHES = frozenset({("libopenmpi3t64", "libopenmpi40"), ("python3-paraview", "python3-vtk9"),
+                     ("libkf5guiaddons-data", "libkf6guiaddons-bin"), ("libkf5purpose-bin", "libkf6purpose-bin")})
+OVERWRITE = "--force-overwrite"
 # The other architecture that programs on a computer can have.
 OTHER = "i386"
 VEYON = re.compile(r"veyon-[a-z]+")
@@ -130,6 +140,8 @@ class UpgradeView(View):
     moved: Mapping[str, str] = field(default=sources.NOWHERE, init=False)
     # apt's words when the last update() failed for a reason that no source explains: nothing is known then.
     trouble: str = field(default="", init=False)
+    # Whether dpkg goes on over a file that two packages have (CLASHES). It is in the settings of the view, which at-start reads too.
+    overwrite: bool = field(default=False, init=False)
 
     def point_at_target(self, off: Collection[str] = (), moved: Mapping[str, str] = sources.MOVED) -> None:
         """Make the sources of the view anew, without the addresses in `off`, and with those in `moved` at their new place."""
@@ -195,6 +207,8 @@ class UpgradeView(View):
             # A program that goes keeps its settings, whatever the computer's own apt is told: the way back wants them, and
             # the script of Dropbox stops in a purge on 26.04.
             config.write(f'Dir::Etc::PreferencesParts "{folder}";\nAPT::Get::Purge "false";\n')
+            if self.overwrite:
+                config.write(f'DPkg::Options:: "{OVERWRITE}";\n')
 
     def _left_out(self, uri: str) -> bool:
         return bool(whose(uri)) or without_credentials(uri).rstrip("/") in self.off
@@ -397,6 +411,12 @@ class UpgradeView(View):
         for apt to find: what a package only recommends it brings with a new version of that package alone. `-f`: also from a
         state that repair_command() could only put right by taking away more than the person has read about."""
         return ["apt-get", *self._here(), "-f", *UPGRADE, "--no-install-recommends", "--no-download", "-y", *names]
+
+    def owners(self, path: str) -> set[str]:
+        """The packages that have this file, without their architecture."""
+        shown = self._run(["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--search", path]).stdout
+        return {name.partition(":")[0] for line in shown.splitlines() if line.endswith(f": {path}") and not line.startswith("diversion by ")
+                for name in line.removesuffix(f": {path}").split(", ")}
 
     def heirs(self) -> set[str]:
         """What the empty packages with an old name lead to, as `network-manager-gnome` to `network-manager-applet`."""

@@ -477,6 +477,71 @@ class PackageTests(CheckCase):
         self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: old-tool\n")
         self.assertEqual(self.found(), [("removes", "old-tool")])
 
+    def test_a_database_that_is_converted(self) -> None:
+        """MySQL 8.4 rewrites the data of 8.0 at its first start, MariaDB 11.8 that of 10.11, and the old one cannot read it any more.
+        The person hears of it before, and nothing stops. The programs without a server have no data."""
+        def one(name: str, old: str, new: str, **more: str) -> None:
+            self.machine.installed(name, old, **more)
+            self.machine.new[UBUNTU].add(name, new, fields="Breaks: mysql-server-8.0\nReplaces: mysql-server-8.0\n" if name == "mysql-server" else "")
+
+        one("mysql-client", "8.0", "8.4")
+        one("mariadb-client", "1:10.11", "1:11.8")
+        self.assertEqual(self.found(), [])
+        one("mariadb-server", "1:10.11", "1:11.8")
+        self.assertEqual(self.found(), [("mariadb", "")])
+        self.machine = Caramos17(self.tmp / "mysql")
+        # The person has asked for `mysql-server`, which brought the server of its version.
+        self.machine.repositories[UBUNTU].add("mysql-server-8.0", "8.0")
+        self.machine.installed("mysql-server-8.0", "8.0")
+        self.machine.write("/var/lib/apt/extended_states", "Package: mysql-server-8.0\nArchitecture: amd64\nAuto-Installed: 1\n")
+        one("mysql-server", "8.0", "8.4", depends="mysql-server-8.0")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.assertEqual(self.found(), [("mysql", "")])
+        self.assertFalse(self.examine().stops)
+
+    def test_a_database_that_stays_with_its_old_server(self) -> None:
+        """26.04 has no PostgreSQL 16. The one that is here goes on with its data and gets no more updates, until somebody moves the
+        data to 18. It must not be among what a person may as well remove: the data would be cut off with it."""
+        self.machine.repositories[UBUNTU].add("postgresql-16", "16.16")
+        self.machine.installed("postgresql-16", "16.16")
+        self.machine.installed("postgresql", "16+257", depends="postgresql-16")
+        self.machine.new[UBUNTU].add("postgresql", "18+290")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.assertEqual(self.found(), [("dropped", "postgresql-16")], "a server without any data")
+        self.machine.write("/etc/postgresql/16/main/postgresql.conf", "port = 5432\n")
+        self.machine.write("/etc/postgresql/16/truong/postgresql.conf", "port = 5433\n")
+        self.machine.write("/etc/postgresql/14/main/postgresql.conf", "port = 5434\n")
+        self.assertEqual(self.found(), [("postgresql", "16 main"), ("postgresql", "16 truong")])
+        self.assertFalse(self.examine().stops)
+
+    def test_settings_that_the_new_mysql_refuses(self) -> None:
+        """MySQL 8.4 does not start with a setting that it has not got any more, its package fails over it, and so would the
+        trial run after the download. The page names every such line at once: the server itself only tells the first."""
+        self.machine.repositories[UBUNTU].add("mysql-server-8.0", "8.0")
+        self.machine.installed("mysql-server-8.0", "8.0")
+        self.machine.write("/var/lib/apt/extended_states", "Package: mysql-server-8.0\nArchitecture: amd64\nAuto-Installed: 1\n")
+        self.machine.installed("mysql-server", "8.0", depends="mysql-server-8.0")
+        self.machine.new[UBUNTU].add("mysql-server", "8.4", fields="Breaks: mysql-server-8.0\nReplaces: mysql-server-8.0\n")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        main = self.machine.write("/etc/mysql/my.cnf", "!includedir /etc/mysql/conf.d/\n!includedir /etc/mysql/mysql.conf.d/\n")
+        path = self.machine.write("/etc/mysql/mysql.conf.d/mysqld.cnf", "[mysqld]\n# expire_logs_days = 10\nloose_expire_logs_days=1\n"
+                                  "max_connections=77\n[mysqld-8.0]\nexpire_logs_days=1\n[mysqldump]\nexpire_logs_days\n")
+        self.assertEqual(self.found(), [("mysql", "")])
+        path.write_text(path.read_text() + "[mysqld]\n\ndefault_authentication_plugin = mysql_native_password  # old PHP\n", encoding="utf-8")
+        self.machine.write("/etc/mysql/conf.d/my logs.cnf", "[server]\nexpire-logs-days=3\nskip-character-set-client-handshake\nskip-name-resolve\n")
+        self.machine.write("/etc/mysql/conf.d/other.txt", "[mysqld]\nexpire-logs-days=3\n")
+        lines = "/etc/mysql/conf.d/my logs.cnf:2 expire-logs-days\n/etc/mysql/conf.d/my logs.cnf:3 skip-character-set-client-handshake\n/etc/mysql/mysql.conf.d/mysqld.cnf:11 default_authentication_plugin"
+        self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", lines)])
+        self.assertTrue(self.examine().stops)
+        # Only what the server reads: here somebody has a file of their own instead of Ubuntu's folders. The empty lines at its
+        # beginning count, for the person goes to that line.
+        self.machine.write("/srv/db/own.cnf", "\n\n[mysqld]\nssl = 1\n!include /srv/db/own.cnf\n")
+        main.write_text("[client]\nssl\n[mysqld]\n!include /srv/db/own.cnf\nold\n!includedir /srv/none\n", encoding="utf-8")
+        self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", "/srv/db/own.cnf:4 ssl\n/etc/mysql/my.cnf:5 old")])
+
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
         self.assertEqual(self.found(), [("held", "fcitx5"), ("behind", "fcitx5-lotus")])

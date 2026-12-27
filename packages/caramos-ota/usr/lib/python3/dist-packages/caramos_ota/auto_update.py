@@ -115,7 +115,7 @@ from typing import Any
 from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, EXIT_REPO,
                         LOCK_FILE, STATE_DIR, TOOL_VERSION)
 from .diskspace import MIB, Needs, Shortage, detail as diskspace_detail, shortages
-from .logging_utils import log_error, log_info, log_warn, now_iso
+from .logging_utils import for_administrators, log_error, log_info, log_warn, now_iso
 
 SETTINGS_FILE = Path("/etc/caramos-ota/auto-update.conf")
 SETTING = "AUTO_UPDATE"
@@ -132,6 +132,7 @@ SYSTEM_UPDATES_TEXT = """\
 {key}={value}
 """
 RESULT_FILE = STATE_DIR / "auto-update.json"
+OUTPUT_NAME = "auto-update-output.txt"   # beside it: what the update said, for the administrators
 STATUS_KEY = "auto_update"   # the last automatic try, in state.json
 UNIT = "caramos-ota-auto-update.service"
 OTA_COMMAND = "/usr/bin/caramos-ota"
@@ -164,8 +165,6 @@ UNATTENDED_ENV = {
     "UCF_FORCE_CONFFOLD": "1",
     "NEEDRESTART_SUSPEND": "1",
     "APT_CONFIG": APT_CONFIG,
-    # caramos-ota writes to a pipe here: unbuffered, its lines stay in order with the warnings it sends to stderr.
-    "PYTHONUNBUFFERED": "1",
 }
 
 # Why an automatic update waited; the Update Center words each one.
@@ -445,10 +444,13 @@ def battery_low(root: Path | None = None, minimum: int = MIN_BATTERY) -> bool:
 
 
 def _locked(path: Path) -> bool:
-    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing)."""
+    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing). The
+    files are root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
 
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path, kind="POSIX")
     except OSError:
         return False
     try:
@@ -468,11 +470,27 @@ def apt_busy(locks: tuple[Path, ...] | None = None) -> bool:
     return any(_locked(lock) for lock in (APT_LOCKS if locks is None else locks))
 
 
-def ota_busy(lock: Path | None = None) -> bool:
-    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check."""
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks"), *, kind: str = "FLOCK") -> bool:
+    """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 08:02:1048 0 EOF`. By the inode alone: on btrfs the
+    device there is not the one of stat()."""
 
     try:
-        fd = os.open(lock or LOCK_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        inode = str(os.stat(path, follow_symlinks=False).st_ino)
+        lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
+    except OSError:
+        return False
+    return any(len(words) > 5 and words[1] == kind and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+
+
+def ota_busy(lock: Path | None = None) -> bool:
+    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check. The
+    file is root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
+
+    path = lock or LOCK_FILE
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path)
     except OSError:
         return False
     try:
@@ -975,22 +993,52 @@ def boot_progress(ids: list[str], language: str) -> Callable[[], None]:
 
 
 def write_result(result: dict[str, Any], path: Path | None = None) -> None:
-    """The result for the users' notifiers, renamed into place (their path units see the new file). Without room for it
-    on the drive nobody is told, and the update ends as it would have."""
+    """The result for the users' notifiers, renamed into place (their path units see the new file). Its output, which
+    names the software and the sources of the computer, goes beside it into OUTPUT_NAME, for the administrators. Without
+    room on the drive nobody is told, and the update ends as it would have."""
 
     path = path or RESULT_FILE
+    told = {key: value for key, value in result.items() if key != "output"}
     try:
-        _write_json(path, result, indent=2)
+        _write_output(path.with_name(OUTPUT_NAME), str(result.get("id", "")), str(result.get("output") or ""))
+    except OSError as exc:
+        log_warn(f"Automatic update: its output is not kept ({exc})")
+    try:
+        _write_json(path, told, indent=2)
     except OSError as exc:
         log_warn(f"Automatic update: {path} cannot be written ({exc}); the users are not told")
 
 
-def read_result(path: Path | None = None) -> dict[str, Any] | None:
+def _write_output(path: Path, identifier: str, output: str) -> None:
+    """Under the id of its result, so that nobody takes it for the output of another one."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
-        result = json.loads((path or RESULT_FILE).read_text(encoding="utf-8"))
+        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as handle:
+            for_administrators(handle.fileno())
+            handle.write(f"{identifier}\n{output}")
+        os.replace(staging, path)
+    except BaseException:
+        Path(staging).unlink(missing_ok=True)
+        raise
+
+
+def read_result(path: Path | None = None) -> dict[str, Any] | None:
+    """write_result()'s, with "output" where this account may read it."""
+
+    path = path or RESULT_FILE
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeDecodeError):
         return None
-    return result if isinstance(result, dict) and result.get("outcome") in (DONE, FAILED) else None
+    if not isinstance(result, dict) or result.get("outcome") not in (DONE, FAILED):
+        return None
+    try:
+        identifier, _, output = path.with_name(OUTPUT_NAME).read_text(encoding="utf-8").partition("\n")
+    except (OSError, UnicodeDecodeError):
+        return result
+    return {**result, "output": output} if identifier == result.get("id") else result
 
 
 def _waiting_update(at_start: bool):

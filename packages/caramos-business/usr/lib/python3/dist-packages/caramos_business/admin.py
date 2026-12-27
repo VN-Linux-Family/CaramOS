@@ -127,13 +127,11 @@ def image_type(data: bytes) -> str | None:
     return None
 
 
-def add_image(source: Path, state: Path = ADMIN_STATE) -> dict[str, Any]:
-    """Copies a JPEG, PNG or WebP picture into the admin's files: {"sha256", "size", "type"}."""
+def add_image(data: bytes, state: Path = ADMIN_STATE) -> dict[str, Any]:
+    """Keeps a JPEG, PNG or WebP picture among the admin's files: {"sha256", "size", "type"}."""
 
-    size = source.stat().st_size
-    if not 0 < size <= protocol.MAX_FILE:
+    if not 0 < len(data) <= protocol.MAX_FILE:
         raise protocol.ProtocolError(_("A picture must be at most 20 MB."))
-    data = source.read_bytes()
     kind = image_type(data)
     if kind is None:
         raise protocol.ProtocolError(_("Not a JPEG, PNG or WebP picture."))

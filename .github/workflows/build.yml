@@ -412,8 +412,9 @@ jobs:
           generate_release_notes: ${{ matrix.edition == 'xfce' }}
           make_latest: ${{ steps.latest.outputs.latest }}
 
-      # tools/release/r2_keep.py says which: the ISO just uploaded, those of the last two releases and the one that the
-      # site's download button leads to stay, because the button goes to a new release up to a day after its tag. Last,
+      # tools/release/r2_keep.py says which: the ISO just uploaded, those of the last two releases, the last release of
+      # every major line (1.x, 2.x) and the one that the site's download button leads to stay, because the button goes
+      # to a new release up to a day after its tag, and computers that stay on 1.x are installed from its last ISO. Last,
       # and without stopping the release: when the site does not answer, nothing is deleted, this step is red, and what
       # is left over goes with the next release. Only after an upload to R2, so only for a release tag.
       - name: Delete the ISOs that R2 no longer needs

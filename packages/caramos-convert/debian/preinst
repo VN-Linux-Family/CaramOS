@@ -9,7 +9,7 @@ set -e
 # 3 seconds it is over.
 caramos_convert_notify() {
     # shellcheck disable=SC2016 # expanded by the inner shell
-    timeout -k 1 2 sh -c '
+    setsid -w timeout -k 1 2 sh -c '
         session=$(loginctl show-seat seat0 -p ActiveSession --value)
         [ -n "$session" ] || exit 0
         [ "$(loginctl show-session "$session" -p Class --value)" = user ] || exit 0

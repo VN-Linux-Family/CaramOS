@@ -166,6 +166,121 @@ class StepsTests(unittest.TestCase):
         self.assertEqual((versions["app"], "driver" in versions), ("2", False))
         self.assertEqual(finish_look(self.machine, task), [])
 
+    LIB, SHARED = "/usr/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu/libmpi.so.40"
+
+    def clash(self, old: str = "libopenmpi3t64", new: str = "libopenmpi40", program: str = "prog", shared: str = SHARED) -> None:
+        """Octave's library of MPI: the new one has a file of the old one and does not say that it replaces it."""
+        own = f"{self.LIB}/{old}.so"
+        self.machine.write(shared, "old")
+        self.machine.write(own, "old")
+        self.machine.installed(old)
+        self.machine.write(f"/var/lib/dpkg/info/{old}.list", f"/.\n/usr\n/usr/lib\n{self.LIB}\n{shared}\n{own}\n")
+        self.machine.installed(program, depends=f"{old} (>= 1)")
+        ubuntu = self.machine.new[UBUNTU]
+        ubuntu.add(new, "1", deb=make_deb(self.tmp, new, {shared: "new"}))
+        ubuntu.add(program, "2", depends=new, deb=make_deb(self.tmp, program, version="2", depends=new))
+        self.machine.publish()
+
+    def content(self, path: str) -> str:
+        return (self.machine.root / path.lstrip("/")).read_text(encoding="utf-8")
+
+    def is_of_the_new_one(self, task) -> None:
+        view, dpkg = self.machine.view(), ["fakeroot", "dpkg", f"--root={self.machine.root}", "--force-not-root"]
+        self.assertEqual(self.content(self.SHARED), "new")
+        self.assertEqual(view.owners(self.SHARED), {"libopenmpi40"})
+        self.assertEqual((view.versions()["prog"], view.states()["libopenmpi40"][1]), ("2", "installed"))
+        self.assertEqual(finish_look(self.machine, task), [])
+        # Whoever takes the old one away later, with its settings too, does not take the file along.
+        done = subprocess.run([*dpkg, "--purge", "libopenmpi3t64"], env=self.machine.environment(), capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse((self.machine.root / f"{self.LIB}/libopenmpi3t64.so".lstrip("/")).exists())
+        self.assertEqual(self.content(self.SHARED), "new")
+
+    def test_two_packages_with_one_file(self) -> None:
+        self.clash()
+        task = self.machine.task()
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("repair number", said["log"])
+        self.is_of_the_new_one(task)
+
+    def test_two_packages_with_one_file_and_a_cut(self) -> None:
+        """The power goes before apt begins, or while dpkg puts the files of the new library in their places: it is half there then,
+        and the file still stands in the list of the old one."""
+        self.clash()
+        task, one = self.machine.task(), self.machine
+        for case in ("before-apt", "torn"):
+            with self.subTest(case):
+                self.machine = one.twin(self.tmp / case)
+                if case == "torn":
+                    self.machine.installed("libopenmpi40", status="install reinstreq half-installed", architecture="all")
+                    self.machine.write(self.SHARED, "")
+                else:
+                    with self.assertRaises(AssertionError):
+                        self.machine.upgrade(task, CARAMOS_CONVERT_CUT=case)
+                said = self.machine.upgrade(task, repair=True)
+                self.assertEqual(said["code"], "", said["log"])
+                self.assertNotIn("repair number 1", said["log"])
+                self.assertNotIn("error processing archive", said["log"])
+                self.is_of_the_new_one(task)
+
+    def test_a_clash_that_nobody_knows_beside_one_that_is_known(self) -> None:
+        """dpkg goes on over both, and the trial run stops all the same: MySQL is not in the table on purpose. After a cut in
+        the upgrade itself everything is in its place."""
+        self.clash()
+        self.clash("mysql-client-core-8.0", "mysql-server-core", "tool", f"{self.LIB}/libother.so.1")
+        task = self.machine.task()
+        other = self.machine.twin(self.tmp / "other")
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "apt", said["log"])
+        self.assertIn("also in package mysql-client-core-8.0", said["detail"])
+        self.assertNotIn("libopenmpi", said["detail"])
+        said = other.upgrade(task, repair=True)
+        self.assertEqual(said["code"], "", said["log"])
+
+    def test_a_clash_over_a_file_that_dpkg_does_not_find(self) -> None:
+        """dpkg reads its question for `[id].js` as a pattern, and cuts a long path off in what it says. Nobody knows then whose the file
+        is, and the trial run stops for that as well."""
+        self.clash()
+        long = f"{self.LIB}/{'a' * 120}/{'b' * 120}/c.js"
+        for number, path in enumerate((f"{self.LIB}/[id].js", long)):
+            with self.subTest(path):
+                self.machine = (before := self.machine).twin(self.tmp / f"path{number}")
+                self.clash("node-old", "node-new", "tool", path)
+                said, self.machine = self.machine.upgrade(self.machine.task()), before
+                self.assertEqual(said["code"], "apt", said["log"])
+                self.assertIn("also in package node-old", said["detail"])
+
+    def test_a_computer_without_the_two_packages(self) -> None:
+        """The same commands with the same settings as without the table, also when only one of the two is there."""
+        ubuntu = self.machine.new[UBUNTU]
+        self.machine.installed("prog")
+        ubuntu.add("libopenmpi40", "1")
+        ubuntu.add("prog", "2", depends="libopenmpi40")
+        self.machine.installed("python3-paraview")
+        self.machine.publish()
+        seen: dict[str, list[str]] = {}
+        run, dpkg, look = steps.locks.run, steps.locks.dpkg, steps.UpgradeView._run
+        for case, table in (("with", steps.CLASHES), ("without", frozenset())):
+            other = self.machine.twin(self.tmp / case)
+            calls = seen.setdefault(case, [])
+            config = other.view().work / "apt.conf"
+
+            def note(command) -> None:
+                calls.append(f"{command} {config.read_text(encoding='utf-8')}".replace(str(self.tmp / case), ""))
+
+            with mock.patch.object(steps, "CLASHES", table), mock.patch.dict(os.environ, other.environment()), \
+                    mock.patch.object(steps.locks, "run", lambda command, *a, **k: note(command) or run(command, *a, **k)), \
+                    mock.patch.object(steps.locks, "dpkg", lambda root, args, *a, **k: note(args) or dpkg(root, args, *a, **k)):
+                task = other.task()
+                with mock.patch.object(steps.UpgradeView, "_run", lambda self, command, *a: note(command) or look(self, command, *a)):
+                    for repair in (False, True):
+                        self.assertEqual(steps.packages(other.view(), task.names, task.before.removals, lambda _: None,
+                                                        repair=repair, added=task.before.added), steps.Outcome())
+        self.assertEqual(seen["with"], seen["without"])
+        self.assertGreater(len(seen["with"]), 3)
+        self.assertNotIn(steps.OVERWRITE, str(seen["with"]))
+
     def test_a_repair_that_takes_too_much_is_no_dead_end(self) -> None:
         """apt alone would put the state right by taking a program away. With the whole plan it finds what mends it."""
         self.machine.installed("tool")

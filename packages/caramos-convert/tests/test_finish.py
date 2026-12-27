@@ -266,12 +266,12 @@ class EndTests(FinishCase):
         self.finish(computer)
         self.assertEqual(computer.read(FLAG), "dconf update\n")
 
-    def test_the_app_center_is_asked_for_on_the_road_to_caramos_2(self) -> None:
-        for release, asked in (("22.3", False), ("27", True)):
+    def test_the_app_center_is_asked_for(self) -> None:
+        for release in ("22.3", "27"):
             computer = self.computer()
             with unittest.mock.patch.object(finish.support, "release", lambda _, release=release: (release, "")):
                 self.assertEqual(self.finish(computer)[0], "converted")
-            self.assertEqual((computer.root / finish.APP_CENTER).exists(), asked, release)
+            self.assertTrue((computer.root / finish.APP_CENTER).is_file(), release)
 
     def test_no_dconf_update(self) -> None:
         """It ends the session of Cinnamon that is running. Nor does any text of ours have the words."""

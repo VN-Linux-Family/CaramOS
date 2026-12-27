@@ -365,7 +365,7 @@ class GuardTests(unittest.TestCase):
         launcher = GUARD_DIR / "caramos-remove-application"
         self.assertTrue(os.access(launcher, os.X_OK))
         text = launcher.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith("#!/usr/bin/python3\n"))
+        self.assertTrue(text.startswith("#!/usr/bin/python3 -I\n"))
         self.assertIn('sys.path.insert(0, "/usr/share/caramos-ota/remove-application")', text)
         self.assertEqual(str(launcher), str(migration.GUARD).replace("/usr/share/caramos-ota", str(ROOT / "usr/share/caramos-ota")))
         self.assertEqual(guard.MINT_PROGRAM, f"{migration.PROGRAM}{migration.DIVERTED_SUFFIX}")

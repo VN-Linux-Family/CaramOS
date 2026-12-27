@@ -407,7 +407,7 @@ class PurgeTests(RemovalCase):
         self.assertTrue(limits.read_text(encoding="utf-8").startswith("-k 5 30 runuser -u lan -- "))
         calls = [line for line in FRAGMENT.read_text(encoding="utf-8").splitlines()
                  if "runuser -u" in line and not line.startswith("#")]
-        self.assertTrue(calls and all("timeout -k 5 30 runuser -u" in line for line in calls), calls)
+        self.assertTrue(calls and all("setsid -w timeout -k 5 30 runuser -u" in line for line in calls), calls)
 
     def test_needs_no_file_of_a_package(self) -> None:
         """caramos-ota, caramos-settings-common and the rest may be purged in the same run, before this package."""

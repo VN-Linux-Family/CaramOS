@@ -16,6 +16,7 @@ PAYLOAD = PACKAGE_DIR / "payload"
 PROGRAM = PAYLOAD / "caramos-settings-common/usr/bin/caramos-screenshot-area"
 STEP = PAYLOAD / "caramos-settings-common/usr/share/caramos/user-steps/0003-xfce-screenshot-area.py"
 AGAIN = STEP.with_name("0004-xfce-screenshot-area-again.py")
+KEYS = STEP.with_name("0006-all-flameshot-keys.py")
 XFCE = PAYLOAD / ("caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/"
                   "xfce4-keyboard-shortcuts.xml")
 
@@ -128,6 +129,44 @@ class XfceAccountTests(RunnerCase):
         text = XFCE.read_text(encoding="utf-8")
         values = re.findall(rf'name="{re.escape(self.SHORTCUT)}" type="string" value="([^"]*)"', text)
         self.assertEqual(set(values), {PROGRAM.name})
+
+
+class FlameshotKeysTests(RunnerCase):
+    """Flameshot 13.3 of Ubuntu 26.04 refuses a settings file with a key that it does not know, and takes no picture until the
+    person has dealt with an English window. Two keys of 12.1 are such (`flameshot config --check` of 13.3 on both)."""
+
+    FILE = ".config/flameshot/flameshot.ini"
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copy2(KEYS, self.steps / KEYS.name)
+        self.write_accounts(baseline={"cinnamon": 0, "xfce": 0}, listed={str(UID): {"user": USER, "mode": "handover"}})
+        self.handover_done()
+
+    def after_login(self, text: str) -> str:
+        path = self.home_file(self.FILE, text)
+        self.stamp_path.unlink(missing_ok=True)
+        self.login("cinnamon")
+        return path.read_text(encoding="utf-8")
+
+    def test_the_keys_that_are_gone(self) -> None:
+        self.assertEqual(
+            self.after_login("[General]\ncopyAndCloseAfterUpload=false\nsavePath=/home/an/\\x1ea2nh\n\n"
+                             "[Shortcuts]\nTYPE_COPY=Ctrl+C\nTYPE_SELECTIONINDICATOR=S\n"),
+            "[General]\ncopyURLAfterUpload=false\nsavePath=/home/an/\\x1ea2nh\n\n[Shortcuts]\nTYPE_COPY=Ctrl+C\n")
+
+    def test_the_new_key_wins(self) -> None:
+        self.assertEqual(self.after_login("[General]\ncopyAndCloseAfterUpload=false\ncopyURLAfterUpload=true\n"),
+                         "[General]\ncopyURLAfterUpload=true\n")
+
+    def test_nothing_to_do(self) -> None:
+        text = "[General]\nshowHelp=false"
+        self.assertEqual(self.after_login(text), text)
+        path = self.home / self.FILE
+        path.unlink()
+        self.stamp_path.unlink(missing_ok=True)
+        self.login("cinnamon")
+        self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":

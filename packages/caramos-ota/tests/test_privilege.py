@@ -53,6 +53,20 @@ class PrivilegeTests(unittest.TestCase):
                 self.assertEqual(7, competitor.returncode)
                 self.assertIn("Another CaramOS OTA operation", competitor.stdout)
 
+    def test_the_file_is_roots_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            lock_file = Path(temp_dir) / "lock"
+            with (
+                patch.object(privilege, "STATE_DIR", Path(temp_dir)),
+                patch.object(privilege, "LOCK_FILE", lock_file),
+            ):
+                for before in (None, 0o644):   # a new one, and that of an older caramos-ota
+                    if before is not None:
+                        lock_file.chmod(before)
+                    privilege.acquire_lock()
+                    self.assertEqual(0o600, lock_file.stat().st_mode & 0o777)
+                    privilege._lock_handle.close()
+
     def test_rejects_inherited_fd_for_another_file(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             state_dir = Path(temp_dir)

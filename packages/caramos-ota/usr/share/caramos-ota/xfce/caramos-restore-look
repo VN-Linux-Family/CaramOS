@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """CaramOS Xfce: Settings > "Restore CaramOS Look" puts the taskbar and the Start menu back as a new install has them.
 
 A school lab (3/12) found two computers with Xfce's own layout, a bar at the top and a small dock at the bottom,
@@ -21,6 +21,7 @@ the look's, so CaramOS Looks' own way back to CaramOS does it (engine.py preset 
 look of CaramOS before 1.6.0): the bars, the theme, icons, pointer and wallpaper as they were before the first look,
 and CaramOS Looks can bring the look back. An account on CaramOS's new look (preset caramos or caramos-dark, a new
 account's since 1.6.0) gets that look written again instead: the bars, the launcher and the theme of its own half.
+Either way the apps on the taskbar are the look's again, also when the person had pinned others (--look-pins).
 """
 
 from __future__ import annotations
@@ -177,8 +178,8 @@ def caramos_preset(home: Path | None = None) -> str:
 def back_to_caramos(run: Runner = subprocess.run, home: Path | None = None) -> str:
     """CaramOS Looks' CaramOS look (caramos_preset()); "" when it worked, else what failed."""
 
-    done = run(["python3", "-I", LOOK_ENGINE, "preset", caramos_preset(home)], stdin=subprocess.DEVNULL,
-               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
+    done = run(["python3", "-I", LOOK_ENGINE, "preset", caramos_preset(home), "--look-pins"],
+               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, check=False)
     if done.returncode == 0:
         return ""
     lines = (done.stderr or "").strip().splitlines()

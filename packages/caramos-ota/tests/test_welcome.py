@@ -4,6 +4,7 @@ spec docs/superpowers/specs/2026-12-20-first-login-welcome-design.md)."""
 from __future__ import annotations
 
 import ast
+import json
 import os
 import shutil
 import subprocess
@@ -173,33 +174,74 @@ class RealPartsTest(unittest.TestCase):
         """The welcome with Driver Check's demo scanner and the Looks chooser shipped in this package, on a headless
         GTK display, in a throwaway home: both steps build, Tiếp theo moves on, nothing is applied."""
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            run = root / "run"
-            run.mkdir(mode=0o700)
-            home = root / "home"
-            (home / ".config/caramos/look").mkdir(parents=True)
-            (home / ".config/caramos/look/first-run").touch()
-            (home / ".config/caramos/look/active.json").write_text(
-                '{"schema": 1, "preset": "caramos-classic", "restore": true}', encoding="utf-8")
-            env = dict(os.environ, HOME=str(home), XDG_RUNTIME_DIR=str(run), XDG_CONFIG_HOME=str(home / ".config"),
-                       GDK_BACKEND="broadway", BROADWAY_DISPLAY=":93", GSK_RENDERER="cairo",
-                       XDG_CURRENT_DESKTOP="X-Cinnamon", CARAMOS_DRIVER_CHECK_DEMO="ok",
-                       PYTHONPATH=str(PACKAGE / "usr/lib/python3/dist-packages"))
-            daemon = subprocess.Popen(["gtk4-broadwayd", ":93"], env=env, stdout=subprocess.DEVNULL,
-                                      stderr=subprocess.DEVNULL)
-            try:
-                out = subprocess.run([sys.executable, "-c", (
-                    "import sys; from caramos_ota import welcome\n"
-                    f"welcome.DRIVER_CHECK = {str(PACKAGE / 'usr/share/caramos-ota/driver-check')!r}\n"
-                    f"welcome.LOOKS = {str(PACKAGE / 'usr/share/caramos-ota/customize')!r}\n"
-                    "sys.exit(welcome.self_test())")], env=env, capture_output=True, text=True, timeout=90)
-            finally:
-                daemon.terminate()
-                daemon.wait()
-            self.assertEqual(0, out.returncode, out.stderr[-2000:])
-            self.assertIn("steps machine look", out.stdout)
-            self.assertIn("page look", out.stdout)
+            home = Path(temp) / "home"
+            out = self.run_there(Path(temp), "sys.exit(welcome.self_test())")
+            self.assertIn("steps machine look", out)
+            self.assertIn("page look", out)
             self.assertTrue((home / ".config/caramos-driver-check/state.json").exists())
+
+    def test_the_look_that_an_update_offers(self) -> None:
+        """The page says: press Xong for the new look, or Để sau to keep the one on the screen. Both buttons are there and do
+        that, also in a text size of 1.2 on a screen of 768 rows, where the window was taller than the screen."""
+        sentence = json.loads(source(PACKAGE / "usr/share/caramos-ota/customize/en.json"))[
+            "Bấm Xong để dùng giao diện mới, hoặc Để sau để giữ giao diện đang dùng. Bạn có thể tùy chỉnh lại sau trong CaramOS Looks (beta)."]
+        self.assertRegex(sentence, "Done.*Later")
+        for button, put_on in (("next_button", ["run"]), ("later_button", [])):
+            with self.subTest(button=button), tempfile.TemporaryDirectory() as temp:
+                out = self.run_there(Path(temp), f"""
+import json
+from gi.repository import GLib
+def ready(window):
+    ran = []
+    def step():
+        if not window.saved:
+            return True
+        try:
+            window.next_button.emit("clicked")
+            window.chooser._run = lambda: ran.append("run")
+            buttons = [getattr(window, name, None) for name in ("later_button", "next_button")]
+            shown = [button.get_label() for button in buttons if button and button.get_visible()]
+            low = window.get_content().measure(1, window.get_default_size()[0]).minimum
+            getattr(window, "{button}", window.back_button).emit("clicked")
+            print("RESULT", json.dumps([shown, low, ran, window.leaving]), flush=True)
+        finally:
+            window.get_application().quit()
+    GLib.timeout_add(200, step)
+def bigger(app, make=welcome._window_class):
+    from gi.repository import Gtk
+    Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(96 * 1.2 * 1024))
+    return make()
+welcome._window_class = lambda: (lambda app, todo: bigger(app)(app, todo))
+sys.exit(welcome.run_window(welcome.plan(), on_ready=ready))
+""", first_run="invite")
+                shown, low, ran, leaving = json.loads(out.split("RESULT ", 1)[1].splitlines()[0])
+                self.assertEqual(shown, ["Later", "Done"])
+                self.assertLessEqual(low, 768 - 48 - 40, "with the panel and the title bar, the buttons are cut")
+                self.assertEqual((ran, leaving), (put_on, True))
+
+    def run_there(self, root: Path, code: str, *, first_run: str = "") -> str:
+        run = root / "run"
+        run.mkdir(mode=0o700)
+        look = root / "home/.config/caramos/look"
+        look.mkdir(parents=True)
+        (look / "first-run").write_text(first_run, encoding="utf-8")
+        (look / "active.json").write_text('{"schema": 1, "preset": "caramos-classic", "restore": true}', encoding="utf-8")
+        env = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="", HOME=str(root / "home"), XDG_RUNTIME_DIR=str(run), XDG_CONFIG_HOME=str(root / "home/.config"),
+                   GDK_BACKEND="broadway", BROADWAY_DISPLAY=":93", GSK_RENDERER="cairo",
+                   XDG_CURRENT_DESKTOP="X-Cinnamon", CARAMOS_DRIVER_CHECK_DEMO="ok",
+                   PYTHONPATH=str(PACKAGE / "usr/lib/python3/dist-packages"))
+        daemon = subprocess.Popen(["gtk4-broadwayd", ":93"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            out = subprocess.run([sys.executable, "-c", (
+                "import sys; from caramos_ota import welcome\n"
+                f"welcome.DRIVER_CHECK = {str(PACKAGE / 'usr/share/caramos-ota/driver-check')!r}\n"
+                f"welcome.LOOKS = {str(PACKAGE / 'usr/share/caramos-ota/customize')!r}\n{code}")],
+                env=env, capture_output=True, text=True, timeout=90)
+        finally:
+            daemon.terminate()
+            daemon.wait()
+        self.assertEqual(0, out.returncode, out.stderr[-2000:])
+        return out.stdout
 
 
 if __name__ == "__main__":

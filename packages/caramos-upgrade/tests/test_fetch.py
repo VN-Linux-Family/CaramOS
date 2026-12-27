@@ -122,6 +122,30 @@ class FetchTests(FetchCase):
         self.assertEqual(self.fetch(), fetch.End())
         self.assertEqual(set(self.came()), set(self.files) - kept)
 
+    def test_an_apt_that_stands_still_makes_way_for_another(self) -> None:
+        """The network was gone for a while and is back, and the apt that runs does not notice: no byte came for nine minutes. One that
+        brings something, however little, goes on."""
+        bring, clock, tries = UpgradeView.bring, [0.0], []
+
+        def still(view: UpgradeView, names: list[str], total: int, progress: Callable[[int, int], None]) -> None:
+            tries.append(names)
+            if len(tries) > 1:
+                return bring(view, names, total, progress)
+            for done in range(1, 6):
+                clock[0] += fetch.STILL - 1
+                progress(done, total)
+            while clock[0] < 100 * fetch.STILL:
+                clock[0] += 1
+                progress(5, total)
+            raise AssertionError("it was waited for")
+
+        with (mock.patch.object(UpgradeView, "bring", still),
+              mock.patch.object(fetch.time, "monotonic", lambda: clock[0]), mock.patch.object(fetch, "_wait") as wait):
+            self.assertEqual(self.fetch(), fetch.End())
+        self.assertEqual(len(tries), 2)
+        self.assertLessEqual(clock[0], 6 * fetch.STILL)
+        wait.assert_called_once()
+
     def test_a_damaged_file_comes_again(self) -> None:
         """After a power cut a file can have its size and nothing in it. apt would take it."""
         self.fetch()

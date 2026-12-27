@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Brightness of external monitors through DDC/CI, for the Control Center of both editions (ticket H-1183).
 
     caramos-ddc list                    the monitors that answer, as JSON: [{"bus", "name", "brightness", "max"}]

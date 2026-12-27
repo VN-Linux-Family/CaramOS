@@ -341,6 +341,42 @@ class LogTests(unittest.TestCase):
                 self.assertTrue(apt.run_command(["true"]))
                 self.assertIn("still in the journal", err.getvalue())
 
+    def test_the_administrators_read_it(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        log_dir = Path(folder.name)
+        with mock.patch.object(logging_utils, "_log_file", None), mock.patch.object(logging_utils, "LOG_DIR", log_dir):
+            for _ in ("a new one", "one that an older caramos-ota began"):
+                logging_utils.init_log()
+                logging_utils.log_info("installing")
+                [log] = log_dir.iterdir()
+                self.assertEqual(0o640, log.stat().st_mode & 0o777)
+                if os.geteuid() == 0:
+                    self.assertEqual("adm", log.group())
+                log.chmod(0o644)
+        self.assertEqual(2, log.read_text(encoding="utf-8").count("installing"))
+
+    def test_the_administrators_read_those_of_an_older_version(self) -> None:
+        """debian/postinst: the logs and the result of the last automatic update that are there already."""
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name)
+        postinst = (Path(__file__).resolve().parents[1] / "debian/postinst").read_text(encoding="utf-8")
+        part = postinst[postinst.index("        # What the updates said is for root"):postinst.index("        # Enable and start the daily")]
+        result = root / "var/lib/caramos-ota/auto-update.json"
+        logs = [root / "var/log/caramos-ota" / name for name in ("2026-12-25.log", "2026-12-24.log.1.gz")]
+        for path in (result, *logs):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("", encoding="utf-8")
+        for text, mode in (('{\n  "id": "1",\n  "output": "E: ..."\n}\n', 0o640), ('{\n  "id": "1"\n}\n', 0o644)):
+            with self.subTest(text=text):
+                result.write_text(text, encoding="utf-8")
+                for path in (result, *logs):
+                    path.chmod(0o644)
+                subprocess.run(["sh", "-e", "-c", part.replace("/var/", f"{root}/var/")], check=True, capture_output=True)
+                self.assertEqual([mode, 0o640, 0o640], [path.stat().st_mode & 0o777 for path in (result, *logs)])
+
     def test_a_command_can_always_say_what_is_wrong(self) -> None:
         """What dpkg and apt-get say on stderr goes into the log. On a full disk the script of a package that wrote a
         line there failed, and dpkg with it; and without a log apt's "E:" lines were thrown away. They go to the journal

@@ -33,6 +33,13 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * Update Center: why a computer whose turn has not come did not update
     stands under the version, no longer below all the changes. Opened again
     after an hour or more, an open window checks anew.
+  * Update Center: opened while the daily system update runs, it says that
+    another update is running, no longer "a few seconds" until that is over.
+  * The welcome window after an update: "Xong" puts the new look on, as its
+    page says, "Để sau" keeps the one on the screen; the page scrolls when a
+    bigger text makes it taller than the screen.
+  * The daily system update takes the packages that it has installed out of
+    apt's download folder again: one run left more than 1 GB there.
   * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
     computers: a click on a pupil's screen opened nothing.
   * The folders of a new account are "Video" and "Công khai", not "Ảnh động"
@@ -49,14 +56,17 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * Control Center on Cinnamon: the power card reads the longer answer of
     Cinnamon 6.8: "Ngủ" and "Đăng xuất" are there, and "Ngủ đông" only where
     the computer can do it.
+  * An update that had to empty apt's cache for room reckons its downloads
+    anew, instead of running out of room in the middle.
   * Update Center: it names the trial version a computer runs, looks for
     updates again as soon as the CaramOS source is back on, and a second
     start raises the window that is open.
   * The questions of Flatpak apps (screenshot, camera, location) are in
     Vietnamese, Xfce's log out window says "Ngủ", and the password question
     on Xfce asks for that of an administrator, not of "root".
-  * A Linux Mint 27 that has become CaramOS with caramos-convert gets the App
-    Center at its next check, once: no package source has it.
+  * A Linux Mint that has become CaramOS with caramos-convert gets the App
+    Center at its next check, once: no package source has it. So does one that
+    was converted before 1.7.0.4 and never had it.
   * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
     the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
     px, as in Files and in the classic menu; Ctrl with +, - and 0 do the
@@ -109,11 +119,33 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     with a name of one line stood lower.
   * A screen that does not tell its name is "Màn hình chưa rõ tên", not
     "Không hiểu màn hình".
+  * Pairing the computers of a computer lab: the code is made anew each time
+    the teacher opens the page, and both computers prove to each other that
+    they have it before anything is set up. The teacher's computer and the
+    students' both need this version to pair; rooms that are paired already
+    go on as before. Two teacher's computers with the same room are pointed
+    out, and so is a computer that typed the wrong code six times.
+    The teacher's page names a computer with an older CaramOS until it is
+    updated and paired.
+  * What an update step writes in a home is written as that account's own
+    file, and stays in that home.
+  * The log of the updates and what the last automatic update printed can be
+    read by the administrators of the computer.
+  * CaramOS Looks does not go back to an older list of looks than the one it
+    has used.
+  * Zalo with calls: the build that CaramOS has tried, and no other one.
+  * CaramOS's programs load Python modules from the system alone.
   * The Start menus and Launchpad of CaramOS Looks on Cinnamon, with
     Vietnamese typing on: Ctrl+A and another word replaces the old one. The
     search looked for both together.
   * The slides of the installer name CaramOS Looks and promise only what the
     system does.
+  * CaramOS Looks: the apps a person pinned to the bar stay as they left
+    them, whatever is changed there: a size, a colour or the whole look. A
+    change of the icons' size put the look's own apps back. Pins that nobody
+    touched still go with the look. "Khôi phục giao diện CaramOS" on Xfce
+    brings the look's own apps back.
+  * Xfce: "cỡ icon" in the Start menu finds CaramOS Looks first, then "Bảng".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 

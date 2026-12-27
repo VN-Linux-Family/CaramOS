@@ -142,7 +142,7 @@ vm-e2e:
 	rc=0; $(MAKE) test || rc=$$?; $(MAKE) vm-logs; exit $$rc
 
 smoke: compile validate
-	PYTHONPATH=usr/lib/python3/dist-packages ./usr/bin/caramos-ota-update --help >/dev/null
+	PYTHONPATH=usr/lib/python3/dist-packages python3 ./usr/bin/caramos-ota-update --help >/dev/null
 	@printf '%s\n' '[OK] CLI smoke passed'
 
 status:

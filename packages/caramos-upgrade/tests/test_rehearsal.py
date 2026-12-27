@@ -143,6 +143,12 @@ class LookTests(unittest.TestCase):
         self.assertEqual(page[1], [])
         self.assertNotIn("dpkg", page[0])
 
+    def test_a_file_that_dpkg_took_as_it_was_told(self) -> None:
+        """It has not stopped the upgrade, so the page does not name the program over it."""
+        said = {"code": "apt", "detail": "dpkg: warning: trying to overwrite '/usr/lib/a.so', which is also in package tool 1\nE: it says no"}
+        view = self.machine.view()
+        self.assertEqual([str(one) for one in rehearse._failed(view, said, view)], ["apt E: it says no"])
+
     def test_the_disk_is_full(self) -> None:
         self.scripted("echo 'No space left on device' >&2; exit 3")
         self.assertEqual(self.look(), ["room"])

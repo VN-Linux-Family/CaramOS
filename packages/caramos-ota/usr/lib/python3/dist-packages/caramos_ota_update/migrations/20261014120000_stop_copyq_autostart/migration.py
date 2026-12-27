@@ -15,11 +15,10 @@ An entry the user changed stays as it is. A CopyQ that is running now stops with
 
 from __future__ import annotations
 
-import os
 import pwd
-import tempfile
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Stop CopyQ from starting at login"
@@ -96,17 +95,10 @@ def _turn_off(context: MigrationContext, home: Path, owner: tuple[int, int]) -> 
         return
     content = "\n".join(DISABLED if line == ENABLED else line for line in SHIPPED.splitlines()) + "\n"
     mode = path.stat().st_mode & 0o777
-    # mkstemp creates a new file and os.replace renames over the name without following it.
-    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=directory)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(content)
-        os.chmod(staging, mode)
-        os.chown(staging, *owner)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(home, AUTOSTART, content, mode, owner)
+    except home_files.NotUsable as exc:
+        context.log(f"skip {path}: {exc}")
 
 
 def _remove_from_skel(context: MigrationContext) -> None:

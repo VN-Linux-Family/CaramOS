@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Tray icons in the colours of a new theme, without logging out (ticket H-1211).
 
     caramos-tray-refresh [--tray-colour '#rrggbb'] [--theme] [--icons]

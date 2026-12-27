@@ -14,7 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
-from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages, system_update_apt  # noqa: E402
+from caramos_ota import dkms_trial, handover_download, old_kernel, own_apps, release_packages, system_update_apt  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 from host_files import engine_of_this_series as setUpModule  # noqa: E402,F401
@@ -89,6 +89,7 @@ class RunTestCase(unittest.TestCase):
         self.archives.mkdir()
         self.prepared = root / "handover.json"    # handover_download.STATE: not there unless a test writes it
         self.enterContext(patch.object(su, "HANDOVER_PREPARED", self.prepared))
+        self.enterContext(patch.object(handover_download, "STATE", self.prepared))
         config = SimpleNamespace(find_dir=lambda _name: f"{self.archives}/")
         self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config),
                                                    "apt": SimpleNamespace(Cache=lambda: None)}))
@@ -703,8 +704,6 @@ class HandoverCleanupTests(RunTestCase):
         # What it does: test_boot_update.HandoverMarkTests.
         self.keep = self.enterContext(patch.object(auto_update, "keep_handover_packages"))
         # What it does: test_handover_download (the kernels autoremove names, nothing else).
-        from caramos_ota import handover_download
-
         self.kernels = self.enterContext(patch.object(handover_download, "_remove_old_kernels", return_value=False))
 
     def calls(self):
@@ -864,6 +863,38 @@ class BusyTests(RunTestCase):
             self.assertTrue(self.logged("holds the CaramOS update lock"))
         self.assertEqual(su.run(), 0)
         self.assertEqual(self.runner.installs(), [["curl"]])
+
+    def test_the_trial_run_of_the_upgrade_is_not_disturbed(self):
+        """caramos-upgrade tries the whole upgrade in about 20 minutes. A package that changes meanwhile makes it look,
+        download and try anew."""
+        self.packages(pkg("curl"))
+        lock = Path(self.enterContext(tempfile.TemporaryDirectory())) / "caramos-upgrade.lock"
+        with patch.object(su, "UPGRADE_LOCK", lock):
+            with lock.open("w", encoding="utf-8") as upgrade:
+                fcntl.flock(upgrade, fcntl.LOCK_EX)
+                self.assertEqual(su.run(), 75)
+                self.assertEqual(self.runner.installs(), [])
+                self.assertTrue(self.logged("the next CaramOS is being prepared"))
+            self.assertEqual(su.run(), 0)    # the file stays, the lock is gone
+        self.assertEqual(self.runner.installs(), [["curl"]])
+
+    def test_a_window_that_stays_open_does_not_keep_the_fixes_away(self):
+        """The window of caramos-upgrade holds the lock for as long as it is open, which can be weeks."""
+        self.packages(pkg("curl", SECURITY))
+        lock = Path(self.enterContext(tempfile.TemporaryDirectory())) / "caramos-upgrade.lock"
+        with patch.object(su, "UPGRADE_LOCK", lock), lock.open("w", encoding="utf-8") as upgrade:
+            fcntl.flock(upgrade, fcntl.LOCK_EX)
+            for hours in (0, 24, 24, 23):
+                self.now += timedelta(hours=hours)
+                self.assertEqual(su.run(), 75)
+            self.assertEqual(self.runner.installs(), [])
+            self.now += timedelta(hours=1)
+            self.assertEqual(su.run(), 0)
+            self.assertEqual(self.runner.installs(), [["curl"]])
+            self.now += timedelta(hours=24)
+            self.assertEqual(su.run(), 75, "the days are counted anew after a run")
+            self.now -= timedelta(days=900)
+            self.assertEqual(su.run(), 0, "a clock that was wrong does not make it wait for years")
 
     def test_a_run_that_is_not_due_does_not_come_back_for_the_lock(self):
         self.supply("AC", "Mains", 0)
@@ -1147,6 +1178,44 @@ class KernelWaitsTests(RunTestCase):
                          sorted(path.name for path in self.archives.glob("*.deb")))
         self.assertTrue(self.logged("2 MiB of downloads"))
 
+    def test_what_was_installed_leaves_no_download_behind(self) -> None:
+        """One run left 1.2 GB in apt's folder on a disk with 27 GB, and the upgrade to CaramOS 2 then lacked 300 MB."""
+
+        def runner(command, **more):
+            if command[0] == "dpkg-query":
+                return 0, "installed\tcurl_8.0_amd64\n"
+            if "install" in command and "apt-get" in command:
+                for name in ("curl_8.0_amd64.deb", "caramos-branding_1.7.0.3_all.deb"):
+                    (self.archives / name).write_bytes(b"x" * self.MIB)
+            return real(command, **more)
+
+        real = self.runner
+        self.packages(pkg("curl", SECURITY))
+        with patch.object(su, "run_command", side_effect=runner):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["curl"]], self.runner.installs())
+        self.assertEqual(["caramos-branding_1.7.0.3_all.deb"], [path.name for path in self.archives.glob("*.deb")])
+
+    def test_the_handover_of_the_next_start_keeps_all_its_downloads(self) -> None:
+        """It installs some packages again in the version that is there (a file in a form that CaramOS does not know), and the
+        daily update can bring one that it needs. With one file less nothing of it installs at the start, and the next
+        day the same happens again."""
+
+        names = ("nemo_6.6.3_amd64.deb", "libxapp1_2.8_amd64.deb", "caramos-branding_1.7.0.4_all.deb")
+        for name in (*names, "bash_1.0_amd64.deb"):
+            (self.archives / name).write_bytes(b"x")
+        handover_download._write_state(handover_download._State(handover_download.Prepared(
+            "1.7.0.4", "cinnamon", ("caramos-branding=1.7.0.4",), ("nemo=6.6.3",), tuple((name, 1) for name in names), False),
+            {}, ()))
+        there = "".join(f"installed\t{name}_amd64\n" for name in ("nemo_6.6.3", "libxapp1_2.8", "bash_1.0"))
+        with patch.object(su, "run_command", return_value=(0, there)):
+            su.drop_used_archives()
+        self.assertEqual(sorted(names), sorted(path.name for path in self.archives.glob("*.deb")))
+        self.prepared.unlink()    # the handover is done
+        with patch.object(su, "run_command", return_value=(0, there)):
+            su.drop_used_archives()
+        self.assertEqual([names[2]], [path.name for path in self.archives.glob("*.deb")])
+
     def test_no_download_goes_while_another_program_uses_apt(self) -> None:
         (self.archives / "bash_1.0_amd64.deb").write_bytes(b"x")
         with patch.object(su, "run_command", return_value=(0, "installed\tbash_1.0_amd64\n")), \
@@ -1253,15 +1322,40 @@ class KernelWaitsTests(RunTestCase):
 
         too_large = [su.diskspace.Shortage("/", 2 * self.MIB, 0)]
         self.prepared.write_text("{}", encoding="utf-8")
+        need = su.diskspace.Needs(self.MIB, self.MIB)
         with patch.object(su, "run_command", side_effect=runner), \
-                patch.object(su, "shortage", return_value=too_large):
-            self.assertEqual(too_large, su.lacking_room(su.diskspace.Needs(self.MIB, self.MIB)))
+                patch.object(su, "shortage", return_value=too_large), \
+                patch.object(su, "reckon", return_value=need):
+            self.assertEqual(too_large, su.lacking_room(["curl"], need))
             self.assertEqual(["drop"], steps)
             self.assertEqual(["caramos-branding_1.7.0.3_all.deb"], [path.name for path in self.archives.glob("*.deb")])
             self.prepared.unlink()
             steps.clear()
-            su.lacking_room(su.diskspace.Needs(self.MIB, self.MIB))
+            su.lacking_room(["curl"], need)
         self.assertEqual(["drop", "clean"], steps, "without a prepared handover the cache goes, after the used downloads")
+
+    def test_what_was_fetched_already_is_reckoned_anew_after_the_cache_is_emptied(self) -> None:
+        """The need leaves out what lies in apt's cache. Once the cache is emptied those files have to come again: with
+        the need of before, a run began that had no room for them."""
+
+        cached = self.archives / "curl_8_amd64.deb"
+        cached.write_bytes(b"x")
+
+        def run(line, **options):
+            if "clean" in line:
+                cached.unlink()
+            return self.runner(line, **options)
+
+        too_large = [su.diskspace.Shortage("/", 2 * self.MIB, 0)]
+        fetch = 400 * self.MIB
+        with patch.object(su, "run_command", side_effect=run), \
+                patch.object(su, "reckon", side_effect=lambda _names: su.diskspace.Needs(
+                    0 if cached.exists() else fetch, self.MIB)) as reckon, \
+                patch.object(su, "shortage", side_effect=lambda need: too_large if cached.exists() or need.download
+                             else []):
+            self.assertEqual(too_large, su.lacking_room(["curl"], su.reckon(["curl"])))
+        self.assertFalse(cached.exists())
+        self.assertEqual(2, reckon.call_count)
 
     def test_no_room_for_the_fixes_is_told_although_the_kernel_waits_too(self) -> None:
         """The words for a waiting kernel end with "Other fixes still install as usual"."""

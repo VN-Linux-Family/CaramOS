@@ -1,3 +1,10 @@
+caramos-upgrade (0.1.1) noble; urgency=medium
+
+  * "Restart" on the last page goes through the desktop's session, which asks
+    when a program has unsaved work.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:40:00 +0700
+
 caramos-upgrade (0.1.0) noble; urgency=medium
 
   * First version: `caramos-upgrade --check` says whether a CaramOS 1.7
@@ -18,8 +25,6 @@ caramos-upgrade (0.1.0) noble; urgency=medium
     installed in between holds the rest up.
   * The trial run says nothing about files that the scripts of packages write
     anew by themselves with the same settings, such as the ones of the console.
-  * A repair that changes no package does not call off an upgrade that waits
-    for the restart.
   * A file of nobody that the upgrade would overwrite does not stop it any
     more. It is put into /var/backups/caramos-1.7 before the upgrade, and the
     first login names it. Computers with Ubuntu's Wine were refused over a
@@ -31,5 +36,9 @@ caramos-upgrade (0.1.0) noble; urgency=medium
     download and the trial run, with names. When less goes, nobody is asked.
   * The trial run says how many packages are unpacked and set up, and after a
     minute without a sign the window says that an old computer takes longer.
+  * A repair that changes no package does not call off an upgrade that waits
+    for the restart.
+  * What it finds on the computer is shown in the window and in `--report`,
+    and its state file is root's.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

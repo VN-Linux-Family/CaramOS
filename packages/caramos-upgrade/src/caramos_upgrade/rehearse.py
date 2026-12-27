@@ -101,10 +101,6 @@ CHECKED = 90
 SESSIONS = ("usr/share/xsessions", "usr/share/wayland-sessions", "usr/local/share/xsessions")
 SESSION = re.compile(r"^(?:X?Session)=(\S+)", re.MULTILINE)
 KEPT = re.compile(r".+\.(?:dpkg-dist|ucf-dist)")
-# dpkg, when a new package has a file of an installed one and does not say Replaces (libopenmpi40 of 26.04 and libopenmpi3t64):
-#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
-# Of a package for all architectures it says `libold 1`.
-CLASH = re.compile(r"trying to overwrite '.*', which is also in package ([^\s:]+)(?::(\S+))?(?: |$)")
 
 
 @dataclass
@@ -292,8 +288,8 @@ def _failed(upgraded: View, said: dict, computer: View | None = None) -> list[Fi
     """Why the upgrade did not come to its end: two packages with the same file, the packages that are half there, or what apt
     said. `computer` is the one before the upgrade, whose programs the person knows."""
     if said["code"] == "apt" and computer is not None:
-        old = {match[1] if match[2] in (None, "all", "amd64") else f"{match[1]}:{match[2]}"
-               for match in map(CLASH.search, said["detail"].splitlines()) if match}
+        old = {match["name"] if match["architecture"] in (None, "all", "amd64") else f"{match['name']}:{match['architecture']}"
+               for match in map(steps.CLASH.match, said["detail"].splitlines()) if match}
         if old:
             log.error("a new package has a file of %s and does not replace it", ", ".join(sorted(old)))
             return [Finding("clash", name) for name in _brought_by(computer, old)[:LINES]]
@@ -350,7 +346,7 @@ def _finished(copy: Copy, spec: dict) -> list[str]:
 def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Finding]:
     known = changes.owners(copy.real, copy.root, came)
     outside = [change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody)]
-    touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
+    touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"], WRITTEN)
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
     touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
     taken = _taken(copy.real, outside, known.files)
@@ -403,6 +399,9 @@ CONSOLE_LINE = re.compile(r"\s*(?:kbd_mode '-[aksu]'|loadkeys '/(?:etc/console-s
 # Settings `NAME=value` that the scripts of their packages write anew with the same values: with quotes or without, in the
 # order of the package, and those of the language in /etc/locale.conf with a link at the old place.
 OF_VALUES = re.compile(r"/etc/default/(?:keyboard|console-setup|locale)|/etc/locale\.conf")
+# A conversion passes over the files of the language, which it does not change but for the full name of vi_VN. Here a whole
+# release goes by, so their values are compared like the others.
+WRITTEN = tuple(pattern for pattern in changes.WRITTEN_BY_PROGRAMS if not pattern.match("/etc/default/locale"))
 
 
 # Here nobody but packages and their scripts puts a file (/usr/local is the place for everybody else).
@@ -418,7 +417,7 @@ def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str]
     here = [change for change in outside if change.kind == changes.CHANGED and not change.folder and changes.merged(str(change.path)) in files]
     before = changes.owners(real, real, ()).files if here else frozenset()
     return [change.path for change in here if (path := changes.merged(str(change.path))) not in before
-            and not any(pattern.match(path) for pattern in changes.WRITTEN_BY_PROGRAMS)
+            and not any(pattern.match(path) for pattern in WRITTEN)
             and changes._target(real, str(change.path)) not in files]
 
 

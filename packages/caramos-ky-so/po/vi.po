@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ky-so\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 00:09+0700\n"
+"POT-Creation-Date: 2026-12-27 20:15+0700\n"
 "PO-Revision-Date: 2026-11-28 18:00+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese\n"
@@ -178,7 +178,7 @@ msgid "Sign PDF"
 msgstr "Ký PDF"
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:63
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:413
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:414
 msgid "Signing…"
 msgstr "Đang ký…"
 
@@ -189,7 +189,7 @@ msgstr "Ký file PDF bằng USB token"
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:77
 msgid ""
 "The original stays as it is; the signed copy is saved next to it, with “-da-"
-"ky” added to its name."
+"ky” (Vietnamese for “signed”) added to its name."
 msgstr ""
 "File gốc giữ nguyên; bản đã ký được lưu ngay bên cạnh, tên thêm đuôi “-da-"
 "ky”."
@@ -203,7 +203,7 @@ msgid "Add files…"
 msgstr "Thêm file…"
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:89
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:254
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:255
 #: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
 msgid "Certificate"
 msgstr "Chứng thư số"
@@ -272,7 +272,7 @@ msgid "Token library"
 msgstr "Thư viện token"
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:129
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:387
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:388
 msgid "Sign"
 msgstr "Ký"
 
@@ -289,29 +289,28 @@ msgid "Set up"
 msgstr "Thiết lập"
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:149
-msgid ""
-"Chrome knows the USB token now. Close Chrome and open it again to use it."
+msgid "Chrome can use the USB token now. Close Chrome and open it again."
 msgstr "Chrome đã nhận USB token. Tắt Chrome rồi mở lại là dùng được."
 
 #: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:154
 msgid ""
-"Firefox knows the token already. Chrome learns it for your account only, "
-"when you click Set up."
+"Firefox can already use the token. For Chrome, click Set up; this covers "
+"your account only."
 msgstr ""
 "Firefox đã nhận USB token sẵn. Chrome chỉ nhận khi bạn bấm Thiết lập, và chỉ "
 "cho tài khoản của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:161
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:162
 #, python-format
-msgid "Chrome could not learn the token: %s"
+msgid "Chrome could not be set up for the token: %s"
 msgstr "Chrome chưa nhận được USB token: %s"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:173
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:174
 #, python-format
 msgid "From %s."
 msgstr "Từ %s."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:174
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:175
 msgid ""
 "Automatic: Ban Cơ yếu's server for Ban Cơ yếu certificates; for the others "
 "an international service (DigiCert or Sectigo)."
@@ -319,69 +318,69 @@ msgstr ""
 "Tự động: chứng thư của Ban Cơ yếu dùng máy chủ của Ban Cơ yếu; chứng thư "
 "khác dùng một dịch vụ quốc tế (DigiCert hoặc Sectigo)."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:184
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:185
 msgid "Choose PDF files"
 msgstr "Chọn file PDF"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:205
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:206
 msgid "No file chosen yet"
 msgstr "Chưa chọn file nào"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:210
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:211
 msgid "Remove from the list"
 msgstr "Bỏ khỏi danh sách"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:219
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:220
 msgid "Looking for USB tokens…"
 msgstr "Đang tìm USB token…"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:243
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:244
 #, python-format
 msgid "Issued by %(issuer)s, valid until %(end)s. Token: %(token)s."
 msgstr "Do %(issuer)s cấp, hiệu lực tới %(end)s. Token: %(token)s."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:244
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:245
 #: usr/lib/python3/dist-packages/caramos_ky_so/wording.py:111
 msgid "an unknown issuer"
 msgstr "một nơi cấp không rõ"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:247
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:248
 #, python-format
 msgid "Expired on %(end)s. Token: %(token)s."
 msgstr "Đã hết hạn ngày %(end)s. Token: %(token)s."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:250
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:251
 #, python-format
 msgid "This certificate is not for signing. Token: %s."
 msgstr "Chứng thư này không dùng để ký. Token: %s."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:282
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:283
 msgid "Chosen for each token"
 msgstr "Tự chọn theo từng token"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:306
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:307
 msgid "Add the PDF files to sign."
 msgstr "Thêm các file PDF cần ký."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:308
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:309
 msgid "Choose a certificate."
 msgstr "Chọn một chứng thư số."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:311
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:312
 #, python-format
 msgid "%d file will be signed. The original stays as it is."
 msgid_plural "%d files will be signed. The originals stay as they are."
 msgstr[0] "Sẽ ký %d file. File gốc giữ nguyên."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:329
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:330
 msgid "Getting a test timestamp…"
 msgstr "Đang lấy thử dấu thời gian…"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:360
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:361
 msgid "No timestamp available"
 msgstr "Không lấy được dấu thời gian"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:361
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:362
 msgid ""
 "No timestamp server answered (the computer may be offline). You can still "
 "sign without a timestamp, but some checkers, such as Ban Cơ yếu's, may then "
@@ -391,48 +390,48 @@ msgstr ""
 "ký được mà không có dấu thời gian, nhưng một số phần mềm kiểm tra, như của "
 "Ban Cơ yếu, có thể báo không đủ thông tin để xác thực chữ ký."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:364
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:386
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:365
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:387
 msgid "Cancel"
 msgstr "Hủy"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:365
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:366
 msgid "Sign without a timestamp"
 msgstr "Ký không có dấu thời gian"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:377
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:378
 msgid "PIN"
 msgstr "Mã PIN"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:383
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:384
 msgid "Type the PIN"
 msgstr "Nhập mã PIN"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:384
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:385
 #, python-format
 msgid "Token “%s”. The PIN is used once to sign and is never saved."
 msgstr "Token “%s”. Mã PIN chỉ dùng một lần để ký và không được lưu lại."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:415
-msgid "Follow the token's light; do not unplug it."
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:416
+msgid "The token's light will blink; do not unplug it."
 msgstr "Đèn token sẽ nháy; đừng rút token ra."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:416
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:417
 msgid "Type the PIN on the card reader's keypad."
 msgstr "Nhập mã PIN trên bàn phím của đầu đọc thẻ."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:443
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:444
 #, python-format
 msgid "Signing file %(n)d of %(total)d…"
 msgstr "Đang ký file %(n)d trên %(total)d…"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:456
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:457
 #, python-format
 msgid "Saved %s next to the original."
 msgid_plural "Saved %s next to the originals."
 msgstr[0] "Đã lưu %s bên cạnh file gốc."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:460
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:461
 #, python-format
 msgid ""
 "The timestamp comes from %s, an international service. If the recipient "
@@ -443,29 +442,29 @@ msgstr ""
 "của tổ chức được cấp phép ở Việt Nam, hãy nhập địa chỉ máy chủ dấu thời gian "
 "của nhà cung cấp chữ ký số của bạn trong phần Nâng cao."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:463
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:464
 msgid "Check the signature"
 msgstr "Kiểm tra chữ ký"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:464
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:465
 msgid "Open the folder"
 msgstr "Mở thư mục"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:465
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:466
 msgid "Sign other files"
 msgstr "Ký file khác"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:466
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:467
 #, python-format
 msgid "Signed %d file"
 msgid_plural "Signed %d files"
 msgstr[0] "Đã ký %d file"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:478
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:479
 msgid "Wrong PIN"
 msgstr "Mã PIN không đúng"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:479
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:480
 msgid ""
 "Signing stopped after this one try and did not try again. The wrong try "
 "still counts toward the token's limit, so check the PIN before you try again."
@@ -473,11 +472,11 @@ msgstr ""
 "Bọn mình dừng ngay sau lần thử này, không thử lại. Lần nhập sai này vẫn bị "
 "token tính vào số lần thử, nên hãy xem lại mã PIN trước khi thử tiếp."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:484
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:485
 msgid "The token is locked"
 msgstr "Token đã bị khóa"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:485
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:486
 msgid ""
 "The PIN was typed wrong too many times. Ask your signature provider to "
 "unlock the token."
@@ -485,26 +484,26 @@ msgstr ""
 "Mã PIN đã bị nhập sai quá số lần cho phép. Hãy liên hệ nhà cung cấp chữ ký "
 "số để mở khóa token."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:488
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:489
 msgid "Could not sign"
 msgstr "Chưa ký được"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:490
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:491
 msgid ""
 "The token was unplugged or the reader stopped answering. Plug it in again "
 "and try again."
 msgstr ""
 "Token đã bị rút ra hoặc đầu đọc không trả lời. Cắm lại token rồi thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:492
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:493
 msgid "The token has no private key for this certificate."
 msgstr "Token không có khóa bí mật của chứng thư này."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:493
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:494
 msgid "This file has a password, so it cannot be signed yet."
 msgstr "File này có mật khẩu nên chưa ký được."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:494
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:495
 msgid ""
 "Could not write to this folder. Copy the file to a folder of yours, for "
 "example Documents, and sign again."
@@ -512,36 +511,36 @@ msgstr ""
 "Không ghi được vào thư mục này. Chép file sang thư mục của bạn, ví dụ Tài "
 "liệu, rồi ký lại."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:496
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:497
 msgid "The token library could not open the token."
 msgstr "Thư viện token không mở được token."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:497
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:498
 msgid ""
 "The token asks for a new PIN. Change it with your provider's tool first."
 msgstr "Token yêu cầu đổi mã PIN. Hãy đổi bằng công cụ của nhà cung cấp trước."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:498
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:499
 msgid "Something went wrong while signing."
 msgstr "Có lỗi trong lúc ký."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:500
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:501
 #, python-format
 msgid "“%s” was not signed."
 msgstr "“%s” chưa được ký."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:502
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:503
 #, python-format
 msgid "Details: %s"
 msgstr "Chi tiết: %s"
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:504
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:505
 #, python-format
 msgid "%d file was signed before it stopped."
 msgid_plural "%d files were signed before it stopped."
 msgstr[0] "Đã ký %d file trước khi dừng."
 
-#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:506
+#: usr/lib/python3/dist-packages/caramos_ky_so/ui/sign_window.py:507
 msgid "Back"
 msgstr "Quay lại"
 

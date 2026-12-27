@@ -526,6 +526,7 @@ class PackageTests(CheckCase):
         self.machine.new[UBUNTU].add("mysql-server", "8.4", fields="Breaks: mysql-server-8.0\nReplaces: mysql-server-8.0\n")
         self.machine.publish()
         self.machine.read_own_lists()
+        main = self.machine.write("/etc/mysql/my.cnf", "!includedir /etc/mysql/conf.d/\n!includedir /etc/mysql/mysql.conf.d/\n")
         path = self.machine.write("/etc/mysql/mysql.conf.d/mysqld.cnf", "[mysqld]\n# expire_logs_days = 10\nloose_expire_logs_days=1\n"
                                   "max_connections=77\n[mysqld-8.0]\nexpire_logs_days=1\n[mysqldump]\nexpire_logs_days\n")
         self.assertEqual(self.found(), [("mysql", "")])
@@ -535,6 +536,11 @@ class PackageTests(CheckCase):
         lines = "/etc/mysql/conf.d/my logs.cnf:2 expire-logs-days\n/etc/mysql/conf.d/my logs.cnf:3 skip-character-set-client-handshake\n/etc/mysql/mysql.conf.d/mysqld.cnf:11 default_authentication_plugin"
         self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", lines)])
         self.assertTrue(self.examine().stops)
+        # Only what the server reads: here somebody has a file of their own instead of Ubuntu's folders. The empty lines at its
+        # beginning count, for the person goes to that line.
+        self.machine.write("/srv/db/own.cnf", "\n\n[mysqld]\nssl = 1\n!include /srv/db/own.cnf\n")
+        main.write_text("[client]\nssl\n[mysqld]\n!include /srv/db/own.cnf\nold\n!includedir /srv/none\n", encoding="utf-8")
+        self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", "/srv/db/own.cnf:4 ssl\n/etc/mysql/my.cnf:5 old")])
 
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")

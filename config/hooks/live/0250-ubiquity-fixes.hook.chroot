@@ -1823,3 +1823,59 @@ else:
     sys.exit("[LỖI] 30parted khác bản đã biết, không sửa được: không thấy chỗ tìm USB cài đặt")
 PY
 sh -n /usr/lib/partman/init.d/30parted
+
+# Đồng hồ của máy (chip giữ giờ khi tắt máy): Windows ghi giờ địa phương vào đó, còn phiên chạy thử đọc nó như giờ UTC. Không có mạng thì giờ của phiên chạy
+# thử lệch 7 tiếng, và trình cài đặt ghi giờ lệch ấy ngược lại vào máy: Windows nhanh 7 tiếng cho tới khi có mạng. Có mạng thì nhân Linux cứ vài phút lại ghi
+# giờ UTC vào máy, sau cả lúc trình cài đặt đã ghi giờ địa phương. Sửa: không có mạng thì lấy lại giờ đúng từ đồng hồ của máy, theo múi giờ vừa chọn; máy có
+# Windows thì ngừng việc ghi UTC kia. Xóa Windows đi cũng lấy giờ như vậy, rồi ghi UTC cho CaramOS. misc.py nhớ là máy có Windows, vì lúc này nó có thể đã bị xóa.
+CLOCK=/usr/share/ubiquity/clock-setup-apply
+python3 - "$CLOCK" "$MISC" <<'PY'
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: the clock that Windows keeps"
+changes = {
+    sys.argv[1]: ("log-output -t clock-setup hwclock --systohc --debug --noadjfile $UTC &\n", f"""{marker} is in local time. The live session reads it as UTC:
+# without a time server its own time is wrong, and the right one has to come from there.
+db_get time/zone
+caramos_clock () {{
+	log-output -t clock-setup env TZ="$zone" hwclock "$@" --noadjfile
+}}
+caramos_set_clock () {{
+	if [ "$UTC" = --localtime ]; then
+		# The kernel writes UTC there every few minutes while a time server is followed, until the time is set by hand.
+		timedatectl set-ntp false || true
+		[ "$synced" != yes ] || caramos_clock --systohc --localtime
+		caramos_clock --hctosys --localtime
+	else
+		[ "$synced" = yes ] || [ ! -e /run/caramos-windows ] || caramos_clock --hctosys --localtime
+		caramos_clock --systohc --utc
+	fi
+}}
+zone=$RET
+synced=$(timedatectl show --property=NTPSynchronized --value) || synced=
+caramos_set_clock &
+"""),
+    sys.argv[2]: ("""        result = subp.communicate()[0].splitlines()
+        for res in result:
+            res = res.split(':')
+            # launchpad""", f"""        result = subp.communicate()[0].splitlines()
+        if any('Windows' in line for line in result):
+            open('/run/caramos-windows', 'w').close()  {marker}
+        for res in result:
+            res = res.split(':')
+            # launchpad"""),
+}
+for name, (old, new) in changes.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: đồng hồ của máy")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, new), encoding="utf-8")
+        print(f"[OK] {path.name}: đồng hồ của máy giữ như Windows đã ghi")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được: đồng hồ của máy")
+PY
+sh -n "$CLOCK"
+python3 -m py_compile "$MISC"

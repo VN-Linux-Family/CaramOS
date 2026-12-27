@@ -142,6 +142,7 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
               "resize.sh": "usr/lib/partman/lib/resize.sh", "30parted": "usr/lib/partman/init.d/30parted",
+              "clock-setup-apply": "usr/share/ubiquity/clock-setup-apply",
               "25replace/choices": "usr/lib/partman/automatically_partition/25replace/choices"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
@@ -197,6 +198,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
                              ("ubi-partman.py", self.EMPTY_KEY), ("ubi-partman.py", "# CaramOS: asked before partman writes"),
                              ("30parted", "# CaramOS: the disk below a stick made with Ventoy"),
+                             ("clock-setup-apply", "# CaramOS: the clock that Windows keeps"),
+                             ("misc.py", "# CaramOS: the clock that Windows keeps"),
                              ("resize.sh", "# CaramOS: not while the kernel reads")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
@@ -1004,6 +1007,84 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         (casper / "filesystem.size").write_text(str(1_000_000), encoding="ascii")
         self.assertLessEqual(max(self.copied(source, target, casper=str(casper)).percent), 100)
 
+    # A computer in Vietnam at 17:00 UTC. `system` is what its clock says in UTC, `rtc` what the hardware clock holds, both in
+    # hours; `writes` is what the kernel puts into the hardware clock every few minutes while it follows a time server.
+    CLOCK_TOOLS = {
+        "hwclock": """#!/bin/sh
+echo "hwclock $*" >> "$C/log"
+zone=0; [ "$TZ" != Asia/Ho_Chi_Minh ] || zone=7
+case " $* " in *" --localtime "*) ;; *) zone=0;; esac
+case " $* " in
+*" --hctosys "*) echo $(($(cat "$C/rtc") - zone)) > "$C/system"; echo no > "$C/synced";;
+*" --systohc "*) echo $(($(cat "$C/system") + zone)) > "$C/rtc";;
+esac
+""",
+        "timedatectl": """#!/bin/sh
+case "$1" in show) cat "$C/synced";; set-ntp) echo "$2" > "$C/ntp";; esac
+""",
+        "log-output": """#!/bin/sh
+shift 2; exec "$@"
+""",
+        "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.1\n"}
+
+    def test_windows_finds_its_clock_as_it_was(self) -> None:
+        """Without a network Windows' clock was seven hours ahead after an installation: the live session takes the hardware
+        clock for UTC, and the installer wrote the wrong time that came of it back."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tools, clock = self.root / "tools", self.root / "clock"
+        tools.mkdir()
+        clock.mkdir()
+        for name, text in self.CLOCK_TOOLS.items():
+            (tools / name).write_text(text, encoding="utf-8")
+            (tools / name).chmod(0o755)
+        (self.root / "confmodule").write_text(
+            'db_get() { case $1 in clock-setup/utc) RET=$UTC_ANSWER;; time/zone) RET=Asia/Ho_Chi_Minh;; esac; }\n', encoding="utf-8")
+        script = self.files()["clock-setup-apply"].replace("/usr/share/debconf/confmodule", str(self.root / "confmodule")).replace(
+            "roots='/ /target'", f"roots='{self.root}/live {self.root}/target'").replace("/run/", f"{self.root}/run/")
+        for name, windows, stays, network, before, after in (
+                ("beside Windows, no network", True, True, False, (24, 24), (24, 17)),
+                ("beside Windows, network", True, True, True, (17, 17), (24, 17)),
+                ("Windows erased, no network", True, False, False, (24, 24), (17, 17)),
+                ("Windows erased, network", True, False, True, (17, 17), (17, 17)),
+                ("no Windows, no network", False, False, False, (17, 17), (17, 17)),
+                ("no Windows, network", False, False, True, (17, 17), (17, 17))):
+            with self.subTest(name):
+                for root in ("live", "target"):
+                    (self.root / root / "etc").mkdir(parents=True, exist_ok=True)
+                    (self.root / root / "etc/adjtime").write_text("0.0 0 0.0\n0\nUTC\n", encoding="utf-8")
+                (self.root / "run").mkdir(exist_ok=True)
+                mark = self.root / "run/caramos-windows"
+                mark.unlink(missing_ok=True)
+                if windows:
+                    mark.touch()
+                for file, value in (("rtc", before[0]), ("system", before[1]), ("synced", "yes" if network else "no"), ("ntp", "true"), ("log", "")):
+                    (clock / file).write_text(f"{value}\n", encoding="utf-8")
+                run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, env={
+                    "PATH": f"{tools}:{os.environ['PATH']}", "C": str(clock), "UTC_ANSWER": "false" if stays else "true"})
+                self.assertEqual(run.returncode, 0, run.stderr)
+                read = {file: (clock / file).read_text(encoding="utf-8").strip() for file in ("rtc", "system", "synced", "ntp")}
+                self.assertEqual((int(read["rtc"]), int(read["system"])), after)
+                self.assertEqual((self.root / "target/etc/adjtime").read_text(encoding="utf-8").splitlines()[-1], "LOCAL" if stays else "UTC")
+                if stays:   # the kernel would write UTC into the hardware clock again
+                    self.assertEqual((read["synced"], read["ntp"]), ("no", "false"))
+
+    def test_the_installer_remembers_that_windows_was_there(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["misc.py"].replace("/run/", f"{self.root}/run/")
+        (self.root / "run").mkdir()
+        tree = ast.parse(source)
+        wanted = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "os_prober")
+        wanted.decorator_list = []
+        for line, there in (("/dev/sda1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", True),
+                            ("/dev/sda2:Ubuntu 24.04.3 LTS (24.04):Ubuntu:linux", False)):
+            with self.subTest(line):
+                (self.root / "run/caramos-windows").unlink(missing_ok=True)
+                popen = mock.Mock(**{"return_value.communicate.return_value": (line + "\n", "")})
+                names = {"re": re, "subprocess": mock.Mock(Popen=popen), "_os_prober_called": False, "_os_prober_oslist": {}, "_os_prober_osvers": {}}
+                exec(compile(ast.Module([wanted], []), "misc.py", "exec"), names)
+                self.assertEqual(1, len(names["os_prober"]()[0]))
+                self.assertEqual((self.root / "run/caramos-windows").exists(), there)
+
     def test_windows_is_asked_when_its_partition_is_there_again(self) -> None:
         """"Install alongside" was missing when partman asked while the kernel read the partition table again, 26 December 2026."""
         result = self.run_hook()
@@ -1365,8 +1446,8 @@ cat {fake}/$file
             method.decorator_list = []
         found = ("/dev/sda1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi\n/dev/sdb1:Windows 7 (loader):Windows:chain\n"
                  "/dev/sda5:Linux Mint 22.3 (22.3):Linux Mint:linux\n/dev/sda6:CaramOS 1.7.0 Cinnamon (1.7.0):CaramOS:linux\n")
-        names: dict = {"re": re, "_os_prober_oslist": {}, "_os_prober_osvers": {}, "_os_prober_called": False,
-                       "subprocess": types.SimpleNamespace(PIPE=None, Popen=lambda *_a, **_k: types.SimpleNamespace(communicate=lambda: (found, "")))}
+        names: dict = {"re": re, "open": mock.mock_open(), "_os_prober_oslist": {}, "_os_prober_osvers": {},
+                       "_os_prober_called": False, "subprocess": types.SimpleNamespace(PIPE=None, Popen=lambda *_a, **_k: types.SimpleNamespace(communicate=lambda: (found, "")))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "misc.py", "exec"), names)  # pylint: disable=exec-used
         self.assertEqual(names["os_prober"]()[0], {"/dev/sda1": "Windows", "/dev/sdb1": "Windows 7", "/dev/sda5": "Linux Mint 22.3",
                                                     "/dev/sda6": "CaramOS 1.7.0 Cinnamon"})

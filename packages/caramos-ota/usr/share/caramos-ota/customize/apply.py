@@ -719,6 +719,29 @@ def applet_value(uuid, instance, key):
     return d.get(key, {}).get("value")
 
 
+def pins_now():
+    """The apps pinned to the taskbar as they are now; None when that cannot be read."""
+    try:
+        pins = applet_value(*GWL, "pinned-apps")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return pins if isinstance(pins, list) else None
+
+
+def pins_default():
+    """The apps CaramOS itself pins (the applet's settings-override.json, which its settings file has as the default)."""
+    try:
+        return json.loads(spice_file(*GWL).read_text(encoding="utf-8"))["pinned-apps"].get("default") or []
+    except (OSError, ValueError, KeyError, AttributeError):
+        return []
+
+
+def pins_shown():
+    """Whether the taskbar is on a bar. When it is not, its settings file is one made anew (spice_file)."""
+    applets = re.findall(r"'([^']*)'", gs_shown("org.cinnamon", "enabled-applets") or "")
+    return any(tuple(a.split(":")[3:5]) == GWL for a in applets)
+
+
 def gwl_labels():
     """The taskbar's GWL_KEYS as the user has them; None for one its settings file does not have (or no file)."""
     try:

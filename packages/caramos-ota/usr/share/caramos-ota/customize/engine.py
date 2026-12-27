@@ -8,7 +8,7 @@ every slot and sets option values; the user may then change any module or option
 
 Usage:
   engine.py list                         modules and presets as JSON (for the CaramOS Looks window)
-  engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry] [--partial]
+  engine.py preset ID [--use SLOT=ID]... [--set SLOT.KEY=VALUE]... [--dry] [--partial] [--look-pins]
   engine.py active [--dry]               apply ~/.config/caramos/look/active.json
   engine.py apply                        apply the look given as JSON on stdin (as in active.json)
   engine.py undo [--pending] [--quiet]   back to the look before (Hoàn tác); --pending: only when a big change still
@@ -4393,9 +4393,86 @@ def xfce_own_pins(orig):
     """The account's dock pins from before the first look (xfce.save_orig(): docklike's "pinned"), as a look's pins:
     a look without pins of its own (CaramOS cổ điển) has these, never those the look before it left (as
     build_look() does on Cinnamon). None without any."""
-    names = [p if p.endswith(".desktop") else f"{p}.desktop"
-             for p in str((orig or {}).get("pins") or "").split(";") if p.strip()]
-    return names or None
+    import xfce
+    return xfce.pin_ids((orig or {}).get("pins")) or None
+
+
+def look_pins(pins, orig):
+    """The apps a look with these pins (None: without any) puts on the bar of this desktop, by itself."""
+    if desktop() == "xfce":
+        return xfce_pins(pins or xfce_own_pins(orig)) or []
+    return own_programs(pins) or own_programs((orig or {}).get("pins"))
+
+
+def active_record():
+    """active.json, {} without one that can be read."""
+    try:
+        a = json.loads(ACTIVE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return a if isinstance(a, dict) else {}
+
+
+def bar_desk():
+    """The module that reads this desktop's bar."""
+    if desktop() == "xfce":
+        import xfce as desk
+    else:
+        import apply as desk
+    return desk
+
+
+def unfinished_pins():
+    """The file a change of look keeps until its end: {desktop: {"own": the person's list or None, "bar": the lists the
+    bar may have while it runs}}. active.json names the new look before the bar has its apps, so after a change that
+    failed or was killed the two do not fit, and the look's apps would pass for the person's."""
+    return ACTIVE.with_name("unfinished-pins.json")
+
+
+def pins_by_hand(orig):
+    """The apps on the bar when the person changed them (pinned one, took one away, moved one), else None. Such a list is
+    theirs: no change in CaramOS Looks writes over it, not of a size nor of the whole look. A list nobody touched is the
+    look's, and goes with it. active.json has for each desktop ("pins-bar") what the look put there ("put") and which
+    apps of it were not installed ("missing"); before the first look, and in CaramOS's own (restore), it is what CaramOS
+    pins by itself. A look without the window list keeps the person's list there ("away"): Cinnamon deletes the
+    applet's settings with the applet, and CaramOS's own apps are in them when they are made again."""
+    desk, a = bar_desk(), active_record()
+    now, default = desk.pins_now(), desk.pins_default()
+    try:
+        cut = json.loads(unfinished_pins().read_text(encoding="utf-8"))[desktop()]
+        lists = [[p for p in own_programs(pins) if installed_at(p)] for pins in (now, default, *cut["bar"])]
+        return cut["own"] if now is None or lists[0] in lists[1:] else now
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    bar = (a.get("pins-bar") or {}).get(desktop()) or {}
+    if "away" in bar:
+        return bar["away"]
+    if now is None or now == default and not desk.pins_shown():
+        return None
+    if "put" in bar:
+        put, missing = bar["put"], bar.get("missing") or []
+    elif not a or a.get("restore"):
+        put, missing = default, []
+    else:  # a record from before CaramOS Looks kept track says which pins the look has, not what was installed then
+        put = look_pins(a.get("pins"), orig)
+        missing = [p for p in own_programs(put) if p not in default and installed_since(p, ACTIVE)]
+    # An app of the look that was not installed never came to the bar, or the bar dropped it.
+    now_, put = own_programs(now), own_programs(put)
+    gone = {p for p in put if not installed_at(p) or p in missing and p not in now_}
+    return None if [p for p in now_ if p not in gone] == [p for p in put if p not in gone] else now
+
+
+def installed_at(app):
+    return [d / app for d in APP_DIRS if (d / app).is_file()]
+
+
+def installed_since(app, record):
+    """Whether the app's file came after the record was written, by an installation or an update: the two look the same,
+    so an app that the person took away and that was updated since passes for one that was not there."""
+    try:
+        return all(f.lstat().st_ctime >= record.stat().st_mtime for f in installed_at(app))
+    except OSError:
+        return False
 
 
 def xfce_quick(pins):
@@ -4437,7 +4514,7 @@ def xfce_look(mods, sel, variant, orig, css, pins=None):
     """The look for xfce.apply(): what build_look() is for Cinnamon."""
     given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     import apply
-    pins = pins or xfce_own_pins(orig)
+    pins = xfce_own_pins(orig) if pins is None else pins  # []: the account's dock as it is
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     tb = mods["taskbar"][sel["taskbar"]["use"]]
     panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
@@ -4828,7 +4905,7 @@ def system_login():
         pass
     try:
         locked(run)(look["modules"], look["variant"], look.get("pins"), look["restore"], preset_id=look["preset"],
-                    hand=())  # the look for every account, all of it
+                    hand=(), own_pins=not SYSTEM_LOCK.exists() or is_admin())  # the look for every account, all of it
     finally:
         OPEN_MARK.unlink(missing_ok=True)
     CONF.mkdir(parents=True, exist_ok=True)
@@ -5449,14 +5526,16 @@ def apply_xfce(look, orig, gtk_text):
 
 
 def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, keep=True, hand=HAND, partial=False,
-        css_late=False, own_wallpaper=False):
+        css_late=False, own_wallpaper=False, own_pins=True):
     """Apply a look. keep: remember the look it replaces, for Hoàn tác (not when going back to one). hand: the parts
     that stay as they are when they were changed outside CaramOS Looks (by_hand()); () when the look sets every part.
     partial: when its sets cannot be downloaded, apply the rest (without_missing_sets()); active.json then names the
     parts still "missing", and CaramOS Looks offers to finish (the first login, Control Center, a repair, Hoàn tác).
     css_late (light/dark, the layout as it was): the look's stylesheet is written right after Cinnamon's theme is set,
     so the extension loads it once, after Cinnamon's theme, not also once before (each load restyles the shell).
-    own_wallpaper: the person's own picture in place of the look's, as it was before the look now going (Hoàn tác)."""
+    own_wallpaper: the person's own picture in place of the look's, as it was before the look now going (Hoàn tác).
+    own_pins: the apps the person pinned stay (pins_by_hand()); False for a look an administrator locked, and for
+    "Khôi phục giao diện CaramOS" (preset --look-pins)."""
     import apply
     import download
     mods = load_modules()
@@ -5487,6 +5566,15 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     changed = {} if dry else by_hand()
     if orig:
         orig = keep_own_wallpaper(orig)
+    bar_pins, put = pins or None, []
+    if not dry:
+        if not own_pins and restore and not orig.get("pins"):  # an empty bar before the first look: CaramOS's own apps
+            orig = {**orig, "pins": xfce.docklike_defaults().get("pinned") if xf else apply.pins_default()}
+        put = look_pins(pins, orig)
+        own_bar = pins_by_hand(orig) if own_pins else None
+        if own_bar is not None:
+            # As if the account had them before its first look and the look had none. Xfce: docklike's file stays.
+            orig, bar_pins = {**orig, "pins": None if xf else own_programs(own_bar)}, [] if xf else None
     kept = {} if restore else {p: v for p, v in changed.items() if p in hand}
     own_back = own_wallpaper and not restore and orig is not None and "wallpaper" not in kept
     if own_back:  # as if it had stayed; the picture itself comes from orig
@@ -5512,7 +5600,10 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         look = ({**xfce.caramos_look(own_set(variant == "dark"), variant == "dark"), "help": caramos_own_help(mods)}
                 if restore else
                 xfce_look(mods, shown, variant, orig,
-                          compose_xfce(mods, shown, variant, labels, pins or xfce_own_pins(orig)), pins))
+                          compose_xfce(mods, shown, variant, labels, xfce_own_pins(orig) if bar_pins is None else bar_pins),
+                          bar_pins))
+        if own_bar and own_programs(own_bar) != own_bar and "dock" in look:  # Mint 27 has another one
+            look["dock"]["pins"] = own_programs(own_bar)
         if not restore and look.get("icons"):
             apply.drop_mac_app_tiles(look["icons"])
             apply.mac_solid_tray()
@@ -5520,7 +5611,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             apply.solid_flameshot_tray()
             look["icons"] = xfce_tray_icons(mods, shown, look["icons"])
     elif not restore:
-        look = build_look(mods, shown, variant, orig, pins)
+        look = build_look(mods, shown, variant, orig, bar_pins)
         apply.drop_mac_app_tiles(look.get("icons") or "")
         apply.mac_solid_tray()
         apply.round_app_icons()
@@ -5547,6 +5638,12 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
     new = {"schema": 1, "preset": preset_id, "restore": restore, "variant": variant, "modules": sel, "labels": labels,
            **({"pins": pins} if pins else {}), **({} if restore else {"set": look_parts(look)}),
            **({"missing": missing} if missing else {})}
+    bars = {k: v for k, v in (active_record().get("pins-bar") or {}).items() if k != desktop()}
+    if not xf and not restore and not any(f":{apply.GWL[0]}:{apply.GWL[1]}" in x for x in look["enabled-applets"]):
+        bars[desktop()] = {"away": own_bar}  # no window list on any bar: they wait for a look that has one
+    elif not restore:
+        bars[desktop()] = {"put": put, "missing": [p for p in own_programs(put) if not installed_at(p)]}
+    new["pins-bar"] = bars
     if not restore:
         keep_by_hand(look, kept)
         if own_back:
@@ -5562,6 +5659,8 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         shown_before = None
     apply.write_whole(unfinished(), json.dumps(list(dict.fromkeys(
         [*unfinished_wallpapers(), *([shown_before] if shown_before else [])]))))
+    apply.write_whole(unfinished_pins(), json.dumps(
+        {desktop(): {"own": own_bar, "bar": [p for p in (bar_desk().pins_now(), put, own_bar) if p is not None]}}))
     ACTIVE.write_text(json.dumps(new, ensure_ascii=False, indent=1))
     ENGINE_MARK.write_text(str(HERE / "engine.py"), encoding="utf-8")
     REPAIR_OFF.unlink(missing_ok=True)  # a new look: its bars may be repaired again
@@ -5610,6 +5709,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
             TITLELESS.touch()
         else:  # the extension gives every window it took the title bar from its frame back
             TITLELESS.unlink(missing_ok=True)
+        unfinished_pins().unlink(missing_ok=True)
         unfinished().unlink(missing_ok=True)  # only here: a change that failed leaves the look's picture before it
     finally:
         APPLYING.unlink(missing_ok=True)
@@ -5924,7 +6024,7 @@ def commands(argv):
         chosen = parse_changes(changes, chosen)
         restore = p.get("restore", False) and not any(a in ("--use", "--set") for a in changes)
         locked(run)(chosen, p["variant"], p.get("pins"), restore, "--dry" in changes, p["id"], hand=(),
-                    partial="--partial" in changes)
+                    partial="--partial" in changes, own_pins="--look-pins" not in changes)
     elif cmd == "first-login":
         first_login()
     elif cmd == "refresh":

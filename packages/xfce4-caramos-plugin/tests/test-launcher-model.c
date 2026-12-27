@@ -215,6 +215,46 @@ test_search_name_first (void)
     }
 }
 
+/* "cỡ icon" is "co icon" to the search: the app that has both words comes before the settings of Xfce's panel, whose
+ * words "thanh công cụ" only begin with "co" ("Bảng" comes first by its name). A word not typed to its end changes
+ * nothing, and the panel is still found by all of its own. */
+static void
+test_search_whole_words (void)
+{
+  g_autoptr (LnModel) model = load ();
+  const char *const typed[] = { "cỡ icon", "co icon", "cỡ  ICON " };
+  LnApp *looks = ln_model_lookup (model, "tepper.desktop");
+  LnApp *panel = ln_model_lookup (model, "appearance.desktop");
+  g_autoptr (GPtrArray) begun = NULL;
+  g_autoptr (GPtrArray) tool = NULL;
+
+  /* For this test only: the two with the words of CaramOS Looks and of "Bảng", both settings, in the order of their
+   * names. */
+  g_free (panel->hay);
+  panel->hay = g_strdup ("bang panel thanh cong cu status icons plugins bieu tuong panel-preferences");
+  g_free (looks->hay);
+  looks->hay = g_strdup ("caramos looks giao dien kich thuoc co icon size bieu tuong to nho caramos-customize");
+  looks->settings = TRUE;
+  g_free (looks->folded);
+  looks->folded = g_strdup ("caramos looks");
+  g_free (panel->folded);
+  panel->folded = g_strdup ("bang");
+  for (guint i = 0; i < G_N_ELEMENTS (typed); i++)
+    {
+      g_autoptr (GPtrArray) found = search (model, typed[i]);
+
+      g_assert_cmpuint (found->len, ==, 2);
+      g_assert_true (found->pdata[0] == looks);
+      g_assert_true (found->pdata[1] == panel);
+    }
+  begun = search (model, "co ico");
+  g_assert_cmpuint (begun->len, ==, 2);
+  g_assert_true (begun->pdata[0] == panel);
+  tool = search (model, "thanh công cụ");
+  g_assert_cmpuint (tool->len, ==, 1);
+  g_assert_true (tool->pdata[0] == panel);
+}
+
 /* The ids of a list of uses, in its order, and their uses as "3,1,1". */
 static char *
 uses_text (GPtrArray *list)
@@ -689,6 +729,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher/search-telex", test_search_telex);
   g_test_add_func ("/launcher/search-settings-last", test_search_settings_last);
   g_test_add_func ("/launcher/search-name-first", test_search_name_first);
+  g_test_add_func ("/launcher/search-whole-words", test_search_whole_words);
   g_test_add_func ("/launcher/recent", test_recent);
   g_test_add_func ("/launcher/defaults", test_defaults);
   g_test_add_func ("/launcher/load-async", test_load_async);

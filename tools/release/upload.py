@@ -117,6 +117,7 @@ TABLES = frozenset(f"packages/caramos-desktop/data/{name}"
                    for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json"))
 TEST_BRANCHES = ("caramos-1.7-packages", "main")
 MAIN_BRANCH = "main"
+SERIES = "noble"   # the Ubuntu series that 1.x is built for
 
 # The check runs that must be green, by the names GitHub gives them (test_required_names_are_in_the_workflows reads
 # the workflows). PR_CHECKS: every job of pr-checks.yml, the matrix included. A pull request has no check for a small
@@ -679,7 +680,10 @@ class _Checks:
         entries = self.entries(job.ppa, job.source)
         if not self.main and not self.stamped and any(entry.version == job.version for entry in entries):
             return  # check 10 answers for this number
-        higher = [entry for entry in entries if ppa.compare_versions(entry.version, job.version) >= 0]
+        # CaramOS 2 is on the same PPAs for another Ubuntu series, with higher numbers. A number itself is taken once
+        # per PPA, whatever its series.
+        higher = [entry for entry in entries if entry.version == job.version or (
+            entry.series in ("", SERIES) and ppa.compare_versions(entry.version, job.version) >= 0)]
         if higher:
             listed = ", ".join(f"{entry.version} ({entry.status})" for entry in higher)
             self.refuse(2, f"{job.source} {job.version} is not higher than what {self.where} has had: {listed}. "

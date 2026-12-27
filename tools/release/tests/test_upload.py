@@ -196,10 +196,12 @@ class Launchpad:
         self.number = 1000
 
     def put(self, archive: str, source: str, version: str, *, status: str = "Published",
-            build: str = "Successfully built", commit: str | None = None, offered: bool = True) -> None:
+            build: str = "Successfully built", commit: str | None = None, offered: bool = True,
+            series: str | None = None) -> None:
         self.number += 1
         self.entries.setdefault((archive, source), []).insert(0, {
             "number": self.number, "version": version, "status": status, "build": build, "commit": commit,
+            "series": series,
             "offered": offered and status == "Published" and build == "Successfully built"})
 
     def _index(self, archive: str) -> bytes:
@@ -228,6 +230,8 @@ class Launchpad:
                 return json.dumps({"total_size": len(entries), "entries": [{
                     "self_link": f"{prefix}/+sourcepub/{entry['number']}", "status": entry["status"],
                     "source_package_name": match[1], "source_package_version": entry["version"],
+                    **({"distro_series_link": f"https://api.launchpad.net/1.0/ubuntu/{entry['series']}"}
+                       if entry.get("series") else {}),
                 } for entry in entries]}).encode()
             for (where, source), entries in self.entries.items():
                 for entry in entries:
@@ -465,6 +469,19 @@ class TestPpaDesktop(Case):
                 self.setUp()
                 self.launchpad.put(ppa.TEST, "caramos-desktop", version, status=status)
                 self.assert_one(2, version)
+
+    def test_a_higher_version_for_another_series(self):
+        """CaramOS 2 is on the same PPA for Ubuntu 26.04: 2.0.0~test1 refused every trial of 1.x."""
+
+        self.launchpad.put(ppa.TEST, "caramos-desktop", "2.0.0~test1-0caramos1", series="resolute", offered=False)
+        self.assert_good()
+        self.launchpad.put(ppa.TEST, "caramos-desktop", "1.7.0~test30-0caramos1", series="noble", offered=False)
+        self.assert_one(2, "1.7.0~test30-0caramos1")
+
+    def test_a_number_is_taken_once_whatever_its_series(self):
+        version = self.job().version
+        self.launchpad.put(ppa.TEST, "caramos-desktop", version, series="resolute", offered=False)
+        self.assert_one(2, version)
 
     def test_not_on_the_branch(self):
         self.github.answers[f"compare/caramos-1.7-packages...{self.head}"] = {"status": "ahead"}

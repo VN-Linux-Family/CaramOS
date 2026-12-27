@@ -1,4 +1,4 @@
-caramos-convert (1.0.2) UNRELEASED; urgency=medium
+caramos-convert (1.0.2) noble; urgency=medium
 
   * Converted over ssh and the connection dropped: the next login says that
     the computer is CaramOS now, and that a restart is due.
@@ -8,7 +8,7 @@ caramos-convert (1.0.2) UNRELEASED; urgency=medium
     several.
   * The one line for the terminal, run with sh, says to run it with bash.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 10:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:35:11 +0700
 
 caramos-convert (1.0.1) noble; urgency=medium
 

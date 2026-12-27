@@ -29,13 +29,13 @@
     "veyon-master": "4.11.7+repack1-0caramos1",
     "veyon-plugins": "4.11.7+repack1-0caramos1",
     "veyon-service": "4.11.7+repack1-0caramos1",
-    "xfce4-caramos-plugin": "2.23.0",
+    "xfce4-caramos-plugin": "2.24.0",
     "xfce4-docklike-plugin": "0.4.2-0caramos3",
     "xfce4-panel": "4.18.4-1ubuntu0.1+caramos2",
     "xfdesktop4": "4.18.1-1build3+caramos2",
     "xfdesktop4-data": "4.18.1-1build3+caramos2"
   },
-  "release": "1.7.0.2",
+  "release": "1.7.0.3",
   "schema": 1,
   "with_this_release": [
     "caramos-branding",

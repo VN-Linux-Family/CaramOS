@@ -39,6 +39,9 @@ class FileTests(unittest.TestCase):
         """Fault 6: the file was refused, and both computers said it had arrived."""
         text = added("1010_a-file-that-is-there-already-keeps-its-name.patch")
         self.assertIn('QStringLiteral("%1 (%2).%3")', text)
+        # All of them in one arg(): one after the other, a "%2" in the file's own name ("a%2Cb.docx") took the number.
+        self.assertIn(".arg(base, QString::number(number), suffix)", text)
+        self.assertNotIn(".arg(base).arg(", text)
         self.assertIn("free.exists() == false && free.isSymLink() == false", text)
         self.assertIn("OverwriteExistingFile).toBool() == false", text, "overwriting when asked is as before")
 

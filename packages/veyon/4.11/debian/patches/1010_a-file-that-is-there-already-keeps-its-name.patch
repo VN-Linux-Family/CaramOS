@@ -36,8 +36,8 @@ Last-Update: 2026-12-27
 +			for (int number = 2; number < 1000; ++number)
 +			{
 +				const auto candidate = existing.dir().filePath(
-+					suffix.isEmpty() ? QStringLiteral("%1 (%2)").arg(base).arg(number)
-+									 : QStringLiteral("%1 (%2).%3").arg(base).arg(number).arg(suffix));
++					suffix.isEmpty() ? QStringLiteral("%1 (%2)").arg(base, QString::number(number))
++									 : QStringLiteral("%1 (%2).%3").arg(base, QString::number(number), suffix));
 +				const QFileInfo free(candidate);
 +				if (free.exists() == false && free.isSymLink() == false)
 +				{

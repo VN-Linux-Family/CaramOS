@@ -38,7 +38,8 @@ class InstallerSlidesTest(unittest.TestCase):
         # "Completely immune to viruses", "absolute security": no system is (seen on 2.0, 25 December 2026).
         for page in sorted((SLIDES / "slides").rglob("*.html")):
             text = " ".join(page.read_text(encoding="utf-8").lower().split())
-            for claim in ("miễn nhiễm", "tuyệt đối", "immune", "absolute security"):
+            for claim in ("miễn nhiễm", "tuyệt đối", "hoàn hảo", "siêu mượt", "siêu tốc", "ngay lập tức", "song kiều", "immune",
+                          "absolute security"):
                 self.assertNotIn(claim, text, page.name)
 
     @unittest.skipUnless(OVERLAY.is_dir(), "the assets are not in the source package")

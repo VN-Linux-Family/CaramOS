@@ -250,6 +250,7 @@ fi
 # Gõ tên thành phố thì không bao giờ có danh sách để chọn, và nhấn Enter không có gì xảy ra: GTK chỉ mở danh sách của nó sau một lần nhấn phím, mà bộ gõ giữ
 # phím lại; trang web nó hỏi không còn trả lời gì; danh sách sẵn trong máy thì chỉ có tên nước. Sửa: một danh sách riêng ngay trên ô, tìm trong các thành phố có
 # sẵn trên máy, theo tên thành phố hay tên nước, có dấu hay không dấu, tính cả chữ bộ gõ đang giữ; Enter chọn thành phố đầu tiên. Không hỏi trang web nữa.
+# Tên thành phố lấy từ mã múi giờ nên không có dấu: "Ho Chi Minh". Sửa: viết "Hồ Chí Minh".
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -261,6 +262,7 @@ bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
 twice = "# CaramOS: the word typed last stands there twice"
 cities = "# CaramOS: the list of cities"
+marks = "# CaramOS: this city has its Vietnamese marks"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -424,6 +426,15 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         self.city_entry.connect('preedit-changed', lambda entry, _word: queue_entry_changed(entry))
         self.half_typed = ''
         self.last_word = ''"""),
+), marks: (
+    ("""        self.tzdb = ubiquity.tz.Database()
+        self.tzmap = TimezoneMap.TimezoneMap()
+""", f"""        self.tzdb = ubiquity.tz.Database()
+        for loc in self.tzdb.locations:  {marks}
+            if loc.zone == 'Asia/Ho_Chi_Minh':
+                loc.human_zone = 'Hồ Chí Minh'
+        self.tzmap = TimezoneMap.TimezoneMap()
+"""),
 )}
 for marker, changes in fixes.items():
     if marker in source:
@@ -1501,7 +1512,7 @@ PY
 # hỏi trước khi thu nhỏ Windows nói về "các thay đổi trước đó", hộp hỏi lần cuối khi xóa cả ổ đĩa chỉ kể tên thiết bị. Sửa: gọi là "Windows"; hai hộp nói
 # đúng việc sắp xảy ra và cái gì sẽ mất. Ngôn ngữ khác tiếng Việt và tiếng Anh giữ câu dịch của ubiquity.
 # Trang BitLocker: chữ mới nằm ở i18n.py phía trên; bỏ hình mã QR, vì nó dẫn tới trang tiếng Anh của Ubuntu và không đọc được trên nền tối. Trang tự chia ổ đĩa
-# nói trước rằng mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi phục. Trong menu khởi động: target-config/80caramos_windows_name.
+# khuyên lưu sẵn khóa khôi phục: Windows có thể hỏi một lần. Trong menu khởi động: target-config/80caramos_windows_name.
 python3 - "$MISC" "$PARTMAN" /usr/share/ubiquity/gtk/stepPartAsk.ui <<'PY'
 import re
 import sys
@@ -1587,10 +1598,10 @@ bitlocker_new = """    def show_page_advanced(self):
             self.page_advanced.get_child().attach(self.caramos_bitlocker, 0, 4, 1, 1)  # below all the rest
         if hasattr(self, 'caramos_bitlocker'):
             self.caramos_bitlocker.set_text(
-                'Ổ Windows đang khóa bằng BitLocker. Cài xong, mỗi lần mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi '
-                'phục 48 số.' if lang == 'vi' else
-                'Your Windows drive is locked with BitLocker. After the installation, Windows will ask for its 48-digit '
-                'recovery key every time you start it from the CaramOS menu.')
+                'Ổ Windows đang khóa bằng BitLocker. Bạn nên lưu sẵn khóa khôi phục (48 số) trước khi cài: lần đầu mở lại, '
+                'Windows có thể hỏi khóa này.' if lang == 'vi' else
+                'Your Windows drive is locked with BitLocker. Save its 48-digit recovery key before you install: Windows may '
+                'ask for it the first time it starts again.')
             self.caramos_bitlocker.set_visible(locked)
 
     def progress_start("""

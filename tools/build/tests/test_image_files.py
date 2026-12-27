@@ -192,6 +192,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("ubi-timezone.py", "# CaramOS: the word typed last stands there twice"),
                              ("ubi-timezone.py", "# CaramOS: the list of cities"),
+                             ("ubi-timezone.py", "# CaramOS: this city has its Vietnamese marks"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -325,6 +326,22 @@ class InstallerHookTests(unittest.TestCase):
                     self.assertFalse(call.args[1](*call.args[2:]), "once")
                 self.assertEqual(installer.city_entry.text, shown)
                 self.assertEqual(installer.timezone, "Asia/Ho_Chi_Minh")
+
+    def test_the_city_has_its_marks(self) -> None:
+        """The map wrote "Ho Chi Minh": the name comes from that of the time zone."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "setup_page"]
+        places = [mock.Mock(zone="Asia/Ho_Chi_Minh", human_zone="Ho Chi Minh"), mock.Mock(zone="Asia/Tokyo", human_zone="Tokyo")]
+        names = {"ubiquity": mock.Mock(**{"tz.Database.return_value.locations": places}), "TimezoneMap": mock.Mock(), "Gtk": mock.Mock(),
+                 "GLib": mock.Mock()}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        installer = names["PageGtk"]()
+        for name in ("map_window", "city_entry", "select_city", "city_clicked", "enter_pressed", "note_half_typed", "note_twice"):
+            setattr(installer, name, mock.Mock())
+        installer.setup_page()
+        self.assertEqual([place.human_zone for place in places], ["Hồ Chí Minh", "Tokyo"])
 
     def test_a_word_is_not_there_twice_however_late_it_comes(self) -> None:
         """~test2: "Ho Chi MinhMinh" once more. The word came later than the page looks for it, or the arrow keys had put
@@ -1681,7 +1698,8 @@ cat {fake}/$file
         names = self.windows_functions()
         exec(compile(ast.Module(body=[method], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
         part = types.SimpleNamespace
-        for locale, words in (("vi_VN.UTF-8", "Ổ Windows đang khóa bằng BitLocker."), ("en_US.UTF-8", "Your Windows drive is locked with BitLocker.")):
+        for locale, words in (("vi_VN.UTF-8", "Ổ Windows đang khóa bằng BitLocker. Bạn nên lưu sẵn khóa khôi phục"),
+                              ("en_US.UTF-8", "Your Windows drive is locked with BitLocker. Save its 48-digit recovery key")):
             page = mock.MagicMock()
             ui = part(page_advanced=page, controller=part(_wizard=part(locale=locale)))
             with mock.patch.dict(sys.modules, {"gi": gtk, "gi.repository": gtk}):

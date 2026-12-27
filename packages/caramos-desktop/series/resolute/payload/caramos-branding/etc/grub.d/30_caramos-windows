@@ -1,0 +1,70 @@
+#!/bin/sh
+# CaramOS: the entry of a Windows whose drive is locked with BitLocker (/etc/default/grub.d/61_caramos-windows.cfg finds
+# it). It starts CaramOS's kernel for a moment, which has the computer start Windows itself: /boot/grub/caramos-windows.
+# The kernel's lines are those of the first entry of 10_linux, so they are right with an encrypted disk, with a /boot of
+# its own, and after a new kernel. The id of the entry is the one that GRUB's own script gives, so a choice that GRUB
+# remembers stays right. The commands stand behind a variable, else the os-prober of another Linux on this computer takes
+# the entry for a system of its own and offers a second "Windows" that starts nothing. Without the file, or without an
+# entry of 10_linux, Windows starts behind GRUB as before.
+set -e
+[ -n "$CARAMOS_WINDOWS" ] || exit 0
+. "$pkgdatadir/grub-mkconfig_lib"
+
+folder=$(dirname "$0")
+linux=
+if [ -x "$folder/10_linux" ]; then
+    linux=$(sh "$folder/10_linux" 2>/dev/null | awk '/^menuentry / { on = 1; next } on && /^}/ { exit } on') || linux=
+fi
+case "$linux" in *initrd*) ;; *) linux= ;; esac
+
+# The part that starts the kernel, up to the "else" for a boot folder without our file.
+linux_lines() {
+    file=$(make_system_path_relative_to_its_root /boot/grub/caramos-windows)
+    again=
+    if [ "$GRUB_SAVEDEFAULT" = true ] || [ "${GRUB_DEFAULT:-0}" != 0 ]; then
+        again=" caramos.windows_again"
+    fi
+    printf '%s\n' "$linux" | awk '$1 != "linux" && $1 != "initrd" && $1 != "recordfail" && $1 != "savedefault" && $1 != "echo"'
+    cat << EOF
+	set caramos_linux=linux
+	set caramos_initrd=initrd
+	set caramos_windows=gone
+	search --no-floppy --fs-uuid --set=caramos_esp $uuid
+	if [ -f (\$caramos_esp)/EFI/Microsoft/Boot/bootmgfw.efi ]; then
+		set caramos_windows=$partuuid
+	fi
+	if [ -f $file -a -f $file.psf ]; then
+EOF
+    printf '%s\n' "$linux" | awk -v more="rdinit=/caramos-windows caramos.windows=\$caramos_windows$again" \
+        -v files="newc:caramos-windows:$file newc:caramos-windows.psf:$file.psf" '
+        $1 == "linux" { sub(/[ \t]*$/, ""); sub(/linux/, "$caramos_linux"); print "\t" $0 " " more }
+        $1 == "initrd" { sub(/[ \t]*$/, ""); sub(/initrd/, "$caramos_initrd"); print "\t" $0 " " files }'
+    printf '\telse\n'
+}
+
+printf '%s\n' "$CARAMOS_WINDOWS" | while IFS='|' read -r uuid partuuid device many; do
+    title=Windows
+    if [ "$many" = more ]; then
+        title="Windows $(gettext_printf "(on %s)" "$device")"
+    fi
+    gettext_printf "Found %s on %s\n" "Windows (BitLocker)" "$device" >&2
+    cat << EOF
+if [ "\$grub_platform" = "efi" ]; then
+menuentry '$(echo "$title" | grub_quote)' --class windows --class os \$menuentry_id_option 'osprober-efi-$uuid' {
+	# caramos-windows: $partuuid
+EOF
+    save_default_entry | grub_add_tab
+    [ -z "$linux" ] || linux_lines
+    prepare_grub_to_access_device "$device" | grub_add_tab
+    printf '\t%s\n' "chainloader /EFI/Microsoft/Boot/bootmgfw.efi"
+    [ -z "$linux" ] || printf '\tfi\n'
+    printf '}\nfi\n'
+done
+
+# As 30_os-prober does it: with another system the menu is there to be seen.
+cat << 'EOF'
+set timeout_style=menu
+if [ "${timeout}" = 0 ]; then
+  set timeout=10
+fi
+EOF

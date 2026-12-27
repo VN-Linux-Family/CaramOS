@@ -3,6 +3,7 @@
     caramos-business --prompt message --title T --body B --admin NAME [--ack]          read | closed
     caramos-business --prompt countdown --action shutdown|restart|logout|suspend --seconds N
                      [--postpones-left K --postpone-minutes M]                           now | postpone | timeout
+    caramos-business --prompt unsaved                                                   logout | stay
     caramos-business --prompt consent --admin NAME --mode view|control                  view | control | refuse
     caramos-business --prompt banner --admin NAME --mode view|control                   stop
     caramos-business --prompt notice                                                    ok
@@ -27,12 +28,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-KINDS = ("message", "countdown", "consent", "banner", "notice", "frozen")
+KINDS = ("message", "countdown", "unsaved", "consent", "banner", "notice", "frozen")
 ACTIONS = ("shutdown", "restart", "logout", "suspend")
 MODES = ("view", "control")
 CONSENT_SECONDS = 60
 MAX_NOTE = 300
-DEFAULT_ANSWER = {"message": "closed", "countdown": "timeout", "consent": "refuse", "banner": "stop", "notice": "ok",
+DEFAULT_ANSWER = {"message": "closed", "countdown": "timeout", "unsaved": "stay", "consent": "refuse", "banner": "stop", "notice": "ok",
                   "frozen": "ok"}
 # A prompt never grows past this: longer text scrolls, so that the buttons stay on a 1024×768 screen.
 MAX_TEXT_HEIGHT = 360
@@ -191,7 +192,7 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
     content.append(body)
     view.set_content(content)
     window.set_content(view)
-    state = {"answered": False, "timer": 0}
+    state: dict[str, Any] = {"answered": False, "timer": 0, "focus": None}
 
     def answer(value: str) -> None:
         if state["answered"]:
@@ -232,9 +233,9 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         if options["admin"]:
             body.append(common.secondary(_("From %s") % options["admin"]))
         if options["ack"]:
-            add_button(_("I have read it"), "read", "suggested-action").grab_focus()
+            add_button(_("I have read it"), "read", "suggested-action")
         else:
-            add_button(_("Close"), "closed", "suggested-action").grab_focus()
+            add_button(_("Close"), "closed", "suggested-action")
     elif kind == "countdown":
         action = options["action"]
         window.set_deletable(False)
@@ -244,6 +245,8 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                      "suspend": _("Sleep now")}[action]
         body.append(common.label(heading, "title-3"))
         clock = common.label(remaining_text(options["seconds"]), "prompt-time")
+        body.set_focusable(True)
+        state["focus"] = body  # without a Postpone the only button is "… now": Enter must not press it
         body.append(clock)
         body.append(common.label(_("Save your work now."), "paragraph"))
         left, minutes = options["postpones_left"], options["postpone_minutes"]
@@ -252,8 +255,8 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                                   "You can postpone it %d more times.", left) % left))
         add_button(now_label, "now")
         if left > 0 and minutes > 0:
-            add_button(ngettext("Postpone %d minute", "Postpone %d minutes", minutes) % minutes, "postpone",
-                       "suggested-action").grab_focus()
+            state["focus"] = add_button(ngettext("Postpone %d minute", "Postpone %d minutes", minutes) % minutes,
+                                        "postpone", "suggested-action")
         deadline = time.monotonic() + options["seconds"]
 
         def tick() -> bool:
@@ -266,6 +269,14 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
             return True
 
         every_second(tick)
+    elif kind == "unsaved":
+        # Xfce tells that a program has unsaved work, not which one.
+        window.set_title(_("Log out"))
+        body.append(common.label(_("Save your work, then log out"), "title-2"))
+        body.append(common.label(_("The company asked this machine to log you out, but an app is busy or has unsaved work. "
+                                   "What is not saved will be lost."), "paragraph"))
+        add_button(_("Log out"), "logout", "destructive-action")
+        state["focus"] = add_button(_("Stay logged in"), "stay")
     elif kind == "consent":
         admin = options["admin"] or _("The company's IT")
         window.set_title(_("Remote help"))
@@ -339,16 +350,20 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                       max_content_height=420)
         scroller.set_child(lists)
         body.append(scroller)
-        add_button(_("I understand"), "ok", "suggested-action").grab_focus()
+        add_button(_("I understand"), "ok", "suggested-action")
         window.connect("map", lambda _window: mark_shown())
     elif kind == "frozen":
         window.set_title(_("Your machine is frozen"))
         body.append(common.label(_("Your machine is frozen"), "title-2"))
         body.append(common.label(_("Your machine undoes every change when it restarts. Save your files on the shared "
                                    "drive or on a USB drive."), "paragraph"))
-        add_button(_("I understand"), "ok", "suggested-action").grab_focus()
+        add_button(_("I understand"), "ok", "suggested-action")
     if kind != "banner":
         body.append(buttons)
+    if state["focus"] is not None:
+        # Only now is it in the window. Asked for earlier, GTK drops the wish and takes the first button: Enter, from somebody
+        # who was typing when the question came, said "Log out" and lost what was not saved.
+        state["focus"].grab_focus()
     fit_window(window, view, window.get_default_size()[0])
     window.present()
     return window

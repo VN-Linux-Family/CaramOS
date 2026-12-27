@@ -58,6 +58,7 @@ class PromptContractTests(unittest.TestCase):
         self.assertEqual({"admin": "Minh", "mode": "control"},
                          prompts.parse("consent", ["--admin", "Minh", "--mode", "control"]))
         self.assertEqual({"admin": "Minh", "mode": "view"}, prompts.parse("banner", ["--admin", "Minh", "--mode", "view"]))
+        self.assertEqual({}, prompts.parse("unsaved", []))
         self.assertEqual({}, prompts.parse("notice", []))
         self.assertEqual({}, prompts.parse("frozen", []))  # part 3
 
@@ -72,7 +73,8 @@ class PromptContractTests(unittest.TestCase):
 
     def test_answers(self) -> None:
         self.assertEqual('{"answer": "read"}', prompts.answer_line("read"))
-        self.assertEqual({"message": "closed", "countdown": "timeout", "consent": "refuse", "banner": "stop",
+        self.assertEqual({"message": "closed", "countdown": "timeout", "unsaved": "stay",
+                          "consent": "refuse", "banner": "stop",
                           "notice": "ok", "frozen": "ok"}, prompts.DEFAULT_ANSWER)
         self.assertEqual(60, prompts.CONSENT_SECONDS)
         self.assertEqual(("9:05", "1:02:03", "0:00"), (prompts.remaining_text(545), prompts.remaining_text(3723),

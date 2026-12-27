@@ -3,7 +3,7 @@
 # /etc/grub.d/30_os-prober. The new system gets a file of its own beside it, 30_os-prober_caramos, which runs that one and
 # changes the name; 30_os-prober itself only loses its "executable" mark, which dpkg keeps when GRUB is updated. So every later
 # update-grub writes the same name. A computer that is already installed gets nothing of this.
-# With two Windows the entries keep "(on /dev/...)": the person has to tell them apart.
+# With two Windows (one may have its entry from CaramOS's own script for BitLocker, 30_caramos-windows) the entries keep "(on /dev/...)": the person has to tell them apart.
 # How Ubiquity runs this, and why the messages go to stderr: 50caramos_root_label. The menu is made after this.
 
 # Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see there).
@@ -21,7 +21,7 @@ cat > "$TARGET/etc/grub.d/30_os-prober_caramos" <<'SCRIPT' || { rm -f "$TARGET/e
 other=$(dirname "$0")/30_os-prober
 [ -e "$other" ] && [ ! -x "$other" ] || exit 0
 entries=$(sh "$other") || exit $?
-if [ "$(printf '%s\n' "$entries" | grep -c "^menuentry 'Windows Boot Manager ")" = 1 ]; then
+if [ -z "$CARAMOS_WINDOWS" ] && [ "$(printf '%s\n' "$entries" | grep -c "^menuentry 'Windows Boot Manager ")" = 1 ]; then
     printf '%s\n' "$entries" | sed "s/^menuentry 'Windows Boot Manager ([^']*)'/menuentry 'Windows'/"
 else
     printf '%s\n' "$entries" | sed "s/^menuentry 'Windows Boot Manager /menuentry 'Windows /"

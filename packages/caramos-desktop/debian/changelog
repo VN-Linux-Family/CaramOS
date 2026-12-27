@@ -53,6 +53,13 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * Cinnamon: a notice that is there when the scale or the screen changes
     stays whole on the screen.
   * Cinnamon's lock screen says in Vietnamese that the password was wrong.
+  * A Windows with BitLocker starts from the boot menu without its recovery
+    key: the entry "Windows" has the firmware itself start it.
+  * The boot menu: when Windows did not start although it was chosen, the
+    message says what helps: start CaramOS, wait a minute, restart, choose
+    Windows again. Two Windows on two disks have two names.
+  * The classic Start menu of Cinnamon with Vietnamese typing on: Ctrl+A and
+    another word replaces the old one.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 

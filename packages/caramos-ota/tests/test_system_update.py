@@ -879,6 +879,24 @@ class BusyTests(RunTestCase):
             self.assertEqual(su.run(), 0)    # the file stays, the lock is gone
         self.assertEqual(self.runner.installs(), [["curl"]])
 
+    def test_a_window_that_stays_open_does_not_keep_the_fixes_away(self):
+        """The window of caramos-upgrade holds the lock for as long as it is open, which can be weeks."""
+        self.packages(pkg("curl", SECURITY))
+        lock = Path(self.enterContext(tempfile.TemporaryDirectory())) / "caramos-upgrade.lock"
+        with patch.object(su, "UPGRADE_LOCK", lock), lock.open("w", encoding="utf-8") as upgrade:
+            fcntl.flock(upgrade, fcntl.LOCK_EX)
+            for hours in (0, 24, 24, 23):
+                self.now += timedelta(hours=hours)
+                self.assertEqual(su.run(), 75)
+            self.assertEqual(self.runner.installs(), [])
+            self.now += timedelta(hours=1)
+            self.assertEqual(su.run(), 0)
+            self.assertEqual(self.runner.installs(), [["curl"]])
+            self.now += timedelta(hours=24)
+            self.assertEqual(su.run(), 75, "the days are counted anew after a run")
+            self.now -= timedelta(days=900)
+            self.assertEqual(su.run(), 0, "a clock that was wrong does not make it wait for years")
+
     def test_a_run_that_is_not_due_does_not_come_back_for_the_lock(self):
         self.supply("AC", "Mains", 0)
         with self.lock.open("w", encoding="utf-8") as other:
@@ -1178,6 +1196,26 @@ class KernelWaitsTests(RunTestCase):
             self.assertEqual(0, su.run())
         self.assertEqual([["curl"]], self.runner.installs())
         self.assertEqual(["caramos-branding_1.7.0.3_all.deb"], [path.name for path in self.archives.glob("*.deb")])
+
+    def test_the_handover_of_the_next_start_keeps_all_its_downloads(self) -> None:
+        """It installs some packages again in the version that is there (a file in a form that CaramOS does not know), and the
+        daily update can bring one that it needs. With one file less nothing of it installs at the start, and the next
+        day the same happens again."""
+
+        names = ("nemo_6.6.3_amd64.deb", "libxapp1_2.8_amd64.deb", "caramos-branding_1.7.0.4_all.deb")
+        for name in (*names, "bash_1.0_amd64.deb"):
+            (self.archives / name).write_bytes(b"x")
+        handover_download._write_state(handover_download._State(handover_download.Prepared(
+            "1.7.0.4", "cinnamon", ("caramos-branding=1.7.0.4",), ("nemo=6.6.3",), tuple((name, 1) for name in names), False),
+            {}, ()))
+        there = "".join(f"installed\t{name}_amd64\n" for name in ("nemo_6.6.3", "libxapp1_2.8", "bash_1.0"))
+        with patch.object(su, "run_command", return_value=(0, there)):
+            su.drop_used_archives()
+        self.assertEqual(sorted(names), sorted(path.name for path in self.archives.glob("*.deb")))
+        self.prepared.unlink()    # the handover is done
+        with patch.object(su, "run_command", return_value=(0, there)):
+            su.drop_used_archives()
+        self.assertEqual([names[2]], [path.name for path in self.archives.glob("*.deb")])
 
     def test_no_download_goes_while_another_program_uses_apt(self) -> None:
         (self.archives / "bash_1.0_amd64.deb").write_bytes(b"x")

@@ -13,7 +13,7 @@ When it waits (skip_reason, exit code 0)
     happens then, and the timer tries again the next day.
 
 Phases
-    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits", "kernel_since", "no_room"}. A run does "security" when the last
+    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits", "kernel_since", "no_room", "upgrade_since"}. A run does "security" when the last
     one did "rest" or there was none, else "rest": a computer with 500 packages waiting gets the security ones first and
     the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
 
@@ -58,6 +58,8 @@ Busy
     CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
     (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
     that lock: it takes up to two hours, and the Update Center would be shut for as long.
+    The same while caramos-upgrade is at work, whose trial run begins anew when a package changes. Its window holds that
+    lock for as long as it is open, so this waits for UPGRADE_DAYS at most ("upgrade_since" in STATE_FILE).
 """
 
 from __future__ import annotations
@@ -97,6 +99,7 @@ POWER_SUPPLY = Path("/sys/class/power_supply")
 EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
+UPGRADE_DAYS = 3   # a window of caramos-upgrade that is left open keeps the fixes away for no longer
 DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cannot be read
 # Room kept on / without a new kernel. diskspace's own margin (1 GiB) is for a driver or a kernel: it would keep a security
 # fix of 5 MB away from a computer with 900 MB free.
@@ -400,7 +403,8 @@ def drop_used_archives(folder: Path | None = None) -> int:
     """Delete the downloads in apt's folder whose very version is installed, and return their bytes. apt-get keeps what
     it has installed, so on a nearly full computer the fixes themselves used up the room for the next ones. Not
     `apt-get clean`: what a handover has downloaded for the next start lies there too, and it is not installed yet. Nor
-    is what a cut left half installed, which the repair needs. apt's own lock is held meanwhile; when another program
+    is what a cut left half installed, which the repair needs. And nothing that a prepared handover counts on, also when
+    it is installed by now: it installs some packages again, and does not begin with one file less. apt's own lock is held meanwhile; when another program
     has it, nothing goes. Never raises."""
 
     freed = 0
@@ -411,6 +415,9 @@ def drop_used_archives(folder: Path | None = None) -> int:
             return 0
         done = {name.replace(":", "%3a") + ".deb" for status, _tab, name in
                 (line.partition("\t") for line in output.splitlines()) if status == "installed"}
+        from . import handover_download   # only here, as in handover_prepared()
+
+        done -= handover_download.prepared_files()
         with open(folder / "lock", "a", encoding="utf-8") as lock:
             fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             for path in sorted(folder.glob("*.deb")):
@@ -821,6 +828,23 @@ def cleanup(state: dict[str, Any]) -> None:
 # The run -----------------------------------------------------------------------------------------
 
 
+def _upgrade_at_work() -> bool:
+    """caramos-upgrade is at work or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
+
+    if not auto_update.ota_busy(UPGRADE_LOCK):
+        return False
+    state = load_state()
+    age = _age(state.get("upgrade_since"))
+    if age is None:
+        state["upgrade_since"] = _stamp()
+        try:
+            save_state(state)
+        except OSError as exc:
+            log_warn(f"System update: cannot write {STATE_FILE} ({exc})")
+        return True
+    return timedelta(0) <= age < timedelta(days=UPGRADE_DAYS)
+
+
 def _finish(state: dict[str, Any], failed: bool) -> int:
     state["last_run"] = _stamp()
     state["failures"] = int(state.get("failures") or 0) + 1 if failed else 0
@@ -872,6 +896,7 @@ def _room_waits(state: dict[str, Any], phase: str, why: str = "") -> None:
 
 def _update() -> int:
     state = load_state()
+    state.pop("upgrade_since", None)
     _sweep()
     stopped = prepare()
     if stopped is not None:
@@ -951,7 +976,7 @@ def run() -> int:
     if auto_update.ota_busy():
         log_info("System update waits: another program holds the CaramOS update lock; trying again in 15 minutes")
         return EXIT_RETRY
-    if auto_update.ota_busy(UPGRADE_LOCK):
+    if _upgrade_at_work():
         log_info("System update waits: the upgrade to the next CaramOS is being prepared; trying again in 15 minutes")
         return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,

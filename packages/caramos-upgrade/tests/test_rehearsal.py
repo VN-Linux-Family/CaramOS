@@ -214,6 +214,13 @@ class LookTests(unittest.TestCase):
         with mock.patch.object(rehearse.aside, "MOST_FILES", 0):
             self.assertEqual(self.look(), [])
 
+    def test_a_new_package_whose_script_names_its_own_file(self) -> None:
+        """python3.14-minimal has /usr/bin/python3.14, and its scripts name that path. A person's own program there was taken for one that a
+        script had made: written over, and not named."""
+        self.machine.write("/usr/bin/tool3", "of the person")
+        self.scripted("[ -x $DPKG_ROOT/usr/bin/tool3 ] || exit 0", {"/usr/bin/tool3": "of the package"})
+        self.assertEqual(self.look(), ["saved /usr/bin/tool3"])
+
     def test_a_link_that_a_tool_of_a_package_has_made(self) -> None:
         """phpenmod makes one in /etc/php/8.3 for each module, 40 with Apache: more than can be put aside, so every such computer
         was refused. Nobody's work is in a link to a file of a package. One to somebody's own file is named, and so is a link
@@ -325,12 +332,14 @@ class LookTests(unittest.TestCase):
                   f"printf 'LANG=vi_VN.UTF-8\\nLC_TIME=vi_VN.UTF-8\\n' > $DPKG_ROOT/etc/locale.conf; ln -sf ../locale.conf $DPKG_ROOT{language}")
         self.scripted(script)
         self.assertEqual(self.look(), [])
-        for path, mine in ((keyboard, "XKBLAYOUT=vn\n"), (keyboard, "XKBLAYOUT=us\nsetleds +num\n"), (language, "LANG=en_US.UTF-8\n"), (language, "LC_PAPER=vi_VN\n")):
+        # The programs of the system write the file of the language (changes.WRITTEN_BY_PROGRAMS): another language stops the upgrade.
+        for path, mine, code in ((keyboard, "XKBLAYOUT=vn\n", "saved"), (keyboard, "XKBLAYOUT=us\nsetleds +num\n", "saved"),
+                                 (language, "LANG=en_US.UTF-8\n", "setting")):
             with self.subTest(path=path, mine=mine):
                 shutil.rmtree(self.tmp / "two")
                 before = self.machine.root.joinpath(path[1:]).read_text(encoding="utf-8")
                 self.machine.write(path, mine)
-                self.assertIn(f"saved {path}", self.look())
+                self.assertIn(f"{code} {path}", self.look())
                 self.machine.write(path, before)
 
     def test_the_same_content(self) -> None:
@@ -661,6 +670,13 @@ class StageTests(unittest.TestCase):
         self.meanwhile = lambda: self.machine.installed("other", str(len(self.tasks)))
         self.assertEqual((self.go().lines, len(self.tasks)), (["changed"], stages.ROUNDS))
         self.assertIsNone(stages.rehearsed(self.view))
+
+    def test_beginning_anew_is_told(self) -> None:
+        """The computer's own update came during the trial run, and another one of twenty minutes began without a word."""
+        said = []
+        self.meanwhile = lambda: self.machine.installed("other") if len(self.tasks) == 1 else None
+        self.go(say=lambda stage, *_, **more: said.append((stage, more.get("again", False))))
+        self.assertEqual(list(dict.fromkeys(said)), [(stage, again) for again in (False, True) for stage in ("look", "fetch", "rehearse")])
 
     def test_a_change_is_noticed_at_once(self) -> None:
         """Before the rehearsal begins, and in the middle of it: it takes a quarter of an hour."""

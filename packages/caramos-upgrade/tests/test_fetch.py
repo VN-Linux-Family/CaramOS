@@ -18,6 +18,9 @@ from caramos17 import MINT, UBUNTU, Caramos17
 from caramos_upgrade import cuts, fetch
 from caramos_upgrade.view import UpgradeView
 
+# Before the tests make them short.
+WAITS = fetch.WAITS
+
 
 class FetchCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -29,6 +32,7 @@ class FetchCase(unittest.TestCase):
         self.before = self.snapshot()
         self.machine.requests()
         self.said: list[tuple[int, int]] = []
+        self.more: list[dict] = []
 
     def planned(self) -> tuple[UpgradeView, list[str], dict]:
         view = self.machine.view()
@@ -43,7 +47,7 @@ class FetchCase(unittest.TestCase):
 
     def fetch(self, *, metered: bool = False, say: Callable[[int, int], None] | None = None) -> fetch.End:
         end = fetch.run(self.view, self.names, self.files, metered=metered,
-                        say=say or (lambda *how: self.said.append(how)))
+                        say=say or (lambda *how, **more: self.said.append(how) or self.more.append(more)))
         self.assertIn(end.code, ("", *fetch.ENDS))
         self.assertEqual(self.snapshot(), self.before, "the computer itself")
         return end
@@ -145,6 +149,40 @@ class FetchTests(FetchCase):
         self.assertEqual(len(tries), 2)
         self.assertLessEqual(clock[0], 6 * fetch.STILL)
         wait.assert_called_once()
+
+    def test_nothing_comes_and_the_person_hears_of_it(self) -> None:
+        """The cable was out, and the window said "0 KB/s" for nine and a half minutes. After a minute it is told, during the tries
+        and between them, and no more as soon as a byte has come."""
+        bring, clock, tries = UpgradeView.bring, [0.0], []
+
+        def still(view: UpgradeView, names: list[str], total: int, progress: Callable[[int, int], None]) -> None:
+            tries.append(names)
+            if len(tries) > 3:
+                return bring(view, names, total, progress)
+            for second in range(80):
+                clock[0] += 1
+                progress(1 if len(tries) == 1 and second > 0 else 0, total)
+            raise fetch.ViewError("E: Failed to fetch http://a.example.org/x.deb Connection timed out")
+
+        def wait(seconds: float, tick: Callable[[], None]) -> None:
+            clock[0] += 5
+            tick()
+
+        times: list[tuple[float, dict]] = []
+        with (mock.patch.object(UpgradeView, "bring", still), mock.patch.object(fetch.time, "monotonic", lambda: clock[0]),
+              mock.patch.object(fetch, "_wait", wait), mock.patch.object(fetch, "WAITS", (5,) * 5)):
+            self.assertEqual(self.fetch(say=lambda *_, **more: times.append((clock[0], more))), fetch.End())
+        quiet = [more for now, more in times if now < 2 + fetch.SILENT]
+        self.assertTrue(quiet and not any(quiet))
+        while_away = [more for now, more in times if 2 + fetch.SILENT <= now < clock[0]]
+        self.assertTrue(while_away)
+        self.assertEqual({more.get("still") for more in while_away}, {True})
+        self.assertEqual(times[-1][1], {}, "it comes again")
+
+    def test_it_waits_long_enough_for_the_network(self) -> None:
+        """The person was told that it goes on by itself: not only for the first four minutes."""
+        self.assertGreaterEqual(sum(WAITS), 3600)
+        self.assertLessEqual(max(WAITS), 60)
 
     def test_a_damaged_file_comes_again(self) -> None:
         """After a power cut a file can have its size and nothing in it. apt would take it."""

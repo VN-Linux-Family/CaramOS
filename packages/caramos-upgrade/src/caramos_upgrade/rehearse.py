@@ -39,8 +39,8 @@ These stop the upgrade. The person only has to know of these (NOTES):
 
 What the trial run is for here is to name the files of a person. No list of names can have everything that the scripts of all
 packages write: Ubuntu's Wine alone stopped every computer that had it. So a file never stops the upgrade when it can be put
-aside, and nothing at all is said of one that a script of a package has made (_by_a_script), nor of a link in /etc to a file of
-a package, as phpenmod makes 20 for each program with PHP: nobody's work is in it. Where that is a mistake, a person
+aside, and nothing at all is said of one that a script of a package has made (_by_a_script), unless a new package has a file of its
+own in that place (_taken), nor of a link in /etc to a file of a package, as phpenmod makes 20 for each program with PHP: nobody's work is in it. Where that is a mistake, a person
 reads of a file that is not theirs, or finds an own one that they had put in the place of a script's only in the copy for the
 way back, for 30 days. A computer that cannot go up over it is the worse mistake.
 """
@@ -360,7 +360,8 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     if links:
         log.info("links to files of packages that go: %s", " ".join(map(str, sorted(links))))
         lost = [path for path in lost if path not in links]
-    made = _by_a_script([copy.real, copy.root], [*lost, *other])
+    # dpkg itself writes over the ones in `taken`: that a script names the path as well, as python3.14's do, says nothing about them.
+    made = _by_a_script([copy.real, copy.root], [path for path in (*lost, *other) if path not in taken])
     if made:
         log.info("written by the scripts of packages: %s", " ".join(map(str, made)))
     lost, other = ([path for path in paths if path not in made] for paths in (lost, other))

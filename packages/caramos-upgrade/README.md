@@ -214,7 +214,7 @@ file không còn cần thì xóa.
 | Mã | Khi nào |
 | --- | --- |
 | `fetch-metered` | mạng tính tiền theo dung lượng, mà chưa có `--even-metered` |
-| `fetch-offline` | mất mạng, đợi một lúc vẫn chưa có lại |
+| `fetch-offline` | mất mạng, đợi hơn một tiếng vẫn chưa có lại (sau một phút không tải được gì, cửa sổ đã nói là đang đợi mạng) |
 | `fetch-room` | ổ đĩa gần đầy |
 | `fetch-renewed` | kho vừa đổi gói; chương trình tự xem lại từ đầu, quá ba lần mới báo |
 | `fetch-damaged` | file tải về sai, tải lại vẫn sai |

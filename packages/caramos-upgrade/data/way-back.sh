@@ -23,6 +23,15 @@ else
   START='' T=$W/computer
 fi
 
+# The letters of Vietnamese on the console. Of console-setup's fonts only those by the name of Fixed have all of them (the ones
+# of Terminus lack ạ, ế, ộ and 30 more, and the console shows a black diamond for each). They are small, so they are doubled
+# where that leaves 64 letters in a line: from 1024 pixels on.
+letters() {  # COMMAND TO GET INTO THE COPY
+  "$@" /usr/bin/setfont Vietnamese-Fixed16 2>/dev/null || return 0
+  columns=$("$@" /usr/bin/stty size 2>/dev/null | cut -d ' ' -f 2)
+  [ "${columns:-0}" -lt 128 ] || "$@" /usr/bin/setfont -d Vietnamese-Fixed13 2>/dev/null || "$@" /usr/bin/setfont Vietnamese-Fixed16 2>/dev/null
+}
+
 say() { printf '\n%s\n%s\n' "$1" "$2"; }
 field() { printf '%s\n' "$1" | cut -d '|' -f "$2"; }
 
@@ -97,6 +106,8 @@ mkdir -p $W $W/source
 if [ -n "$START" ]; then
   # Only our words on the screen, not those of the start.
   printf '\033[1;37m\033[2J\033[H'
+  # Until the copy is open there is only the one that the initrd has (wayback.LETTERS), for what may go wrong before that.
+  setfont /caramos-before.psf 2>/dev/null
   mount -o remount,rw "$T" || give_up "ổ đĩa chỉ cho đọc." "the disk is read-only."
 else
   mkdir -p "$T"
@@ -132,8 +143,7 @@ IFS=$OLD_IFS
 # The modules of this kernel are in the copy, and the letters of the Vietnamese language as well.
 chroot "$S" /sbin/modprobe -a vfat nls_cp437 nls_iso8859-1 nls_ascii 2>/dev/null
 mount -t efivarfs efivarfs "$S/sys/firmware/efi/efivars" 2>/dev/null && MOUNTED="$S/sys/firmware/efi/efivars $MOUNTED"
-# Large letters, where the screen can show them; the small ones are for a screen that has text only.
-[ -z "$START" ] || chroot "$S" /usr/bin/setfont Vietnamese-TerminusBold24x12 2>/dev/null || chroot "$S" /usr/bin/setfont Vietnamese-Fixed16 2>/dev/null
+[ -z "$START" ] || letters chroot "$S"
 chroot "$S" /sbin/vgchange -ay >/dev/null 2>&1
 
 drives vfat

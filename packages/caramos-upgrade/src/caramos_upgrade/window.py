@@ -153,13 +153,12 @@ class Controller(base.Controller):
 
     def _page_progress(self) -> None:
         super()._page_progress()
-        self.count = None
+        self.count = label(text="")
+        self.body.pack_start(self.count, False, False, 0)
+        self.body.reorder_child(self.count, 3)   # below the words of the stage
+        self.count.set_no_show_all(True)
+        self._show_count()
         if self.message.get("stage") == "rehearse":
-            self.count = label(text="")
-            self.body.pack_start(self.count, False, False, 0)
-            self.body.reorder_child(self.count, 3)   # below the words of the stage
-            self.count.set_no_show_all(True)
-            self._show_count()
             self._say_when_long("rehearse")
 
     def _show_bar(self) -> None:
@@ -168,13 +167,13 @@ class Controller(base.Controller):
             self._show_count()
 
     def _show_count(self) -> None:
-        text = self.words.count(self.lang, self.message)
-        before = self.count.get_visible()
+        text = self.words.news(self.lang, self.message)
+        before = self.count.get_text()
         self.count.set_text(text)
         self.count.set_visible(bool(text))
-        if text and self.long is not None:   # it moves again
+        if self.words.count(self.lang, self.message) and self.long is not None:   # it moves again
             self.long.hide()
-        if bool(text) != before:
+        if text.count("\n") != before.count("\n") or bool(text) != bool(before):
             self._fit()
 
     def _say_when_long(self, what: str) -> None:

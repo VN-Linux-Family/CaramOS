@@ -58,7 +58,7 @@ Busy
     CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
     (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
     that lock: it takes up to two hours, and the Update Center would be shut for as long.
-    The same while caramos-upgrade is at work, whose trial run begins anew when a package changes. Its window holds that
+    The same while the upgrade to the next CaramOS is being prepared, whose trial run begins anew when a package changes. Its window holds that
     lock for as long as it is open, so this waits for UPGRADE_DAYS at most ("upgrade_since" in STATE_FILE).
 """
 
@@ -99,7 +99,7 @@ POWER_SUPPLY = Path("/sys/class/power_supply")
 EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
-UPGRADE_DAYS = 3   # a window of caramos-upgrade that is left open keeps the fixes away for no longer
+UPGRADE_DAYS = 3   # a window of the upgrade that is left open keeps the fixes away for no longer
 DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cannot be read
 # Room kept on / without a new kernel. diskspace's own margin (1 GiB) is for a driver or a kernel: it would keep a security
 # fix of 5 MB away from a computer with 900 MB free.
@@ -829,7 +829,7 @@ def cleanup(state: dict[str, Any]) -> None:
 
 
 def _upgrade_at_work() -> bool:
-    """caramos-upgrade is at work or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
+    """The upgrade to the next CaramOS is at work or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
 
     if not auto_update.ota_busy(UPGRADE_LOCK):
         return False

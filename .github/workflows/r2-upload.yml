@@ -4,8 +4,11 @@
 # cinnamon.part00, cinnamon.part01, ... and xfce.part00, ...
 #
 # Run by hand, on this branch. `dry` is on by default: the parts are fetched, joined and checked, the bucket is listed,
-# and nothing is written. Only names of 2.0.0 trials are taken. Nothing on R2 is ever deleted here, a file that is
-# already there is not replaced (unless `overwrite` is on), and the releases' SHA256SUMS files are left alone.
+# and nothing is written. Only names of 2.0.0 trials are taken. A file that is already there is not replaced (unless
+# `overwrite` is on), and the releases' SHA256SUMS files are left alone.
+#
+# With `take_back` nothing is fetched or uploaded: the three files named in cinnamon_iso, xfce_iso and sums are deleted
+# from R2, and no other. With `dry` it only says which of them are there.
 #
 # Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on
 # caramos-iso only).
@@ -46,6 +49,10 @@ on:
         description: "Replace files of the same name on R2"
         type: boolean
         default: false
+      take_back:
+        description: "Upload nothing: delete these three files from R2 (with dry: only say what is there)"
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -53,6 +60,7 @@ env:
   BUCKET: caramos-iso
   DRY: ${{ inputs.dry }}
   OVERWRITE: ${{ inputs.overwrite }}
+  TAKE_BACK: ${{ inputs.take_back }}
   CINNAMON_ISO: ${{ inputs.cinnamon_iso }}
   CINNAMON_SHA256: ${{ inputs.cinnamon_sha256 }}
   XFCE_ISO: ${{ inputs.xfce_iso }}
@@ -89,8 +97,11 @@ jobs:
           for bytes in "${CINNAMON_BYTES}" "${XFCE_BYTES}"; do
             [[ "${bytes}" =~ ^[1-9][0-9]{9}$ ]] || wrong "not the size of an ISO: ${bytes}"
           done
-          [[ "${DRY}" =~ ^(true|false)$ && "${OVERWRITE}" =~ ^(true|false)$ ]] || wrong "dry, overwrite: true or false"
-          echo "${trial}: good, dry=${DRY}, overwrite=${OVERWRITE}"
+          for switch in "${DRY}" "${OVERWRITE}" "${TAKE_BACK}"; do
+            [[ "${switch}" =~ ^(true|false)$ ]] || wrong "dry, overwrite, take_back: true or false"
+          done
+          [ "${OVERWRITE}${TAKE_BACK}" != truetrue ] || wrong "overwrite or take_back, not both"
+          echo "${trial}: good, dry=${DRY}, overwrite=${OVERWRITE}, take_back=${TAKE_BACK}"
 
       - name: List the bucket
         env:
@@ -110,6 +121,7 @@ jobs:
           head="$(aws s3api head-object --bucket "${BUCKET}" --key "${name}" --endpoint-url "${endpoint}" \
             --query ContentLength --output text)"
           [ "${head}" = "${size}" ] || { echo "::error::${name}: ${head} bytes, listed with ${size}"; exit 1; }
+          [ "${TAKE_BACK}" = false ] || exit 0
           for name in "${CINNAMON_ISO}" "${XFCE_ISO}" "${SUMS}"; do
             if jq -e --arg name "${name}" '.Contents // [] | any(.Key == $name)' "${RUNNER_TEMP}/on-r2.json" > /dev/null
             then
@@ -121,6 +133,7 @@ jobs:
   image:
     name: ISO (${{ matrix.edition }})
     needs: check
+    if: ${{ !inputs.take_back }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # GitHub shows a draft release only to those who can write to the repository: with `contents: read` the token gets
@@ -210,6 +223,7 @@ jobs:
   sums:
     name: Sum file
     needs: image
+    if: ${{ !inputs.take_back }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -248,3 +262,44 @@ jobs:
             --query ContentLength --output text)"
           [ "${size}" = "$(stat -c %s "${SUMS}")" ] || { echo "::error::${SUMS} on R2 has ${size} bytes"; exit 1; }
           echo "${SUMS} is on R2: ${size} bytes" | tee -a "${GITHUB_STEP_SUMMARY}"
+
+  # Whole names, one by one: never a prefix, a pattern or a folder.
+  take-back:
+    name: Take the trial back
+    needs: check
+    if: ${{ inputs.take_back }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Delete the three files
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          # The size of the file with exactly this name; nothing when there is none.
+          size_of() {
+            aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "$1" --endpoint-url "${endpoint}" --output json |
+              jq -rs --arg name "$1" '.[] | .Contents // [] | .[] | select(.Key == $name) | .Size'
+          }
+          trial='^CaramOS-2\.0\.0-test[1-9][0-9]*(-(cinnamon|xfce)-amd64\.iso|\.sha256)$'
+          for name in "${CINNAMON_ISO}" "${XFCE_ISO}" "${SUMS}"; do
+            [[ "${name}" =~ ${trial} ]] || { echo "::error::not a file of a 2.0.0 trial: ${name}"; exit 1; }
+          done
+          for name in "${CINNAMON_ISO}" "${XFCE_ISO}" "${SUMS}"; do
+            size="$(size_of "${name}")"
+            if [ -z "${size}" ]; then
+              result="not on R2"
+            elif [ "${DRY}" != false ]; then
+              result="${size} bytes, would be deleted"
+            else
+              aws s3api delete-object --bucket "${BUCKET}" --key "${name}" --endpoint-url "${endpoint}" > /dev/null
+              left="$(size_of "${name}")"
+              [ -z "${left}" ] || { echo "::error::${name} is still on R2"; exit 1; }
+              result="${size} bytes, deleted"
+            fi
+            echo "${name}: ${result}" | tee -a "${GITHUB_STEP_SUMMARY}"
+          done
+          [ "${DRY}" = false ] || echo "Dry run: nothing was deleted" | tee -a "${GITHUB_STEP_SUMMARY}"

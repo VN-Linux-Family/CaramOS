@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import sysconfig
@@ -62,6 +63,8 @@ def _read(path: Path) -> dict | None:
 
 
 def _write(path: Path, document: dict) -> None:
+    """In one step; an administrator's file keeps its owner and mode, as CaramOS and CaramOS Doanh nghiệp keep them."""
+    before = path.stat() if path.exists() else None
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, name = tempfile.mkstemp(prefix=".caramos-ky-so-", dir=path.parent)
     try:
@@ -70,7 +73,9 @@ def _write(path: Path, document: dict) -> None:
             stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
-        os.chmod(name, 0o644)
+        if before is not None:
+            os.chown(name, before.st_uid, before.st_gid)
+        os.chmod(name, stat.S_IMODE(before.st_mode) if before is not None else 0o644)
         os.replace(name, path)
     except BaseException:
         Path(name).unlink(missing_ok=True)

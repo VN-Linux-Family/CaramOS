@@ -57,6 +57,17 @@ class FirefoxTests(unittest.TestCase):
         browsers.firefox_remove(self.root)
         self.assertEqual(self.read(), theirs)
 
+    def test_the_owner_and_the_mode_stay(self):
+        """A school's file that a group may write: it became root's alone, and the next change of theirs failed."""
+        self.policies.parent.mkdir(parents=True)
+        self.policies.write_text(json.dumps({"policies": {}}), encoding="utf-8")
+        self.policies.chmod(0o664)
+        with mock.patch.object(browsers.os, "chown") as chown:
+            browsers.firefox_add(self.root)
+            browsers.firefox_remove(self.root)
+        self.assertEqual(stat.S_IMODE(self.policies.stat().st_mode), 0o664)
+        self.assertEqual({(os.getuid(), os.getgid())}, {call.args[1:] for call in chown.call_args_list})
+
     def test_the_older_form_is_kept(self):
         self.policies.parent.mkdir(parents=True)
         self.policies.write_text(json.dumps({"policies": {"SecurityDevices": {"Old": "/old.so"}}}), encoding="utf-8")

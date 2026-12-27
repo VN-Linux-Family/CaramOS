@@ -537,7 +537,8 @@ def prepare() -> int | None:
     if _unfinished():
         log_warn("System update: dpkg is left half configured; running dpkg --configure -a first")
         code, output = _step(list(DPKG_CONFIGURE), "dpkg --configure -a")
-        if code != 0 and _old_kernel("free", run_command):
+        # Not on Mint 27, where Mint's own tool moved the computer: this caramos-ota pins no kernel of another base.
+        if code != 0 and not moved_by_mint() and _old_kernel("free", run_command):
             code, output = _step([*INHIBIT, *DPKG_CONFIGURE], "dpkg --configure -a")
         if code != 0:
             # Also when a package was unpacked and what it needs is still old or half installed: apt's repair is the way

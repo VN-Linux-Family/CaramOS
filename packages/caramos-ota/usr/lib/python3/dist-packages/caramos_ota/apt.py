@@ -218,6 +218,32 @@ def update_caramos_sources() -> bool:
     return result.returncode == 0
 
 
+NO_SPACE = "No space left on device"
+# Less room than this on a drive that an update writes to: an install that failed there failed for want of room.
+FULL_BYTES = 100 * 1024 * 1024
+
+
+def drive_full(statvfs=os.statvfs) -> bool:
+    """A drive that apt and dpkg write to has next to no room left."""
+
+    for path in ("/", "/var/lib/apt/lists", "/var/cache/apt/archives", "/var/lib/dpkg"):
+        try:
+            info = statvfs(path)
+        except OSError:
+            continue
+        if info.f_bavail * info.f_frsize < FULL_BYTES:
+            return True
+    return False
+
+
+def say_drive_full() -> None:
+    """The Update Center knows this line (DRIVE_FULL in caramos_ota_notifier.app)."""
+
+    print("Error: The drive is full.")
+    print("Free some room, then try again.")
+    log_error("The drive is full")
+
+
 def unreachable_ppa() -> None:
     """The CaramOS PPA could not be fetched: stop, so the check counts as failed. systemd tries it again an hour later,
     and the Update Center says it could not check (UNREACHABLE in caramos_ota_notifier.app)."""
@@ -238,6 +264,11 @@ def apt_update() -> None:
     if result.returncode == 0 and not ppa_failed:
         log_info("apt-get update completed")
         return
+    if NO_SPACE in (result.stderr or "") and (failed or result.returncode != 0):
+        # apt reports it as a download that failed, the CaramOS PPA's too: the network is fine.
+        say_drive_full()
+        print(f"Log: {current_log_file()}")
+        raise SystemExit(EXIT_APT)
     if ppa_failed:
         # apt-get update ends with 0 when a source cannot be reached at all (no network, a name that does not
         # resolve, a firewall), with only a warning; it then keeps the old CaramOS list. Up to 1.5.0 the check
@@ -617,9 +648,11 @@ def mend_package_scripts() -> bool:
             ok = False
     return ok
 
-def repair_apt() -> bool:
-    return run_command(apt_get("--fix-broken", "install", "--yes"), allow_fail=True,
-                       env=noninteractive_environment()).returncode == 0
+def repair_apt(*, download: bool = True) -> bool:
+    """download=False: apt finishes what it can with the files that are here, and brings no package."""
+
+    return run_command(apt_get(*([] if download else ["--no-download"]), "--fix-broken", "install", "--yes"),
+                       allow_fail=True, env=noninteractive_environment()).returncode == 0
 
 
 def print_repair_result(ok: bool, success_message: str, failure_message: str) -> None:

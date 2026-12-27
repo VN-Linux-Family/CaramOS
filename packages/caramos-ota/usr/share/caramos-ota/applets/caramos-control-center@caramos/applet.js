@@ -5192,7 +5192,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._bluetoothRenderSignature = this._bluetoothListSignature();
 
         const bluezState = this._bluezBackend ? this._bluezBackend.snapshot() : null;
-        const bluezDevices = bluezState && bluezState.available ? bluezState.devices : [];
+        // Off: nothing to search with and nothing to connect, as the Wi-Fi list says it. The tile switches it on.
+        const off = !!(bluezState && bluezState.available && !(bluezState.adapter && bluezState.adapter.powered));
+        const bluezDevices = bluezState && bluezState.available && !off ? bluezState.devices : [];
         const list = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-inline-list' });
         if (bluezState && bluezState.adapter && bluezState.adapter.discovering) {
             list.add_child(new St.Label({
@@ -5213,9 +5215,9 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             });
         } else {
             list.add_child(new St.Label({
-                text: bluezState && bluezState.available
-                    ? _('No available or connected devices')
-                    : _('BlueZ unavailable; open Bluetooth settings'),
+                text: off ? _('Bluetooth is off')
+                    : bluezState && bluezState.available ? _('No available or connected devices')
+                        : _('BlueZ unavailable; open Bluetooth settings'),
                 style_class: 'caramos-cc-expand-empty',
             }));
         }
@@ -5223,16 +5225,18 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         body.add_child(list);
         body.add_child(new St.Widget({ style_class: 'caramos-cc-expand-separator' }));
         const discovering = !!(bluezState && bluezState.adapter && bluezState.adapter.discovering);
-        body.add_child(createIconRow(
-            discovering ? 'media-playback-stop-symbolic' : 'view-refresh-symbolic',
-            discovering ? _('Stop searching') : _('Search for new devices'),
-            null,
-            () => {
-                if (!this._bluezBackend) return;
-                if (discovering) this._bluezBackend.stopDiscovery();
-                else this._bluezBackend.startDiscovery();
-            }
-        ));
+        if (bluezState && bluezState.available && !off) {
+            body.add_child(createIconRow(
+                discovering ? 'media-playback-stop-symbolic' : 'view-refresh-symbolic',
+                discovering ? _('Stop searching') : _('Search for new devices'),
+                null,
+                () => {
+                    if (!this._bluezBackend) return;
+                    if (discovering) this._bluezBackend.stopDiscovery();
+                    else this._bluezBackend.startDiscovery();
+                }
+            ));
+        }
         body.add_child(createIconRow('preferences-system-symbolic', _('Bluetooth settings'), null, () => {
             this._closeInlinePanel();
             spawnAllowed('bluetoothSettings');

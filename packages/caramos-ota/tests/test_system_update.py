@@ -399,6 +399,19 @@ class DpkgRepairTests(RunTestCase):
         self.assertEqual([["a"]], self.runner.installs())
         self.assertEqual("dkms-does-not-build: evdi/1.14", self.state()["waits"])
 
+    def test_no_old_kernel_is_kept_on_a_computer_that_mint_moved(self):
+        """Its kernels are those of Mint 27: this caramos-ota pins none there. A pin from before still goes."""
+
+        self.audits(AUDIT, "")
+        self.runner.on(("--configure",), (1, "dpkg: error"))
+        with patch.object(su, "moved_by_mint", return_value=True), \
+                patch.object(old_kernel, "free", return_value=True) as free, \
+                patch.object(old_kernel, "look_again") as look:
+            self.assertEqual(su.run(), 0)
+        free.assert_not_called()
+        self.assertEqual(1, len(self.runner.with_arg("--configure")))
+        look.assert_called()
+
     def test_a_fault_in_old_kernel_leaves_the_run_as_it_was(self):
         with patch.object(old_kernel, "look_again", side_effect=ValueError("x")):
             self.assertEqual(su.run(), 0)

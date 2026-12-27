@@ -17,6 +17,7 @@ from .apt import (
     candidate_version,
     configure_once,
     detect_updates,
+    drive_full,
     downgrade_package,
     finish_interrupted_dpkg,
     install_packages,
@@ -30,6 +31,7 @@ from .apt import (
     repair_apt,
     repair_dpkg,
     repairable_packages,
+    say_drive_full,
     version_ge,
 )
 from caramos_ota_update import zalo_update
@@ -276,7 +278,8 @@ def self_update_waits(candidate: str, reason: str) -> None:
         print(_("caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this "
                 "version lists them. To let it in: sudo apt-mark unhold caramos-ota") % release)
     else:
-        print(f"{_('CaramOS %s waits.') % release} {why_it_waits(reason)}".rstrip())
+        words = _("CaramOS %s waits.") % release   # not inside the f-string, where xgettext does not look
+        print(f"{words} {why_it_waits(reason)}".rstrip())
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -356,6 +359,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
     if candidate not in ("", "(none)"):
         gate("remember_failed", gate("release_of", candidate, default=candidate), default=None)    # the daily count
     log_error("OTA self-update failed")
+    if drive_full():
+        say_drive_full()
     print("Error: Failed to update caramos-ota before checking/running migrations.")
     print(f"Log: {current_log_file()}")
     raise SystemExit(EXIT_APT)
@@ -836,8 +841,44 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
         print(f"    {package.get('name', '?')}  {old} → {package.get('new_version', '?')}")
 
 
-def do_repair() -> None:
-    """Run best-effort APT/dpkg repair."""
+def left_unfinished() -> tuple[dict[str, bool], bool]:
+    """(package that dpkg did not finish or whose dependencies are not met → whether it has to be installed again,
+    whether apt is content). Without unfinished.py, broken in some way, only what dpkg did not finish."""
+
+    try:
+        from . import unfinished
+
+        found = {name: unfinished.needs_reinstall(status) for name, (status, _version) in unfinished.states().items()}
+        whole, named = unfinished.dependencies()
+        return {**dict.fromkeys(named, False), **found}, whole
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not look at every unfinished package: {type(error).__name__}")
+        return dict.fromkeys(broken_packages(), False), True
+
+
+def go_on_with_repair(left: dict[str, bool], *, skip_self_update: bool) -> None:
+    """What dpkg and apt could not finish with the files they have: fresh lists of software, then the self-update for
+    caramos-ota (its turn in the rollout and a hold count, as in a check) and the repair of the CaramOS packages. After
+    the restart into the new engine (skip_self_update) only the repair. Ends the program where a check would, without a
+    network for example."""
+
+    if not skip_self_update:
+        verify_repo()
+        apt_update()
+        if "caramos-ota" in left:
+            self_update_ota_if_needed(skip_self_update=False, reexec_args=["caramos-ota", "--repair",
+                                                                           "--skip-self-update"], repair=True)
+            return
+    repair_unfinished(downloaded_only=False)
+    if any(left_unfinished()[0].values()):
+        repair_apt()    # a package of somebody else, whose file the lists of before did not have
+
+
+def do_repair(*, skip_self_update: bool = False) -> None:
+    """Repair APT and dpkg. EXIT_APT, with what is left, when something is still not installed at the end: up to 1.7.0
+    it ended with 0, and could print a tick, while caramos-ota itself was half installed after a power cut.
+    EXIT_APT_BUSY while another program installs: then nothing could run here, and a package that is not whole is in
+    the middle of that program's work."""
 
     print("CaramOS OTA Repair")
     print("──────────────────\n")
@@ -849,7 +890,37 @@ def do_repair() -> None:
     print_repair_result(repair_dpkg(), "dpkg configure completed", "dpkg configure had errors")
 
     print("\nRunning apt-get --fix-broken install ...")
-    print_repair_result(repair_apt(), "apt fix-broken install completed", "apt fix-broken install had errors")
+    # It waits for dpkg's lock; dpkg above does not. Where a check installs nothing (below), it fetches nothing either.
+    repaired = repair_apt(download=False) if moved_by_mint() else repair_apt()
+    print_repair_result(repaired, "apt fix-broken install completed", "apt fix-broken install had errors")
+    if not repaired and auto_update.apt_busy():
+        apt_busy_exit()
+
+    left, whole = left_unfinished()
+    if left:
+        print("\n" + _("Still not completely installed: %s.") % ", ".join(sorted(left)))
+        # Where a check installs nothing, the repair fetches nothing either: it would bring a caramos-ota made for the
+        # base before onto Mint 27, for example.
+        if moved_by_mint():
+            print(moved_sentence())
+        else:
+            print(_("Looking for new files to finish the repair…"), flush=True)
+            go_on_with_repair(left, skip_self_update=skip_self_update)
+            left, whole = left_unfinished()
+    if left or not whole:
+        if auto_update.apt_busy():
+            apt_busy_exit()
+        names = ", ".join(sorted(left))
+        log_error(f"The repair did not finish: {names or 'apt-get check reports an error'}")
+        if left:
+            print("\n" + _("The repair is not finished. Still not completely installed: %s.") % names)
+        else:
+            print("\n" + _("The repair is not finished: apt still reports an error."))
+        if drive_full():
+            say_drive_full()
+        print(_("To see the error: %s.") % ("sudo dpkg --audit" if left else "sudo apt-get check"))
+        print(f"Log: {current_log_file()}")
+        raise SystemExit(EXIT_APT)
 
     print("\nRepair finished. Check log for details:")
     print(f"  {current_log_file()}")
@@ -866,9 +937,15 @@ def do_rollback(state: dict[str, Any]) -> None:
         return
 
     txn_id = str(txn.get("id", "?"))
+    packages = [p for p in txn.get("packages", []) if isinstance(p, dict)]
+    if not packages and not txn.get("planned_migrations"):
+        # A version that is packages only: the PPA keeps no older version of them to go back to.
+        print(_("There is nothing to take back: the last update did not keep the older versions. Nothing was changed on "
+                "this computer."))
+        log_info(f"Nothing to roll back in transaction {txn_id}")
+        return
     print(f"Transaction to rollback: {txn_id}\n")
     print("Packages to rollback:")
-    packages = [p for p in txn.get("packages", []) if isinstance(p, dict)]
     if not packages and txn.get("planned_migrations"):
         print("Automatic rollback is unavailable for filesystem migrations.")
         print("Use transaction log and a migration-specific recovery procedure.")
@@ -1087,7 +1164,7 @@ def main(argv: list[str] | None = None) -> int:
     if action == "status":
         do_status(release_info, state)
     elif action == "repair":
-        do_repair()
+        do_repair(skip_self_update=args.skip_self_update)
     elif action == "rollback":
         do_rollback(state)
     elif action == "check":
@@ -1108,6 +1185,7 @@ def main(argv: list[str] | None = None) -> int:
         started_at, restart_before = now_iso(), auto_update.reboot_marker()
         held = update_own_apps(repair=broken, by_hand=started_by_hand(args),
                                desktop_waits=desktop_waits(args, release_info.version))
+        auto_update.keep_desktop_packages()
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)

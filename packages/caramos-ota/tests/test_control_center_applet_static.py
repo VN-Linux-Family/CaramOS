@@ -281,6 +281,42 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         fill = self._method_body("_fillBluetoothList")
         self.assertIn("this._bluetoothRenderSignature = this._bluetoothListSignature();", fill)
 
+    def bluetooth_rows(self, state: dict | None) -> list[str]:
+        """The texts of the open Bluetooth list, drawn by the applet's own method with stand-ins for St."""
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node is unavailable")
+        script = """
+            const rows = [];
+            const _ = text => text;
+            const St = { BoxLayout: class { add_child() {} }, Label: class { constructor(p) { rows.push(p.text); } },
+                         Widget: class {} };
+            const BT_LIST_LIMIT = 8;
+            const createIconRow = (icon, text) => { rows.push(text); return {}; };
+            const applet = { _bluezBackend: { snapshot: () => (%s) }, _parkInlineFocus: () => () => {},
+                             _bluetoothListSignature: () => '' };
+            (function (body) {%s}).call(applet, { destroy_all_children() {}, add_child() {} });
+            process.stdout.write(JSON.stringify(rows));
+        """ % (json.dumps(state), self._method_body("_fillBluetoothList"))
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_bluetooth_list_offers_no_search_while_it_is_off(self) -> None:
+        device = {"name": "Headphones", "battery": None, "connected": False}
+
+        def state(powered: bool, discovering: bool = False, devices=(device,)) -> dict:
+            return {"available": True, "adapter": {"powered": powered, "discovering": discovering}, "devices": devices}
+
+        self.assertEqual(self.bluetooth_rows(state(False)), ["Bluetooth is off", "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows(state(True)),
+                         ["Headphones", "Search for new devices", "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows(state(True, True, ())),
+                         ["Searching for Bluetooth devices…", "No available or connected devices", "Stop searching",
+                          "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows({"available": False, "adapter": None, "devices": []}),
+                         ["BlueZ unavailable; open Bluetooth settings", "Bluetooth settings"])
+
     def test_wifi_list_refresh_is_coalesced(self) -> None:
         # Owner 19/12: the Wi-Fi panel was rebuilt on every NetworkManager change while it scanned
         # (12 times in 8 s on the lab PC, about 31 ms of frozen shell each), so the rows under the

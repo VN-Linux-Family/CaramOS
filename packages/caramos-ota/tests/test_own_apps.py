@@ -149,6 +149,11 @@ class OwnAppsTests(unittest.TestCase):
         # What 1.5.3.1 runs after installing 1.5.4: the first check that brings 1.5.4 updates the apps too.
         self.assertEqual(["self-update", "own"], self.run_main(["--check", "--skip-self-update"]))
 
+    def test_the_check_marks_the_desktops_packages(self) -> None:
+        with mock.patch.object(cli.auto_update, "keep_desktop_packages") as keep:
+            self.run_main(["--check"])
+        keep.assert_called_once_with()
+
     def test_who_started_the_run(self) -> None:
         """Only a run that nobody started waits for a better moment (auto_update.conditions): the timer's check and the
         automatic update. The Update Center checks through pkexec and updates with --upgrade --yes, a terminal has

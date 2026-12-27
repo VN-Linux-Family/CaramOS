@@ -436,7 +436,9 @@ Khi phát hành còn phải nhớ:
 sudo caramos-ota --repair
 ```
 
-Chạy best-effort:
+Chạy hai lệnh dưới đây. Còn phần mềm chưa cài xong thì tải lại danh sách phần mềm rồi sửa tiếp như `--check`, kể cả
+chính caramos-ota. Vẫn không xong thì in tên những gói còn lại và kết thúc với mã 5. Có chương trình khác đang cài phần
+mềm thì dừng với mã 10, đợi nó xong rồi chạy lại:
 
 ```bash
 dpkg --configure -a
@@ -445,7 +447,7 @@ apt-get --fix-broken install --yes
 
 ### Rollback
 
-Rollback không nên hứa quá nhiều trong v1. Migration có thể sửa config, xóa/cài package hoặc thay đổi state. Ưu tiên:
+Bản chỉ gồm các gói thì `--rollback` nói là không có gì để hoàn tác (PPA không giữ bản cũ). Rollback không nên hứa quá nhiều trong v1. Migration có thể sửa config, xóa/cài package hoặc thay đổi state. Ưu tiên:
 
 - transaction log rõ;
 - repair APT/dpkg;

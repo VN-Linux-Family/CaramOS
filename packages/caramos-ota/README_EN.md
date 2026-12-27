@@ -432,7 +432,9 @@ Three things a release can get wrong:
 sudo caramos-ota --repair
 ```
 
-Best-effort repair commands:
+Runs the two commands below. When something is still not completely installed, it fetches the lists of software and goes
+on as `--check` does, for caramos-ota itself too. What stays is named, and the exit code is 5. While another program
+installs software it stops with 10: run it again when that one has finished:
 
 ```bash
 dpkg --configure -a

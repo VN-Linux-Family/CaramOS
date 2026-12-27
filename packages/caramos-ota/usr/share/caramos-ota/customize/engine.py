@@ -5503,10 +5503,16 @@ def cinnamon_wrote(mods, look, now):
     set "panels-enabled" first; for each bar it did not have, Cinnamon wrote both lists as they were before the look,
     its own 40 px and "false" for the new bar at their end, over the look's (panel.js, _getProperty; apply.set_bars). The
     lists before were those of another look, CaramOS's or one this account had (HISTORY). Only both together: one of
-    them alone is also what a person gets by changing one thing in Cài đặt, and a height no look has is theirs."""
+    them alone is also what a person gets by changing one thing in Cài đặt, and a height no look has is theirs. And only
+    a bar that holds the look's applets, most of them, for one may be taken off: active.json also names a look that was
+    picked on Xfce, and a bar that the person adds by hand on Cinnamon gets the same 40 px and "false"."""
     keys = ("panels-height", "panels-autohide")
     if now["panels-enabled"] != look["panels-enabled"] or now["panels-height"] == look["panels-height"]:
         return False
+
+    def applets(layout, bar):
+        fields = [applet.split(":") for applet in layout["enabled-applets"]]
+        return {parts[3] for parts in fields if len(parts) > 3 and parts[0] == f"panel{bar}"}
     before = [load_preset(p.stem) for p in sorted(PRESETS.glob("*.json"))]  # CaramOS's own (restore) is CLASSIC
     for entry in history():
         try:
@@ -5520,6 +5526,8 @@ def cinnamon_wrote(mods, look, now):
             continue
         bars = [{bar.split(":")[0] for bar in bars["panels-enabled"]} for bars in (had, look)]
         new = sorted(bars[1] - bars[0])
+        if any(2 * len(applets(look, bar) & applets(now, bar)) <= len(applets(look, bar)) for bar in new):
+            continue
         if new and [now[key] for key in keys] == [had[key] + [f"{bar}:{value}" for bar in new]
                                                   for key, value in zip(keys, ("40", "false"))]:
             return True
@@ -5539,7 +5547,7 @@ def heights_again():
         look = layout(mods, resolve(mods, a["modules"], a["variant"]))
         dump = subprocess.run(["dconf", "dump", "/"], capture_output=True, text=True, check=True).stdout
         own = apply.dconf_values(dump)
-        keys = ("panels-height", "panels-autohide", "panels-enabled")
+        keys = ("panels-height", "panels-autohide", "panels-enabled", "enabled-applets")
         if cinnamon_wrote(mods, look, {key: strv(own.get(("org/cinnamon", key))) for key in keys}):
             text = "[org/cinnamon]\n" + "".join(f"{key}={look[key]}\n" for key in keys[:2])
             subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)

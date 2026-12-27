@@ -7,6 +7,7 @@ Cinnamon and docklike keep them: Cinnamon deletes the window list's settings whe
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import pathlib
@@ -28,7 +29,7 @@ class Bar:
         self.apply, self.engine, self.xfce = vendored("apply"), vendored("engine"), vendored("xfce")
         self.home = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-pins-")))
         home = pathlib.Path.home()
-        for module in (self.engine, self.apply, self.xfce):
+        for module in (self.engine, self.apply, self.xfce, vendored("wallimg")):
             for name, value in list(vars(module).items()):
                 if isinstance(value, pathlib.Path) and value.is_relative_to(home) and not value.is_relative_to(
                         self.engine.HERE):
@@ -272,6 +273,7 @@ class Bar:
             self.assertEqual(self.look_has("win-light") if lock else mine, self.seen())
 
 
+@unittest.skipUnless(importlib.util.find_spec("gi"), "no GLib here, which writes Cinnamon's settings")
 class CinnamonPins(Bar, unittest.TestCase):
     kind = "cinnamon"
     default = [*FIRST, "cinnamon-settings.desktop"]

@@ -534,17 +534,14 @@ writes `SHA256SUMS`, uploads the ISO to SourceForge and creates the GitHub Relea
 link.
 
 ```bash
-make -C packages/caramos-ota prepare-release VERSION=1.5.2
-git commit -am "[build] Release 1.5.2"
-git push origin main
-git tag -a v1.5.2 -m "CaramOS 1.5.2"
-git push origin v1.5.2
-make -C packages/caramos-ota source
-make -C packages/caramos-ota gpg-unlock upload   # caramos-ota to the PPA, with the release GPG key
+make -C packages/caramos-ota prepare-release VERSION=x.y.z   # stamp the version; it reaches main through a pull request
+make upload-test N=1                  # to the test PPA, for a try
+make tag-release VERSION=x.y.z        # check that all is ready, then tag: the ISO, SourceForge, the GitHub Release
+make upload-release VERSION=x.y.z     # to the main PPA, with the release GPG key
 ```
 
-From 1.7.0 the `caramos-desktop` packages go to the PPA before caramos-ota; the full list of steps, in order, is in
-[docs/release-process.md](docs/release-process.md) (Vietnamese).
+These are the main steps only; all twelve, in order, are in [docs/release-process.md](docs/release-process.md) (Vietnamese).
+Do not tag by hand with `git tag`: `make tag-release` first checks that everything is ready.
 
 The App Center has its own version and release process, see
 [VN-Linux-Family/CaramOS-app-center](https://github.com/VN-Linux-Family/CaramOS-app-center). The ISO bundles

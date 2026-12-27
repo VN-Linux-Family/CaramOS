@@ -429,9 +429,10 @@ class InterruptedDpkgTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.updates = Path(folder.name) / "updates"
         self.updates.mkdir()
-        patcher = mock.patch.object(apt, "DPKG_UPDATES", self.updates)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for name, value in (("DPKG_UPDATES", self.updates), ("DPKG_LOCKS", (Path(folder.name) / "lock",))):
+            patcher = mock.patch.object(apt, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_journal_files_named_by_number_mean_interrupted_as_for_apt(self) -> None:
         self.assertFalse(apt.dpkg_interrupted())
@@ -459,6 +460,18 @@ class InterruptedDpkgTests(unittest.TestCase):
         repair.assert_called_once()
         self.assertIn("dpkg was interrupted", warn.call_args.args[0])
         self.assertIn("dpkg --configure -a", out.getvalue())
+
+    def test_another_program_at_work_is_no_interruption(self) -> None:
+        # The daily check came in the middle of a system update and wrote that the computer had been turned off.
+        (self.updates / "0000").write_text("", encoding="utf-8")
+        with mock.patch("caramos_ota.auto_update.apt_busy", return_value=True), \
+                mock.patch.object(apt, "repair_dpkg") as repair, mock.patch.object(apt, "log_warn") as warn, \
+                mock.patch.object(apt, "log_info") as info, redirect_stdout(io.StringIO()) as out:
+            self.assertFalse(apt.finish_interrupted_dpkg())
+        repair.assert_not_called()
+        warn.assert_not_called()
+        self.assertIn("Another program", info.call_args.args[0])
+        self.assertEqual("", out.getvalue())
 
     def test_a_repair_that_fails_is_said_and_the_update_goes_on(self) -> None:
         (self.updates / "0000").write_text("", encoding="utf-8")

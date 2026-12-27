@@ -655,7 +655,7 @@ class Computer:
             mock.patch.object(auto_update, "PROC_CMDLINE", root / "proc/cmdline"),
             mock.patch.object(auto_update, "PROC_MOUNTS", root / "proc/mounts"),
             mock.patch.object(auto_update, "desktop_sessions", lambda: self.sessions),
-            mock.patch.object(auto_update, "apt_busy", lambda: self.busy()),
+            mock.patch.object(auto_update, "apt_busy", lambda *_locks: self.busy()),
             mock.patch.object(auto_update, "wait_for_apt", lambda seconds=60: not self.busy()),
             mock.patch.object(auto_update, "wait_for_network", lambda seconds=30: self.online),
             mock.patch.object(auto_update, "battery_low", lambda minimum=50: False),

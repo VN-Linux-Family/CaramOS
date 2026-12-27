@@ -290,11 +290,23 @@ class FailureTests(InstallCase):
         calls = computer.calls()
         self.assertEqual([call["command"][0] for call in calls],
                          ["apt-get", "dpkg", "apt-get", "apt-get", "apt-get", "apt-mark"])
+        self.assertRegex(calls[1]["command"].pop(1), "^--status-fd=[0-9]+$")   # what moves the bar
         self.assertEqual(calls[1]["command"], ["dpkg", f"--root={computer.root}", "--force-confdef", "--force-confold",
                                                "--configure", "-a"])
         self.assertEqual(calls[2]["command"], [*computer.view.install_command([]), "--no-remove", "--fix-broken"])
         self.assertEqual(calls[3]["command"], [*computer.view.install_command(["vlc"]), "--no-remove", "--reinstall"])
         self.assertEqual(calls[4]["names"], WHOLE)
+
+    def test_the_bar_moves_in_the_repair_and_never_goes_back(self) -> None:
+        """A first try and its repair, a second one and its repair. The first try fails at once after a cut."""
+        shown: list[int] = []
+        for again in (0, 1):
+            install_bar, repair_bar = install.halves(lambda done, _whole: shown.append(done), again)
+            for percent in (0, 100) if again else (0,):
+                install_bar(percent)
+            for percent in (0, 50, 100) if not again else ():
+                repair_bar(percent)
+        self.assertEqual(shown, [0, 0, 25, 50, 50, 100])
 
     def test_program_of_the_person_that_fails_after_the_install(self) -> None:
         """DPkg::Post-Invoke (etckeeper): apt installs everything and ends with an error, each time."""

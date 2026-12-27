@@ -112,7 +112,7 @@ Four examples, all in the source today:
   `/usr/bin/mint-remove-application.distrib`, where ours calls it.
 - **A step.** `payload/caramos-settings-common/usr/share/caramos/user-steps/0001-cinnamon-wallpaper-collection.py`: the
   line `# migration: none`, and `def run(session)`, which changes one value, and only while it is still Linux Mint's.
-  The next step is `0002-...`. `session` is described in S9 of `plan-phase-2b.md`; for a value that CaramOS itself had
+  The next step is `0004-...`, and it needs its line in `tools/qa/golden-allow-4b.txt`. `session` is described in S9 of `plan-phase-2b.md`; for a value that CaramOS itself had
   set, `session.follow_dconf(path)` is the whole step.
 
 **The input method's old programs are listed twice.** When `data/known-checksums.tsv` gets a new row for

@@ -497,8 +497,40 @@ class DownloadTests(ViewCase):
         view = self.view()
         with self.assertRaises(BrokenPipeError):
             view.fetch(WHOLE, fails)
-        self.assertEqual(subprocess.run(["pgrep", "-f", str(self.tmp)], capture_output=True, text=True, check=False).stdout, "")
+        # apt's helpers see that it has gone, and go too.
+        end = time.monotonic() + 5
+        while (left := subprocess.run(["pgrep", "-f", str(self.tmp)], capture_output=True, text=True, check=False).stdout) and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertEqual(left, "")
         view.fetch(WHOLE, nothing)
+
+    def test_a_long_download_ends_at_once(self) -> None:
+        """apt does not mind that nobody reads its numbers any more. One of 2 GB went on for minutes after "Dừng lại"."""
+        view, folder = self.view(), self.tmp / "slow"
+        folder.mkdir()
+        (folder / "apt-get").write_text(f"""#!{sys.executable}
+import signal, sys, time
+signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+number = next(word for word in sys.argv if word.startswith("APT::Status-Fd=")).partition("=")[2]
+for percent in range(200):
+    try:
+        with open(int(number), "w", closefd=False) as status:
+            status.write(f"dlstatus:1:{{percent / 2}}:x\\n")
+    except OSError:
+        pass
+    time.sleep(0.1)
+""", encoding="utf-8")
+        (folder / "apt-get").chmod(0o755)
+
+        def stop(done: int, _total: int) -> None:
+            if done:
+                raise BrokenPipeError
+
+        started = time.monotonic()
+        with unittest.mock.patch.object(View, "environment", lambda _: {"PATH": f"{folder}:{os.environ['PATH']}"}), \
+                self.assertRaises(BrokenPipeError):
+            view._download(("install", "vlc"), 1000, stop)
+        self.assertLess(time.monotonic() - started, 10)
 
     def test_fetch_without_a_solution(self) -> None:
         with self.assertRaisesRegex(ViewError, "Unable to locate package nosuch"):

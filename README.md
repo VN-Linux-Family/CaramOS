@@ -624,25 +624,24 @@ Workflow CI nằm ở [.github/workflows/pr-checks.yml](.github/workflows/pr-che
 - Push tag `v*`: kiểm tra tag khớp `CARAMOS_VERSION`, build release bằng `./build.sh --release`, tạo
   `SHA256SUMS`, đưa ISO lên SourceForge và tạo GitHub Release có link tải.
 
-Ví dụ release `1.5.2`:
+Release bản `x.y.z`:
 
 ```bash
-# 1. Đóng dấu version: scripts/config.sh, metadata và changelog của caramos-ota
-make -C packages/caramos-ota prepare-release VERSION=1.5.2
-git commit -am "[build] Release 1.5.2"
-git push origin main
+# 1. Đóng số vào cây, rồi đưa thay đổi đó lên `main` bằng một PR
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
 
-# 2. Tag: GitHub Actions build ISO, SourceForge và GitHub Release
-git tag -a v1.5.2 -m "CaramOS 1.5.2"
-git push origin v1.5.2
+# 2. Đưa lên PPA thử và cài thử
+make upload-test N=1
 
-# 3. Gói caramos-ota lên PPA (cần chìa GPG của người release)
-make -C packages/caramos-ota source
-make -C packages/caramos-ota gpg-unlock upload
+# 3. Gắn tag: GitHub Actions dựng ISO, đưa lên SourceForge và tạo GitHub Release
+make tag-release VERSION=x.y.z
+
+# 4. Các gói lên PPA chính (cần chìa GPG của người release)
+make upload-release VERSION=x.y.z
 ```
 
-Từ 1.7.0, các gói `caramos-desktop` lên PPA trước caramos-ota; đủ các bước, theo đúng thứ tự, ở
-[docs/release-process.md](docs/release-process.md).
+Đây chỉ là phần chính. Đủ 12 bước, theo đúng thứ tự, ở [docs/release-process.md](docs/release-process.md). Đừng tự gắn tag
+bằng `git tag`: `make tag-release` kiểm trước xem mọi thứ đã sẵn sàng chưa.
 
 GitHub Release có `SHA256SUMS` và link tải ISO trên SourceForge (ISO lớn hơn giới hạn tệp đính kèm của
 GitHub). App Center có version và quy trình release riêng, xem

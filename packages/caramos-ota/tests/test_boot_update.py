@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -1421,6 +1422,39 @@ class HandoverStartTests(StateCase):
                 self.offer(self.HOTFIX, self.STEP, release="1.7.0.2")
                 self.assertIn("step", self.start())
                 self.assertEqual(1, self.flag()["tries"])
+
+    def gave_up(self, **ago: int) -> None:
+        when = datetime.now().astimezone() - timedelta(**ago)
+        (self.tmp / "boot-update-gave-up").write_text(json.dumps(
+            {"update": auto_update.update_key(self.state["available_update"]), "at": when.isoformat()}), encoding="utf-8")
+
+    def test_a_week_later_one_start_tries_again(self) -> None:
+        # A school where only pupils log in: nobody could press Update, and the computer stayed there for good.
+        self.cut()
+        self.gave_up(days=6)
+        self.assertEqual(["message", "repair"], self.start())
+        self.gave_up(days=8)
+        self.step_ends = 1
+        self.assertIn("step", self.start())
+        for _start in range(2):   # once, then another week of quiet starts
+            self.assertEqual(["message", "repair"], self.start())
+            self.assertEqual(auto_update.GAVE_UP, self.reason())
+        self.gave_up(days=8)
+        self.step_ends = 0
+        self.assertIn("step", self.start())
+        self.assertTrue(self.done)
+        self.assertIsNone(self.flag())
+
+    def test_a_week_later_an_open_desktop_leaves_it_for_a_start_again(self) -> None:
+        self.offer(self.HOTFIX, self.STEP)
+        self.gave_up(days=6)
+        self.assertFalse(auto_update.leave_for_start(self.state["available_update"]))
+        self.gave_up(days=8)
+        self.assertTrue(auto_update.leave_for_start(self.state["available_update"]))
+        self.assertEqual(2, self.flag()["tries"])
+        # A clock that was set back, or a file without a time, as before: starts leave it alone.
+        self.gave_up(days=-8)
+        self.assertFalse(auto_update.leave_for_start(self.state["available_update"]))
 
     def test_what_a_later_start_leaves_alone(self) -> None:
         # The daily check goes on trying; a start does not write over what it found.

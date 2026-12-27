@@ -84,7 +84,9 @@ class RunTestCase(unittest.TestCase):
             self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
                 f"{level}: {message}")))
         # Launchpad builds without python3-apt; shortage() asks it for the folder of the archives.
-        config = SimpleNamespace(find_dir=lambda _name: "/var/cache/apt/archives/")
+        self.archives = root / "archives"
+        self.archives.mkdir()
+        config = SimpleNamespace(find_dir=lambda _name: f"{self.archives}/")
         self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config),
                                                    "apt": SimpleNamespace(Cache=lambda: None)}))
         # Neither the packages nor the DKMS modules of the computer that runs the tests (KernelWaitsTests has its own).
@@ -1054,6 +1056,43 @@ class KernelWaitsTests(RunTestCase):
         self.assertEqual([], lacking(own, 72))
         self.assertEqual(["/var"], lacking(own, 73))
         self.assertEqual([], lacking({}, 160))   # one disk: / has its margin already
+
+    def test_the_downloads_of_what_is_installed_make_room(self) -> None:
+        """apt-get keeps what it installed: 60 MiB lay there after one run on a nearly full computer, and after a few
+        fixes nothing went in any more."""
+
+        for name in ("bash_1.0_amd64.deb", "tzdata_2%3a2026b_all.deb",          # installed in this version
+                     "bash_2.0_amd64.deb", "caramos-branding_1.7.0.3_all.deb",  # for the next start, not installed yet
+                     "curl_8.0_amd64.deb"):                                     # a cut left it half installed
+            (self.archives / name).write_bytes(b"x" * self.MIB)
+        there = ("installed\tbash_1.0_amd64\ninstalled\ttzdata_2:2026b_all\nhalf-configured\tcurl_8.0_amd64\n"
+                 "installed\tcaramos-branding_1.7.0.2_all\n")
+        real = self.runner
+
+        def runner(command, **more):
+            return (0, there) if command[0] == "dpkg-query" else real(command, **more)
+
+        def lacking(_need):
+            left = len(list(self.archives.glob("*.deb")))
+            return [su.diskspace.Shortage("/", left * self.MIB, 3 * self.MIB)] if left > 3 else []
+
+        self.packages(pkg("wget", SECURITY))
+        with patch.object(su, "run_command", side_effect=runner), \
+                patch.object(su, "reckon", return_value=su.diskspace.Needs(self.MIB, self.MIB)), \
+                patch.object(su, "shortage", side_effect=lacking):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["wget"]], self.runner.installs())
+        self.assertEqual("", self.state()["waits"])
+        self.assertEqual(["bash_2.0_amd64.deb", "caramos-branding_1.7.0.3_all.deb", "curl_8.0_amd64.deb"],
+                         sorted(path.name for path in self.archives.glob("*.deb")))
+        self.assertTrue(self.logged("2 MiB of downloads"))
+
+    def test_no_download_goes_while_another_program_uses_apt(self) -> None:
+        (self.archives / "bash_1.0_amd64.deb").write_bytes(b"x")
+        with patch.object(su, "run_command", return_value=(0, "installed\tbash_1.0_amd64\n")), \
+                patch.object(su.fcntl, "lockf", side_effect=BlockingIOError):
+            self.assertEqual(0, su.drop_used_archives())
+        self.assertTrue((self.archives / "bash_1.0_amd64.deb").exists())
 
     def test_the_next_run_looks_at_the_other_phase_when_nothing_fits(self) -> None:
         """Only an install wrote the phase down: on a nearly full computer each run was one of "rest" once its smallest

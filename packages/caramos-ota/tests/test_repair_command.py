@@ -37,7 +37,7 @@ class RepairTests(unittest.TestCase):
             self.patch(mock.patch.object(target, name, side_effect=self.step(step)))
         self.patch(mock.patch.object(unfinished, "states", side_effect=lambda: dict(self.states)))
         self.patch(mock.patch.object(unfinished, "dependencies", side_effect=lambda: (self.whole, frozenset())))
-        self.patch(mock.patch.object(cli.auto_update, "apt_busy", side_effect=lambda: self.locked))
+        self.patch(mock.patch.object(cli.auto_update, "apt_busy", side_effect=lambda *_locks: self.locked))
         self.patch(mock.patch.object(cli, "drive_full", side_effect=lambda: self.full))
         self.moved = self.patch(mock.patch.object(cli, "moved_by_mint", return_value=False))
         for name in ("log_info", "log_error", "log_warn"):

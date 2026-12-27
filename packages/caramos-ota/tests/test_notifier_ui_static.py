@@ -418,8 +418,8 @@ class LargeScreenLayoutTests(unittest.TestCase):
         for size in ("1366x720", "1920x1032"):
             with self.subTest(size=size):
                 found = sizes[size]
-                # Each change once, in reading order: the first three on the left, the other two on the right.
-                self.assertEqual(["Thay đổi %d" % n for n in range(5)], found["rows"])
+                # Each change once, in reading order, the newest first: the first three on the left, the other two on the right.
+                self.assertEqual(["Thay đổi %d" % n for n in reversed(range(5))], found["rows"])
                 changes, extras = found["lists"][:2], found["lists"][2:]
                 left, right = changes
                 self.assertEqual(left[2], right[2])   # side by side
@@ -430,7 +430,7 @@ class LargeScreenLayoutTests(unittest.TestCase):
                 self.assertEqual(extras[0][2], extras[1][2])
                 self.assertEqual(right[1], found["buttons"][-1][1])   # Update ends where the text ends
         narrow = sizes["640x700"]
-        self.assertEqual(["Thay đổi %d" % n for n in range(5)], narrow["rows"])
+        self.assertEqual(["Thay đổi %d" % n for n in reversed(range(5))], narrow["rows"])
         changes = narrow["lists"][0]
         self.assertEqual(560 - 48, changes[1] - changes[0])
         self.assertEqual(changes[1], narrow["buttons"][-1][1])

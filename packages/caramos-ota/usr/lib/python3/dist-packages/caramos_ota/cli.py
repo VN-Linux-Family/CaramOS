@@ -61,6 +61,7 @@ from .state import (
     save_state,
     state_field,
     update_transaction_status,
+    sweep_staging,
 )
 
 # Where Linux says which service a process belongs to, and the one of CaramOS Business's agent.
@@ -1186,6 +1187,7 @@ def main(argv: list[str] | None = None) -> int:
         held = update_own_apps(repair=broken, by_hand=started_by_hand(args),
                                desktop_waits=desktop_waits(args, release_info.version))
         auto_update.keep_desktop_packages()
+        sweep_staging()
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)

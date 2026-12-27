@@ -41,6 +41,11 @@ class Offer:
     timeshift: str
 
 
+# Of Ubuntu, and there on every Mint Xfce; our PPA has them with cures. No package of CaramOS asks for them, so apt would leave
+# the old ones in place. The ISO build names them too (scripts/packages.sh).
+REBUILT = {"xfce": ("xfce4-panel", "libxfce4panel-2.0-4", "xfdesktop4", "xfdesktop4-data")}
+
+
 def packages(view: View, edition: str) -> tuple[list[str], list[str]]:
     """The packages to install by name, and the recommended ones that are left out because this computer cannot have them.
 
@@ -86,7 +91,8 @@ def choose(view: View, edition: str) -> tuple[list[str], list[str], Simulation]:
 
 
 def _recommended(view: View, edition: str, here: set[str]) -> list[str]:
-    """What CaramOS's own packages recommend, each once. Of `a | b` the one that is here, else the first."""
+    """What CaramOS's own packages recommend, each once, and which of REBUILT are here. Of `a | b` the one that is here, else
+    the first."""
     ours = [f"caramos-desktop-{edition}", "caramos-settings-common", f"caramos-settings-{edition}", "caramos-branding",
             "caramos-ota"]
     known = view.candidates(ours)
@@ -96,6 +102,7 @@ def _recommended(view: View, edition: str, here: set[str]) -> list[str]:
             choices = re.findall(r"(?:^|\|)\s*([a-z0-9][a-z0-9+.-]*)", relation)
             if choices:
                 found[next((choice for choice in choices if choice in here), choices[0])] = None
+    found |= dict.fromkeys(name for name in REBUILT.get(edition, ()) if name in here)
     return [name for name in found if name not in ours]
 
 

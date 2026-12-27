@@ -1,0 +1,63 @@
+# Every day: has Mint changed what its upgrade tool (mintupgrade) brings, takes away or does on the way to Linux Mint 27?
+# caramos-upgrade follows a table made from it (packages/caramos-upgrade/data/mint-27.json on caramos-2.0). A red run
+# names each difference. It shows in the Actions tab, and GitHub sends a failed scheduled run to the account that added
+# this file to main, or later changed its `cron:` line (the merge of its pull request): by mail when that account's
+# notification settings ask for Actions.
+# Then somebody reads what is new in Mint's checks.py and makes the table anew on caramos-2.0 with
+# `python3 -I packages/caramos-upgrade/tools/mint_data.py write`. Exit status 2: Mint's repository could not be read.
+#
+# GitHub runs a schedule only from the default branch, so until CaramOS 2 takes main over this copy lives on main and
+# runs caramos-2.0's own tool, from caramos-2.0. It does nothing, green, while that branch or its tool is not there.
+# caramos-2.0 has a file of the same name that runs its own tree: when caramos-2.0 takes main in, keep caramos-2.0's
+# file (tools/qa/tests/test_mint_upgrade_data.py says which belongs where); once caramos-2.0 is main, its file is the
+# only one. Read-only token, no secret, nothing written anywhere.
+name: Mint's upgrade data
+
+on:
+  schedule:
+    - cron: "10 1 * * *"   # every day, 08:10 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # One small package from Mint's mirror; a mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 10
+    steps:
+      # Exit status 2 of ls-remote: no such branch. Anything else that fails (the network) is red: nobody knows then.
+      - name: Is there a caramos-2.0
+        id: branch
+        env:
+          REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set +e
+          git ls-remote --exit-code --heads "${REPOSITORY}" caramos-2.0 > /dev/null
+          status=$?
+          set -e
+          case "${status}" in
+            0) echo "found=yes" >> "${GITHUB_OUTPUT}" ;;
+            2) echo "::notice::There is no branch caramos-2.0: nothing to compare." ;;
+            *) echo "::error::git ls-remote failed with status ${status}"; exit 1 ;;
+          esac
+
+      - name: Checkout caramos-2.0
+        if: steps.branch.outputs.found == 'yes'
+        uses: actions/checkout@v7
+        with:
+          ref: caramos-2.0
+          persist-credentials: false
+
+      # Exit 0: nothing differs, 1: something does (each difference on a line), 2: Mint's package could not be had.
+      - name: Compare the table with the mintupgrade that Mint offers today
+        if: steps.branch.outputs.found == 'yes'
+        env:
+          TOOL: packages/caramos-upgrade/tools/mint_data.py
+        run: |
+          if [ ! -f "${TOOL}" ]; then
+            echo "::notice::caramos-2.0 has no ${TOOL}: nothing to compare."
+            exit 0
+          fi
+          python3 -I "${TOOL}" check

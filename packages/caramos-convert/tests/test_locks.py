@@ -204,6 +204,17 @@ exit 3
         self.assertRegex(result.stderr, locks.HELD)
         self.assertFalse(self.record.exists())
 
+    def test_the_bar_of_dpkg(self) -> None:
+        """apt has no part in it, so dpkg itself says which package is done. One can come twice."""
+        self.program("""\
+for word in "a: half-configured" "a: installed" "b:amd64: installed" "b:amd64: triggers-pending" "b:amd64: installed" "c: installed"; do
+    echo "status: $word" >&"${1#--status-fd=}"
+done
+""")
+        shown: list[int] = []
+        locks.dpkg(self.root, ["--configure", "-a"], bar=shown.append, packages=4)
+        self.assertEqual(shown, [0, 25, 50, 50, 50, 75, 100])
+
     def test_lock_is_held_while_dpkg_runs(self) -> None:
         self.program(f"""\
 {sys.executable} -c 'import fcntl, sys

@@ -42,7 +42,8 @@ The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
     kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). When the system
     disk lacks room without the kernel too, the small packages for which there is room go in (what_fits) and the others
-    are not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    are not begun at all: dpkg would stay broken. Before anything waits for room, the downloads of what is installed long
+    since go (drop_used_archives). Why something waits is in STATE_FILE ("waits"), for the Update Center.
     When it has waited for a driver for some months, the session's notifier says so once ("kernel_since" in STATE_FILE).
     A new version of a driver's own package waits in the same way, with what brings it, while DKMS cannot build it for
     the kernels that are here; and it never goes in together with a new kernel, which was tried with the old version.
@@ -60,6 +61,7 @@ Busy
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shutil
@@ -360,9 +362,7 @@ def shortage(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
     if need is None:
         return []
     try:
-        import apt_pkg
-
-        archives = apt_pkg.config.find_dir("Dir::Cache::Archives") or "/var/cache/apt/archives"
+        archives = str(archives_folder())
         try:
             initramfs = os.stat(f"/boot/initrd.img-{os.uname().release}").st_size
         except OSError:
@@ -379,6 +379,48 @@ def shortage(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
     except Exception as exc:  # noqa: BLE001
         log_warn(f"System update: could not look at the free space ({type(exc).__name__}: {exc})")
         return []
+
+
+def archives_folder() -> Path:
+    import apt_pkg
+
+    return Path(apt_pkg.config.find_dir("Dir::Cache::Archives") or "/var/cache/apt/archives")
+
+
+def drop_used_archives(folder: Path | None = None) -> int:
+    """Delete the downloads in apt's folder whose very version is installed, and return their bytes. apt-get keeps what
+    it has installed, so on a nearly full computer the fixes themselves used up the room for the next ones. Not
+    `apt-get clean`: what a handover has downloaded for the next start lies there too, and it is not installed yet. Nor
+    is what a cut left half installed, which the repair needs. apt's own lock is held meanwhile; when another program
+    has it, nothing goes. Never raises."""
+
+    freed = 0
+    try:
+        folder = folder or archives_folder()
+        code, output = run_command(["dpkg-query", "-W", "-f=${db:Status-Status}\t${Package}_${Version}_${Architecture}\n"])
+        if code != 0:
+            return 0
+        done = {name.replace(":", "%3a") + ".deb" for status, _tab, name in
+                (line.partition("\t") for line in output.splitlines()) if status == "installed"}
+        with open(folder / "lock", "a", encoding="utf-8") as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            for path in sorted(folder.glob("*.deb")):
+                if path.name in done and path.is_file() and not path.is_symlink():
+                    size = path.stat().st_size
+                    path.unlink()
+                    freed += size
+    except Exception as exc:  # noqa: BLE001 - without it the run goes on as before
+        log_warn(f"System update: the downloads of installed packages stay ({type(exc).__name__}: {exc})")
+    if freed:
+        log_info(f"System update: {freed // diskspace.MIB} MiB of downloads that are installed already removed")
+    return freed
+
+
+def lacking_room(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
+    """shortage(), asked again when the downloads of installed packages could go."""
+
+    lacking = shortage(need)
+    return shortage(need) if lacking and drop_used_archives() else lacking
 
 
 def what_fits(names: list[str]) -> list[str]:
@@ -443,7 +485,7 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
     if not kernel:
         return ""
     need = reckon(kernel)
-    if lacking := shortage(need):   # before the trial, which needs room itself
+    if lacking := lacking_room(need):   # before the trial, which needs room itself
         return f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
     # The kernels that really come: a computer on Ubuntu's first list (6.8) does not get the one of the HWE list.
     releases = need.kernels if need else tuple(filter(None, [snapshot.kernel_release]))
@@ -786,7 +828,7 @@ def _update() -> int:
         log_info("System update: nothing to install")
     else:
         phase, result = chosen
-        lacking = shortage(reckon(result.install))
+        lacking = lacking_room(reckon(result.install))
         if lacking and any(is_kernel_package(name) for name in result.install):
             # The kernel is the largest part of it: without it the security fixes may fit.
             state["waits"] = f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"

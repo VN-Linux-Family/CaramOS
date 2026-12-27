@@ -4,10 +4,16 @@
     r2_keep.py cinnamon|xfce NEW_ISO --offered URL < names-on-r2      one a line, in and out; exit 0
                                                                       1: refused, 2: called wrongly
 
-Kept are NEW_ISO, the two highest releases, and the ISO that the site's download button leads to now: URL is where
-https://caramos.vietnamlinuxfamily.net/tai/<edition> sends people. The button goes to a new release up to a day after
-its tag, and stays on an old one while a release is bad (1.6.x, with 1.7.0 and 1.7.0.1 on R2). Without its ISO on R2
-the site sends people to SourceForge, a day for one ISO in Vietnam; and an old ISO takes 18 hours to bring back.
+Kept are NEW_ISO, the two highest releases, the highest release of every major line (1.x, 2.x), and the ISO that the
+site's download button leads to now: URL is where https://caramos.vietnamlinuxfamily.net/tai/<edition> sends people.
+The button goes to a new release up to a day after its tag, and stays on an old one while a release is bad (1.6.x, with
+1.7.0 and 1.7.0.1 on R2). Without its ISO on R2 the site sends people to SourceForge, a day for one ISO in Vietnam; and
+an old ISO takes 18 hours to bring back. The last ISO of 1.x stays after 2.0.1 and 2.0.2: a computer that cannot go up
+(NVIDIA 470, Broadcom, VirtualBox, a school lab) is installed from it again, and the way back from CaramOS 2 by a USB
+stick needs it.
+
+A trial ISO (CaramOS-2.0.0-test2-cinnamon-amd64.iso) is no release: it is never printed and never counts, also not as
+the highest of its line. It leaves R2 by hand.
 
 Only names like CaramOS-1.7.0-cinnamon-amd64.iso or CaramOS-1.7.0.1-cinnamon-amd64.iso, of this edition, are ever
 printed. When it is not certain what the site offers, or when NEW_ISO or the offered one is not on R2, nothing is
@@ -50,7 +56,8 @@ def not_needed(edition: str, new_iso: str, offered_url: str, on_r2: Iterable[str
         if name not in releases:
             raise Refused(f"{name} is not on R2, or is no release ISO of {edition}")
     oldest_first = sorted(releases, key=releases.__getitem__)
-    kept = {new_iso, offered, *oldest_first[-2:]}
+    highest_of_line = {releases[name][0]: name for name in oldest_first}  # the later, higher one wins
+    kept = {new_iso, offered, *oldest_first[-2:], *highest_of_line.values()}
     return [name for name in oldest_first if name not in kept]
 
 

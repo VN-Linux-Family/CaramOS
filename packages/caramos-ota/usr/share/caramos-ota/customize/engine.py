@@ -4219,7 +4219,7 @@ def beside_words():
                 tr("Máy chưa cài các gói của CaramOS bản Cinnamon, nên thanh tác vụ và giao diện Cinnamon vẫn giữ nguyên."),
                 tr("Muốn đổi giao diện, bạn đăng nhập vào Xfce rồi mở CaramOS Looks."))
     return (tr("CaramOS Looks chưa dùng được trong Xfce"),
-            tr("Máy chưa cài các gói của CaramOS bản Xfce, nên thanh tác vụ và giao diện Xfce vẫn giữ nguyên."),
+            tr("Thanh tác vụ và màn hình nền ở đây là của Xfce, không phải của CaramOS, nên vẫn giữ nguyên."),
             tr("Muốn đổi giao diện, bạn đăng nhập vào Cinnamon rồi mở CaramOS Looks."))
 
 

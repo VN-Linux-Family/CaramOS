@@ -78,7 +78,7 @@ class Computer(unittest.TestCase):
                 (cli, "finish_interrupted_dpkg", lambda: self.done.append("finish dpkg") or True),
                 (apt, "repair_dpkg", lambda: self.done.append("repair dpkg") or True),
                 (cli, "update_installed_app_center", lambda: self.done.append("App Center")),
-                (cli.auto_update, "apt_busy", lambda: self.apt_busy),
+                (cli.auto_update, "apt_busy", lambda *_locks: self.apt_busy),
                 (cli.os, "execv", lambda _path, arguments: self.done.append(("restart", arguments)))):
             self.patch(mock.patch.object(target, name, new))
         self.patch(mock.patch.dict(os.environ, {rollout.URL_ENV: "", rollout.BUCKET_ENV: "50",

@@ -32,7 +32,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import (checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
+from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
                texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
@@ -387,6 +387,8 @@ class Engine:
         made = journal.read(self.root)
         if made is None:
             return cli.CONVERTED
+        # Each start after a cut comes by here, also when only the window goes on with the work later.
+        again.note(self.view)
         if made.starts >= STARTS:
             log.warning("%s starts were not enough: the reminder after the login offers another try", made.starts)
             return cli.NOT_FINISHED
@@ -430,6 +432,8 @@ class Engine:
                 if code == "converted":
                     code, made.stage = "", FINISH_STAGE
                     journal.write(self.root, made)
+            if code in ("", "undone", "upgraded-only"):
+                again.run(self.view)
             if not code:
                 self._progress("finish", 98)
                 code = finish.run(made, self.root, boot=self.boot, host=Around(self, held))

@@ -1,0 +1,8 @@
+[Desktop Entry]
+# CaramOS Xfce: the window that asks for an administrator's password takes plain letters. With IBus and its Vietnamese
+# on, the password was typed with tone marks, in clear letters, and refused (lab-20, fault 5); a password box has no use
+# for an input method. xfce4-session takes each key from the first file that has it, and this folder comes first in
+# XDG_CONFIG_DIRS on Xfce (/etc/X11/Xsession.d/61caramos-xfce): the rest of the entry is that of the package
+# policykit-1-gnome in /etc/xdg/autostart, which stays as it was installed.
+Exec=env GTK_IM_MODULE=gtk-im-context-simple /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
+TryExec=/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1

@@ -481,6 +481,13 @@ class MainTests(unittest.TestCase):
         self.run_main([], open_already=True).assert_not_called()
         controller = self.run_main([])
         self.answers.assert_called_once_with(controller.return_value.window, controller.return_value.look_again)
+        # Start raises an open window itself: the program hears only that its window is the active one.
+        window, look_again = controller.return_value.window, controller.return_value.look_again
+        name, changed = window.connect.call_args.args
+        self.assertEqual("notify::is-active", name)
+        for active in (False, True):
+            changed(mock.Mock(**{"is_active.return_value": active}), None)
+            self.assertEqual(int(active), look_again.call_count)
         # What was asked for by name has its own page; the window that opened itself again is the open one.
         for argv in (["--after-check"], ["--show-auto-update"]):
             with mock.patch.object(app.auto_update_ui.auto_update, "read_result", return_value=None):

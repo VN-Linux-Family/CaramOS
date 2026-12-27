@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+
+# Firefox gets p11-kit's module, which loads OpenSC and the token programs of the providers, in its policies of the
+# computer (/etc/firefox/policies/policies.json), once: a device an administrator took out stays out. Never fails the
+# installation. Chrome reads only the person's own ~/.pki/nssdb: Ký PDF changes it on their click only.
+if [ "$1" = configure ]; then
+    python3 -I -B -m caramos_ky_so.browsers firefox-add || true
+fi
+
+#DEBHELPER#
+
+exit 0

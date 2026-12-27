@@ -3,7 +3,6 @@ update went (caramos_ota_notifier.auto_update, ui, app)."""
 
 from __future__ import annotations
 
-import inspect
 import json
 import os
 import subprocess
@@ -519,7 +518,7 @@ class RestartTests(unittest.TestCase):
                          app.restart_command(installed("xfce4-session-logout", "systemctl")))
         self.assertEqual(("systemctl", "reboot"), app.restart_command(installed("systemctl")))
         self.assertIsNone(app.restart_command(installed()))
-        # cinnamon-session-quit --reboot shows Cinnamon's Restart dialog, even with --no-prompt.
+        # Cinnamon's session manager is asked over D-Bus (test_session_restart.py).
         self.assertNotIn("cinnamon-session-quit", [command[0] for command in app.RESTART_COMMANDS])
 
     def test_cinnamon_s_session_manager_first(self) -> None:
@@ -534,13 +533,6 @@ class RestartTests(unittest.TestCase):
             self.assertFalse(app.restart_computer(popen, ask=lambda: False))
         with mock.patch.object(app, "restart_command", return_value=("systemctl", "reboot")):
             self.assertFalse(app.restart_computer(mock.Mock(side_effect=OSError("gone")), ask=lambda: False))
-
-    def test_the_session_manager_is_asked_without_its_dialog(self) -> None:
-        self.assertEqual(("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"),
-                         app.SESSION_MANAGER)
-        source = inspect.getsource(app.ask_session_manager)
-        self.assertIn('"RequestReboot"', source)   # Reboot shows the dialog
-        self.assertIn("NO_AUTO_START", source)
 
 
 class Page(str):

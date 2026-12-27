@@ -247,6 +247,9 @@ fi
 # thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
 # Chữ đó có khi ra muộn hơn, hoặc trang điền tên khi người dùng chọn gợi ý bằng phím mũi tên. Vì vậy, bất cứ lúc nào chữ vừa gõ
 # đứng hai lần liền nhau ở cuối ô, không có dấu cách ở giữa, thì cũng bỏ bớt một.
+# Gõ tên thành phố thì không bao giờ có danh sách để chọn, và nhấn Enter không có gì xảy ra: GTK chỉ mở danh sách của nó sau một lần nhấn phím, mà bộ gõ giữ
+# phím lại; trang web nó hỏi không còn trả lời gì; danh sách sẵn trong máy thì chỉ có tên nước. Sửa: một danh sách riêng ngay trên ô, tìm trong các thành phố có
+# sẵn trên máy, theo tên thành phố hay tên nước, có dấu hay không dấu, tính cả chữ bộ gõ đang giữ; Enter chọn thành phố đầu tiên. Không hỏi trang web nữa.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -257,6 +260,7 @@ source = path.read_text(encoding="utf-8")
 bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
 twice = "# CaramOS: the word typed last stands there twice"
+cities = "# CaramOS: the list of cities"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -331,6 +335,95 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         self.city_entry.connect('preedit-changed', self.note_half_typed)
         self.city_entry.connect('changed', self.note_twice)
 """),
+), cities: (
+    ("""            word, self.half_typed = self.half_typed, ''
+            self.city_entry.set_text(loc.human_zone)
+""", """            word, self.half_typed = self.half_typed, ''
+            self.city_chosen = loc.human_zone
+            self.city_popover.popdown()
+            if word:  # without the focus the input method lets go of it: else it is drawn behind the name
+                self.city_entry.get_toplevel().set_focus(None)
+            self.city_entry.set_text(loc.human_zone)
+"""),
+    ("""    def changed(self, entry):
+""", """    def cities(self, text):
+        \"\"\"[(country, place)] for what is typed, with or without accents: those whose city begins with it come first.\"\"\"
+        import unicodedata
+
+        def plain(name):
+            name = unicodedata.normalize('NFD', name.lower().replace('đ', 'd').replace('Đ', 'd'))
+            return ''.join(c for c in name if not unicodedata.combining(c)).strip()
+
+        language = icu.Locale(os.environ.get('LANG', 'en_US').split('.')[0])
+        wanted, found = plain(text), []
+        for loc in self.tzdb.locations:
+            country = icu.Locale('_' + loc.country).getDisplayCountry(language) or loc.human_country
+            city, others = plain(loc.human_zone), [country, loc.human_country]
+            if loc.zone == 'Asia/Ho_Chi_Minh':
+                others += ['Sài Gòn', 'Hà Nội', 'Hanoi', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'Huế']
+            if city.startswith(wanted):
+                found.append((0, city, country, loc))
+            elif ' ' + wanted in ' ' + city or any(plain(other).startswith(wanted) for other in others):
+                found.append((1, city, country, loc))
+        return [(country, loc) for _rank, _city, country, loc in sorted(found, key=lambda row: row[:2])] if wanted else []
+
+    def typed(self):
+        \"\"\"What stands in the box, with the word that the input method still holds.\"\"\"
+        text = self.city_entry.get_text()
+        start, end = self.city_entry.get_selection_bounds() or [self.city_entry.get_position()] * 2
+        return text[:start] + self.half_typed + text[end:] if self.half_typed else text
+
+    def list_cities(self, *_args):
+        \"\"\"A list of our own: GTK opens that of its completion only after a key press, and an input method hides those.\"\"\"
+        self.timeout_id = 0
+        text = self.typed()
+        self.cities_shown = [] if text == self.city_chosen else self.cities(text)[:6]
+        for row in self.city_list.get_children():
+            self.city_list.remove(row)
+        for country, loc in self.cities_shown:
+            label = Gtk.Label(label='%s (%s)' % (loc.human_zone, country), xalign=0, margin=6)
+            row = Gtk.ListBoxRow(can_focus=False)
+            row.add(label)
+            self.city_list.add(row)
+        self.city_list.show_all()
+        if self.cities_shown and self.city_entry.has_focus():
+            self.city_popover.popup()
+        else:
+            self.city_popover.popdown()
+
+    def take(self, loc):
+        from types import SimpleNamespace
+
+        self.tzmap.set_timezone(loc.zone)
+        if self.timezone != loc.zone:  # the map does not know every place (Yangon, Kyiv): it shows the nearest one, the zone is still the right one
+            self.tzmap.set_coords(loc.longitude, loc.latitude)
+            self.select_city(None, SimpleNamespace(get_property=lambda _name: loc.zone))
+
+    def city_clicked(self, _list, row):
+        self.take(self.cities_shown[row.get_index()][1])
+
+    def enter_pressed(self, entry):
+        text = entry.get_text()
+        found = text != self.city_chosen and self.cities(text)
+        if found:
+            entry.stop_emission_by_name('activate')
+            self.take(found[0][1])
+
+    def changed(self, entry):
+"""),
+    ("""            self.timeout_id = GLib.timeout_add(300, self.changed, entry)
+""", """            self.timeout_id = GLib.timeout_add(300, self.list_cities)
+"""),
+    ("""        self.half_typed = ''
+        self.last_word = ''""", f"""        self.city_chosen, self.cities_shown = '', []  {cities}
+        self.city_list = Gtk.ListBox(can_focus=False, selection_mode=Gtk.SelectionMode.NONE)
+        self.city_list.connect('row-activated', self.city_clicked)
+        self.city_popover = Gtk.Popover(relative_to=self.city_entry, modal=False, position=Gtk.PositionType.TOP)
+        self.city_popover.add(self.city_list)
+        self.city_entry.connect('activate', self.enter_pressed)
+        self.city_entry.connect('preedit-changed', lambda entry, _word: queue_entry_changed(entry))
+        self.half_typed = ''
+        self.last_word = ''"""),
 )}
 for marker, changes in fixes.items():
     if marker in source:
@@ -1448,6 +1541,11 @@ def caramos_resize_words(ui, wizard):
             'Once started, this cannot be stopped. It may take a few minutes.')
 
 
+def caramos_names(names):
+    \"\"\"'A, B và C': the names in a Vietnamese sentence.\"\"\"
+    return ' và '.join(filter(None, [', '.join(names[:-1]), names[-1]]))
+
+
 def caramos_erase_words(ui, wizard, early=False):
     \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.
     early: also for a disk on which no system was found.\"\"\"
@@ -1469,7 +1567,7 @@ def caramos_erase_words(ui, wizard, early=False):
     if lang == 'vi':
         which = 'ổ' if len(disks) == 1 else 'ổ ' + disk.replace('=', '/')
         return ('Xóa hết ổ đĩa này?', '%s trên %s (%s) sẽ mất và không lấy lại được.' % (
-            ', '.join(systems) + ' cùng mọi tệp' if systems else 'Mọi thứ', which, size[0].replace('.', ',')))
+            caramos_names(systems) + ' cùng mọi tệp' if systems else 'Mọi thứ', which, size[0].replace('.', ',')))
     which = 'this disk' if len(disks) == 1 else disk.replace('=', '/')
     return ('Erase this whole disk?', '%s on %s (%s) will be gone for good.' % (
         ', '.join(systems) + ' and every file' if systems else 'Everything', which, size[0]))
@@ -1823,3 +1921,91 @@ else:
     sys.exit("[LỖI] 30parted khác bản đã biết, không sửa được: không thấy chỗ tìm USB cài đặt")
 PY
 sh -n /usr/lib/partman/init.d/30parted
+
+# Đồng hồ của máy (chip giữ giờ khi tắt máy): Windows ghi giờ địa phương vào đó, còn phiên chạy thử đọc nó như giờ UTC. Không có mạng thì giờ của phiên chạy
+# thử lệch 7 tiếng, và trình cài đặt ghi giờ lệch ấy ngược lại vào máy: Windows nhanh 7 tiếng cho tới khi có mạng. Có mạng thì nhân Linux cứ vài phút lại ghi
+# giờ UTC vào máy, sau cả lúc trình cài đặt đã ghi giờ địa phương. Sửa: không có mạng thì lấy lại giờ đúng từ đồng hồ của máy, theo múi giờ vừa chọn; máy có
+# Windows thì ngừng việc ghi UTC kia. Xóa Windows đi cũng lấy giờ như vậy, rồi ghi UTC cho CaramOS. misc.py nhớ là máy có Windows, vì lúc này nó có thể đã bị xóa.
+CLOCK=/usr/share/ubiquity/clock-setup-apply
+python3 - "$CLOCK" "$MISC" <<'PY'
+import sys
+from pathlib import Path
+
+marker = "# CaramOS: the clock that Windows keeps"
+changes = {
+    sys.argv[1]: ("log-output -t clock-setup hwclock --systohc --debug --noadjfile $UTC &\n", f"""{marker} is in local time. The live session reads it as UTC:
+# without a time server its own time is wrong, and the right one has to come from there.
+db_get time/zone || RET=
+caramos_clock () {{
+	log-output -t clock-setup env TZ="$zone" hwclock "$@" --noadjfile
+}}
+caramos_set_clock () {{
+	if [ "$UTC" = --localtime ]; then
+		# The kernel writes UTC there every few minutes while a time server is followed, until the time is set by hand.
+		timedatectl set-ntp false || true
+		[ "$synced" != yes ] || caramos_clock --systohc --localtime
+		caramos_clock --hctosys --localtime
+	else
+		[ "$synced" = yes ] || [ ! -e /run/caramos-windows ] || caramos_clock --hctosys --localtime
+		caramos_clock --systohc --utc
+		rm -f /run/caramos-windows   # from here on it is in UTC, also for a second installation in this live session
+	fi
+}}
+zone=$RET
+synced=$(timedatectl show --property=NTPSynchronized --value) || synced=
+caramos_set_clock &
+"""),
+    sys.argv[2]: ("""        result = subp.communicate()[0].splitlines()
+        for res in result:
+            res = res.split(':')
+            # launchpad""", f"""        result = subp.communicate()[0].splitlines()
+        if any('Windows' in line for line in result):
+            open('/run/caramos-windows', 'w').close()  {marker}
+        for res in result:
+            res = res.split(':')
+            # launchpad"""),
+}
+for name, (old, new) in changes.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if marker in source:
+        print(f"[OK] {path.name} đã được sửa từ trước: đồng hồ của máy")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, new), encoding="utf-8")
+        print(f"[OK] {path.name}: đồng hồ của máy giữ như Windows đã ghi")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được: đồng hồ của máy")
+PY
+sh -n "$CLOCK"
+python3 -m py_compile "$MISC"
+
+# Đĩa cài đặt hỏng một tệp: hộp hỏi ghi sẵn "Abort", "Retry", "Skip" trong mã, ngôn ngữ nào cũng là tiếng Anh. Sửa: cài bằng tiếng Việt thì ba nút
+# là tiếng Việt; câu trả lời gửi về cho trình cài đặt vẫn như cũ.
+COPYING=/usr/lib/ubiquity/ubiquity/components/install.py
+python3 - "$COPYING" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: a file that was not copied well"
+title = "            response = self.frontend.question_dialog(\n                self.description(question),\n"
+buttons = "                ('Abort', 'Retry', 'Skip'),\n                use_templates=False)\n"
+new = f"""            {marker}
+            import os
+            answers = ('Abort', 'Retry', 'Skip')
+            words = answers
+            if str(getattr(self.frontend, 'locale', '') or os.environ.get('LANG', '')).startswith('vi'):
+                words = ('Dừng cài đặt', 'Thử lại', 'Bỏ qua tệp này')
+"""
+if marker in source:
+    print("[OK] components/install.py đã được sửa từ trước")
+elif source.count(title) == 1 and source.count(buttons) == 1:
+    source = source.replace(title, new + title).replace(
+        buttons, "                words,\n                use_templates=False)\n            response = dict(zip(words, answers)).get(response)\n")
+    path.write_text(source, encoding="utf-8")
+    print("[OK] components/install.py: hộp hỏi khi đĩa cài đặt hỏng có nút tiếng Việt")
+else:
+    sys.exit("[LỖI] components/install.py khác bản đã biết, không sửa được: không thấy hộp hỏi khi đĩa cài đặt hỏng")
+PY
+python3 -m py_compile "$COPYING"

@@ -1372,34 +1372,47 @@ def over_bars(read=None):
 
 
 def middle_docks(windows):
-    """Of xfce4-panel's windows, [(window id, x, y, width, height)], those that lie over a wider one (over_bars). Told
-    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12). A panel along
-    the side of the screen only touches the bar's end: half its height is not in the bar."""
-    return [i for i, x, y, w, h in windows
-            if any(w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh
-                   for _i, bx, by, bw, bh in windows)]
+    """Of xfce4-panel's windows, [(window id, x, y, width, height)], {the one that lies over a wider one (over_bars):
+    that bar}. Told by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12).
+    A panel along the side of the screen only touches the bar's end: half its height is not in the bar."""
+    return {i: bar for i, x, y, w, h in windows for bar, bx, by, bw, bh in windows
+            if w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh}
+
+
+def belong_to(display, window, bar):
+    """xfwm4 raises a window that belongs to another one (WM_TRANSIENT_FOR) together with it. In front once, for a bar
+    that was clicked before."""
+    from gi.repository import GdkX11
+    window, bar = (GdkX11.X11Window.foreign_new_for_display(display, xid) for xid in (window, bar))
+    if window and bar:  # not gone in the meantime
+        window.set_transient_for(bar)
+        window.raise_()
 
 
 def keep_middle_above(count=None, wait=ABOVE_WAIT):
     """Owner 19/12 (the Windows look): xfwm4 raises a panel that is clicked, so the bar's panel came over the apps'
-    see-through one in its middle: they showed pale through it and took no click. The panels over a bar stay above
-    (_NET_WM_STATE_ABOVE). Waits up to `wait` s until xfce4-panel has its `count` of them (over_bars()) and xfwm4 has
-    put them above, and ends then, at once when there are none; how many it put above.
-    A window keeps it through another resolution, another monitor and another xfwm4. A panel that something else than
-    start_panel() starts again (xfce4-session after a crash, `xfce4-panel -r`) has new windows without it until the next
-    login or look: nothing here notices, only a process that stays or a plugin inside the panel could."""
+    see-through one in its middle: they showed pale through it and took no click. The panels over a bar belong to that
+    bar (belong_to), so they stay in front of it. Up to 1.7.0.2 they were above every window (_NET_WM_STATE_ABOVE), and
+    so also over a film in full screen (26/12): that state is taken off.
+    Waits up to `wait` s until xfce4-panel has its `count` of them (over_bars()) and each belongs to its bar, and ends
+    then, at once when there are none; how many there are.
+    A window keeps it through another resolution, another monitor and another xfwm4. The new windows of a panel that
+    something else than start_panel() starts again (xfce4-session after a crash, `xfce4-panel -r`) get it from the
+    Control Center inside the panel (xfce4-caramos-plugin, cc-order.h)."""
     count = over_bars() if count is None else count
     if not count:
         return 0
     try:
         import gi
         gi.require_version("Gdk", "3.0")
+        gi.require_version("GdkX11", "3.0")
         gi.require_version("Gtk", "3.0")
         gi.require_version("Wnck", "3.0")
         from gi.repository import Gdk, Gtk, Wnck
     except (ImportError, ValueError):
         return 0
-    screen = Wnck.Screen.get_default() if Gdk.Display.get_default() else None
+    display = Gdk.Display.get_default()
+    screen = Wnck.Screen.get_default() if display else None
     if screen is None:
         return 0
     end = time.monotonic() + wait
@@ -1411,11 +1424,17 @@ def keep_middle_above(count=None, wait=ABOVE_WAIT):
                  if w.get_window_type() == Wnck.WindowType.DOCK
                  and (w.get_class_instance_name() or w.get_class_group_name() or "").lower() == PANEL}
         middle = middle_docks([(i, *w.get_geometry()) for i, w in docks.items()])
-        below = [i for i in middle if not docks[i].is_above()]
-        if len(middle) >= count and not below:
+        done = True
+        for i, bar in middle.items():
+            owner = docks[i].get_transient()
+            if owner is None or owner.get_xid() != bar:
+                belong_to(display, i, bar)
+                done = False
+            if docks[i].is_above():
+                docks[i].unmake_above()
+                done = False
+        if len(middle) >= count and done:
             return len(middle)
-        for i in below:
-            docks[i].make_above()
         while Gtk.events_pending():
             Gtk.main_iteration()
         time.sleep(0.5)

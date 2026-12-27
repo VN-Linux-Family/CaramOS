@@ -73,6 +73,28 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     pills shrank. The size picked comes with the next change of look.
   * Update Center: once a new version goes in it says "Đang tải và cài bản
     mới…", no longer "a few seconds" for all the minutes that takes.
+  * On a computer without a graphics card driver a GTK 4 program that plays
+    moving pictures no longer grows: the video player took 3.3 GB and went
+    black after about 50 seconds.
+  * Xfce: the apps in the middle of the taskbar no longer lie over a film, a
+    browser or any other window in full screen.
+  * "Khởi động lại" in the Update Center, in Driver Check and in the notice
+    about a new kernel: with unsaved text in a program, Cinnamon's own
+    question comes and names the program. The button did nothing then, Start
+    could neither restart nor shut down any more, and a second press lost the
+    text. "Đăng xuất" of the Windows Start asks the same way. On Xfce a small
+    question comes first when a program says it has unsaved work.
+  * Update Center: a window that is hours old checks anew also when Start or
+    the taskbar only raises it.
+  * The scanner's name is "Quét tài liệu" in the menus, and the question
+    before a restart says "Bỏ qua và tiếp tục", not "Bỏ qua hoặc tiếp tục".
+  * The notice about an old kernel: "Hỏi trợ giúp" opens its window again; it
+    ended together with the service that showed the notice.
+  * Cinnamon's list for the power button says "Khóa màn hình", not "Khoá Màn
+    hình".
+  * Computer Lab: the teacher gives the password once while the window is
+    open. Each visit of the pairing page asked again, and the questions piled
+    up. A refused password is said on the page, with "Thử lại".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

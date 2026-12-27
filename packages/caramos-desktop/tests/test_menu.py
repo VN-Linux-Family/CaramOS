@@ -188,12 +188,16 @@ class DebCase(unittest.TestCase):
         return {path.relative_to(top).as_posix() for path in top.rglob("*") if path.is_symlink() or not path.is_dir()}
 
 
+# Shown, with words to find it by (lab-20): Linux Mint's "Input method" was not found by "unikey" or "ibus".
+SHOWN = ("mintlocale-im",)
+
+
 class MenuTests(DebCase):
     def test_same_six_in_three_folders(self) -> None:
         for menu in MENUS:
             with self.subTest(menu=menu):
-                self.assertEqual(self.files_below(menu), {f"{name}.desktop" for name in ENTRIES})
-                for name in ENTRIES:
+                self.assertEqual(self.files_below(menu), {f"{name}.desktop" for name in (*ENTRIES, *SHOWN)})
+                for name in (*ENTRIES, *SHOWN):
                     copy, first = (self.tree / folder / f"{name}.desktop" for folder in (menu, MENUS[0]))
                     self.assertFalse(copy.is_symlink())
                     self.assertEqual(copy.read_bytes(), first.read_bytes(), name)
@@ -206,6 +210,15 @@ class MenuTests(DebCase):
                 comments = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith("#")]
                 self.assertEqual(len(comments), 1)
                 self.assertIn(f"/usr/share/applications/{name}.desktop", comments[0])
+
+    def test_input_method_is_found_by_the_names_people_know(self) -> None:
+        values = entry(self.tree / MENUS[0] / "mintlocale-im.desktop")
+        self.assertEqual(("Phương thức nhập", "mintlocale-im"), (values["Name[vi]"], values["Exec"]))
+        self.assertNotIn("NoDisplay", values)
+        for key in ("Keywords", "Keywords[vi]"):
+            words = [word.casefold() for word in values[key].split(";")]
+            with self.subTest(key=key):
+                self.assertLessEqual({"unikey", "ibus", "telex"}, set(words))
 
     def test_no_usr_local(self) -> None:
         for deb in debs():

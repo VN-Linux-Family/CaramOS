@@ -1,1 +1,3 @@
+# im-config(8) file of CaramOS: Fcitx 5 types Vietnamese with Lotus until another input method is chosen
 run_im fcitx5
+# im-config signature: 373b4a5a81290108f9f9c63f7f506b55  -

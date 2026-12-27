@@ -1764,7 +1764,7 @@ function spawnAllowed(command) {
         suspend: 'systemctl suspend',
         restart: 'cinnamon-session-quit --reboot',
         poweroff: 'cinnamon-session-quit --power-off',
-        logout: 'cinnamon-session-quit --logout --no-prompt',
+        logout: 'cinnamon-session-quit --logout',
         switchUser: 'dm-tool switch-to-greeter',
         // caramos-screenshot-area: what Super+Shift+S runs, which also knows the Flameshot from Flathub.
         // cinnamon-screenshot: Linux Mint 27, which has no gnome-screenshot.

@@ -36,8 +36,8 @@ def available(kind: str) -> bool:
 
 
 def run(kind: str, popen=subprocess.Popen, restart=session_restart.restart_computer) -> bool:
-    """Start the tool for an action without waiting; False when it is not installed. Restart asks no more: the person
-    just clicked Restart (cinnamon-session-quit --reboot showed Cinnamon's dialog again, and did nothing on Xfce)."""
+    """Start the tool for an action without waiting; False when it is not installed. Driver Check asks no more when the
+    person clicked Restart; Cinnamon's own question comes, and it names the programs with unsaved work."""
 
     if kind == REBOOT:
         return restart(popen)

@@ -89,6 +89,8 @@ EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**"
              "/usr/share/locale-langpack/vi/LC_MESSAGES/*.mo",
              # resolute only, no path of 1.x: caramos-ota's GTK 4 rule before Mint 27's 01mint (test_mint_27_cures.py)
              "/etc/X11/Xsession.d/00caramos-gtk4-renderer",
+             # resolute only, no path of 1.x: no unfinished kernel first in the boot menu (test_mint_27_cures.py)
+             "/etc/default/grub.d/70_caramos-kernel.cfg",
              # no path of 1.x: the words of the question for the passphrase of an encrypted disk (test_passphrase.py)
              "/usr/share/initramfs-tools/hooks/caramos-passphrase")
 

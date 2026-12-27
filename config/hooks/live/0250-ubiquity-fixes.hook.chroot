@@ -250,6 +250,7 @@ fi
 # Gõ tên thành phố thì không bao giờ có danh sách để chọn, và nhấn Enter không có gì xảy ra: GTK chỉ mở danh sách của nó sau một lần nhấn phím, mà bộ gõ giữ
 # phím lại; trang web nó hỏi không còn trả lời gì; danh sách sẵn trong máy thì chỉ có tên nước. Sửa: một danh sách riêng ngay trên ô, tìm trong các thành phố có
 # sẵn trên máy, theo tên thành phố hay tên nước, có dấu hay không dấu, tính cả chữ bộ gõ đang giữ; Enter chọn thành phố đầu tiên. Không hỏi trang web nữa.
+# Tên thành phố lấy từ mã múi giờ nên không có dấu: "Ho Chi Minh". Sửa: viết "Hồ Chí Minh".
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -261,6 +262,7 @@ bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
 twice = "# CaramOS: the word typed last stands there twice"
 cities = "# CaramOS: the list of cities"
+marks = "# CaramOS: this city has its Vietnamese marks"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -424,6 +426,15 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         self.city_entry.connect('preedit-changed', lambda entry, _word: queue_entry_changed(entry))
         self.half_typed = ''
         self.last_word = ''"""),
+), marks: (
+    ("""        self.tzdb = ubiquity.tz.Database()
+        self.tzmap = TimezoneMap.TimezoneMap()
+""", f"""        self.tzdb = ubiquity.tz.Database()
+        for loc in self.tzdb.locations:  {marks}
+            if loc.zone == 'Asia/Ho_Chi_Minh':
+                loc.human_zone = 'Hồ Chí Minh'
+        self.tzmap = TimezoneMap.TimezoneMap()
+"""),
 )}
 for marker, changes in fixes.items():
     if marker in source:

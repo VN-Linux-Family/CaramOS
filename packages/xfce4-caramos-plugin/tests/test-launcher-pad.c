@@ -676,6 +676,27 @@ test_commit (Fixture *f, gconstpointer data)
   account_clear (&a);
 }
 
+/* Lotus gives the word to the box and only then takes it out of its preedit: a search in between looks for the word twice
+ * and finds nothing, and the key that made Lotus let go comes before the next search (the lost Enter of 1.7.0, 4 of
+ * 340). The key waits for the search of what the box holds. */
+static void
+test_key_waits_for_search (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_pad_get_entry (f->pad);
+  g_autoptr (GPtrArray) expected = ln_model_search (f->model, "calc");
+
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "calc");
+  flush ();
+  gtk_entry_set_text (GTK_ENTRY (entry), "calc");
+  flush (); /* "calccalc" */
+  g_assert_cmpuint (ln_pad_get_items (f->pad)->len, ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  key (f, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, ((LnApp *) expected->pdata[0])->id);
+  g_assert_false (ln_pad_is_open (f->pad));
+}
+
 /* REVIEW: the menu the Menu key opened, used with the keys: Return should not start the app behind it. */
 static void
 test_review_menu_keys (Fixture *f, gconstpointer data)
@@ -768,6 +789,7 @@ main (int argc, char **argv)
       ADD ("change-while-open", test_change_while_open);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);
+      ADD ("key-waits-for-search", test_key_waits_for_search);
       ADD ("review-menu-keys", test_review_menu_keys);
       ADD ("first-click", test_first_click);
       ADD ("menu-takes-word", test_menu_takes_word);

@@ -849,6 +849,26 @@ test_commit (Fixture *f, gconstpointer data)
   account_clear (&a);
 }
 
+/* Lotus gives the word to the box and only then takes it out of its preedit: a search in between looks for the word twice
+ * and finds nothing, and the key that made Lotus let go comes before the next search (the lost Enter of 1.7.0, 4 of
+ * 340). The key waits for the search of what the box holds. */
+static void
+test_key_waits_for_search (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_winstart_get_entry (f->ws);
+
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "firef");
+  flush ();
+  gtk_entry_set_text (GTK_ENTRY (entry), "firef");
+  flush (); /* "fireffiref" */
+  g_assert_cmpuint (ln_winstart_get_rows (f->ws)->len, ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "firefox.desktop");
+  g_assert_false (ln_winstart_is_open (f->ws));
+}
+
 /* REVIEW: the menu the Menu key opened, used with the keys: Return should not start the app behind it. */
 static void
 test_review_menu_keys (Fixture *f, gconstpointer data)
@@ -963,6 +983,7 @@ main (int argc, char **argv)
       ADD ("shadow", test_shadow);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);
+      ADD ("key-waits-for-search", test_key_waits_for_search);
       ADD ("review-menu-keys", test_review_menu_keys);
       ADD ("review-free-with-menu", test_review_free_with_menu);
       ADD ("first-click", test_first_click);

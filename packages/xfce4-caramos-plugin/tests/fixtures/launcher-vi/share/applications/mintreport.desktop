@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Information
+Name[vi]=Thông tin hệ thống
+Exec=true
+Icon=mintreport
+Categories=Settings;
+Keywords=thông tin;

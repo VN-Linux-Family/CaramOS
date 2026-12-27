@@ -1204,7 +1204,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 {
   LnPad *p = user_data;
   guint mods = event->state & gtk_accelerator_get_default_mod_mask ();
-  int n = p->view != NULL ? (int) p->view->items->len : 0, move = 0;
+  int n, move = 0;
 
   /* An app's menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
   if (p->menu != NULL)
@@ -1220,6 +1220,9 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
           return FALSE;
         break;
       }
+  if (p->search_id != 0 && ln_files_key_chooses (event->keyval))
+    ln_pad_flush_search (p);
+  n = p->view != NULL ? (int) p->view->items->len : 0;
   switch (event->keyval)
     {
     case GDK_KEY_Menu:

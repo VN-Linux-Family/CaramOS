@@ -8,6 +8,7 @@
 #include <libxfce4util/libxfce4util.h>
 
 #include "ln-desktop.h"
+#include "ln-names.h"
 
 char *
 ln_desktop_icon (const char *path)
@@ -40,6 +41,27 @@ trust (GFile *icon, GError **error)
   return xfce_g_file_set_trusted (icon, TRUE, NULL, error);
 }
 
+/* The icon's name as the menu shows it: an app without a Vietnamese name takes CaramOS's in a Vietnamese session
+ * (ln-names.c), and the desktop only knows what the file says. What cannot be written leaves the app's own name. */
+static void
+name_as_in_the_menu (const char *icon, const char *path)
+{
+  g_autofree char *id = g_path_get_basename (path);
+  const LnName *vi = ln_names_for (id, path);
+  g_autoptr (GKeyFile) file = g_key_file_new ();
+  g_autoptr (GError) error = NULL;
+
+  if (vi == NULL || vi->name == NULL)
+    return;
+  if (g_key_file_load_from_file (file, icon, G_KEY_FILE_KEEP_COMMENTS | G_KEY_FILE_KEEP_TRANSLATIONS, &error))
+    {
+      g_key_file_set_string (file, "Desktop Entry", "Name[vi]", vi->name);
+      g_key_file_save_to_file (file, icon, &error);
+    }
+  if (error != NULL)
+    g_info ("launcher: %s: %s", icon, error->message);
+}
+
 gboolean
 ln_desktop_add (const char *path, GError **error)
 {
@@ -53,6 +75,7 @@ ln_desktop_add (const char *path, GError **error)
   to = g_file_new_for_path (icon);
   if (!g_file_copy (from, to, G_FILE_COPY_NONE, NULL, NULL, NULL, error))
     return FALSE;
+  name_as_in_the_menu (icon, path);
   /* Xfce asks before it runs a launcher unless it is executable and carries its own checksum. Without the checksum
    * (no gvfs) the icon is there all the same, with that question. */
   g_chmod (icon, 0755);

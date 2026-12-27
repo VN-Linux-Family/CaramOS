@@ -1561,11 +1561,14 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 {
   LnWindow *w = user_data;
   guint mods = event->state & gtk_accelerator_get_default_mod_mask ();
-  int n = w->rows->len, move = 0;
+  int n, move = 0;
   gboolean typing;
 
   if (w->menu != NULL && menu_key (w, event->keyval))
     return TRUE;
+  if (w->search_id != 0 && ln_files_key_chooses (event->keyval))
+    ln_window_flush_search (w);
+  n = w->rows->len;
   switch (event->keyval)
     {
     case GDK_KEY_Menu:

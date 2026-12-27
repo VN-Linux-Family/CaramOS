@@ -95,6 +95,12 @@ gboolean ln_files_is_walking (LnFiles *files);
 /* For the tests: DOWN says whether the mouse button is down (NULL: the display's pointer says). */
 void ln_files_set_button_hook (gboolean (*down) (void));
 
+/* Whether KEYVAL opens or chooses one of the results: Enter, the arrows, Tab, Menu. The menus search in an idle, after
+ * the keys that wait, so such a key first runs the search that is due. Lotus gives the word to the box and then takes it
+ * out of its preedit: searched for in between, the word stands there twice and nothing is found, and Enter, which made
+ * Lotus let go, opened nothing (4 of 340 searches, soak of 1.7.0). */
+gboolean ln_files_key_chooses (guint keyval);
+
 /* Opens URI with the program the account opens it with, on WIDGET's display (may be NULL). */
 void ln_files_open (GtkWidget *widget, const char *uri);
 /* For the tests: HOOK gets the URI instead (returns TRUE when it took it). */

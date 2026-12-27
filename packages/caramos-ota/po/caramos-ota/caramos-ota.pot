@@ -2021,7 +2021,7 @@ msgstr ""
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/canon.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/canon.py:116
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:315
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:201
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:204
 msgid "Cancel"
 msgstr ""
 
@@ -3409,84 +3409,84 @@ msgid ""
 "page open on the teacher's computer and pair again."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:115
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:118
 msgid "No app on this computer can open this file yet"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:118
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:121
 #, python-format
 msgid "“%s” is a spreadsheet."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:120
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:123
 #, python-format
 msgid "“%s” is a presentation."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:122
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:125
 #, python-format
 msgid "“%s” is a text document."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:124
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:127
 #, python-format
 msgid "“%s” is an office document."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:125
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:128
 msgid ""
 "To open and edit it, install a free office suite from the App Center: "
 "ONLYOFFICE, WPS Office or LibreOffice."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:128
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:131
 msgid "No app on this computer can open these files yet"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:129
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:132
 #, python-format
 msgid "“%(name)s” and %(count)d other file are office documents."
 msgid_plural "“%(name)s” and %(count)d other files are office documents."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:132
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:135
 msgid ""
 "To open and edit them, install a free office suite from the App Center: "
 "ONLYOFFICE, WPS Office or LibreOffice."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:199
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:202
 msgid "Choose an App"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:202
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:205
 msgid "Open"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:206
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:209
 #, python-format
 msgid "Open “%s” with:"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:257
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:297
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:260
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:300
 msgid "Office Suite"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:260
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:263
 msgid "Choose Another App…"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:262
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:265
 msgid "Open App Center"
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:270
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:273
 msgid "Could not open the App Center."
 msgstr ""
 
-#: usr/share/caramos-ota/open-document/caramos_open_document.py:277
+#: usr/share/caramos-ota/open-document/caramos_open_document.py:280
 #, python-format
 msgid "Could not open “%(file)s” with %(app)s."
 msgstr ""

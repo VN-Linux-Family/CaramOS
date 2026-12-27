@@ -1,1 +1,2 @@
 XFCE	org.gnome.nm-applet	show-applet	false
+XFCE	org.gnome.nm-applet	disable-connected-notifications	true

@@ -391,15 +391,23 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         else:
             self.city_popover.popdown()
 
+    def take(self, loc):
+        from types import SimpleNamespace
+
+        self.tzmap.set_timezone(loc.zone)
+        if self.timezone != loc.zone:  # the map does not know every place (Yangon, Kyiv): it shows the nearest one, the zone is still the right one
+            self.tzmap.set_coords(loc.longitude, loc.latitude)
+            self.select_city(None, SimpleNamespace(get_property=lambda _name: loc.zone))
+
     def city_clicked(self, _list, row):
-        self.tzmap.set_timezone(self.cities_shown[row.get_index()][1].zone)
+        self.take(self.cities_shown[row.get_index()][1])
 
     def enter_pressed(self, entry):
         text = entry.get_text()
         found = text != self.city_chosen and self.cities(text)
         if found:
             entry.stop_emission_by_name('activate')
-            self.tzmap.set_timezone(found[0][1].zone)
+            self.take(found[0][1])
 
     def changed(self, entry):
 """),
@@ -1927,7 +1935,7 @@ marker = "# CaramOS: the clock that Windows keeps"
 changes = {
     sys.argv[1]: ("log-output -t clock-setup hwclock --systohc --debug --noadjfile $UTC &\n", f"""{marker} is in local time. The live session reads it as UTC:
 # without a time server its own time is wrong, and the right one has to come from there.
-db_get time/zone
+db_get time/zone || RET=
 caramos_clock () {{
 	log-output -t clock-setup env TZ="$zone" hwclock "$@" --noadjfile
 }}
@@ -1940,6 +1948,7 @@ caramos_set_clock () {{
 	else
 		[ "$synced" = yes ] || [ ! -e /run/caramos-windows ] || caramos_clock --hctosys --localtime
 		caramos_clock --systohc --utc
+		rm -f /run/caramos-windows   # from here on it is in UTC, also for a second installation in this live session
 	fi
 }}
 zone=$RET

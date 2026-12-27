@@ -263,6 +263,11 @@ pub fn remove_from_outbox(run_user: &Path, uid: u32, path: &Path) {
     }
 }
 
+/// An answer's state while the login stands and somebody is asked about unsaved work: not the last word.
+pub const WAITING: &str = "waiting";
+/// How long the daemon watches such a login for its end.
+pub const WAITING_LASTS: i64 = 12 * 3600;
+
 /// What a waiting command is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Purpose {
@@ -301,7 +306,24 @@ impl Pending {
 
     /// Every user answered, or it was cancelled.
     pub fn complete(&self) -> bool {
-        self.cancelled || self.users.keys().all(|uid| self.answers.contains_key(uid))
+        self.cancelled || self.users.keys().all(|uid| self.answers.get(uid).is_some_and(|answer| answer.state != WAITING))
+    }
+
+    /// Whether somebody is still asked about unsaved work.
+    pub fn waits_for_somebody(&self) -> bool {
+        self.answers.values().any(|answer| answer.state == WAITING)
+    }
+
+    /// Only the logins `alive` are there. Who logged out answers nothing more; who was asked about unsaved work and is
+    /// gone has logged out.
+    pub fn keep_alive(&mut self, alive: &[u32]) {
+        let answers = &mut self.answers;
+        self.users.retain(|uid, _| alive.contains(uid) || answers.contains_key(uid));
+        for (uid, answer) in answers.iter_mut() {
+            if answer.state == WAITING && !alive.contains(uid) {
+                answer.state = "done".to_string();
+            }
+        }
     }
 
     fn names_where(&self, wanted: impl Fn(&Answer) -> bool) -> Vec<String> {
@@ -345,11 +367,28 @@ impl Pending {
                     (ResultState::Done, format!("đã hiện cho: {}", self.users.values().cloned().collect::<Vec<_>>().join(", ")))
                 }
             }
+            Purpose::Countdown { ending: Ending::Logout } if !self.users.is_empty() => {
+                let gone = self.names_where(|answer| answer.state == "done");
+                let waiting = self.names_where(|answer| answer.state == WAITING);
+                let still_there: Vec<String> = self
+                    .users
+                    .iter()
+                    .filter(|(uid, _)| self.answers.get(uid).is_none_or(|answer| answer.state != "done" && answer.state != WAITING))
+                    .map(|(_, name)| name.clone())
+                    .collect();
+                let state = if waiting.is_empty() && still_there.is_empty() { ResultState::Done } else { ResultState::Ignored };
+                let said = [
+                    ("đã đăng xuất", gone),
+                    ("còn việc chưa lưu, máy đang chờ người dùng trả lời", waiting),
+                    ("chưa đăng xuất", still_there),
+                ];
+                let parts: Vec<String> =
+                    said.iter().filter(|(_, names)| !names.is_empty()).map(|(what, names)| format!("{what}: {}", names.join(", "))).collect();
+                (state, parts.join("; "))
+            }
             Purpose::Countdown { ending } => {
-                let names: Vec<String> = self.users.values().cloned().collect();
                 let detail = match ending {
-                    Ending::Logout if names.is_empty() => "không có ai đăng nhập".to_string(),
-                    Ending::Logout => format!("đã đăng xuất: {}", names.join(", ")),
+                    Ending::Logout => "không có ai đăng nhập".to_string(),
                     Ending::Restart => "đang khởi động lại".to_string(),
                     Ending::Shutdown => "đang tắt máy".to_string(),
                 };
@@ -395,6 +434,29 @@ mod tests {
         pending.answers.insert(1002, answer(id, "closed"));
         assert!(pending.complete());
         assert_eq!(pending.summary(), (ResultState::Done, "đã đọc: minh, lan; chưa đọc: binh".to_string()));
+        let state = |state: &str| Answer { id: id.into(), state: state.into(), detail: String::new(), answer: "timeout".into() };
+        let mut logout = Pending::new(id, Purpose::Countdown { ending: Ending::Logout }, &[session(1000, "minh"), session(1001, "lan")], 0);
+        logout.answers.insert(1000, state("done"));
+        logout.answers.insert(1001, state(WAITING));
+        // Lan has unsaved work: the company hears so, and the command is not over.
+        assert!(!logout.complete() && logout.waits_for_somebody());
+        assert_eq!(
+            logout.summary(),
+            (ResultState::Ignored, "đã đăng xuất: minh; còn việc chưa lưu, máy đang chờ người dùng trả lời: lan".to_string())
+        );
+        logout.keep_alive(&[1001]);
+        assert!(!logout.complete());
+        let mut stays = logout.clone();
+        stays.answers.insert(1001, state("refused"));
+        assert!(stays.complete());
+        assert_eq!(stays.summary(), (ResultState::Ignored, "đã đăng xuất: minh; chưa đăng xuất: lan".to_string()));
+        // Lan saved and logged out.
+        logout.keep_alive(&[]);
+        assert!(logout.complete());
+        assert_eq!(logout.summary(), (ResultState::Done, "đã đăng xuất: minh, lan".to_string()));
+        // A login whose session part said nothing was not logged out.
+        let silent = Pending::new(id, Purpose::Countdown { ending: Ending::Logout }, &[session(1000, "minh")], 0);
+        assert_eq!(silent.summary(), (ResultState::Ignored, "chưa đăng xuất: minh".to_string()));
         let nobody = Pending::new(id, Purpose::Message { ack: false }, &[], 0);
         assert!(nobody.complete());
         assert_eq!(nobody.summary().0, ResultState::Failed);

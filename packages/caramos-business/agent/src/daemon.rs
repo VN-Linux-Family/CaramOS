@@ -1605,7 +1605,8 @@ impl Daemon {
                 }
                 let args = json!({"action": ending.as_str(), "seconds": warn_seconds});
                 self.deliver(&sessions, &command.id, "countdown", args, &admin_name, command.expires);
-                let deadline = clock::unix_now() + i64::from(warn_seconds) + 5;
+                // The session part looks for unsaved work before it answers a logout.
+                let deadline = clock::unix_now() + i64::from(warn_seconds) + if ending == Ending::Logout { 40 } else { 5 };
                 self.wait_for(Pending::new(&command.id, Purpose::Countdown { ending }, &sessions, deadline));
             }
             Action::RemoteHelp { admin_host, port, mode, admin_name: viewer, psk } => {
@@ -1749,6 +1750,14 @@ impl Daemon {
             let pending = outstanding.remove(index);
             drop(outstanding);
             self.finish(pending);
+        } else if outstanding[index].waits_for_somebody() {
+            // The admin keeps the newest result of a command: this one now, the last one when the question is over.
+            outstanding[index].deadline = clock::unix_now() + relay::WAITING_LASTS;
+            let (state, detail) = outstanding[index].summary();
+            let id = outstanding[index].id.clone();
+            drop(outstanding);
+            log!("command {id}: {} ({detail})", state_name(state));
+            self.report(&id, state, &detail);
         }
     }
 
@@ -1877,9 +1886,8 @@ impl Daemon {
             let alive: Vec<u32> = if waiting { relay::sessions(&self.paths.run_user).iter().map(|session| session.uid).collect() } else { Vec::new() };
             let over: Vec<Pending> = {
                 let mut outstanding = lock(&self.outstanding);
-                // A user who logged out answers nothing more.
                 for pending in outstanding.iter_mut() {
-                    pending.users.retain(|uid, _| alive.contains(uid) || pending.answers.contains_key(uid));
+                    pending.keep_alive(&alive);
                 }
                 let (over, waiting): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut *outstanding).into_iter().partition(|pending| pending.complete() || now >= pending.deadline);
                 *outstanding = waiting;

@@ -3,6 +3,7 @@
     caramos-business --prompt message --title T --body B --admin NAME [--ack]          read | closed
     caramos-business --prompt countdown --action shutdown|restart|logout|suspend --seconds N
                      [--postpones-left K --postpone-minutes M]                           now | postpone | timeout
+    caramos-business --prompt unsaved                                                   logout | stay
     caramos-business --prompt consent --admin NAME --mode view|control                  view | control | refuse
     caramos-business --prompt banner --admin NAME --mode view|control                   stop
     caramos-business --prompt notice                                                    ok
@@ -27,12 +28,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-KINDS = ("message", "countdown", "consent", "banner", "notice", "frozen")
+KINDS = ("message", "countdown", "unsaved", "consent", "banner", "notice", "frozen")
 ACTIONS = ("shutdown", "restart", "logout", "suspend")
 MODES = ("view", "control")
 CONSENT_SECONDS = 60
 MAX_NOTE = 300
-DEFAULT_ANSWER = {"message": "closed", "countdown": "timeout", "consent": "refuse", "banner": "stop", "notice": "ok",
+DEFAULT_ANSWER = {"message": "closed", "countdown": "timeout", "unsaved": "stay", "consent": "refuse", "banner": "stop", "notice": "ok",
                   "frozen": "ok"}
 # A prompt never grows past this: longer text scrolls, so that the buttons stay on a 1024×768 screen.
 MAX_TEXT_HEIGHT = 360
@@ -266,6 +267,14 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
             return True
 
         every_second(tick)
+    elif kind == "unsaved":
+        # Xfce tells that a program has unsaved work, not which one.
+        window.set_title(_("Log out"))
+        body.append(common.label(_("Save your work, then log out"), "title-2"))
+        body.append(common.label(_("The company asked this machine to log you out, but an app is busy or has unsaved work. "
+                                   "What is not saved will be lost."), "paragraph"))
+        add_button(_("Log out"), "logout", "destructive-action")
+        add_button(_("Stay logged in"), "stay").grab_focus()
     elif kind == "consent":
         admin = options["admin"] or _("The company's IT")
         window.set_title(_("Remote help"))

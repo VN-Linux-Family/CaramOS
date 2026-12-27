@@ -20,7 +20,7 @@ use crate::clock;
 use crate::process;
 use crate::prompt::{self, NoAnswer};
 use crate::protocol::{OUTBOX, RUNTIME_SUBDIR};
-use crate::relay::{self, Answer, InboxEntry};
+use crate::relay::{self, Answer, InboxEntry, WAITING};
 use crate::remotehelp;
 use crate::store;
 use crate::wallpaper::Desktop;
@@ -273,11 +273,17 @@ fn handle(entry: &InboxEntry, context: &Context, cancel: &AtomicBool) -> Option<
             };
             if entry.args["action"].as_str() == Some("logout") && given != "postpone" {
                 // Answer first: the logout ends this process.
-                let answer = reply(id, "done", "", &given);
                 let outbox = context.runtime_dir.join(RUNTIME_SUBDIR).join(OUTBOX);
+                if unsaved_work(context.desktop) {
+                    // The desktop or a window of ours asks, and that can stand for hours: the company hears that it waits.
+                    // The daemon sees the logout itself, by the login that is gone.
+                    let _ = write_answer(&outbox, &reply(id, WAITING, "", &given));
+                    return ask_and_log_out(id, context, cancel);
+                }
+                let answer = reply(id, "done", "", &given);
                 let _ = write_answer(&outbox, &answer);
                 thread::sleep(Duration::from_secs(3));
-                logout(context);
+                run_logout(context, false);
                 return Some(answer);
             }
             reply(id, "done", "", &given)
@@ -319,10 +325,48 @@ fn lock_screen(context: &Context) -> Result<(), String> {
     }
 }
 
-/// Logs the user out: the desktop's own way, else logind's. With unsaved work in a program the desktop asks first: without
-/// a question Cinnamon's session waited for that program for ever, with nothing to be seen, and Xfce's lost the work.
-fn logout(context: &Context) {
-    let done = logout_command(context.desktop, unsaved_work(context.desktop))
+/// With unsaved work somebody has to say what happens to it. Cinnamon asks by itself and names the programs. Xfce's own
+/// window only greys its button out, so the question is ours (`--prompt unsaved`). An answer only where the login stays.
+fn ask_and_log_out(id: &str, context: &Context, cancel: &AtomicBool) -> Option<Answer> {
+    if context.desktop != Desktop::Xfce {
+        run_logout(context, true);
+        return None;
+    }
+    let given = prompt::ask("unsaved", &[], None, cancel);
+    match after_question(&given) {
+        AfterQuestion::LogOut => {
+            run_logout(context, false);
+            None
+        }
+        AfterQuestion::Stay => Some(reply(id, "refused", "", "stay")),
+        AfterQuestion::Desktop => {
+            run_logout(context, true);
+            None
+        }
+    }
+}
+
+/// What follows the question about unsaved work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AfterQuestion {
+    LogOut,
+    Stay,
+    /// The question could not be shown: Xfce's own window.
+    Desktop,
+}
+
+fn after_question(given: &Result<String, NoAnswer>) -> AfterQuestion {
+    match given {
+        Ok(answer) if answer == "logout" => AfterQuestion::LogOut,
+        Ok(_) | Err(NoAnswer::Cancelled) | Err(NoAnswer::Timeout) => AfterQuestion::Stay,
+        Err(NoAnswer::Failed(_)) => AfterQuestion::Desktop,
+    }
+}
+
+/// Logs the user out: the desktop's own way, else logind's. With `ask` the desktop asks first: without a question
+/// Cinnamon's session waited for a program with unsaved work for ever, with nothing to be seen, and Xfce's lost the work.
+fn run_logout(context: &Context, ask: bool) {
+    let done = logout_command(context.desktop, ask)
         .is_some_and(|command| process::run(command[0], &command[1..], TOOL_TIMEOUT).is_ok_and(|output| output.success()));
     if !done {
         if let Some(session) = &context.session_id {
@@ -379,6 +423,14 @@ mod tests {
         assert!(says_true("(true,)\n"));
         assert!(!says_true("(false,)\n"));
         assert!(!says_true(""));
+    }
+
+    #[test]
+    fn only_a_yes_logs_out_past_unsaved_work() {
+        assert_eq!(after_question(&Ok("logout".into())), AfterQuestion::LogOut);
+        assert_eq!(after_question(&Ok("stay".into())), AfterQuestion::Stay);
+        assert_eq!(after_question(&Err(NoAnswer::Cancelled)), AfterQuestion::Stay);
+        assert_eq!(after_question(&Err(NoAnswer::Failed("no window".into()))), AfterQuestion::Desktop);
     }
 
     #[test]

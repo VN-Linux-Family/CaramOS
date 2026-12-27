@@ -574,12 +574,19 @@ signature of its UTF-8 bytes>"}`, made like the policy. The command:
 | `inventory` | `{}` | collect and send the inventory now; result "đã gửi", or `ignored` "kiểm kê chưa bật" without the section |
 | `lock` | `{}` | the daemon runs `loginctl lock-sessions` (which Cinnamon 6.6 ignores) and hands the command to each session part, which runs `cinnamon-screensaver-command --lock` on Cinnamon, `xflock4` on Xfce, `loginctl lock-session` elsewhere; result "đã khóa: lan" |
 | `message` | `{"title" (1–80), "body" (≤ 1000), "ack": bool}` | each logged-in user sees it; result "đã đọc: lan; chưa đọc: minh" with `ack`, else "đã hiện cho: lan, minh"; nobody logged in: `failed` "không có ai đăng nhập" |
-| `logout`, `restart`, `shutdown` | `{"warn_seconds": 0-900}` | a countdown in each session, without postpones, then the action (logout through the session part; restart and shutdown through `systemctl`); results "đã đăng xuất: …", "đang khởi động lại", "đang tắt máy" |
+| `logout`, `restart`, `shutdown` | `{"warn_seconds": 0-900}` | a countdown in each session, without postpones, then the action (logout through the session part; restart and shutdown through `systemctl`); a logout that meets unsaved work sends two results, see "Unsaved work at a logout"; results "đã đăng xuất: …", "đang khởi động lại", "đang tắt máy" |
 | `cancel` | `{"id": "<command id>"}` | cancels a countdown not yet finished: that one becomes `failed` "đã hủy", the `cancel` itself `done` |
 | `update` | `{}` | `caramos-ota --check` when it exists (the daily check's command), then `apt-get update` and `apt-get install --only-upgrade` of the packages `apt-get -s upgrade` takes from a `-security` suite (`--force-confdef --force-confold`, a 10-minute dpkg lock wait, at most an hour each); the result says what ran |
 | `remote_help` | `{"admin_host": IPv4, "port": 1025-65535, "mode": "view" or "control", "admin_name" (≤ 64)}` | see "Remote help"; result "chạy 25 giây (control), người dùng dừng", or `refused` "người dùng từ chối" |
 | `usb_unlock` | `{"minutes": 1-240}` | USB storage allowed until then, whatever `usb` says; result "USB mở đến 16:32" |
 
+- **Unsaved work at a logout** (0.4.10): the desktop's session manager says that a program holds something unsaved.
+  Cinnamon asks with its own question, which names the programs; on Xfce `caramos-business --prompt unsaved` asks,
+  because Xfce's window only greys its button out and Xfce does not tell which program it is. The session part answers
+  `waiting` first, and the agent sends the result `ignored` "còn việc chưa lưu, máy đang chờ người dùng trả lời: lan".
+  When it is over it sends the last one for the same id, which takes the place of the first: `done` "đã đăng xuất: lan"
+  once the login is gone, or `ignored` "chưa đăng xuất: lan" when the person stays. It watches for 12 hours. Cinnamon
+  does not tell that its question was cancelled: there the first result stays until the person logs out.
 - **Results:** `POST /caramos-business/v1/result` with `{"id", "state": "done" or "failed" or "refused" or "expired"
   or "ignored", "detail" (≤ 300, Vietnamese), "time"}`, one per command per machine, sent again every 30 s until the
   admin answers 200. The admin keeps a result only for a command still in its `commands.json` and answers 200 to the
@@ -717,6 +724,7 @@ The session part runs `caramos-business --prompt KIND [options]` as the user. Th
 |---|---|---|
 | `message` | `--title T --body B --admin NAME [--ack]` | `read`, `closed` |
 | `countdown` | `--action shutdown|restart|logout|suspend --seconds N [--postpones-left K --postpone-minutes M]` | `now`, `postpone`, `timeout` |
+| `unsaved` | (none) | `logout`, `stay` (closing it: `stay`) |
 | `consent` | `--admin NAME --mode view|control` | `view`, `control`, `refuse` (after 60 s: `refuse`) |
 | `banner` | `--admin NAME --mode view|control` | `stop`; it stays until then, or until the agent ends it |
 | `notice` | (none) | `ok`: the notice after pairing, saying what the company manages and what it never collects |

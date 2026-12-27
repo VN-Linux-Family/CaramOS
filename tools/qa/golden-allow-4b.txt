@@ -68,3 +68,4 @@ files:/usr/share/caramos/user-steps/0002-cinnamon-bar-height.py  # 1.7.0.3: the 
 files:/usr/share/caramos/user-steps/0003-xfce-screenshot-area.py  # 1.7.0.3: the user step that points Super+Shift+S of an Xfce account at caramos-screenshot-area
 files:/usr/share/caramos/user-steps/0004-xfce-screenshot-area-again.py  # 1.7.0.4: the user step for the accounts where the first form of 0003 took the shortcut away
 files:/usr/share/caramos/user-steps/0005-all-no-mint-welcome.py  # 1.7.0.4: the user step that keeps Mint's welcome window away from accounts of CaramOS 1.0
+files:/usr/share/caramos/user-steps/0006-all-flameshot-keys.py  # 2.0: the user step that keeps Flameshot 13 going with the settings of 12.1

@@ -160,6 +160,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-partman.py", "# CaramOS: too little free space"),
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -214,6 +215,66 @@ class InstallerHookTests(unittest.TestCase):
                 installer.ui, installer.automatic_page = mock.Mock(), False
                 installer.run("high", "tzsetup/detected")
                 installer.ui.set_timezone.assert_called_once_with(shown)
+
+    def test_a_click_on_the_map_leaves_only_the_name_of_the_city(self) -> None:
+        """The input method hands over the word that is being typed when the page writes the city: "Ho Chi MinhMinh"."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        wanted = ("select_city", "only_the_city", "note_half_typed")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        glib = mock.Mock()
+        names = {"GLib": glib}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+
+        class Entry:
+            """GtkEntry with an input method that commits `word` once the text was set."""
+
+            text = ""
+            set_position = mock.Mock()
+
+            def set_text(self, text: str) -> None:
+                self.text = text
+
+            def get_text(self) -> str:
+                return self.text
+
+        city = mock.Mock(**{"get_property.return_value": "Asia/Ho_Chi_Minh"})
+        for half_typed, comes, shown in (("Minh", "Minh", "Ho Chi Minh"), ("Minh", "", "Ho Chi Minh"), ("", "", "Ho Chi Minh"),
+                                         ("Minh", " City", "Ho Chi Minh City")):
+            with self.subTest(half_typed=half_typed, comes=comes):
+                glib.reset_mock()
+                installer = names["PageGtk"]()
+                installer.controller, installer.tzdb, installer.city_entry = mock.Mock(), mock.Mock(), Entry()
+                installer.half_typed = ""
+                installer.tzdb.get_loc.return_value.human_zone = "Ho Chi Minh"
+                if half_typed and hasattr(installer, "note_half_typed"):
+                    installer.note_half_typed(installer.city_entry, half_typed)
+                installer.select_city(None, city)
+                installer.city_entry.text += comes
+                for call in glib.timeout_add.call_args_list:
+                    self.assertFalse(call.args[1](*call.args[2:]), "once")
+                self.assertEqual(installer.city_entry.text, shown)
+                self.assertEqual(installer.timezone, "Asia/Ho_Chi_Minh")
+
+    def test_a_suggestion_leaves_only_its_own_name(self) -> None:
+        """The same with a click on a city in the list below the field, whose name the page writes after the map's."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        chosen = next(n for n in ast.walk(page) if isinstance(n, ast.FunctionDef) and n.name == "match_selected")
+        only = next(n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "only_the_city")
+        installer, glib = mock.Mock(half_typed="Minh"), mock.Mock()
+        names = {"GLib": glib, "self": installer}
+        exec(compile(ast.Module([chosen, only], []), "ubi-timezone.py", "exec"), names)
+        installer.only_the_city = lambda name, word: names["only_the_city"](installer, name, word)
+        installer.tzmap.set_coords.side_effect = lambda *_: setattr(installer, "half_typed", "")  # select_city took it
+        self.assertTrue(names["match_selected"](None, {0: ["Hồ Chí Minh", "", "Việt Nam", "10.75", "106.66"]}, 0))
+        installer.city_entry.get_text.return_value = "Hồ Chí MinhMinh"
+        for call in glib.timeout_add.call_args_list:
+            self.assertFalse(call.args[1](*call.args[2:]), "once")
+        self.assertEqual("Hồ Chí Minh", installer.city_entry.set_text.call_args.args[0])
+        self.assertEqual(2, installer.city_entry.set_text.call_count)
 
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
@@ -402,6 +463,7 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         for name, line, *mine in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
                            ("im_switch.py", "cfg = read_config()"),
+                           ("ubi-timezone.py", "self.city_entry.connect('changed', queue_entry_changed)"),
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
                            ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),

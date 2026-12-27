@@ -8,7 +8,8 @@ Files: boot/grub/themes/caramos/background.png
 Copyright: 2026 Vietnam Linux Family
 License: GPL-3+
 Comment: The CaramOS logo (assets/CaramOS_logo_dark.png), on plain grey in the boot menu and by itself in the boot
- screen; bullet.png, entry.png and lock.png are one empty picture (8 x 8, every pixel transparent). What git knows:
+ screen. bullet.png, entry.png and lock.png, the question for the passphrase of an encrypted disk, are drawn for
+ CaramOS by a script, from plain shapes (2026-12-24); before, they were one empty picture. What git knows:
  the boot menu's picture came on 2026-10-05 in commit 34d48e2b (mrd9999), as the payload of the caramos-ota migration
  20261005190000; those of the boot screen on 2026-05-15 in commit 96a07684 (mrd), with the other files of the logo. No
  note says how they were drawn from it. theme.txt was written for CaramOS in the first of the two commits.

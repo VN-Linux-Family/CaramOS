@@ -188,6 +188,8 @@ python3 -m py_compile "$IM_SWITCH"
 # Múi giờ: máy chủ định vị của Ubuntu trả "Asia/Bangkok" cho nhiều địa chỉ mạng ở Việt Nam (tzdata xếp miền Bắc chung với Bangkok). Ubiquity
 # tin theo, coi nước là Thái Lan, và máy cài xong viết tiền, số, địa chỉ theo kiểu Thái (LC_MONETARY=th_TH). Sửa: ai cài bằng tiếng Việt mà
 # máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
+# Ô tên thành phố trên trang bản đồ: đang gõ dở một chữ (chữ còn gạch chân) mà bấm vào bản đồ hay một gợi ý thì bộ gõ trả chữ đó ra sau khi trang đã điền tên
+# thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -195,21 +197,67 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
-marker = "# CaramOS: Bangkok for an address in Vietnam"
-old = """        if question == 'tzsetup/detected':
+bangkok = "# CaramOS: Bangkok for an address in Vietnam"
+word = "# CaramOS: a word still being typed"
+question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
-new = old + f"""            {marker}
+fixes = {bangkok: ((question, question + f"""            {bangkok}
             if zone == 'Asia/Bangkok' and self.db.get('debian-installer/locale').startswith('vi'):
                 zone = 'Asia/Ho_Chi_Minh'
-"""
-if marker in source:
-    print("[OK] ubi-timezone.py đã được sửa từ trước")
-elif source.count(old) == 1:
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
-    print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok")
-else:
-    sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+"""),), word: (
+    ("""            self.city_entry.set_text(loc.human_zone)
+            self.city_entry.set_position(-1)
+            self.timezone = city
+""", f"""            {word} comes in after the city's name
+            word, self.half_typed = self.half_typed, ''
+            self.city_entry.set_text(loc.human_zone)
+            self.city_entry.set_position(-1)
+            if word:
+                GLib.timeout_add(200, self.only_the_city, loc.human_zone, word)
+            self.timezone = city
+"""),
+    ("""    def changed(self, entry):
+        text = misc.utf8(self.city_entry.get_text())
+""", """    def only_the_city(self, name, word):
+        if self.city_entry.get_text() == name + word:
+            self.city_entry.set_text(name)
+            self.city_entry.set_position(-1)
+        return False
+
+    def note_half_typed(self, unused_entry, word):
+        self.half_typed = word
+
+    def changed(self, entry):
+        text = misc.utf8(self.city_entry.get_text())
+"""),
+    ("""        self.city_entry.connect('changed', queue_entry_changed)
+""", """        self.half_typed = ''
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+        self.city_entry.connect('changed', queue_entry_changed)
+"""),
+    ("""            self.tzmap.set_coords(lon, lat)
+
+            self.city_entry.set_text(model[iterator][0])
+            self.city_entry.set_position(-1)
+""", """            word = self.half_typed
+            self.tzmap.set_coords(lon, lat)
+
+            self.city_entry.set_text(model[iterator][0])
+            self.city_entry.set_position(-1)
+            if word:
+                GLib.timeout_add(200, self.only_the_city, model[iterator][0], word)
+"""),
+)}
+for marker, changes in fixes.items():
+    if marker in source:
+        continue
+    for old, new in changes:
+        if source.count(old) != 1:
+            sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+        source = source.replace(old, new, 1)
+path.write_text(source, encoding="utf-8")
+print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok, bấm vào bản đồ thì ô chỉ còn tên thành phố")
 PY
 python3 -m py_compile "$TIMEZONE"
 

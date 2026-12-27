@@ -18,7 +18,7 @@ caramos-convert (1.0.3) noble; urgency=medium
   * How far the conversion is can be read by everybody on the computer; what
     it found, and its log, by the administrators alone.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 17:38:00 +0700
 
 caramos-convert (1.0.2) noble; urgency=medium
 

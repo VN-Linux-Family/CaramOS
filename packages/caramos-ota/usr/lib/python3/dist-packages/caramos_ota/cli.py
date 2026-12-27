@@ -42,8 +42,8 @@ from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
 from .look_sets import update_look_sets
 from .own_apps import auto_installed, held_packages, mark_auto, update_installed_own_apps
-from .constants import (EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, TOOL_NAME,
-                        TOOL_VERSION)
+from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING,
+                        TOOL_NAME, TOOL_VERSION)
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
 from .manifest import resolve_update_plan, validate_package_name

@@ -1245,14 +1245,17 @@ def xfce_strip_css(mods, sel, variant, panels, strip_marks=True):
     return "/* ===== The strip under the plugins in a window of their own ===== */\n" + "\n".join(parts) if parts else ""
 
 
-def compose_xfce(mods, sel, variant, labels=None, pins=None):
+def compose_xfce(mods, sel, variant, labels=None, pins=None, fit=True):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
     plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
-    as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@)."""
+    as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@). fit: a dock between two
+    corners as small as this screen needs; not where sel has the size it was given then (bar_as_it_stands())."""
     given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
+    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
+    if fit:
+        panels = xfce_fitted(panels, sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant]), XFCE_NO_ICON_GLOW]
     # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
@@ -5791,12 +5794,13 @@ def refresh():
                 lost.append(f"stylesheet ({e!r})")
             else:
                 write_css(css)
+                if desktop() == "xfce":
+                    gtk = refresh_layer(mods, sel, a) or gtk
                 if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
                     # Xfce's line for a bar's strip stays while the look has one (xfce_user_gtk)
                     plain = XFCE_WRAPPER_PLAIN if XFCE_WRAPPER_PLAIN in apply.USER_GTK.read_text() else ""
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
-                    refresh_layer(mods, sel, a)
                     apply.sleep_icon()  # the moon of "Ngủ" (caramos-launcher): before, only a change of look wrote it
                 else:
                     apply.launcher_options(launcher_js_options(sel))  # launcher.js takes "power" from here
@@ -5821,17 +5825,48 @@ def refresh_glass(sel, a):
     menu_glass(sel, [pic, own_wallpaper_in(pic, False), own_wallpaper_in(pic, True), *had])
 
 
+def bar_as_it_stands(mods, sel, a):
+    """Xfce, before the desktop starts: (sel, whether compose_xfce() has to fit the dock to the screen) for a stylesheet
+    that belongs to the bar on the screen. A login writes no setting of the panel, so the bar keeps the size that the
+    last change of look gave it. That is not always the one picked: up to CaramOS 1.7.0.3 the apps grew no further than
+    their style's limit (32 px in the CaramOS look), and a dock between two corners is as small as its screen needed.
+    A stylesheet for the size picked shrank the Start button and the pills of such a bar. What was picked stays in
+    active.json, and the next change of look gives the bar and the stylesheet that size together. docklike's own size
+    counts only where more of the panels fit it than the size picked: alone, it may be a person's change."""
+    import xfce
+    tb = sel.get("taskbar", {})
+    size = xfce.read_rc(xfce.DOCKLIKE).get("iconSize", "")
+    if "apps_icon" not in tb or not re.fullmatch(r"[0-9]{1,3}", size):
+        return sel, True
+    if int(size) == int(tb["apps_icon"]):
+        return sel, False
+    values = xfce.xml_channel(xfce.PANEL)
+
+    def fits(one):
+        """How many sizes of the bars in the panel's file are those of this look."""
+        near = legacy_sel(mods, one, a["variant"])
+        return sum(values.get(f"/panels/panel-{n}/{key}") == str(p[at])
+                   for n, p in enumerate(xfce_layout(mods, near, a.get("pins"), xfce_trays(mods, one)), start=1)
+                   for key, at in (("size", "size"), ("icon-size", "icon")) if p["slot"] == "taskbar")
+    drawn = {**sel, "taskbar": {**tb, "apps_icon": int(size)}}
+    return (drawn, False) if fits(drawn) > fits(sel) else (sel, True)
+
+
 def refresh_layer(mods, sel, a):
-    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet). From
-    xfconf's files, never xfconfd: an xfconfd started this early would lack the session's XDG_CONFIG_DIRS, with
-    CaramOS's panel defaults in it, and the panel starting next would drop every plugin it found without a type."""
+    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet), for the bar
+    as it stands (bar_as_it_stands()). From xfconf's files, never xfconfd: an xfconfd started this early would lack the
+    session's XDG_CONFIG_DIRS, with CaramOS's panel defaults in it, and the panel starting next would drop every plugin
+    it found without a type. -> gtk.css for that bar (compose()), None when it is the one of sel."""
     import xfce
     current = xfce.xml_channel("xsettings").get("/Net/ThemeName")
     if current not in xfce.LAYERS:
-        return
-    look = xfce_look(mods, sel, a["variant"], {},
-                     compose_xfce(mods, sel, a["variant"], a.get("labels"), a.get("pins")), a.get("pins"))
+        return None
+    shown, fit = bar_as_it_stands(mods, sel, a)
+    gtk = None if shown is sel else compose(mods, shown, a["variant"], labels=a.get("labels"))[1]
+    look = xfce_look(mods, shown, a["variant"], {},
+                     compose_xfce(mods, shown, a["variant"], a.get("labels"), a.get("pins"), fit=fit), a.get("pins"))
     xfce.write_layer(look["theme"], look["css"], current, look.get("islands"), same=True)
+    return gtk
 
 
 def parse_changes(args, chosen):

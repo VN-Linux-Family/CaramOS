@@ -75,6 +75,9 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     in a look with pictures of its own it waited for "Áp dụng", as if nothing
     happened. The Start button has one size on both of its pages, and on Xfce
     the apps of the CaramOS look grow past 32 px too.
+  * CaramOS Looks on Cinnamon: after a change of look the calendar of the bar
+    that is gone no longer goes on drawing its month; it wrote some 60 lines
+    into ~/.xsession-errors each time.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
   * CaramOS Looks on Xfce: at the first login after an update the bar's

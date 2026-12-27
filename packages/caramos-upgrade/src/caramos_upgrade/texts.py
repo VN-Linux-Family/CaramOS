@@ -207,8 +207,9 @@ PROBLEMS = {
         "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy bản mới ở đâu: {names}. Nâng lúc này thì "
                 "thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc cài bản "
                 "dành cho Ubuntu 26.04, rồi {again}.",
-        "dkms-kernel": "CaramOS 2 dùng nhân Linux mới mà các driver này chưa chạy được: {names}. Nếu đó là driver Wi-Fi hay "
-                       "màn hình bạn đang cần, bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029. "
+        "dkms-kernel": "Những thứ này chưa chạy được với nhân Linux mới của CaramOS 2: {names}. Nếu bạn đang cần tới, như "
+                       "driver Wi-Fi, driver màn hình hay máy ảo VirtualBox, thì bạn cứ dùng tiếp CaramOS 1.7, bản này còn "
+                       "được cập nhật tới tháng 4/2029. "
                        "Không dùng tới nữa thì bạn chạy dòng lệnh dưới đây để gỡ, rồi {again}.",
         "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa, nên chưa xem được cài đặt trong đó. Dữ liệu vẫn "
@@ -247,8 +248,9 @@ PROBLEMS = {
                       "để chuyển dữ liệu sang PostgreSQL 18.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
-        "local-pkg": "Phần mềm này không có trong kho nào, thường là do bạn tự cài từ file: {names}. Nâng xong, máy vẫn giữ bản "
-                     "cũ. Nếu không mở được nữa thì bạn tải bản dành cho Ubuntu 26.04 về cài lại.",
+        "local-pkg": "Phần mềm này được cài từ file riêng, không kho nào có: {names}. Nâng xong, bản đang có vẫn ở lại máy. Nếu "
+                     "không mở được nữa thì bạn cài lại từ App Center, hoặc tải bản dành cho Ubuntu 26.04 trên trang của phần "
+                     "mềm đó.",
         "held": "Phần mềm này đang bị giữ ở bản cũ nên chưa nâng được: {names}. Bạn chạy dòng lệnh dưới đây để bỏ giữ rồi "
                 "{again}.",
         "missing": "Kho phần mềm chưa có đủ các phần của CaramOS 2: còn thiếu {names}. Lát nữa bạn {again}.",
@@ -304,9 +306,9 @@ PROBLEMS = {
         "dkms": "These drivers were added to this computer separately, and CaramOS 2 has no new version of them: {names}. "
                 "What needs them, such as Wi-Fi or the graphics card, could stop working. Remove them, or install the "
                 "versions for Ubuntu 26.04, then {again}.",
-        "dkms-kernel": "These drivers do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi or your "
-                       "screen needs one of them, please stay on CaramOS 1.7; it gets updates until April 2029. If nothing "
-                       "needs them any more, remove them with the command below, then {again}.",
+        "dkms-kernel": "These do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi, your screen or "
+                       "your VirtualBox machines need them, please stay on CaramOS 1.7; it gets updates until April 2029. If "
+                       "nothing needs them any more, remove them with the command below, then {again}.",
         "home": "Some accounts have trouble with their home folder:",
         "encrypted-home": "The home folders of {names} are encrypted and closed now, so nobody could look at the settings in "
                           "them. The data stays as it is. To have them looked at first, let the owner log in, then {again}.",
@@ -345,8 +347,9 @@ PROBLEMS = {
                       "the line below moves it to PostgreSQL 18.",
         "foreign-pkg": "This software from {place} does not exist for CaramOS 2 yet: {names}. Remove it, or wait for "
                        "the repository, then {again}.",
-        "local-pkg": "No repository has this software, which was probably installed from a file: {names}. It keeps its old "
-                     "version. If it does not open any more, download the version for Ubuntu 26.04 and install that.",
+        "local-pkg": "This software came as a single file, and no repository has it: {names}. The version that is here stays "
+                     "after the upgrade. If it no longer opens, install it again from App Center, or get the version for "
+                     "Ubuntu 26.04 from its website.",
         "held": "This software is held at its old version, which stops the upgrade: {names}. Run the line below to "
                 "let it go, then {again}.",
         "missing": "The repositories do not have everything for CaramOS 2 yet. Missing: {names}. Later, {again}.",

@@ -18,7 +18,7 @@ from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import Simulation, ViewError
-from caramos_upgrade import checks, computer, finding, kernel, packages, rehearse, room, sources
+from caramos_upgrade import checks, computer, finding, finish, kernel, packages, rehearse, room, sources
 
 GIB = 1024 * MIB
 
@@ -217,6 +217,30 @@ class ComputerTests(CheckCase):
         self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-33")
         self.assertEqual(self.found(), [])
 
+    def test_virtualbox_of_oracle(self) -> None:
+        """Its modules lie among those of the kernel, and no package has them. The version for 26.04 builds them at the first
+        start: the computer goes up, and the trial run does not ask for them. Without that version it stops, and names the
+        program that a person knows."""
+        self.machine.write("/proc/sys/kernel/osrelease", "6.8.0-90-generic\n")
+        for name in ("vboxdrv", "vboxnetflt", "vboxnetadp"):
+            self.machine.write(f"/usr/lib/modules/6.8.0-90-generic/misc/{name}.ko", "x")
+        self.machine.installed("virtualbox-7.2", "7.2.24-175303~Ubuntu~noble")
+        self.assertIn(("dkms", "virtualbox-7.2"), self.found())
+        self.machine.new[UBUNTU].add("virtualbox-7.2", "7.2.24-175303~Ubuntu~resolute")
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        view = self.machine.view()
+        view.point_at_target()
+        view.update()
+        self.assertEqual(finish.Before.of(view, "cinnamon", result.simulation).modules, {})
+        # 7.1 does not build for the new kernel. A later one may.
+        self.machine.installed("virtualbox-7.2", status="deinstall ok config-files")
+        (self.machine.root / "var/lib/dpkg/info/virtualbox-7.2.list").unlink()
+        self.machine.installed("virtualbox-7.1", "7.1.18-173720~Ubuntu~noble")
+        for version, said in (("7.1.18-173720", [("dkms-kernel", "virtualbox-7.1")]), ("7.1.20-180000", [])):
+            self.machine.new[UBUNTU].add("virtualbox-7.1", f"{version}~Ubuntu~resolute")
+            self.assertEqual(self.found(), said)
+
     def test_encrypted_home(self) -> None:
         people = {1000: ("lan", "/home/lan", 1000), 1001: ("minh", "/home/minh", 1001)}
         with mock.patch.object(computer.accounts, "people_at_home", return_value=people), \
@@ -403,6 +427,47 @@ class SourceTests(CheckCase):
     def test_foreign_package(self) -> None:
         self.foreign(new=False)
         self.assertEqual(self.found(), [("foreign-src", FOREIGN), ("foreign-pkg", f"{FOREIGN} tool")])
+
+    def test_a_package_that_its_successor_has_in_itself(self) -> None:
+        """WineHQ has wine-stable in three packages for 24.04 and in one for 26.04, which says Replaces and Conflicts and no
+        Provides. Nothing is lost, and the computer goes up."""
+        self.foreign(new=True)
+        self.machine.write("/etc/apt/apt.conf.d/98i386", 'APT::Architectures { "amd64"; "i386"; };\n')
+        self.machine.write("/var/lib/dpkg/arch", "amd64\ni386\n")
+        parts = ("wine-stable-amd64", "wine-stable-i386:i386")
+        old = self.machine.repositories[FOREIGN]
+        for name in parts:
+            plain, _, kind = name.partition(":")
+            old.add(plain, fields="Multi-Arch: foreign\n")
+            # Repository makes packages for all architectures.
+            old.stanzas[plain, "1"] = old.stanzas[plain, "1"].replace("Architecture: all\n", f"Architecture: {kind or 'amd64'}\n")
+            self.machine.installed(plain, architecture=kind or "amd64", fields="Multi-Arch: foreign\n")
+        self.machine.repositories[FOREIGN].add("wine-stable", depends="wine-stable-amd64, wine-stable-i386")
+        self.machine.installed("wine-stable", depends="wine-stable-amd64, wine-stable-i386")
+        new = self.machine.repositories["foreign new"]
+        takes = "wine-stable-amd64, wine-stable-i386"
+        for fields, good in ((f"Conflicts: {takes}\nReplaces: {takes}\n", True), (f"Conflicts: {takes}\n", False)):
+            new.stanzas.pop(("wine-stable", "2"), None)
+            new.add("wine-stable", "2", fields=fields)
+            self.machine.publish()
+            self.machine.read_own_lists()
+            result = self.examine()
+            with self.subTest(fields=fields):
+                self.assertEqual(set(result.simulation.removals), set(parts))
+                self.assertIn("wine-stable", result.simulation.upgrades)
+                self.assertEqual([one.code for one in result.problems], [] if good else ["foreign-pkg", "removes"])
+
+    def test_held_from_a_source_of_the_person(self) -> None:
+        """Chrome that somebody keeps at its version: it stays, and the computer goes up. Only when apt finds no way with it
+        does the hold have to go."""
+        self.foreign(new=True)
+        status = self.machine.root / "var/lib/dpkg/status"
+        status.write_text(status.read_text(encoding="utf-8").replace(
+            "Package: tool\nStatus: install ok installed", "Package: tool\nStatus: hold ok installed"), encoding="utf-8")
+        self.assertEqual(self.found(), [("stays", "tool")])
+        self.assertFalse(self.examine().stops)
+        with mock.patch.object(checks.UpgradeView, "plan", return_value=checks.Simulation(error="no way")):
+            self.assertEqual(self.found(), [("held", "tool")])
 
     def test_broadcom_under_another_name(self) -> None:
         """Ubuntu 26.04 has Broadcom's driver in another package. With it the computer goes up, without a reason to stop. In a

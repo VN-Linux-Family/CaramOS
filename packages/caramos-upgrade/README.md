@@ -145,8 +145,8 @@ trong `texts.py`.
 | `offline` | không có mạng, hoặc ngày giờ sai | dừng |
 | `lists` | apt không đọc được danh sách kho, ví dụ có dòng viết sai; kèm lời của apt | dừng |
 | `source` | kho của CaramOS, Lotus, Mint hay Ubuntu chưa có bản mới, hoặc không trả lời | dừng |
-| `foreign-pkg` | gói từ kho người dùng tự thêm, mà không kho nào có cho bản mới | dừng |
-| `held` | gói bị giữ ở bản cũ | dừng |
+| `foreign-pkg` | gói từ kho người dùng tự thêm, mà không kho nào có cho bản mới; không tính gói đã nhập vào một gói khác của cùng kho (WineHQ) | dừng |
+| `held` | gói bị giữ ở bản cũ; gói chỉ có trong kho người dùng tự thêm thì không dừng mà vào `stays`, trừ khi apt không tìm được cách nâng | dừng |
 | `missing` | kho chưa có gói mà việc nâng không thể thiếu | dừng |
 | `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS, phần mềm người dùng tự cài, hoặc ứng dụng có trong menu | dừng |
 | `behind` | gói quan trọng của Mint, gói của CaramOS hoặc bộ gõ không lên được bản mới, ví dụ vì bị ghim; hoặc apt chọn bản của Mint dù bản CaramOS dựng mới hơn | dừng |
@@ -155,8 +155,8 @@ trong `texts.py`.
 | `disk`, `boot` | thiếu chỗ | dừng |
 | `efi` | máy khởi động bằng UEFI mà `/boot/efi` không có mặt, chỉ cho đọc, hoặc còn dưới 20 MB trống | dừng |
 | `unmeasured` | không đo được hệ thống chiếm bao nhiêu chỗ, nên không biết ổ đĩa có đủ chỗ cho Timeshift không | dừng |
-| `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |
-| `dkms-kernel` | gói driver có trong 26.04 mà không dựng được cho nhân của CaramOS 2 (bảng `TOO_OLD` của `dkms.py`: `broadcom-sta-dkms`, `virtualbox-dkms`, `evdi-dkms`) | dừng |
+| `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới, hay VirtualBox của Oracle cài từ file | dừng |
+| `dkms-kernel` | gói driver có trong 26.04 mà không dựng được cho nhân của CaramOS 2 (bảng `TOO_OLD` của `dkms.py`: `broadcom-sta-dkms`, `virtualbox-dkms`, `evdi-dkms`, `virtualbox-7.1` của Oracle) | dừng |
 | `mysql-setting` | cài đặt mà MySQL 8.4 không còn (danh sách ở `mysql.py`): còn một dòng thì máy chủ không khởi động được, gói cài lỗi giữa chừng | dừng |
 | `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |

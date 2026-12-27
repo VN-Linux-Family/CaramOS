@@ -18,6 +18,13 @@ caramos-upgrade (0.1.1) noble; urgency=medium
   * After a power cut the database servers start only when the upgrade is
     done. The old MySQL held the databases, and the new one could not be set
     up however often it was tried.
+  * These computers go up as well, which had to stay on CaramOS 1.7 for no
+    reason: with Wine of WineHQ, with VirtualBox 7.2 of Oracle, with pgAdmin
+    in a version that gets a newer one, and with an app of another maker that
+    somebody holds at its version. VirtualBox 7.1 stops, by its name: it does
+    not work with the new kernel yet.
+  * For an app that came as a file, such as Zoom or WPS Office, the page says
+    to install it again from App Center if it does not open any more.
   * No lines about a missing support.sh in the terminal and in the log.
   * The way back writes Vietnamese on the console with letters that have all
     their marks, larger on a large screen.

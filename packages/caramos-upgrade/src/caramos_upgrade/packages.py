@@ -66,9 +66,12 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     then = view.known(here)
     held = [name for name in here if states[name][0] == "hold" and name in then
             and then[name].candidate not in ("(none)", then[name].installed)]
-    if held:
-        found.add("held", " ".join(held))
-    left, dropped = _without_target(view, here, then, found)
+    # Chrome that somebody keeps at its version is in nobody's way: it stays there, as long as apt finds a way with it.
+    apart = [name for name in held if _of_others_alone(view, name, then[name])]
+    if stop := [name for name in held if name not in apart]:
+        found.add("held", " ".join(stop))
+    absorbed = _absorbed(view, here, then)
+    left, dropped = _without_target(view, [name for name in here if name not in absorbed], then, found)
     _modules(view, then, found)
     names, missing = view.wanted(edition)
     if missing:
@@ -77,6 +80,8 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     found.simulation = view.plan(names)
     if found.simulation.error:
         # A package that is held or half there is the reason, and is named already.
+        if apart and not found.has("held"):
+            found.add("held", " ".join(apart))
         if not found.has("held", "dpkg-broken"):
             found.add("solver", found.simulation.error)
         return
@@ -85,7 +90,7 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         return
     important = {*mint.table()["important"], f"mint-meta-{edition}"}
     used = _chosen(view.root, found.simulation.removals) | _in_the_menu(view.root, found.simulation.removals)
-    used -= _replaced(view, found.simulation)
+    used -= _replaced(view, found.simulation) | absorbed
     unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"], *kernel.goes(here),
                 *view.replaced_drivers(here, names)}
     lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
@@ -104,7 +109,7 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     behind += [name for name in here if name in then and name not in behind and name not in held and then[name].passed_over()]
     if behind:
         found.add("behind", " ".join(behind))
-    if stays := [name for name in old if name not in behind]:
+    if stays := [name for name in old if name not in behind] + apart:
         found.add("stays", " ".join(stays))
     if gone := [name for name in dropped if name in stay and name not in keep]:
         found.add("dropped", " ".join(gone))
@@ -186,6 +191,40 @@ def _replaced(view: UpgradeView, simulation: Simulation) -> set[str]:
     coming = view.candidates([*simulation.installs, *simulation.upgrades])
     return {word for fields in coming.values() for part in fields.get("Replaces", "").split(",") if (word := part.split(" (")[0].strip())
             and word in fields.get("Provides", "")}
+
+
+def _absorbed(view: UpgradeView, here: Iterable[str], then: dict[str, Known]) -> set[str]:
+    """What a newer version of another package on this computer has in itself by now, from the same source: WineHQ gives
+    wine-stable-amd64 and wine-stable-i386 for 24.04, and for 26.04 wine-stable alone. Both Replaces and Conflicts: that is
+    how a package takes a whole other one over."""
+    gone = {name: name.partition(":")[0] for name in here if name in then and not then[name].addresses}
+    # Those of a person's own sources: whatever Ubuntu and Mint have renamed is known to _replaced().
+    others = [name for name in here if name in then and then[name].offered() and _of_others_alone(view, name, then[name])] if gone else []
+    if not others:
+        return set()
+    now = view.known(gone, here=True)
+    found = set()
+    for heir, fields in view.candidates(others).items():
+        taken = _words(fields.get("Replaces", "")) & _words(fields.get("Conflicts", ""))
+        found |= {name for name, plain in gone.items() if plain in taken and name in now and heir in then
+                  and _hosts(now[name]) & _hosts(then[heir])}
+    return found
+
+
+def _hosts(known: Known) -> set[str]:
+    return {address.partition("://")[2].partition("/")[0] for address in known.addresses}
+
+
+def _words(field: str) -> set[str]:
+    """The names in a field such as Replaces, without the versions."""
+    return {part.split()[0].partition(":")[0] for part in field.split(",") if part.split()}
+
+
+def _of_others_alone(view: UpgradeView, name: str, known: Known) -> bool:
+    """Whether only sources that the person added have it."""
+    official = _official(view)
+    return not OURS.fullmatch(name) and bool(known.addresses) and not any(
+        whose(address) or convert_checks.OFFICIAL_HOST.match(address) or address in official for address in known.addresses)
 
 
 def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> tuple[set[str], set[str]]:

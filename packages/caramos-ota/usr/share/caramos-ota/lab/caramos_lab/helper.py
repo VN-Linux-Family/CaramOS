@@ -51,13 +51,14 @@ PACKAGES = {
     # small pictures, but a click on one opens nothing; without a VNC viewer the teacher's screen does not reach the class.
     (EPOPTES, STUDENT): ["epoptes-client", "x11vnc", "tigervnc-viewer"],
 }
-# Opened only when ufw is active (it is not by default).
+# Opened also while ufw is off, as it is by default: it keeps the rules for the day somebody turns it on (open_firewall).
 PORTS = {
     (VEYON, TEACHER): ["11400/tcp", "47011/udp", "47012/tcp"],
     (VEYON, STUDENT): ["11100/tcp"],
     (EPOPTES, TEACHER): ["789/tcp", "5499:5599/tcp", "47011/udp", "47012/tcp"],
     (EPOPTES, STUDENT): [],
 }
+ALL_PORTS = {port for ports in PORTS.values() for port in ports}
 LAB_OVERRIDE = Path("/usr/share/glib-2.0/schemas/70_caramos-lab.gschema.override")
 LAB_DEFAULTS = """# CaramOS Phòng máy: defaults of a lab computer, written by caramos-lab-helper (removed when it leaves the lab).
 # Files shows the folder tree in its left pane, like Windows Explorer, for the "cây thư mục" lessons.
@@ -149,13 +150,35 @@ def install_software(backend: str, role: str) -> None:
         raise
 
 
-def ufw_allow(ports: list[str]) -> None:
-    if not ports or shutil.which("ufw") is None:
-        return
-    if "Status: active" not in run(["ufw", "status"], check=False, quiet=True).stdout:
-        return
+def open_firewall(ports: list[str]) -> list[str]:
+    """The ports of the room in ufw's rules, which it keeps while it is off: turned on later, as Mint's Welcome screen
+    suggests, it closed the room and nobody was told. Returns those that the lab has opened, now or before, for the state:
+    leaving the lab closes these, and no port that somebody opened. The ones of another role go."""
+
+    ours = [port for port in system.read_state(STATE_FILE).get("ports", []) if port in ALL_PORTS]
+    if shutil.which("ufw") is None:
+        return []
+    for port in ours:
+        if port not in ports:
+            run(["ufw", "delete", "allow", port], check=False, quiet=True)
+    there = run(["ufw", "show", "added"], check=False, quiet=True).stdout.splitlines()
+    opened = []
     for port in ports:
-        run(["ufw", "allow", port], check=False)
+        if f"ufw allow {port}" in there:
+            if port in ours:
+                opened.append(port)
+        elif run(["ufw", "allow", port], check=False).returncode == 0:
+            opened.append(port)
+    return opened
+
+
+def open_firewall_late() -> None:
+    """The room was set up by a CaramOS that opened the ports only while ufw was on (watchdog.py asks, once)."""
+
+    state = system.read_state(STATE_FILE)
+    ports = PORTS.get((state.get("backend"), state.get("role")))
+    if ports is not None and "ports" not in state:
+        write_state({**state, "ports": open_firewall(ports)})
 
 
 def write_lab_defaults() -> None:
@@ -372,9 +395,10 @@ def teacher(backend: str, room: str) -> None:
     emit("step", text="configure")
     key = veyon_teacher(room, user) if backend == VEYON else epoptes_teacher(user)
     stop_software(keep=backend)
-    ufw_allow(PORTS[(backend, TEACHER)])
+    ports = open_firewall(PORTS[(backend, TEACHER)])
     write_lab_defaults()
-    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": key_number(key)})
+    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": key_number(key),
+                 "ports": ports})
     emit("done")
 
 
@@ -391,19 +415,23 @@ def student(backend: str, room: str, teacher_host: str, teacher_name: str, key_f
     else:
         epoptes_student(teacher_host, key)
     stop_software(keep=backend)
-    ufw_allow(PORTS[(backend, STUDENT)])
+    ports = open_firewall(PORTS[(backend, STUDENT)])
     write_lab_defaults()
     write_state({"role": STUDENT, "backend": backend, "room": room,
-                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": key_number(key)})
+                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": key_number(key),
+                 "ports": ports})
     emit("done")
 
 
 def add_computers(room: str, lines) -> None:
     """Students that registered while the pairing page is open, one JSON line each, until stdin closes."""
 
-    # The page answers the students on 47011/47012: a firewall turned on after this computer became the teacher's
-    # (setting up opens the ports only if it was on then) let no student find it (a school lab, 2026-12-01).
-    ufw_allow(PORTS[(VEYON, TEACHER)])
+    # The page answers the students on 47011/47012: a firewall that closes them let no student find this computer (a school
+    # lab, 2026-12-01). Whoever took the rules away since the setup gets them back with this page.
+    ports = open_firewall(PORTS[(VEYON, TEACHER)])
+    state = system.read_state(STATE_FILE)
+    if state and state.get("ports") != ports:
+        write_state({**state, "ports": ports})
     for line in lines:
         line = line.strip()
         if not line:
@@ -419,6 +447,7 @@ def add_computers(room: str, lines) -> None:
 
 def leave() -> None:
     stop_software()
+    open_firewall([])
     remove_lab_defaults()
     STATE_FILE.unlink(missing_ok=True)
     emit("done")

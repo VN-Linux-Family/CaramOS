@@ -141,6 +141,17 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The slides of the installer name CaramOS Looks and promise only what the
     system does.
 
+  * The chooser of CaramOS Looks scrolls too when a bigger text makes it
+    taller than the screen.
+  * Phòng máy writes its ports into the firewall's rules also while that is
+    off, so that turning it on later no longer closes the room, and a room of
+    before gets them once. Leaving the lab takes them away again, but no rule
+    that somebody else has made.
+  * Phòng máy: the teacher sees a new student's computer in Epoptes with the
+    person and the picture at once, no longer after the next login.
+  * The invitation to CaramOS 2 asks for the password once, not twice, and
+    says so when another program is installing software.
+
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 
 caramos-ota (1.7.0.3-0caramos1) noble; urgency=medium

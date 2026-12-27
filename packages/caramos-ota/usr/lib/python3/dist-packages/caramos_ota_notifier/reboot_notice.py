@@ -115,10 +115,11 @@ def reboot() -> None:
 
 def _run_to_the_end(command: list[str], **options) -> None:
     """Xfce's restart command, waited for: systemd stops what caramos-ota-reboot-notice.service started as soon as this
-    program ends, which it does after the click, and xfce4-session-logout could be gone before it had asked."""
+    program ends, which it does after the click, and xfce4-session-logout could be gone before it had asked. It may be the
+    question about unsaved work, which waits for the person."""
 
     try:
-        subprocess.run(command, timeout=30, check=False, **options)
+        subprocess.run(command, timeout=600, check=False, **options)
     except subprocess.TimeoutExpired:
         pass
 

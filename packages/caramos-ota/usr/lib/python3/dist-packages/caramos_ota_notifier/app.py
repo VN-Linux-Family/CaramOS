@@ -452,7 +452,7 @@ class UpdateWindowController:
         self.thread.start()
 
     def look_again(self) -> None:
-        """The Update Center was opened from the menu while this window was open: an answer from hours or days ago is
+        """The Update Center was opened from the menu, or raised, while this window was open: an answer from hours or days ago is
         asked for anew, as a new window would (check_first). A page that waits for the person or shows work going on
         stays."""
 
@@ -783,6 +783,8 @@ def open_window(controller: UpdateWindowController) -> None:
 
     controller.show()
     one_window.answer_for(controller.window, controller.look_again)
+    # Start and the bar raise an open window themselves; nobody is asked to open the program then.
+    controller.window.connect("notify::is-active", lambda window, _property: window.is_active() and controller.look_again())
     controller.run()
 
 

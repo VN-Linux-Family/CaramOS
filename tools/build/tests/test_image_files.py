@@ -142,6 +142,7 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-language.py": "usr/lib/ubiquity/plugins/ubi-language.py",
               "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
               "resize.sh": "usr/lib/partman/lib/resize.sh", "30parted": "usr/lib/partman/init.d/30parted",
+              "clock-setup-apply": "usr/share/ubiquity/clock-setup-apply",
               "25replace/choices": "usr/lib/partman/automatically_partition/25replace/choices"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
     # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
@@ -189,6 +190,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("ubi-timezone.py", "# CaramOS: the word typed last stands there twice"),
+                             ("ubi-timezone.py", "# CaramOS: the list of cities"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -197,6 +199,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
                              ("ubi-partman.py", self.EMPTY_KEY), ("ubi-partman.py", "# CaramOS: asked before partman writes"),
                              ("30parted", "# CaramOS: the disk below a stick made with Ventoy"),
+                             ("clock-setup-apply", "# CaramOS: the clock that Windows keeps"),
+                             ("misc.py", "# CaramOS: the clock that Windows keeps"),
                              ("resize.sh", "# CaramOS: not while the kernel reads")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
@@ -295,7 +299,7 @@ class InstallerHookTests(unittest.TestCase):
             """GtkEntry with an input method that commits `word` once the text was set."""
 
             text = ""
-            set_position = mock.Mock()
+            set_position = get_toplevel = mock.Mock()
 
             def set_text(self, text: str) -> None:
                 self.text = text
@@ -310,7 +314,7 @@ class InstallerHookTests(unittest.TestCase):
                 glib.reset_mock()
                 installer = names["PageGtk"]()
                 installer.controller, installer.tzdb, installer.city_entry = mock.Mock(), mock.Mock(), Entry()
-                installer.half_typed = ""
+                installer.half_typed, installer.city_popover = "", mock.Mock()
                 installer.tzdb.get_loc.return_value.human_zone = "Ho Chi Minh"
                 if half_typed and hasattr(installer, "note_half_typed"):
                     installer.note_half_typed(installer.city_entry, half_typed)
@@ -366,6 +370,73 @@ class InstallerHookTests(unittest.TestCase):
             self.assertFalse(call.args[1](*call.args[2:]), "once")
         self.assertEqual("Hồ Chí Minh", installer.city_entry.set_text.call_args.args[0])
         self.assertEqual(2, installer.city_entry.set_text.call_count)
+
+    def city_page(self) -> mock.Mock:
+        """The page of the map without its window. What is typed is in `city_entry.text`, the word of the input method in `half_typed`."""
+
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name not in ("__init__", "setup_page")]
+        countries = {"VN": "Việt Nam", "JP": "Nhật Bản", "AU": "Úc"}
+        icu = mock.Mock(**{"Locale.side_effect": lambda name: mock.Mock(**{"getDisplayCountry.return_value": countries.get(name[1:])})})
+        names = {"GLib": mock.Mock(), "Gtk": mock.Mock(), "icu": icu, "os": mock.Mock(environ={"LANG": "vi_VN.UTF-8"})}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        installer = names["PageGtk"]()
+        entry = mock.Mock(text="", selected=())
+        entry.has_focus.return_value = True
+        entry.get_text.side_effect = lambda: entry.text
+        entry.get_selection_bounds.side_effect = lambda: entry.selected
+        entry.get_position.side_effect = lambda: len(entry.text)
+        entry.set_text.side_effect = lambda text: setattr(entry, "text", text)
+        places = [mock.Mock(zone=zone, country=country, human_country="-", human_zone=zone.split("/")[1].replace("_", " "))
+                  for zone, country in (("Asia/Ho_Chi_Minh", "VN"), ("Asia/Tokyo", "JP"), ("Australia/Hobart", "AU"))]
+        installer.city_entry, installer.controller = entry, mock.Mock()
+        installer.city_popover, installer.city_list = mock.Mock(), mock.Mock(**{"get_children.return_value": []})
+        installer.tzdb = mock.Mock(locations=places, **{"get_loc.side_effect": lambda zone: next(p for p in places if p.zone == zone)})
+        installer.tzmap = mock.Mock(**{"set_timezone.side_effect": lambda zone: installer.select_city(
+            None, mock.Mock(**{"get_property.return_value": zone}))})
+        installer.half_typed = installer.last_word = installer.city_chosen = ""
+        return installer
+
+    def test_the_list_of_cities_comes_and_without_a_network_too(self) -> None:
+        """No list ever came: GTK opens its own only after a key press, which an input method hides; the site that was asked
+        for cities sends nothing any more, and the installer's own list had countries only."""
+
+        installer = self.city_page()
+        for typed, word, cities in (("tok", "", ["Tokyo"]), ("", "tok", ["Tokyo"]), ("hồ ", "chí", ["Ho Chi Minh"]), ("ho", "", ["Ho Chi Minh", "Hobart"]),
+                                    ("nhat ", "ban", ["Tokyo"]), ("Hà Nội", "", ["Ho Chi Minh"]), ("đà n", "", ["Ho Chi Minh"]),
+                                    ("minh", "", ["Ho Chi Minh"]), ("xyz", "", []), ("", "", [])):
+            with self.subTest(typed=typed, word=word):
+                installer.city_popover.reset_mock()
+                installer.city_entry.text, installer.half_typed = typed, word
+                installer.list_cities()
+                self.assertEqual([place.human_zone for _country, place in installer.cities_shown], cities)
+                (installer.city_popover.popup if cities else installer.city_popover.popdown).assert_called_once_with()
+        installer.city_entry.text, installer.half_typed, installer.city_entry.selected = "Ho Chi Minh", "tok", (0, 11)
+        self.assertEqual("tok", installer.typed(), "the word takes the place of what is selected")
+
+    def test_enter_or_a_click_takes_a_city(self) -> None:
+        installer = self.city_page()
+        entry = installer.city_entry
+        entry.text = "tokyo"
+        installer.enter_pressed(entry)
+        self.assertEqual((installer.timezone, entry.text), ("Asia/Tokyo", "Tokyo"))
+        entry.stop_emission_by_name.assert_called_once_with("activate")
+        installer.city_popover.reset_mock()
+        installer.list_cities()   # the page wrote the name itself: no list for it
+        installer.city_popover.popup.assert_not_called()
+        installer.enter_pressed(entry)   # the city is chosen: Enter does what it always did
+        entry.stop_emission_by_name.assert_called_once()
+        entry.text = "xyz"
+        installer.enter_pressed(entry)
+        self.assertEqual(installer.timezone, "Asia/Tokyo")
+        entry.text, installer.half_typed = "", "ho"
+        installer.list_cities()
+        entry.get_toplevel.return_value.set_focus.side_effect = lambda _none: entry.set_text(entry.text + "ho")
+        installer.city_clicked(None, mock.Mock(**{"get_index.return_value": 1}))
+        entry.get_toplevel.return_value.set_focus.assert_called_once_with(None)
+        self.assertEqual((installer.timezone, entry.text), ("Australia/Hobart", "Hobart"))
 
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
@@ -1004,6 +1075,84 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         (casper / "filesystem.size").write_text(str(1_000_000), encoding="ascii")
         self.assertLessEqual(max(self.copied(source, target, casper=str(casper)).percent), 100)
 
+    # A computer in Vietnam at 17:00 UTC. `system` is what its clock says in UTC, `rtc` what the hardware clock holds, both in
+    # hours; `writes` is what the kernel puts into the hardware clock every few minutes while it follows a time server.
+    CLOCK_TOOLS = {
+        "hwclock": """#!/bin/sh
+echo "hwclock $*" >> "$C/log"
+zone=0; [ "$TZ" != Asia/Ho_Chi_Minh ] || zone=7
+case " $* " in *" --localtime "*) ;; *) zone=0;; esac
+case " $* " in
+*" --hctosys "*) echo $(($(cat "$C/rtc") - zone)) > "$C/system"; echo no > "$C/synced";;
+*" --systohc "*) echo $(($(cat "$C/system") + zone)) > "$C/rtc";;
+esac
+""",
+        "timedatectl": """#!/bin/sh
+case "$1" in show) cat "$C/synced";; set-ntp) echo "$2" > "$C/ntp";; esac
+""",
+        "log-output": """#!/bin/sh
+shift 2; exec "$@"
+""",
+        "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.1\n"}
+
+    def test_windows_finds_its_clock_as_it_was(self) -> None:
+        """Without a network Windows' clock was seven hours ahead after an installation: the live session takes the hardware
+        clock for UTC, and the installer wrote the wrong time that came of it back."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tools, clock = self.root / "tools", self.root / "clock"
+        tools.mkdir()
+        clock.mkdir()
+        for name, text in self.CLOCK_TOOLS.items():
+            (tools / name).write_text(text, encoding="utf-8")
+            (tools / name).chmod(0o755)
+        (self.root / "confmodule").write_text(
+            'db_get() { case $1 in clock-setup/utc) RET=$UTC_ANSWER;; time/zone) RET=Asia/Ho_Chi_Minh;; esac; }\n', encoding="utf-8")
+        script = self.files()["clock-setup-apply"].replace("/usr/share/debconf/confmodule", str(self.root / "confmodule")).replace(
+            "roots='/ /target'", f"roots='{self.root}/live {self.root}/target'").replace("/run/", f"{self.root}/run/")
+        for name, windows, stays, network, before, after in (
+                ("beside Windows, no network", True, True, False, (24, 24), (24, 17)),
+                ("beside Windows, network", True, True, True, (17, 17), (24, 17)),
+                ("Windows erased, no network", True, False, False, (24, 24), (17, 17)),
+                ("Windows erased, network", True, False, True, (17, 17), (17, 17)),
+                ("no Windows, no network", False, False, False, (17, 17), (17, 17)),
+                ("no Windows, network", False, False, True, (17, 17), (17, 17))):
+            with self.subTest(name):
+                for root in ("live", "target"):
+                    (self.root / root / "etc").mkdir(parents=True, exist_ok=True)
+                    (self.root / root / "etc/adjtime").write_text("0.0 0 0.0\n0\nUTC\n", encoding="utf-8")
+                (self.root / "run").mkdir(exist_ok=True)
+                mark = self.root / "run/caramos-windows"
+                mark.unlink(missing_ok=True)
+                if windows:
+                    mark.touch()
+                for file, value in (("rtc", before[0]), ("system", before[1]), ("synced", "yes" if network else "no"), ("ntp", "true"), ("log", "")):
+                    (clock / file).write_text(f"{value}\n", encoding="utf-8")
+                run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, env={
+                    "PATH": f"{tools}:{os.environ['PATH']}", "C": str(clock), "UTC_ANSWER": "false" if stays else "true"})
+                self.assertEqual(run.returncode, 0, run.stderr)
+                read = {file: (clock / file).read_text(encoding="utf-8").strip() for file in ("rtc", "system", "synced", "ntp")}
+                self.assertEqual((int(read["rtc"]), int(read["system"])), after)
+                self.assertEqual((self.root / "target/etc/adjtime").read_text(encoding="utf-8").splitlines()[-1], "LOCAL" if stays else "UTC")
+                if stays:   # the kernel would write UTC into the hardware clock again
+                    self.assertEqual((read["synced"], read["ntp"]), ("no", "false"))
+
+    def test_the_installer_remembers_that_windows_was_there(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["misc.py"].replace("/run/", f"{self.root}/run/")
+        (self.root / "run").mkdir()
+        tree = ast.parse(source)
+        wanted = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "os_prober")
+        wanted.decorator_list = []
+        for line, there in (("/dev/sda1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi", True),
+                            ("/dev/sda2:Ubuntu 24.04.3 LTS (24.04):Ubuntu:linux", False)):
+            with self.subTest(line):
+                (self.root / "run/caramos-windows").unlink(missing_ok=True)
+                popen = mock.Mock(**{"return_value.communicate.return_value": (line + "\n", "")})
+                names = {"re": re, "subprocess": mock.Mock(Popen=popen), "_os_prober_called": False, "_os_prober_oslist": {}, "_os_prober_osvers": {}}
+                exec(compile(ast.Module([wanted], []), "misc.py", "exec"), names)
+                self.assertEqual(1, len(names["os_prober"]()[0]))
+                self.assertEqual((self.root / "run/caramos-windows").exists(), there)
+
     def test_windows_is_asked_when_its_partition_is_there_again(self) -> None:
         """"Install alongside" was missing when partman asked while the kernel read the partition table again, 26 December 2026."""
         result = self.run_hook()
@@ -1365,8 +1514,8 @@ cat {fake}/$file
             method.decorator_list = []
         found = ("/dev/sda1@/EFI/Microsoft/Boot/bootmgfw.efi:Windows Boot Manager:Windows:efi\n/dev/sdb1:Windows 7 (loader):Windows:chain\n"
                  "/dev/sda5:Linux Mint 22.3 (22.3):Linux Mint:linux\n/dev/sda6:CaramOS 1.7.0 Cinnamon (1.7.0):CaramOS:linux\n")
-        names: dict = {"re": re, "_os_prober_oslist": {}, "_os_prober_osvers": {}, "_os_prober_called": False,
-                       "subprocess": types.SimpleNamespace(PIPE=None, Popen=lambda *_a, **_k: types.SimpleNamespace(communicate=lambda: (found, "")))}
+        names: dict = {"re": re, "open": mock.mock_open(), "_os_prober_oslist": {}, "_os_prober_osvers": {},
+                       "_os_prober_called": False, "subprocess": types.SimpleNamespace(PIPE=None, Popen=lambda *_a, **_k: types.SimpleNamespace(communicate=lambda: (found, "")))}
         exec(compile(ast.Module(body=methods, type_ignores=[]), "misc.py", "exec"), names)  # pylint: disable=exec-used
         self.assertEqual(names["os_prober"]()[0], {"/dev/sda1": "Windows", "/dev/sdb1": "Windows 7", "/dev/sda5": "Linux Mint 22.3",
                                                     "/dev/sda6": "CaramOS 1.7.0 Cinnamon"})

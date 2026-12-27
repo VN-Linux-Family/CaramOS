@@ -1,0 +1,17 @@
+# Simple Scan of Ubuntu 26.04: its name in the menus. Ubuntu's Vietnamese language pack has no text for it. The same name as in
+# the Start menu of Xfce (xfce4-caramos-plugin, ln-names.c). Read before /usr/share/locale/vi (series/README.md).
+# The English text: https://gitlab.gnome.org/GNOME/simple-scan. The Vietnamese one is CaramOS's.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (simple-scan)\n"
+"PO-Revision-Date: 2026-12-27 10:30+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Document Scanner"
+msgstr "Quét tài liệu"

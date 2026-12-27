@@ -736,8 +736,8 @@ class PackageTests(CheckCase):
         self.assertEqual(self.found(), [("behind", "caramos-ky-so")])
 
     def test_what_the_app_center_makes_here_stays(self) -> None:
-        """The small packages of LINE and Tailscale: built on this computer, so no source has them."""
-        for name in packages.OF_THE_APP_CENTER:
+        """The small packages of LINE, Tailscale and Waydroid: built on this computer, so no source has them."""
+        for name in ("caramos-line", "caramos-tailscale", "caramos-waydroid"):
             self.machine.installed(name)
         result = self.examine()
         self.assertEqual(result.problems, [])

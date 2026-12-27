@@ -19,9 +19,9 @@ from .view import Known, UpgradeView
 OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
 # No source has it: caramos-ota brings it from its own releases, the same for both CaramOS, and goes on doing so.
 APP_CENTER = "caramos-app-center"
-# Made on the computer by the App Center, which goes on having them: LINE, and the menu entry of Tailscale. No source has
-# them either, and what they need is in Ubuntu or in a source of their own.
-OF_THE_APP_CENTER = ("caramos-line", "caramos-tailscale")
+# Made on the computer by the App Center, which goes on having them: LINE, Waydroid, and the menu entry of Tailscale. No
+# source has them either, and what they need is in Ubuntu or in a source of their own.
+OF_THE_APP_CENTER = ("caramos-line", "caramos-tailscale", "caramos-waydroid")
 # These two are for the way itself: no CaramOS 2 has them.
 FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What was on the computer when it was installed, as dpkg's status then.

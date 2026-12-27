@@ -94,6 +94,8 @@ POWER_SUPPLY = Path("/sys/class/power_supply")
 
 # The unit's RestartForceExitStatus (as in auto_update): APT, dpkg or another CaramOS update was busy, try again later.
 EXIT_RETRY = 75
+# caramos-upgrade holds it while one of its programs works or has its window open (caramos_upgrade.only_one).
+UPGRADE_LOCK = Path("/run/caramos-upgrade.lock")
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
 DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cannot be read
@@ -947,6 +949,9 @@ def run() -> int:
         return EXIT_OK
     if auto_update.ota_busy():
         log_info("System update waits: another program holds the CaramOS update lock; trying again in 15 minutes")
+        return EXIT_RETRY
+    if auto_update.ota_busy(UPGRADE_LOCK):
+        log_info("System update waits: caramos-upgrade is at work; trying again in 15 minutes")
         return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
     # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.

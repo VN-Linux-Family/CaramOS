@@ -865,6 +865,20 @@ class BusyTests(RunTestCase):
         self.assertEqual(su.run(), 0)
         self.assertEqual(self.runner.installs(), [["curl"]])
 
+    def test_the_trial_run_of_the_upgrade_is_not_disturbed(self):
+        """caramos-upgrade tries the whole upgrade in about 20 minutes. A package that changes meanwhile makes it look,
+        download and try anew."""
+        self.packages(pkg("curl"))
+        lock = Path(self.enterContext(tempfile.TemporaryDirectory())) / "caramos-upgrade.lock"
+        with patch.object(su, "UPGRADE_LOCK", lock):
+            with lock.open("w", encoding="utf-8") as upgrade:
+                fcntl.flock(upgrade, fcntl.LOCK_EX)
+                self.assertEqual(su.run(), 75)
+                self.assertEqual(self.runner.installs(), [])
+                self.assertTrue(self.logged("caramos-upgrade is at work"))
+            self.assertEqual(su.run(), 0)    # the file stays, the lock is gone
+        self.assertEqual(self.runner.installs(), [["curl"]])
+
     def test_a_run_that_is_not_due_does_not_come_back_for_the_lock(self):
         self.supply("AC", "Mains", 0)
         with self.lock.open("w", encoding="utf-8") as other:

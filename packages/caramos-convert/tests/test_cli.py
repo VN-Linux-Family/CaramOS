@@ -140,6 +140,29 @@ class ExitCodeTests(CliCase):
                 self.assertFalse((self.root / cli.STATUS).exists())
         self.assertNotIn("systemctl start", self.calls_text())
 
+    def test_a_release_that_is_halfway_out(self) -> None:
+        """An exit code of its own, for a script that wants to try again. Not when the person has something to do as well."""
+        waits = {"code": "not-out-yet", "detail": " x : Depends: caramos-ota (>= 1.7.0.5~)", "stops": True}
+        for argv in (["--check"], ["--yes"], []):
+            with self.subTest(argv=argv):
+                code, out = self.run_cli(argv, {**OFFER, "problems": [waits]}, answers="c\n")
+                self.assertEqual(code, 6)
+                self.assertIn("CaramOS đang ra bản mới, máy chưa bị thay đổi gì.", out)
+                self.assertNotIn("Cần xử lý", out)
+                self.assertNotIn("Xử lý những điều trên", out)
+                self.assertFalse((self.root / cli.ANSWER).exists())
+                code, out = self.run_cli(argv, {**OFFER, "problems": [waits, {"code": "held", "detail": "firefox", "stops": True}]})
+                self.assertEqual(code, cli.STOPPED)
+                self.assertIn("Cần xử lý trước khi chuyển", out)
+        self.assertNotIn("systemctl start", self.calls_text())
+
+    def test_the_units_know_every_exit_code(self) -> None:
+        """systemd calls a unit failed for any other one, and the login says so."""
+        for name in ("caramos-convert.service", "caramos-convert-resume.service"):
+            text = (SRC.parent / "data" / name).read_text(encoding="utf-8")
+            codes = next(line for line in text.splitlines() if line.startswith("SuccessExitStatus=")).partition("=")[2].split()
+            self.assertEqual({int(code) for code in codes}, {cli.STOPPED, cli.NOT_FINISHED, cli.RUNNING, cli.NOT_OUT_YET}, name)
+
     def test_a_terminal_names_no_button(self) -> None:
         offer = {**OFFER, "problems": [{"code": "offline", "detail": "", "stops": True}]}
         out = self.run_cli(["--check"], offer)[1]
@@ -160,7 +183,8 @@ class ExitCodeTests(CliCase):
     def test_result_codes(self) -> None:
         for result, expected in ((CONVERTED, cli.CONVERTED), (HALF, cli.NOT_FINISHED),
                                  ({**HALF, "code": "fetch-failed"}, cli.NOT_FINISHED),
-                                 ({**HALF, "code": "held", "detail": "x"}, cli.STOPPED)):
+                                 ({**HALF, "code": "held", "detail": "x"}, cli.STOPPED),
+                                 ({**HALF, "code": "not-out-yet", "detail": "x"}, cli.NOT_OUT_YET)):
             with self.subTest(code=result["code"]):
                 self.engine_says(result)
                 self.assertEqual(self.run_cli(["--yes"])[0], expected)

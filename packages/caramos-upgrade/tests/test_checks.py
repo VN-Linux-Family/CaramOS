@@ -679,6 +679,21 @@ class PackageTests(CheckCase):
             self.machine.new[PPA].add(name, "1.7.0")
         self.assertEqual(self.found(), [("missing", "caramos-desktop-cinnamon caramos-settings-common")])
 
+    def test_a_release_that_is_halfway_out(self) -> None:
+        """caramos-desktop is on the PPA some hours before its caramos-ota: at the first release for resolute, when only this
+        computer has one, and at every later one. It ends by itself, so nobody is sent to write to us."""
+        ppa = self.machine.new[PPA]
+        for version in ("2.0.0", "2.0.1"):
+            for name in ("caramos-desktop-cinnamon", "caramos-settings-common"):
+                ppa.add(name, version, depends=f"caramos-ota (>= {version}~)")
+            if version == "2.0.0":
+                ppa.stanzas.pop(("caramos-ota", "2.0.0"))
+            with self.subTest(version=version):
+                self.assertEqual(self.found(), [("missing", "caramos-ota")])
+            ppa.add("caramos-ota", version)
+            with self.subTest(version=version, out=True):
+                self.assertEqual(self.found(), [])
+
     def test_mint_is_the_old_one(self) -> None:
         self.machine.new[MINT].stanzas.pop(("base-files", NEW_BASE))
         self.machine.new[MINT].add("base-files", "13ubuntu10mint22.3.1")

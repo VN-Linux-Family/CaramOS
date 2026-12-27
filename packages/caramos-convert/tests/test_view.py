@@ -671,6 +671,44 @@ class SimulationTests(ViewCase):
         with unittest.mock.patch.dict(os.environ, {"PATH": PATH}), self.assertNoLogs("caramos_convert", "WARNING"):
             view.sync()
 
+    def test_a_release_that_comes_out_after_the_download(self) -> None:
+        """The set that was downloaded and tried is whole, and stays the one that apt sees until the next one is whole."""
+        view = self.view()
+        view.fetch(WHOLE, nothing)
+        view.keep()
+        lists = {path: path.stat().st_mtime_ns for path in (view.work / "lists").glob("*caram-os*")}
+        self.assertTrue(lists)
+        self.machine.release_halfway_out()
+        for _ in range(2):
+            with self.assertLogs("caramos_convert", "WARNING"):
+                view.update()
+            self.assertEqual(view.not_out_yet(), [])
+            planned = view.simulate(WHOLE)
+            self.assertEqual((planned.error, planned.download_bytes, set(planned.installs)), ("", 0, COMES))
+            # With a newer time apt would not ask the server for the next list.
+            self.assertEqual({path: path.stat().st_mtime_ns for path in lists}, lists)
+        result = self.machine.install(view, WHOLE)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(view.versions()[META], "1.7.0")
+        self.machine.repositories[PPA].add("caramos-ota", "1.7.0.1")
+        self.machine.publish()
+        view.update()
+        self.assertEqual(view.candidates([META])[META]["Version"], "1.7.0.1")
+
+    def test_a_release_that_was_halfway_out_before(self) -> None:
+        """There is no set to keep then."""
+        self.machine.release_halfway_out()
+        view = self.view()
+        view.keep()
+        self.assertEqual((view.kept, view.not_out_yet()), ({}, ["caramos-ota"]))
+        view.update()
+        self.assertIn("caramos-ota", view.simulate(WHOLE).error)
+
+    def test_the_first_release_has_no_caramos_ota_yet(self) -> None:
+        self.machine.repositories[PPA].stanzas.pop(("caramos-ota", "1.7.0"))
+        self.machine.publish()
+        self.assertEqual(self.view().not_out_yet(), ["caramos-ota"])
+
     def test_mint_meta_stays(self) -> None:
         """TC-CONV-12: nothing here ever wants mint-meta to go, also not when Mint looks for its own upgrade afterwards."""
         view = self.view()

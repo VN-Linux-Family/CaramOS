@@ -83,7 +83,9 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         if apart and not found.has("held"):
             found.add("held", " ".join(apart))
         if not found.has("held", "dpkg-broken"):
-            found.add("solver", found.simulation.error)
+            # While a release of CaramOS 2 comes out its caramos-ota is the last to come: that ends by itself in some hours.
+            short = view.not_out_yet()
+            found.add(*(("missing", " ".join(short)) if short else ("solver", found.simulation.error)))
         return
     if not found.simulation.upgrades:
         found.add("solver")

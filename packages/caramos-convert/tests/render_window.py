@@ -57,6 +57,10 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
         {"code": "home-untried", "detail": "minh thao", "stops": False}]}], None),
     ("offer-nobody", [{**OFFER, "problems": [
         {"code": "home-none", "detail": "drive:lan drive:minh", "stops": True}]}], None),
+    # A release that is halfway out: before the yes, and after it.
+    ("offer-not-out-yet", [{**OFFER, "problems": [
+        {"code": "not-out-yet", "detail": "caramos-ota", "stops": True}]}], None),
+    ("not-out-yet", [{"type": "result", "ok": False, "code": "not-out-yet", "detail": "caramos-ota", "way_back": ""}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
     ("rehearse", [OFFER, {"type": "progress", "stage": "rehearse", "done": 412, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),

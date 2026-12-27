@@ -293,6 +293,53 @@ class StartTests(EngineCase):
                     self.assertEqual(computer.result()["detail"], f"{code}: {detail}".rstrip(": "))
                     self.assertNotIn("install", computer.story())
 
+    def test_a_release_begins_to_come_out_after_the_yes(self) -> None:
+        """The computer is no other one, so there is nothing to ask again: the result says to wait, and nothing begins."""
+        waits = checks.Problem("not-out-yet", "caramos-ota", True)
+        look = engine.checks.look
+        for terminal in (False, True):
+            with self.subTest(terminal=terminal):
+                computer, looks = self.computer({"offer": [START], "result": ["close"]}), []
+                if terminal:
+                    self.answer(computer)
+
+                def looked(*args: object, **how: object) -> object:
+                    offer, names = look(*args, **how)
+                    looks.append(offer)
+                    # The terminal has looked before.
+                    if len(looks) == (1 if terminal else 2):
+                        offer = dataclasses.replace(offer, problems=(waits,))
+                    return offer, names
+
+                with unittest.mock.patch.object(engine.checks, "look", looked):
+                    self.assertEqual(computer.run(), cli.NOT_OUT_YET)
+                self.assertEqual((computer.result()["code"], computer.result()["detail"]), ("not-out-yet", "caramos-ota"))
+                self.assertEqual(computer.story().count("window offer"), 0 if terminal else 1)
+                self.assertNotIn("install", computer.story())
+                self.assertIsNone(computer.journal())
+
+    def test_the_release_that_was_downloaded_is_kept(self) -> None:
+        """Before the sources are read once more, here and when a conversion that was cut goes on (test_view has the rest)."""
+        said = self.tmp / "said"
+
+        def note(name: str) -> object:
+            real = getattr(engine.View, name)
+
+            def noted(view: object, *args: object, **how: object) -> object:
+                with open(said, "a", encoding="utf-8") as file:
+                    file.write(f"{name}\n")
+                return real(view, *args, **how)
+            return unittest.mock.patch.object(engine.View, name, noted)
+
+        computer = self.computer()
+        with note("keep"), note("update"):
+            self.assertTrue(computer.cut("before-apt"))
+            self.assertEqual(said.read_text(encoding="utf-8").split(), ["update", "keep", "update"])
+            said.unlink()
+            self.assertEqual(computer.run(), 0)
+        self.assertEqual(said.read_text(encoding="utf-8").split(), ["keep", "update"])
+        self.assert_converted(computer)
+
     def test_yes_to_the_second_offer(self) -> None:
         computer = self.computer({"offer": [START, START]})
         computer.plan(meanwhile={"vlc": HELD})

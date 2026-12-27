@@ -9,7 +9,7 @@
     caramos-convert --reminder   the login entry, as the person: a conversion to finish or a result not yet seen
 
 Exit codes: 0 converted (or `--check` found that it can), 3 a stopping problem or a refused computer, 4 not finished,
-5 a conversion runs already.
+5 a conversion runs already, 6 a new release of CaramOS is halfway out: nothing has changed, and later it can.
 
 A yes in a terminal never runs the conversion in this process: the program looks and asks while it holds the engine's
 lock, writes answer.json, lets the lock go and starts caramos-convert.service. A dropped ssh connection then ends this
@@ -54,7 +54,7 @@ PROGRAM = "/usr/bin/caramos-convert"
 # So many starts of the computer try to finish a conversion. After that only a person does.
 STARTS = 3
 
-CONVERTED, STOPPED, NOT_FINISHED, RUNNING = 0, 3, 4, 5
+CONVERTED, STOPPED, NOT_FINISHED, RUNNING, NOT_OUT_YET = 0, 3, 4, 5, 6
 # The stages in which the engine only looks and asks: a new start may replace it.
 ASKING = ("look", "ask")
 # How long the text form waits for the engine's lock: `lock_is_held` of root (`sudo caramos-convert --status`) takes it for
@@ -212,7 +212,7 @@ def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
     lines = [texts.word(lang, "offer-title"), "", texts.lead(lang, offer), ""]
     lines += [texts.flat(line) for line in texts.offer_lines(lang, offer)]
     stopping, notes = texts.offer_problems(lang, offer, terminal=True)
-    for heading, items in ((texts.word(lang, "problems"), stopping), (texts.word(lang, "notes"), notes)):
+    for heading, items in ((texts.word(lang, "wait" if texts.only_waits(offer) else "problems"), stopping), (texts.word(lang, "notes"), notes)):
         if items:
             lines += ["", heading + ":"]
             for sentence, command, details in items:
@@ -257,6 +257,8 @@ def result_code(message: Mapping | None) -> int:
     code = message.get("code")
     if message.get("ok") and code == "converted":
         return CONVERTED
+    if code == texts.WAIT:
+        return NOT_OUT_YET
     if code in texts.REFUSALS or code in texts.STOPPING:
         return STOPPED
     return NOT_FINISHED
@@ -400,8 +402,9 @@ def _ask(args: argparse.Namespace, *, root: Path, look: Look, terminal: Terminal
         if texts.stops(offer):
             _restore(root, before)
             _empty_cache(root, "archives")
-            terminal.say(texts.word(lang, "no-start"))
-            return STOPPED
+            waits = texts.only_waits(offer)
+            terminal.say(texts.word(lang, "no-start-wait" if waits else "no-start"))
+            return NOT_OUT_YET if waits else STOPPED
         if args.check:
             _restore(root, before)
             _empty_cache(root, "archives")

@@ -1516,6 +1516,10 @@ def pins_default():
     return pin_ids(docklike_defaults().get("pinned"))
 
 
+def pins_shown():
+    return True  # docklike's file stays when its bar goes
+
+
 def pin_ids(pinned):
     """docklike's "pinned" ("firefox;nemo;") as desktop ids."""
     return [p if p.endswith(".desktop") else f"{p}.desktop" for p in str(pinned or "").split(";") if p.strip()]

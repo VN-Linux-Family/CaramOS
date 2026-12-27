@@ -112,7 +112,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * CaramOS Looks: the apps a person pinned to the bar stay as they left
     them, whatever is changed there: a size, a colour or the whole look. A
     change of the icons' size put the look's own apps back. Pins that nobody
-    touched still go with the look.
+    touched still go with the look. "Khôi phục giao diện CaramOS" on Xfce
+    brings the look's own apps back.
   * Xfce: "cỡ icon" in the Start menu finds CaramOS Looks first, then "Bảng".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700

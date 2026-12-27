@@ -215,12 +215,13 @@ class RestoreTests(unittest.TestCase):
             self.assertTrue(self.script.look_in_use(self.home))
             self.assertEqual("", self.script.back_to_caramos(run=self.fake_run, home=self.home))
             # Since 1.6.0 "caramos" is the new look: the way back is CaramOS cổ điển, the look before.
-            self.assertEqual(["python3", "-I", str(engine), "preset", "caramos-classic"], self.calls[-1])
+            self.assertEqual(["python3", "-I", str(engine), "preset", "caramos-classic", "--look-pins"],
+                             self.calls[-1])
             for preset in ("caramos", "caramos-dark"):  # the new CaramOS look: written again, in its own half
                 active.write_text(json.dumps({"preset": preset, "variant": "dark"}), encoding="utf-8")
                 self.assertTrue(self.script.look_in_use(self.home))
                 self.assertEqual("", self.script.back_to_caramos(run=self.fake_run, home=self.home))
-                self.assertEqual(["python3", "-I", str(engine), "preset", preset], self.calls[-1])
+                self.assertEqual(["python3", "-I", str(engine), "preset", preset, "--look-pins"], self.calls[-1])
             active.write_text(json.dumps({"preset": "caramos-classic", "restore": True}), encoding="utf-8")
             self.assertFalse(self.script.look_in_use(self.home))
             self.assertEqual("caramos-classic", self.script.caramos_preset(self.home))

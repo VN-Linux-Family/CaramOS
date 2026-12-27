@@ -8,6 +8,7 @@ Cinnamon and docklike keep them: Cinnamon deletes the window list's settings whe
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -70,6 +71,18 @@ class Bar:
         a = json.loads(self.engine.ACTIVE.read_text(encoding="utf-8"))
         a["modules"][slot].update(options)
         self.engine.run(a["modules"], a["variant"], a.get("pins"), preset_id=a["preset"])
+
+    def older_record(self) -> None:
+        """active.json as CaramOS Looks left it before it kept track of the pins."""
+        a = json.loads(self.engine.ACTIVE.read_text(encoding="utf-8"))
+        self.engine.ACTIVE.write_text(json.dumps({k: v for k, v in a.items() if not k.startswith("pins-")}),
+                                      encoding="utf-8")
+
+    def cut_off(self, look: str) -> None:
+        """A change that ends before the bar has the look's apps: the computer was switched off."""
+        module, name = (self.engine, "apply_xfce") if self.kind == "xfce" else (self.apply, "apply")
+        with mock.patch.object(module, name, side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.pick(look)
 
     def look_has(self, look: str) -> list[str]:
         """The pins of a look, as an account that never touched them sees them."""
@@ -150,9 +163,7 @@ class Bar:
             if touched:
                 self.pin([*self.pins(), "xviewer.desktop"])
             now = self.pins()
-            a = json.loads(self.engine.ACTIVE.read_text(encoding="utf-8"))
-            del a["pins-put"]
-            self.engine.ACTIVE.write_text(json.dumps(a), encoding="utf-8")
+            self.older_record()
             self.pick("mac-light")
             self.assertEqual(now if touched else self.look_has("mac-light"), self.seen())
 
@@ -164,6 +175,86 @@ class Bar:
         (self.apps / "zalo.desktop").touch()  # the CaramOS look pins it: it was not there when the look came
         self.pick("mac-light")
         self.assertEqual(self.look_has("mac-light"), self.seen())
+
+    def test_an_older_record_and_an_app_installed_since(self) -> None:
+        for app in ("zalo.desktop", "onlyoffice-desktopeditors.desktop"):
+            self.pick("caramos")
+            if self.kind == "cinnamon":  # its window list drops an app that is not there
+                self.pin(self.seen())
+            self.older_record()
+            (self.apps / app).touch()
+            self.pick("mac-light")
+            self.assertEqual(self.look_has("mac-light"), self.seen(), app)
+
+    def test_an_older_record_and_an_app_taken_away(self) -> None:
+        (self.apps / "zalo.desktop").touch()
+        self.pick("caramos")
+        self.pin([p for p in self.seen() if p != "zalo.desktop"])  # as many as CaramOS itself pins
+        mine = self.pins()
+        self.assertEqual(self.default, mine)
+        self.older_record()
+        later = (self.apps / "zalo.desktop").lstat().st_ctime + 60
+        os.utime(self.engine.ACTIVE, (later, later))
+        self.pick("mac-light")
+        self.assertEqual(mine, self.pins())
+
+    def test_an_app_taken_away_that_was_updated_since(self) -> None:
+        self.pick("win-light")
+        mine = [p for p in self.pins() if p != CALC]
+        self.pin(mine)
+        (self.apps / CALC).unlink()
+        (self.apps / CALC).touch()
+        self.change("taskbar", apps_icon=48)
+        self.assertEqual(mine, self.pins())
+
+    def test_an_app_the_bar_dropped_and_that_came_since(self) -> None:
+        self.pick("caramos")
+        self.pin(self.seen())
+        (self.apps / "zalo.desktop").touch()
+        self.pick("mac-light")
+        self.assertEqual(self.look_has("mac-light"), self.seen())
+
+    def test_a_change_cut_off(self) -> None:
+        for mine in (None, [CALC, "nemo.desktop"], []):
+            for before in ("caramos", "hypr-light"):
+                self.pick("caramos")
+                if mine is not None:
+                    self.pin(mine)
+                self.pick(before)
+                self.cut_off("win-light")
+                self.cut_off("mac-light")
+                self.pick("win-light")
+                self.assertEqual(self.look_has("win-light") if mine is None else mine, self.seen(), before)
+                self.pick("mac-light")
+                self.assertEqual(self.look_has("mac-light") if mine is None else mine, self.seen(), before)
+
+    def test_pins_changed_after_a_change_that_was_cut_off(self) -> None:
+        self.pick("caramos")
+        self.cut_off("win-light")
+        self.pin([CALC, TEXT])
+        self.pick("win-light")
+        self.assertEqual([CALC, TEXT], self.pins())
+
+    def test_restore_brings_the_look_s_own_pins(self) -> None:
+        """"Khôi phục giao diện CaramOS" (caramos-restore-look): the one place where the person asks for ours."""
+        self.pick("caramos")
+        self.pin([])
+        self.engine.commands(["preset", "caramos", "--look-pins"])
+        self.assertEqual(self.look_has("caramos"), self.seen())
+        self.pick("mac-light")  # and the list is nobody's again
+        self.assertEqual(self.look_has("mac-light"), self.seen())
+        self.pin([CALC])
+        self.engine.commands(["preset", "caramos-classic", "--look-pins"])
+        self.assertEqual(self.default, self.pins())
+
+    def test_restore_of_an_account_whose_bar_was_empty_before_its_first_look(self) -> None:
+        self.pin([])
+        self.orig = self.first_orig()
+        self.pick("win-light")
+        self.engine.commands(["preset", "caramos-classic", "--look-pins"])
+        self.assertEqual(self.default, self.pins())
+        self.pick("win-light")
+        self.assertEqual(self.look_has("win-light"), self.seen())
 
     def test_a_look_for_every_account(self) -> None:
         look = self.engine.load_preset("win-light")
@@ -189,6 +280,8 @@ class CinnamonPins(Bar, unittest.TestCase):
         super().setUp()
         self.put(self.apply, "save_orig", lambda: json.loads(json.dumps(self.orig)))
         self.put(self.apply, "apply", self.applied)
+        self.applets = [f"panel1:center:0:{':'.join(self.apply.GWL)}"]
+        self.put(self.apply, "gs_shown", lambda _schema, key: str(self.applets) if key == "enabled-applets" else "")
 
     def first_orig(self) -> dict:
         applet = self.home / "applet"
@@ -210,6 +303,7 @@ class CinnamonPins(Bar, unittest.TestCase):
         file.write_text(json.dumps(data), encoding="utf-8")
 
     def applied(self, look: dict) -> None:
+        self.applets = look["enabled-applets"]
         if any(f":{self.apply.GWL[0]}:" in a for a in look["enabled-applets"]):
             self.pin(look["pins"])
         else:
@@ -225,6 +319,44 @@ class CinnamonPins(Bar, unittest.TestCase):
             self.change("taskbar", apps_icon=48)
             self.change("taskbar", tasks=True)
             self.assertEqual(self.look_has("caramos") if mine is None else mine, self.seen())
+
+
+    def test_an_older_record_of_a_look_without_the_window_list(self) -> None:
+        mine = [CALC, "nemo.desktop"]
+        self.pin(mine)
+        self.orig = self.first_orig()
+        self.pick("hypr-light")
+        self.older_record()
+        for look in ("win-light", "mac-light"):
+            self.pick(look)
+            self.assertEqual(self.look_has(look), self.seen(), look)
+        self.pick("caramos-classic")
+        self.assertEqual(mine, self.pins())  # as before the first look
+
+    def test_the_window_list_taken_off_by_hand_and_the_bars_repaired(self) -> None:
+        self.pick("win-light")
+        self.applets = [a for a in self.applets if self.apply.GWL[0] not in a]
+        self.apply.spice_file(*self.apply.GWL).unlink()
+        self.change("taskbar", apps_icon=48)  # repair() runs the look in use again, as this does
+        self.assertEqual(self.look_has("win-light"), self.seen())
+        self.pick("mac-light")
+        self.assertEqual(self.look_has("mac-light"), self.seen())
+
+    def test_the_same_account_on_xfce(self) -> None:
+        mine = [CALC, "nemo.desktop"]
+        self.pick("caramos")
+        self.pin(mine)
+        self.pick("hypr-light")
+        with mock.patch.object(self.engine, "desktop", lambda: "xfce"), \
+                mock.patch.object(self.xfce, "docklike_defaults", lambda: {"pinned": "firefox;nemo;"}), \
+                mock.patch.object(self.xfce, "save_orig", lambda: {"pins": "firefox;nemo;"}), \
+                mock.patch.object(self.xfce, "xml_channel", lambda _name: {}), \
+                mock.patch.object(self.engine, "apply_xfce") as applied:
+            self.assertNotEqual(mine, self.engine.pins_by_hand({"pins": "firefox;nemo;"}))
+            self.pick("win-light")
+        applied.assert_called_once()
+        self.pick("win-light")
+        self.assertEqual(mine, self.pins())
 
 
 class XfcePins(Bar, unittest.TestCase):

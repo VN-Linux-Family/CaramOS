@@ -736,6 +736,12 @@ def pins_default():
         return []
 
 
+def pins_shown():
+    """Whether the taskbar is on a bar. When it is not, its settings file is one made anew (spice_file)."""
+    applets = re.findall(r"'([^']*)'", gs_shown("org.cinnamon", "enabled-applets") or "")
+    return any(tuple(a.split(":")[3:5]) == GWL for a in applets)
+
+
 def gwl_labels():
     """The taskbar's GWL_KEYS as the user has them; None for one its settings file does not have (or no file)."""
     try:

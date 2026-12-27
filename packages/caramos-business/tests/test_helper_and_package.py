@@ -1099,11 +1099,13 @@ class PromptFocusTests(unittest.TestCase):
         import gi
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, GLib
+        from gi.repository import Adw, GLib, Gtk
         from caramos_business.ui import prompts
 
         cases = [("unsaved", []), ("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
-                                                 "--postpone-minutes", "15"])]
+                                                 "--postpone-minutes", "15"]),
+                 ("countdown", ["--action", "restart", "--seconds", "600", "--postpones-left", "0",
+                                "--postpone-minutes", "0"])]
         found = []
 
         def activate(app):
@@ -1119,7 +1121,11 @@ class PromptFocusTests(unittest.TestCase):
                 return False
 
             def press(index, window):
-                window.get_focus().emit("clicked")
+                focus = window.get_focus()
+                if isinstance(focus, Gtk.Button):
+                    focus.emit("clicked")
+                else:
+                    found.append("nothing")
                 window.destroy()
                 run(index + 1)
                 return False
@@ -1152,7 +1158,7 @@ class PromptFocusTests(unittest.TestCase):
                                              XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
                                              PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
         self.assertEqual(0, result.returncode, result.stderr[-2000:])
-        self.assertEqual("['stay', 'postpone']", result.stdout.strip().splitlines()[-1])
+        self.assertEqual("['stay', 'postpone', 'nothing']", result.stdout.strip().splitlines()[-1])
 
 
 class FormDialogTests(unittest.TestCase):

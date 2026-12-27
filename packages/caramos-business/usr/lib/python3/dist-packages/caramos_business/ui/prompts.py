@@ -233,9 +233,9 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         if options["admin"]:
             body.append(common.secondary(_("From %s") % options["admin"]))
         if options["ack"]:
-            state["focus"] = add_button(_("I have read it"), "read", "suggested-action")
+            add_button(_("I have read it"), "read", "suggested-action")
         else:
-            state["focus"] = add_button(_("Close"), "closed", "suggested-action")
+            add_button(_("Close"), "closed", "suggested-action")
     elif kind == "countdown":
         action = options["action"]
         window.set_deletable(False)
@@ -245,6 +245,8 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                      "suspend": _("Sleep now")}[action]
         body.append(common.label(heading, "title-3"))
         clock = common.label(remaining_text(options["seconds"]), "prompt-time")
+        body.set_focusable(True)
+        state["focus"] = body  # without a Postpone the only button is "… now": Enter must not press it
         body.append(clock)
         body.append(common.label(_("Save your work now."), "paragraph"))
         left, minutes = options["postpones_left"], options["postpone_minutes"]
@@ -348,14 +350,14 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                       max_content_height=420)
         scroller.set_child(lists)
         body.append(scroller)
-        state["focus"] = add_button(_("I understand"), "ok", "suggested-action")
+        add_button(_("I understand"), "ok", "suggested-action")
         window.connect("map", lambda _window: mark_shown())
     elif kind == "frozen":
         window.set_title(_("Your machine is frozen"))
         body.append(common.label(_("Your machine is frozen"), "title-2"))
         body.append(common.label(_("Your machine undoes every change when it restarts. Save your files on the shared "
                                    "drive or on a USB drive."), "paragraph"))
-        state["focus"] = add_button(_("I understand"), "ok", "suggested-action")
+        add_button(_("I understand"), "ok", "suggested-action")
     if kind != "banner":
         body.append(buttons)
     if state["focus"] is not None:

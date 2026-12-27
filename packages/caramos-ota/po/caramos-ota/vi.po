@@ -751,7 +751,7 @@ msgstr ""
 "Thường chỉ mất vài giây. Khi có bản mới cần cài, việc này mất vài phút."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1156
-msgid "Downloading and installing what is new…"
+msgid "Installing the new version…"
 msgstr "Đang tải và cài bản mới…"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1157

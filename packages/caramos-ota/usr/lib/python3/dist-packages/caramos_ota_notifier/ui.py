@@ -1163,7 +1163,7 @@ def build_still_installing_page(on_close):
     """Build the page that takes the place of the one above once the check installs, or takes long; the check goes on."""
 
     Gtk, Adw, _glib = import_gtk()
-    return _status_page(Gtk, Adw, "", _("Downloading and installing what is new…"), "\n".join((
+    return _status_page(Gtk, Adw, "", _("Installing the new version…"), "\n".join((
         _("This can take a few minutes."),
         _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
         _("Please leave the computer on."),

@@ -109,6 +109,13 @@ def version_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
     return rows
 
 
+def running_version_rows(version: str) -> list[tuple[str, str]]:
+    """(title, notes) of the version that this computer runs, as version_rows has them; none for a version without notes
+    of its own. A new installation and a computer that was updated in the night are never offered that version."""
+
+    return version_rows({"version_entries": [entry for entry in version_entries("0", version) if entry["version"] == version]})
+
+
 def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
     """(title, description) of each change the update brings, in this session's language, the newest first: who comes
     over several versions at once reads first what the newest one brings.

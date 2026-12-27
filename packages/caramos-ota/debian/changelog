@@ -146,6 +146,11 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     touched still go with the look. "Khôi phục giao diện CaramOS" on Xfce
     brings the look's own apps back.
   * Xfce: "cỡ icon" in the Start menu finds CaramOS Looks first, then "Bảng".
+  * Update Center: "Có gì mới trong bản này" on the page that says CaramOS is
+    up to date opens the notes of the version that runs. A new installation,
+    a trial computer and one that was updated in the night could read them
+    nowhere.
+  * Files: the notice of "Share this folder" about Samba is in Vietnamese.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 

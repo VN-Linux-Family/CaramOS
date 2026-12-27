@@ -551,6 +551,14 @@ msgstr ""
 msgid "You are using the latest version."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1268
+msgid "What's new in this version"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1279
+msgid "This is the version you are using."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:575
 msgid "The computer checks for new versions every day."
 msgstr ""

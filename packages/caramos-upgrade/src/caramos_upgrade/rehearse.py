@@ -101,10 +101,6 @@ CHECKED = 90
 SESSIONS = ("usr/share/xsessions", "usr/share/wayland-sessions", "usr/local/share/xsessions")
 SESSION = re.compile(r"^(?:X?Session)=(\S+)", re.MULTILINE)
 KEPT = re.compile(r".+\.(?:dpkg-dist|ucf-dist)")
-# dpkg, when a new package has a file of an installed one and does not say Replaces (libopenmpi40 of 26.04 and libopenmpi3t64):
-#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
-# Of a package for all architectures it says `libold 1`.
-CLASH = re.compile(r"trying to overwrite '.*', which is also in package ([^\s:]+)(?::(\S+))?(?: |$)")
 
 
 @dataclass
@@ -292,8 +288,8 @@ def _failed(upgraded: View, said: dict, computer: View | None = None) -> list[Fi
     """Why the upgrade did not come to its end: two packages with the same file, the packages that are half there, or what apt
     said. `computer` is the one before the upgrade, whose programs the person knows."""
     if said["code"] == "apt" and computer is not None:
-        old = {match[1] if match[2] in (None, "all", "amd64") else f"{match[1]}:{match[2]}"
-               for match in map(CLASH.search, said["detail"].splitlines()) if match}
+        old = {match["name"] if match["architecture"] in (None, "all", "amd64") else f"{match['name']}:{match['architecture']}"
+               for match in map(steps.CLASH.match, said["detail"].splitlines()) if match}
         if old:
             log.error("a new package has a file of %s and does not replace it", ", ".join(sorted(old)))
             return [Finding("clash", name) for name in _brought_by(computer, old)[:LINES]]

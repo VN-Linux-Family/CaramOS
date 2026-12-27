@@ -27,7 +27,7 @@ from caramos_convert.texts import FULL
 from caramos_convert.view import ViewError, without_credentials
 
 from . import again, cuts, sources
-from .view import OUR_FILES, SHARE, UpgradeView
+from .view import CLASHES, OUR_FILES, OVERWRITE, SHARE, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -42,8 +42,11 @@ NO_PARTITION = "grub-efi/install_devices_empty"
 LAST_LINES = 40
 # Before the names, when the plan would cost more than the person has read about.
 TAKES = "it would take away "
-# What dpkg says when a new package has a file of another one that is still there (rehearse.CLASH).
-CLASH = "trying to overwrite '"
+# What dpkg says when a new package has a file of another one that is still there and does not say Replaces:
+#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
+# Of a package for all architectures it says `libold 1`. As a warning it has not stopped dpkg (view.CLASHES), and is no reason for anything.
+CLASH = re.compile(r"\s*trying to overwrite '(?P<path>.*)', which is also in package (?P<name>[^\s:]+)(?::(?P<architecture>\S+))?(?: |$)")
+WARNING = "dpkg: warning: "
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,7 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
              repair: bool = False, added: Collection[str] = ()) -> Outcome:
     environment = {**view.environment(), **locks.UNATTENDED}
     words, shown = "", 0
+    heard: list[str] = []
 
     def share(low: int, high: int) -> Callable[[int], None]:
         """A part of the bar, which never goes back. A repair can take as long as all the rest: somebody who sees the same
@@ -123,19 +127,23 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
     for number in range(TRIES):
         half = 50 if number or repair else 0
         there = view.states()
+        if not number:
+            # After a cut as well: what is there says whether the old package can still be in the way.
+            here = {name.partition(":")[0] for name, (_, state) in there.items() if state not in ("config-files", "not-installed")}
+            view.overwrite = any(old in here and new in {*here, *added} for old, new in CLASHES)
         if half:
             log.warning("the packages did not come through; repair number %s", number)
             cuts.point("before-repair", view.root)
             if number:
                 _without_the_loader(view)
-            _whole_again(view)
+            _whole_again(view, [OVERWRITE] if view.overwrite else [])
             locks.dpkg(view.root, ["--configure", "-a"], bar=share(0, half // 2), packages=len(install.unclean(there)))
             files = _the_files(view, anew=False)
             # Only what the person has read about may go. Without the repair the next try says what is wrong.
             if more := sorted(set(view.takes(view.repair_command())) - set(removals)):
                 log.error("no repair by apt: it would take away %s", ", ".join(more))
             else:
-                locks.run(view.repair_command(), environment, share(half // 2, half), together=True)
+                heard += locks.run(view.repair_command(), environment, share(half // 2, half), together=True).stdout.splitlines()
             command = view.rest_command(_rest(names, removals, added, files, view.states()))
             if more := sorted(set(view.takes(command)) - set(removals)):
                 log.error("no upgrade by apt: it would take away %s", ", ".join(more))
@@ -147,7 +155,13 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
             command = view.upgrade_command([name for name in names if not name.endswith("-") or name[:-1] in there])
         cuts.point("before-apt", view.root)
         done = locks.run(command, environment, share(half, 90 if hit else 100), together=True)
+        heard += done.stdout.splitlines()
         if done.returncode == 0:
+            if view.overwrite and (unknown := _of_others(view, heard)):
+                log.error("a new package took a file of one that nobody knows of: %s", "\n".join(unknown))
+                # The trial run has to say so. After a cut in the upgrade itself everything is in its place, and stopping helps nobody.
+                if not repair:
+                    return Outcome("apt", "\n".join(unknown))
             if half:
                 _nobody_asked(view, names, added, environment)
             if hit:
@@ -158,17 +172,29 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
             return Outcome("room")
     said = without_credentials(words).splitlines()
     # dpkg goes on with the other packages after a file that two of them have, and its words can be far above the end.
-    clashes = [line for line in said[:-LAST_LINES] if CLASH in line]
+    clashes = [line for line in said[:-LAST_LINES] if CLASH.match(line)]
     return Outcome("apt", "\n".join([*clashes, *said[-LAST_LINES:]]))
 
 
-def _whole_again(view: UpgradeView) -> None:
+def _of_others(view: UpgradeView, lines: Collection[str]) -> list[str]:
+    """What dpkg said of the files that a package has taken of another one, where the two are not in CLASHES. A file that belongs
+    to nobody else as far as dpkg tells (it cuts a long path off, and reads `[` as a pattern) is one that nobody knows, too."""
+    found = []
+    for line in dict.fromkeys(line.removeprefix(WARNING) for line in lines if line.startswith(WARNING)):
+        if match := CLASH.match(line):
+            new = view.owners(match["path"]) - {match["name"]}
+            if not any((match["name"], name) in CLASHES for name in new):
+                found.append(line)
+    return found
+
+
+def _whole_again(view: UpgradeView, force: Sequence[str] = ()) -> None:
     """Twice, because one of them can wait for another one to be configured (python3-minimal for python3.14-minimal)."""
     for _ in range(2):
         if not (torn := view.torn()):
             return
         log.warning("unpacked once more: %s", ", ".join(Path(file).name for file in torn))
-        locks.dpkg(view.root, ["--unpack", *torn])
+        locks.dpkg(view.root, [*force, "--unpack", *torn])
         locks.dpkg(view.root, ["--configure", "-a"])
 
 

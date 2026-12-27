@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 13:01+0700\n"
+"POT-Creation-Date: 2026-12-25 13:02+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -576,7 +576,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1026
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1028
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:701
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:705
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:431
 msgid "Update Center"
 msgstr ""
@@ -609,7 +609,7 @@ msgid "You can keep using the computer while it updates."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1081
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:537
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:538
 msgid "Getting ready…"
 msgstr ""
 
@@ -692,74 +692,74 @@ msgstr ""
 msgid "Restart"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:97
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:98
 msgid "Waiting for another program that is installing software…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:99
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:100
 msgid "Downloading the list of software…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:101
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:102
 msgid "Checking the update source…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:103
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:104
 msgid "Preparing the changes…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:105
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:106
 msgid "Applying the changes…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:107
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:108
 msgid "Saving the new version number…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:109
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:110
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:22
 msgid "Finishing…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:111
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:112
 msgid "The update ran into an error."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:112
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:113
 msgid "Updating…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:175
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:180
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:176
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:181
 msgid "The update timed out (10 minutes)."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:182
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:225
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:183
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:226
 msgid "The pkexec command was not found."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:625
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:629
 msgid "Updated."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:625
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:629
 msgid "Not updated."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:625
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:629
 msgid "Another update is running."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:626
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:630
 msgid "Another program is installing software."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:627
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:631
 msgid "Not everything could be installed yet."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:628
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:632
 msgid "Could not update."
 msgstr ""
 

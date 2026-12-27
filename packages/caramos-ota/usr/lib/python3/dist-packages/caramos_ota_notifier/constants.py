@@ -4,6 +4,8 @@ from caramos_ota.constants import EXIT_APT_BUSY, EXIT_LOCK, EXIT_PENDING, STATE_
 
 OTA_COMMAND = "/usr/bin/caramos-ota"
 PKEXEC_COMMAND = "pkexec"
+# GTK takes two clicks within 0.4 s for a double click: the password window comes after that.
+DOUBLE_CLICK_SECONDS = 0.5
 UPGRADE_TIMEOUT_SECONDS = 600
 # The Update Center, opened by hand, runs the daily check first (pkexec, no password: polkit action
 # net.vietnamlinuxfamily.caramos-ota.check). Up to 1.5.0 it only read the updater already installed, so a computer whose

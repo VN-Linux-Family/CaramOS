@@ -1,6 +1,7 @@
 """Tests for caramos_ota.system_update: one run of the background system updates, with a fake command runner."""
 
 import fcntl
+import contextlib
 import json
 import sys
 import tempfile
@@ -13,7 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
-from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages  # noqa: E402
+from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages, system_update_apt  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 
@@ -84,7 +85,8 @@ class RunTestCase(unittest.TestCase):
                 f"{level}: {message}")))
         # Launchpad builds without python3-apt; shortage() asks it for the folder of the archives.
         config = SimpleNamespace(find_dir=lambda _name: "/var/cache/apt/archives/")
-        self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config)}))
+        self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config),
+                                                   "apt": SimpleNamespace(Cache=lambda: None)}))
         # Neither the packages nor the DKMS modules of the computer that runs the tests (KernelWaitsTests has its own).
         self.enterContext(patch.object(su, "reckon", return_value=None))
         self.enterContext(patch.object(dkms_trial, "failing", return_value=[]))
@@ -961,6 +963,139 @@ class KernelWaitsTests(RunTestCase):
         self.assertEqual([], self.runner.installs())
         self.assertEqual("no-room: / 800", self.state()["waits"])
 
+    def test_the_small_fixes_go_in_on_a_nearly_full_disk(self) -> None:
+        """300 MB free, 256 of them stay: an office suite of 200 MB waits, the fixes of a few MB do not."""
+
+        sizes = {"bash": 2, "curl": 1, "libreoffice-core": 200, "openssl": 5}
+        free = 300 * self.MIB
+        self.packages(*(pkg(name) for name in sizes))
+        cache = {name: SimpleNamespace(installed=None, candidate=SimpleNamespace(
+            source_name=name, size=0, installed_size=size * self.MIB, get_dependencies=lambda *_: []))
+            for name, size in sizes.items()}
+        self.enterContext(patch.dict(sys.modules, {"apt": SimpleNamespace(Cache=lambda: cache)}))
+
+        def lacking(need, _archives, _initramfs, margin, archives_margin):
+            wanted = need.installed + margin
+            return [su.diskspace.Shortage("/", wanted, free)] if wanted > free else []
+
+        with patch.object(su, "reckon", side_effect=lambda names: su.diskspace.Needs(
+                0, sum(sizes[name] for name in names) * self.MIB)), \
+                patch.object(su.diskspace, "shortages", side_effect=lacking):
+            self.assertEqual(0, su.run())
+
+        self.assertEqual([["bash", "curl", "openssl"]], self.runner.installs())
+        # What still waits is told, with the room that all of it needs.
+        self.assertEqual("no-room: / 164", self.state()["waits"])
+        self.assertEqual(0, self.state()["failures"])
+
+    def test_the_packages_of_one_source_go_in_together_or_not_at_all(self) -> None:
+        def package(source, size, old=0):
+            return SimpleNamespace(installed=SimpleNamespace(installed_size=old),
+                                   candidate=SimpleNamespace(source_name=source, size=size, installed_size=10,
+                                                             get_dependencies=lambda *_: []))
+
+        cache = {"libssl3": package("openssl", 5), "openssl": package("openssl", 5), "bash": package("bash", 7),
+                 "firefox": package("firefox", 90, old=500)}
+        self.assertEqual([["bash"], ["libssl3", "openssl"], ["firefox"]],
+                         system_update_apt.sources_by_size(cache, sorted(cache)))
+
+    def test_a_small_package_that_brings_large_ones_along_is_not_the_smallest(self) -> None:
+        """linux-firmware of a few KB, split into packages of 740 MB, came first, and nothing else went in any more."""
+
+        def package(source, size, *wants):
+            return SimpleNamespace(candidate=SimpleNamespace(
+                source_name=source, size=size, installed_size=10, get_dependencies=lambda *_: [SimpleNamespace(
+                    installed_target_versions=[], target_versions=[SimpleNamespace(package=SimpleNamespace(name=name))])
+                    for name in wants]))
+
+        cache = {"linux-firmware": package("linux-firmware", 1, "linux-firmware-amd"), "bash": package("bash", 7),
+                 "libcurl4": package("curl", 2), "curl": package("curl", 2, "libcurl4")}
+        need = su.diskspace.Needs(625 * self.MIB, 110 * self.MIB)
+        with patch.object(system_update_apt, "needs", return_value=need) as asked:
+            self.assertEqual([["bash"], ["curl", "libcurl4"], ["linux-firmware"]],
+                             system_update_apt.sources_by_size(cache, sorted(cache)))
+        # The library comes with the group itself: apt is asked only where something else has to come.
+        asked.assert_called_once_with(cache, ["linux-firmware"])
+
+    def test_the_old_and_the_new_files_of_a_large_package_are_there_together(self) -> None:
+        """A browser of 460 MB in its next version grows by nothing, and took / to 0 while dpkg unpacked it."""
+
+        def package(old, new, delete=False):
+            return SimpleNamespace(name="x", marked_install=False, marked_delete=delete, mark_install=lambda **_: None,
+                                   installed=old and SimpleNamespace(installed_size=old * self.MIB),
+                                   candidate=SimpleNamespace(installed_size=new * self.MIB))
+
+        class Cache(dict):
+            required_download, required_space = 5, 7
+            actiongroup, clear = contextlib.nullcontext, lambda _self: None
+            get_changes = lambda own: list(own.values())   # noqa: E731
+
+        cache = Cache(browser=package(460, 470), new=package(None, 900), small=package(1, 1), gone=package(990, 990, True))
+        need = system_update_apt.needs(cache, ["browser"])
+        self.assertEqual(su.diskspace.Needs(5, 7, (), 460 * self.MIB), need)
+        margins = []
+        with patch.object(su.diskspace, "shortages",
+                          side_effect=lambda *_args, margin, archives_margin: margins.append(margin) or []):
+            su.shortage(need)
+            su.shortage(su.diskspace.Needs(5, 7, (), 100 * self.MIB))
+            su.shortage(su.diskspace.Needs(5, 7, (KERNEL,), 460 * self.MIB))
+        self.assertEqual([524 * self.MIB, su.MARGIN, su.diskspace.ROOT_MARGIN], margins)
+
+    def test_a_var_of_its_own_is_not_filled_to_the_last_byte(self) -> None:
+        """The small fixes were chosen until their download filled /var, and dpkg could not write its status there."""
+
+        def lacking(devices, download):
+            return [one.path for one in su.diskspace.shortages(
+                su.diskspace.Needs(download * self.MIB, 0), "/var/cache", 0, margin=0, archives_margin=su.VAR_MARGIN,
+                stat=lambda path: SimpleNamespace(st_dev=devices.get(path, 1)),
+                statvfs=lambda _path: SimpleNamespace(f_bavail=200, f_frsize=self.MIB))]
+
+        own = {"/var": 2, "/var/cache": 2}
+        self.assertEqual([], lacking(own, 72))
+        self.assertEqual(["/var"], lacking(own, 73))
+        self.assertEqual([], lacking({}, 160))   # one disk: / has its margin already
+
+    def test_the_next_run_looks_at_the_other_phase_when_nothing_fits(self) -> None:
+        """Only an install wrote the phase down: on a nearly full computer each run was one of "rest" once its smallest
+        package did not fit, and no security fix came any more, however small."""
+
+        self.write_state(last_phase="security")
+        self.packages(pkg("curl", SECURITY), pkg("bash"))
+        need = su.diskspace.Needs(self.MIB, self.MIB)
+        with patch.object(su, "reckon", return_value=need), \
+                patch.object(su, "shortage", side_effect=lambda _need: [su.diskspace.Shortage("/", 2 * self.MIB, 0)]), \
+                patch.object(su, "what_fits", return_value=[]):
+            self.assertNotEqual(0, su.run())
+            self.assertEqual("rest", self.state()["last_phase"])
+            su.run()
+        self.assertEqual("security", self.state()["last_phase"])
+
+    def test_a_fix_of_a_megabyte_goes_in_with_300_mb_free(self) -> None:
+        """/ and /boot on one drive: the room of a start image and /boot's margin were asked for on top of the margin,
+        and below 367 MB nothing went in (lab, 25/12/2026)."""
+
+        def lacking(free, start_image, kernels=(), own_boot=False):
+            real = su.diskspace.shortages
+
+            def one_drive(*args, **more):
+                return real(*args, **more,
+                            stat=lambda path: SimpleNamespace(st_dev=2 if own_boot and path == "/boot" else 1),
+                            statvfs=lambda _path: SimpleNamespace(f_bavail=free, f_frsize=self.MIB))
+
+            with patch.object(su.diskspace, "shortages", side_effect=one_drive), \
+                    patch.object(su.diskspace, "mount_point", side_effect=lambda path, _stat: path), \
+                    patch.object(su.os, "stat", return_value=SimpleNamespace(st_size=start_image * self.MIB)):
+                return bool(su.shortage(su.diskspace.Needs(self.MIB, self.MIB, kernels)))
+
+        self.assertFalse(lacking(300, 79))
+        self.assertTrue(lacking(280, 79))
+        # A large start image, made again by a fix, needs its files in /var/tmp and the new image beside the old one.
+        self.assertTrue(lacking(400, 160))
+        self.assertFalse(lacking(460, 160))
+        # An encrypted disk has a /boot of its own: / keeps its margin, whatever the size of the image.
+        self.assertFalse(lacking(262, 250, own_boot=True))
+        self.assertTrue(lacking(1200, 79, (KERNEL,)))
+
     def test_no_kernel_metapackage_goes_past_the_group(self) -> None:
         """Each of them depends on the image: as an ordinary package it would bring the kernel along."""
 
@@ -1004,7 +1139,7 @@ class KernelWaitsTests(RunTestCase):
 
     def test_a_small_update_does_not_need_the_room_of_a_kernel(self) -> None:
         sizes = []
-        with patch.object(su.diskspace, "shortages", side_effect=lambda *_a, margin: sizes.append(margin) or []):
+        with patch.object(su.diskspace, "shortages", side_effect=lambda *_a, margin, **_: sizes.append(margin) or []):
             su.shortage(su.diskspace.Needs(1, 1))
             su.shortage(su.diskspace.Needs(1, 1, (KERNEL,)))
         self.assertEqual([256 * self.MIB, 1024 * self.MIB], sizes)

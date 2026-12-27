@@ -71,9 +71,41 @@ def needs(cache: Any, names: Iterable[str]) -> Needs:
                 cache[name].mark_install(auto_fix=False, from_user=False)
         kernels = tuple(sorted(found.group(1) for pkg in cache.get_changes()
                                if pkg.marked_install and (found := KERNEL_IMAGE.match(pkg.name))))
-        return Needs(int(cache.required_download), int(cache.required_space), kernels)
+        # dpkg writes all the new files of a package before the old ones go: that much is there twice for a moment, and
+        # required_space, the difference of the two, does not know it.
+        twice = max((min(pkg.candidate.installed_size, pkg.installed.installed_size) for pkg in cache.get_changes()
+                     if pkg.installed is not None and not pkg.marked_delete), default=0)
+        return Needs(int(cache.required_download), int(cache.required_space), kernels, twice)
     finally:
         cache.clear()
+
+
+def _brings_others(cache: Any, group: list[str]) -> bool:
+    """Whether these upgrades need a package that is not here, or not new enough, and is none of them."""
+
+    return any(not wanted.installed_target_versions
+               and not any(version.package.name in group for version in wanted.target_versions)
+               for name in group
+               for wanted in cache[name].candidate.get_dependencies("PreDepends", "Depends", "Recommends"))
+
+
+def sources_by_size(cache: Any, names: Iterable[str]) -> list[list[str]]:
+    """These upgrades, those of one source package together (a library and what is built with it go in as one), the
+    source that takes least room first: what is downloaded, and the new files, which lie beside the old ones for a
+    moment (needs). What they bring along counts: the new linux-firmware is a few KB and needs 740 MB of packages that
+    it was split into. As the smallest of all it kept every other fix away."""
+
+    size: dict[str, int] = defaultdict(int)
+    members: dict[str, list[str]] = defaultdict(list)
+    for name in names:
+        new = cache[name].candidate
+        members[new.source_name].append(name)
+        size[new.source_name] += new.size + new.installed_size
+    for source, group in members.items():
+        if _brings_others(cache, group):   # only then: needs() takes a third of a second and there can be 200 sources
+            need = needs(cache, group)
+            size[source] = max(size[source], need.download + need.installed)
+    return [members[source] for source in sorted(members, key=lambda source: (size[source], source))]
 
 
 def auto_installed(cache: Any) -> set[str]:

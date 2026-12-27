@@ -29,6 +29,7 @@ from .constants import (
     CHECKED,
     DISK_FULL,
     DONE,
+    DOUBLE_CLICK_SECONDS,
     FAILED,
     OFFLINE,
     OTA_BUSY,
@@ -545,6 +546,9 @@ class UpdateWindowController:
         self.thread.start()
 
     def _do_upgrade(self) -> None:
+        # The second click of a double click on "Update" would land on this window, below the password window, and take
+        # the keyboard from it (Xfce).
+        time.sleep(DOUBLE_CLICK_SECONDS)
         outcome, detail = run_upgrade_stream(self.queue_log_line)
         self.GLib.idle_add(self.on_upgrade_done, outcome, detail)
 

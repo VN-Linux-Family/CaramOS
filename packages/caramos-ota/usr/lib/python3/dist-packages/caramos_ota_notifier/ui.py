@@ -364,7 +364,7 @@ def needs_help(reason: str, detail: str) -> bool:
 
 
 def _half_installed(detail: str) -> tuple[date | None, list[str]]:
-    """(the day since when, the packages that dpkg --audit names) of a half-installed wait's detail, "2026-12-24 bluez
+    """(the day since when, the half-installed packages) of a half-installed wait's detail, "2026-12-24 bluez
     cups" (handover_download.others_half_installed); (None, []) for any other form."""
 
     day, _space, names = str(detail or "").partition(" ")

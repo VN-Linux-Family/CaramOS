@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import glob
 import os
 import re
 import shutil
@@ -255,9 +256,51 @@ def unreachable_ppa() -> None:
     raise SystemExit(EXIT_APT)
 
 
+LISTS = Path("/var/lib/apt/lists")
+_SHA256_LINE = re.compile(r"^ [0-9a-f]{64} +(\d+) (\S+)$", re.MULTILINE)
+
+
+def _damaged_list(path: Path, size: int | None) -> bool:
+    """The list has another size than its InRelease names (None: it names none), or zeros in place of its text."""
+
+    with path.open("rb") as handle:
+        return size not in (None, os.fstat(handle.fileno()).st_size) or handle.read(1) == b"\0"
+
+
+def drop_damaged_lists(lists: Path | None = None) -> list[str]:
+    """Remove the package lists that a power cut left empty or cut off; their names. apt never fetches such a list again
+    while its source has nothing newer: the computer then finds no CaramOS update, and a caramos-ota that the same cut
+    left half installed cannot be repaired, for as long as nothing new is on the PPA. An empty list can be right (a PPA
+    without packages for this architecture), so each one is held against the size that its own InRelease names."""
+
+    lists = lists or LISTS
+    dropped = []
+    for release in sorted(lists.glob("*_InRelease")):
+        try:
+            text = release.read_text(encoding="utf-8", errors="replace")
+            prefix = release.name.removesuffix("InRelease")
+            sizes = {name.replace("/", "_"): int(size) for size, name in _SHA256_LINE.findall(text)}
+            # Empty or cut off itself: apt would call its source unsigned for ever. Then its lists go with it: nothing says
+            # whether they are whole, and beside an empty list apt fails with "Hash Sum mismatch" at every try.
+            whole = text.rstrip().endswith("-----END PGP SIGNATURE-----")
+            damaged = [path for path in lists.glob(f"{glob.escape(prefix)}*_Packages")
+                       if not whole or _damaged_list(path, sizes.get(path.name.removeprefix(prefix)))]
+            if not whole:
+                damaged.append(release)
+            for path in damaged:
+                path.unlink(missing_ok=True)
+                dropped.append(path.name)
+        except OSError as error:
+            log_warn(f"Could not look at the package list {release.name}: {error}")
+    if dropped:
+        log_warn(f"Damaged package lists removed, they are fetched again: {', '.join(dropped)}")
+    return dropped
+
+
 def apt_update() -> None:
     print_ok("Updating package index...")
     disable_cdrom_sources()
+    drop_damaged_lists()
     result = _apt_get_update([])
     failed = failed_sources(result.stderr or "")
     ppa_failed = any(PPA_PATTERN in uri for uri in failed)

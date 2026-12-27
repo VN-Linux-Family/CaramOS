@@ -40,8 +40,9 @@ Once a week (CLEANUP_DAYS), and at each run while a kernel waits for a driver
 
 The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
-    kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). What lacks room
-    on the system disk without the kernel too is not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). When the system
+    disk lacks room without the kernel too, the small packages for which there is room go in (what_fits) and the others
+    are not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
     When it has waited for a driver for some months, the session's notifier says so once ("kernel_since" in STATE_FILE).
     A new version of a driver's own package waits in the same way, with what brings it, while DKMS cannot build it for
     the kernels that are here; and it never goes in together with a new kernel, which was tried with the old version.
@@ -76,7 +77,8 @@ from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
 from .release import between_two_bases, moved_by_mint
 from .system_update_apt import (APT_GET, auto_installed, build_packages, builds_drivers, candidate_kernel_release,
-                                command, needs, restore_auto_command, without)
+                                command, needs, restore_auto_command,
+                                sources_by_size, without)
 from .system_update_plan import (DKMS_FAILS, DKMS_NO_PREBUILT, DKMS_NOT_TRIED, NO_ROOM, NO_ROOM_KERNEL, PHASE_REST,
                                  PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
                                  plan as make_plan, without_modules)
@@ -93,6 +95,10 @@ DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cann
 # Room kept on / without a new kernel. diskspace's own margin (1 GiB) is for a driver or a kernel: it would keep a security
 # fix of 5 MB away from a computer with 900 MB free.
 MARGIN = 256 * diskspace.MIB
+# Room kept on a /var of its own, beyond the download: dpkg's status and lists of files, apt's caches.
+VAR_MARGIN = 128 * diskspace.MIB
+# Room kept beside the largest package while dpkg has its old and its new files on the disk.
+UNPACK_MARGIN = 64 * diskspace.MIB
 _stop_asked = False   # SIGTERM came in this run
 OUTPUT_LINES = 12   # lines of a failed command's output that go to the log
 
@@ -361,13 +367,42 @@ def shortage(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
             initramfs = os.stat(f"/boot/initrd.img-{os.uname().release}").st_size
         except OSError:
             initramfs = DEFAULT_INITRAMFS
-        # diskspace always counts the rebuilt initramfs of the running kernel in /boot; only a new kernel brings it here.
-        margin = diskspace.ROOT_MARGIN if need.kernels else MARGIN
-        return [one for one in diskspace.shortages(need, archives, initramfs, margin=margin)
+        margin = max(diskspace.ROOT_MARGIN if need.kernels else MARGIN, need.twice + UNPACK_MARGIN)
+        if not need.kernels:
+            # A small fix can make the start image of the running kernel again: the old one stays until the new one is
+            # whole, and its files lie in /var/tmp meanwhile, 1.4 times as much. That comes after the unpacking, in the
+            # room of the margin, so only what the margin lacks is asked for on top (diskspace adds it to /boot, which
+            # counts here when it is on the same disk as /). The whole image on top kept every fix away below 367 MB.
+            initramfs = min(initramfs, max(0, initramfs * 5 // 2 + UNPACK_MARGIN - margin))
+        return [one for one in diskspace.shortages(need, archives, initramfs, margin=margin, archives_margin=VAR_MARGIN)
                 if need.kernels or one.path != "/boot"]
     except Exception as exc:  # noqa: BLE001
         log_warn(f"System update: could not look at the free space ({type(exc).__name__}: {exc})")
         return []
+
+
+def what_fits(names: list[str]) -> list[str]:
+    """Of these packages, for which together the disk has no room, as many as it has room for, the small ones first: on
+    a computer with 300 MB free a fix of 1 MB does not wait for the 200 MB of an office suite. [] when none fits or
+    nobody can tell."""
+
+    try:
+        import apt
+
+        groups = sources_by_size(apt.Cache(), names)
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"System update: could not reckon what fits on the disk ({type(exc).__name__}: {exc})")
+        return []
+
+    def fits(count: int) -> bool:
+        need = reckon([name for group in groups[:count] for name in group])
+        return need is not None and not shortage(need)
+
+    low, high = 0, len(groups)   # the first `low` groups fit, all `high` do not
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (middle, high) if fits(middle) else (low, middle)
+    return sorted(name for group in groups[:low] for name in group)
 
 
 def _trial() -> Any:
@@ -762,11 +797,16 @@ def _update() -> int:
             lacking = shortage(reckon(result.install)) if result.install else []
         if lacking:
             state["waits"] = f"{NO_ROOM}: {diskspace.detail(lacking)}"
+            some = what_fits(result.install)
             log_error(f"System update: no room for {len(result.install)} package(s) ({diskspace.detail(lacking)} MiB "
-                      "missing); nothing is installed")
-            if cleanup_due(state):
-                cleanup(state)
-            return _finish(state, failed=True)
+                      f"missing); {len(some) or 'nothing'} of them {'go in' if some else 'is installed'}")
+            if not some:
+                state["last_phase"] = phase   # the next run looks at the other one: its small fixes may fit
+                if cleanup_due(state):
+                    cleanup(state)
+                return _finish(state, failed=True)
+            result.install = some
+            result.reboot_needed_if_installed = False
         installed: list[str] = []
         try:
             failed = bool(install_all(result.install, installed))

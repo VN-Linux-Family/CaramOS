@@ -137,7 +137,7 @@ def _hand_over(context, release: str) -> None:
     _keep_the_packages(context, edition)
 
     result = leftovers.remove(ROOT, log=context.log)
-    leftovers.after(result, context=context)
+    leftovers.after(result, context=context, root=ROOT)
     _tell_local_diversions(context, result)
 
     somebody_logged_in = auto_update.desktop_sessions() != []

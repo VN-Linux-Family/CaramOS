@@ -79,8 +79,12 @@ class LookTests(unittest.TestCase):
         self.assertEqual(self.look(), [])
         self.assertEqual([line.split()[1] for line in self.measures],
                          ["before", "upgrade", "finish", "accounts", "written", "used", "least"])
-        done = [message["done"] for message in self.told if "done" in message]
-        self.assertEqual((done[-1], done), (100, sorted(done)))
+        # apt's percent and the count of the packages come from two threads, so only each of them is in order. The one bar of the
+        # window takes the highest of all (engine._progress).
+        for counted in (False, True):
+            done = [message["done"] for message in self.told if "done" in message and ("packages" in message) == counted]
+            self.assertEqual(done, sorted(done))
+        self.assertEqual(self.told[-1].get("done"), 100)
 
     def test_the_bar_follows_dpkg(self) -> None:
         """apt's percent stood still for a quarter of an hour on an old hard disk while hundreds of packages were unpacked."""

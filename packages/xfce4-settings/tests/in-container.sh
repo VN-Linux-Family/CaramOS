@@ -8,7 +8,8 @@ rm -f /etc/dpkg/dpkg.cfg.d/excludes
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends xfce4-settings python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core \
   python3-xlib procps glycin-loaders xvfb xauth x11-xserver-utils xfconf dbus dbus-x11 locales xserver-xorg-core \
-  xserver-xorg-video-dummy >/dev/null
+  xserver-xorg-video-dummy gcc libc6-dev libxrandr-dev >/dev/null
+gcc -shared -fPIC -o /tmp/unplugged-display.so /tests/unplugged-display.c -ldl
 sed -i 's/^# *vi_VN UTF-8/vi_VN UTF-8/' /etc/locale.gen && locale-gen >/dev/null
 export LC_ALL=vi_VN.UTF-8
 
@@ -18,7 +19,7 @@ countdown() {
     timeout 90 python3 -B /tests/countdown.py /usr/bin/xfce4-display-settings
 }
 # 77: Xorg does not start here, as in a container that lets it have no display. The other tests need only Xvfb.
-mirror_two_displays() {
+two_displays() {  # a test's name and what it gets
   Xorg :77 -config /tests/two-displays.conf -noreset -nolisten tcp -logfile /tmp/two-displays.log >/dev/null 2>&1 &
   server=$!; found=77
   for _ in $(seq 20); do
@@ -30,10 +31,12 @@ mirror_two_displays() {
     return 77
   fi
   DISPLAY=:77 GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
-    timeout 60 python3 -B /tests/mirror_two_displays.py /usr/bin/xfce4-display-settings || found=$?
+    timeout 150 python3 -B "/tests/$@" || found=$?
   kill $server; wait $server || true
   return $found
 }
+mirror_two_displays() { two_displays mirror_two_displays.py /usr/bin/xfce4-display-settings; }
+size_after_a_projector() { two_displays size_after_a_projector.py /tmp/unplugged-display.so; }
 clipboard() {
   xvfb-run -a dbus-run-session -- sh -c 'xfsettingsd --replace >/tmp/xfsettingsd.log 2>&1 & sleep 2
     python3 -B "/tests/$0"; status=$?; pkill -x xfsettingsd || kill $! 2>/dev/null; exit $status' "$1"
@@ -65,14 +68,21 @@ if [ "$status" != 1 ]; then
   exit 1
 fi
 status=0; mirror_two_displays || status=$?
-two_displays=yes
+with_two_displays=yes
 if [ "$status" = 77 ]; then
-  two_displays=no
+  with_two_displays=no
   echo "SKIPPED, mirror on a smaller display: Xorg with two displays does not start here" >&2
   grep '(EE)' /tmp/two-displays.log >&2 || true
 elif [ "$status" != 1 ]; then
   echo "Mirror on a smaller display: status $status with Ubuntu's build, where 1 (nothing happens) was expected" >&2
   exit 1
+fi
+if [ "$with_two_displays" = yes ]; then
+  status=0; size_after_a_projector || status=$?
+  if [ "$status" != 1 ]; then
+    echo "The size after a projector: status $status with Ubuntu's build, where 1 (it stays small) was expected" >&2
+    exit 1
+  fi
 fi
 if kept_pictures; then
   echo "Ubuntu's xfsettingsd keeps the pictures too: is the patch still needed?" >&2
@@ -91,7 +101,10 @@ dpkg -i "/debs/xfce4-settings_${version}_"*.deb "/debs/xfce4-helpers_${version}_
 echo "== Ours: $(dpkg-query -W xfce4-settings)"
 scale_field
 countdown
-if [ "$two_displays" = yes ]; then mirror_two_displays; fi
+if [ "$with_two_displays" = yes ]; then
+  mirror_two_displays
+  size_after_a_projector
+fi
 kept_pictures
 readers_that_vanish
 vietnamese_entries

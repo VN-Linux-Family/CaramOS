@@ -5,9 +5,11 @@ caramos-business (0.4.10) noble; urgency=medium
     person has logged out or stays. It was told "logged out" at once. It
     reads the end also when the agent or the machine started again meanwhile,
     and after 12 hours at the latest.
-  * The same on Xfce: a window of ours says to save first and has two
+  * The question is a window of ours: it says to save first and has two
     buttons. Xfce's own window had "Log out" greyed out, gave no reason, and
-    Enter put the machine to sleep.
+    Enter put the machine to sleep. Cinnamon's told nobody that "Cancel" was
+    pressed, and the company read "waits" for 12 hours; ours names the
+    programs there too.
   * The company's questions: Enter, from somebody who was typing when one came,
     presses the button that loses nothing ("Stay logged in", "Postpone"), and
     nothing at all when the only button is "Shut down now". Esc at the

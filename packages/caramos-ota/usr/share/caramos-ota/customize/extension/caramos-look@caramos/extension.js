@@ -65,6 +65,7 @@ const SPIN_MS = 300;
 const MOTION = GLib.build_filenamev([DIR, 'motion.json']);
 const SUMMARY = GLib.build_filenamev([DIR, 'notify-summary']);  // engine.NOTIFY_SUMMARY
 const NOTIFICATIONS = 'notifications@cinnamon.org';
+const CALENDAR = 'calendar@cinnamon.org';
 const SUMMARY_GAP = 8;  // px between the card and the bar, and the screen's edge
 const TITLELESS = GLib.build_filenamev([DIR, 'titleless']);  // engine.TITLELESS
 const BARE = GLib.build_filenamev([DIR, 'bare-windows']);  // the X ids of the windows without their frame now
@@ -769,6 +770,32 @@ function notificationsLetGo(applet) {
     }
 }
 
+// Cinnamon's calendar goes on working after it left the bar: its events manager answers the calendar server and its month
+// is drawn again, in the popup that sweepApplet took away. A line and a stack in ~/.xsession-errors for each of the 42 days,
+// twice over ("has been already disposed": 182 lines for three changes of look, Cinnamon 6.8, VM 27/12). Its handlers are
+// bound and it keeps no number of them, so what they end in does nothing from here on.
+function calendarLetGo(applet) {
+    const {events_manager: events, _calendar: month, event_list: list} = applet;
+    const nothing = () => {};
+    const still = (object, ...names) => names.forEach(name => {
+        if (object && typeof object[name] === 'function') object[name] = nothing;
+    });
+    still(applet, '_updateClockAndDate', '_onSettingsChanged');
+    still(events, 'queue_reload', 'select_date', '_start_gc_timer');
+    still(month, 'setDate', '_buildHeader', '_update', '_queue_update');
+    still(list, 'set_date', 'set_events');
+    try {
+        if (applet.settings && applet.settings.finalize) applet.settings.finalize();
+        if (events && events.disconnectAll) events.disconnectAll();
+        for (const id of ['_no_events_timeout_id', '_scroll_to_idle_id']) {
+            if (list && list[id] > 0) GLib.source_remove(list[id]);
+            if (list) list[id] = 0;
+        }
+    } catch (e) {
+        global.logError(e);
+    }
+}
+
 function sweepApplet(uuid, applet) {
     const AppletManager = imports.ui.appletManager;
     if (!applet || !applet.actor) return;
@@ -778,6 +805,7 @@ function sweepApplet(uuid, applet) {
         return;
     }
     if (uuid === NOTIFICATIONS) notificationsLetGo(applet);
+    if (uuid === CALENDAR) calendarLetGo(applet);
     Main.uiGroup.get_children().forEach(child => {
         try {
             const menu = child._delegate;

@@ -160,6 +160,39 @@ def write_help_request(note: str, folder: Path | None = None, now: float | None 
     return path
 
 
+def busy_apps(bus: Any = None) -> list[str]:
+    """The names of the apps that hold up the end of the session (flag 1), as Cinnamon's session manager tells them.
+    Xfce's only tells that there is one: an empty list."""
+
+    from gi.repository import Gio, GLib
+
+    names: list[str] = []
+    try:
+        bus = bus or Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+        def ask(path: str, method: str) -> Any:
+            interface, _dot, name = f"org.gnome.SessionManager.{method}".rpartition(".")
+            return bus.call_sync("org.gnome.SessionManager", path, interface, name, None, None,
+                                 Gio.DBusCallFlags.NO_AUTO_START, 2000, None).unpack()[0]
+
+        for path in ask("/org/gnome/SessionManager", "GetInhibitors"):
+            if not ask(path, "Inhibitor.GetFlags") & 1:
+                continue
+            app = ask(path, "Inhibitor.GetAppId").removesuffix(".desktop")
+            name = app
+            for entry in (app, app.lower()):
+                try:
+                    name = Gio.DesktopAppInfo.new(entry + ".desktop").get_display_name()
+                    break
+                except (TypeError, AttributeError):  # no such entry
+                    continue
+            if name and name not in names:
+                names.append(name)
+    except GLib.Error:
+        pass  # Xfce, or an app that ended meanwhile
+    return names
+
+
 # -- the windows -------------------------------------------------------------------------------------------------------
 
 def _gtk() -> tuple[Any, Any, Any]:
@@ -270,11 +303,13 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
 
         every_second(tick)
     elif kind == "unsaved":
-        # Xfce tells that a program has unsaved work, not which one.
         window.set_title(_("Log out"))
         body.append(common.label(_("Save your work, then log out"), "title-2"))
         body.append(common.label(_("The company asked this machine to log you out, but an app is busy or has unsaved work. "
                                    "What is not saved will be lost."), "paragraph"))
+        names = busy_apps()
+        if names:
+            body.append(common.label(", ".join(names), "heading"))
         add_button(_("Log out"), "logout", "destructive-action")
         state["focus"] = add_button(_("Stay logged in"), "stay")
         escape = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)  # as in any question: it did nothing here

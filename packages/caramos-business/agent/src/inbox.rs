@@ -283,7 +283,7 @@ fn handle(entry: &InboxEntry, context: &Context, cancel: &AtomicBool) -> Option<
                 let answer = reply(id, "done", "", &given);
                 let _ = write_answer(&outbox, &answer);
                 thread::sleep(Duration::from_secs(3));
-                run_logout(context, false);
+                run_logout(context, LogOut::Plain);
                 return Some(answer);
             }
             reply(id, "done", "", &given)
@@ -325,13 +325,10 @@ fn lock_screen(context: &Context) -> Result<(), String> {
     }
 }
 
-/// With unsaved work somebody has to say what happens to it. Cinnamon asks by itself and names the programs. Xfce's own
-/// window only greys its button out, so the question is ours (`--prompt unsaved`). An answer only where the login stays.
+/// With unsaved work somebody has to say what happens to it, and the question is ours (`--prompt unsaved`). Xfce's own
+/// window only greys its button out. Cinnamon tells nobody that its question was answered with "Cancel": the company read
+/// "waits" for twelve hours. An answer only where the login stays.
 fn ask_and_log_out(id: &str, context: &Context, cancel: &AtomicBool) -> Option<Answer> {
-    if context.desktop != Desktop::Xfce {
-        run_logout(context, true);
-        return None;
-    }
     let given = prompt::ask("unsaved", &[], None, cancel);
     let next = after_question(&given);
     // The end of the login closes the question too, and that is no "stay": the reader sees it within a second or two.
@@ -340,13 +337,13 @@ fn ask_and_log_out(id: &str, context: &Context, cancel: &AtomicBool) -> Option<A
     }
     match next {
         AfterQuestion::LogOut => {
-            run_logout(context, false);
+            run_logout(context, LogOut::LosingWork);
             None
         }
         AfterQuestion::Stay => Some(reply(id, "refused", "", "stay")),
         AfterQuestion::Over => None,
         AfterQuestion::Desktop => {
-            run_logout(context, true);
+            run_logout(context, LogOut::Asking);
             None
         }
     }
@@ -360,7 +357,7 @@ enum AfterQuestion {
     /// The question was closed: the company cancelled, the login ended by itself, or nobody answered for too long. The
     /// daemon knows which.
     Over,
-    /// The question could not be shown: Xfce's own window.
+    /// The question could not be shown: the desktop's own window.
     Desktop,
 }
 
@@ -373,26 +370,38 @@ fn after_question(given: &Result<String, NoAnswer>) -> AfterQuestion {
     }
 }
 
-/// Logs the user out: the desktop's own way, else logind's. With `ask` the desktop asks first: without a question
-/// Cinnamon's session waited for a program with unsaved work for ever, with nothing to be seen, and Xfce's lost the work.
-fn run_logout(context: &Context, ask: bool) {
-    let done = logout_command(context.desktop, ask)
+/// How a login ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LogOut {
+    /// Nothing is unsaved.
+    Plain,
+    /// Somebody said that what is not saved may go.
+    LosingWork,
+    /// The desktop asks first.
+    Asking,
+}
+
+/// Logs the user out: the desktop's own way, else logind's.
+fn run_logout(context: &Context, how: LogOut) {
+    let done = logout_command(context.desktop, how)
         .is_some_and(|command| process::run(command[0], &command[1..], TOOL_TIMEOUT).is_ok_and(|output| output.success()));
     // logind asks nobody: not with unsaved work, also when the desktop's command waits for its own question.
-    if !done && !ask {
+    if !done && how != LogOut::Asking {
         if let Some(session) = &context.session_id {
             let _ = process::run("loginctl", &["terminate-session", session], TOOL_TIMEOUT);
         }
     }
 }
 
-/// What logs out: with a question when there is unsaved work.
-fn logout_command(desktop: Desktop, unsaved: bool) -> Option<&'static [&'static str]> {
-    match (desktop, unsaved) {
-        (Desktop::Cinnamon, false) => Some(&["cinnamon-session-quit", "--logout", "--no-prompt"]),
-        (Desktop::Cinnamon, true) => Some(&["cinnamon-session-quit", "--logout"]),
-        (Desktop::Xfce, false) => Some(&["xfce4-session-logout", "--logout", "--fast"]),
-        (Desktop::Xfce, true) => Some(&["xfce4-session-logout"]),
+/// What logs out. With `--no-prompt` alone Cinnamon's session waits for a program with unsaved work for ever, and nothing
+/// is to be seen: after a yes it takes `--force`. Xfce's `--fast` waits for nobody.
+fn logout_command(desktop: Desktop, how: LogOut) -> Option<&'static [&'static str]> {
+    match (desktop, how) {
+        (Desktop::Cinnamon, LogOut::Plain) => Some(&["cinnamon-session-quit", "--logout", "--no-prompt"]),
+        (Desktop::Cinnamon, LogOut::LosingWork) => Some(&["cinnamon-session-quit", "--logout", "--force"]),
+        (Desktop::Cinnamon, LogOut::Asking) => Some(&["cinnamon-session-quit", "--logout"]),
+        (Desktop::Xfce, LogOut::Plain | LogOut::LosingWork) => Some(&["xfce4-session-logout", "--logout", "--fast"]),
+        (Desktop::Xfce, LogOut::Asking) => Some(&["xfce4-session-logout"]),
         (Desktop::Other, _) => None,
     }
 }
@@ -422,15 +431,17 @@ mod tests {
     #[test]
     fn a_logout_with_unsaved_work_asks() {
         for desktop in [Desktop::Cinnamon, Desktop::Xfce] {
-            let plain = logout_command(desktop, false).unwrap();
-            let asking = logout_command(desktop, true).unwrap();
+            let plain = logout_command(desktop, LogOut::Plain).unwrap();
+            let asking = logout_command(desktop, LogOut::Asking).unwrap();
             assert!(plain.contains(&"--no-prompt") || plain.contains(&"--fast"));
             assert!(!asking.contains(&"--no-prompt") && !asking.contains(&"--fast"));
             assert_eq!(plain[0], asking[0]);
         }
         // Xfce's own window: its --logout would go at once.
-        assert_eq!(logout_command(Desktop::Xfce, true).unwrap().len(), 1);
-        assert!(logout_command(Desktop::Other, true).is_none());
+        assert_eq!(logout_command(Desktop::Xfce, LogOut::Asking).unwrap().len(), 1);
+        assert!(logout_command(Desktop::Other, LogOut::Asking).is_none());
+        // After a yes nothing holds the session up: with --no-prompt Cinnamon waited for the program for ever.
+        assert!(logout_command(Desktop::Cinnamon, LogOut::LosingWork).unwrap().contains(&"--force"));
         assert!(says_true("(true,)\n"));
         assert!(!says_true("(false,)\n"));
         assert!(!says_true(""));

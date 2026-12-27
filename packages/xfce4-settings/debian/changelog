@@ -1,3 +1,15 @@
+xfce4-settings (4.20.1-1ubuntu2+caramos3) resolute; urgency=medium
+
+  * The computer's own screen goes back to its size when a projector is
+    unplugged. After a mirror with a projector of 1024x768 it stayed at
+    1024x768, also after the next login, because "Default" is the only
+    profile and the mirror writes it. With the same projector the mirror
+    still comes back by itself. A size, scale or rotation that was chosen in
+    the settings window with both displays side by side stays.
+    (debian/patches/caramos-size-before-a-new-display.patch)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 20:30:00 +0700
+
 xfce4-settings (4.20.1-1ubuntu2+caramos2) resolute; urgency=medium
 
   * Display settings, the small window that comes when a display is plugged

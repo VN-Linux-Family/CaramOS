@@ -351,7 +351,7 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
     touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
-    taken = _taken(copy.real, outside, known.files)
+    taken = _taken(copy.real, outside, known.files, came)
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
     other = [path for path in (*touched, *taken) if path not in lost and not MADE_ANEW.fullmatch(str(path))
@@ -459,11 +459,11 @@ def _databases_gone(before: Path, after: Path) -> set[str]:
     return found
 
 
-def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str]) -> list[Path]:
+def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str], came: Collection[str]) -> list[Path]:
     """Files that no package had, in places where a new one has a file: dpkg writes over them and says nothing. A link to a file
     of a package is nobody's work, as ldconfig makes them."""
     here = [change for change in outside if change.kind == changes.CHANGED and not change.folder and changes.merged(str(change.path)) in files]
-    before = changes.owners(real, real, ()).files if here else frozenset()
+    before = changes.owners(real, real, came).files if here else frozenset()
     return [change.path for change in here if (path := changes.merged(str(change.path))) not in before
             and not any(pattern.match(path) for pattern in changes.WRITTEN_BY_PROGRAMS)
             and changes._target(real, str(change.path)) not in files]

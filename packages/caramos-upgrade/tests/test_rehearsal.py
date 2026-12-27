@@ -248,14 +248,15 @@ class LookTests(unittest.TestCase):
         real = rehearse.changes.owners
         for server in ("mysql-server-8.0", "mariadb-server"):
             with self.subTest(server=server), mock.patch.object(
-                    rehearse.changes, "owners", lambda lower, copy, came, name=server: real(lower, copy, [*came, name])):
+                    rehearse.changes, "owners", lambda lower, copy, came, name=server: real(lower, copy, [*came, name] if came else came)):
                 self.a_server(server)
                 here = "$DPKG_ROOT/var/lib/mysql"
                 self.scripted(f"echo new > {here}/ibdata1; rm {here}/debian-10.11.flag; mv {here}/performance_schema/accounts_145.sdi "
                               f"{here}/performance_schema/accounts_480.sdi; echo new > $DPKG_ROOT/etc/mysql/debian.cnf")
-                with mock.patch.object(rehearse.aside, "MOST_FILES", 0):
-                    self.assertEqual(self.look(), [])
-                shutil.rmtree(self.tmp / "two")
+                for most in (0, rehearse.aside.MOST_FILES):
+                    with mock.patch.object(rehearse.aside, "MOST_FILES", most):
+                        self.assertEqual(self.look(), [])
+                    shutil.rmtree(self.tmp / "two")
                 self.scripted(f"rm -r {here}/hocsinh")
                 name = "MariaDB" if server == "mariadb-server" else "MySQL"
                 self.assertEqual(self.look(), [f"data {name}"])

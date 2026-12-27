@@ -1168,7 +1168,7 @@ def build_still_installing_page(on_close):
     Gtk, Adw, _glib = import_gtk()
     return _status_page(Gtk, Adw, "", _("Installing the new version…"), "\n".join((
         _("This can take a few minutes."),
-        _("This page shows the result as soon as it is done. You can close the window; the installation continues."),
+        _("This page shows the result as soon as it is done. You can close the window; the work continues."),
         _("Please leave the computer on."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
@@ -1179,7 +1179,7 @@ def build_busy_page(on_close):
     Gtk, Adw, _glib = import_gtk()
     return _status_page(Gtk, Adw, "", _("Another update is running"), "\n".join((
         _("CaramOS is already checking or updating, in another window or in the background."),
-        _("This page shows the result as soon as it is done. You can close the window; the installation continues."),
+        _("This page shows the result as soon as it is done. You can close the window; the work continues."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 

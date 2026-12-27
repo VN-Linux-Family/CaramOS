@@ -5799,7 +5799,7 @@ msgid "All tickets"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:43
-msgid "Month report…"
+msgid "Monthly report…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:48

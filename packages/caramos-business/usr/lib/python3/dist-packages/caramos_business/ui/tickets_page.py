@@ -40,7 +40,7 @@ class TicketsPage(Page):
     def __init__(self, ctx: Context) -> None:
         super().__init__(ctx, _("Help tickets"), "tickets")
         self.filter = "open"
-        self.header.pack_end(common.button(_("Month report…"), self.month_report))
+        self.header.pack_end(common.button(_("Monthly report…"), self.month_report))
         self.built = False
 
     def build(self) -> None:

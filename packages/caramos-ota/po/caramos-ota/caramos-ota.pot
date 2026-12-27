@@ -704,7 +704,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1182
 msgid ""
 "This page shows the result as soon as it is done. You can close the window; "
-"the installation continues."
+"the work continues."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1172

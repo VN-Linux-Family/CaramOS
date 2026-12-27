@@ -180,12 +180,12 @@ class EmployeeView(Adw.Bin):
         shut.add_css_class("suggested-action")
         shut.connect("clicked", lambda _button: power_off())
         return common.status_page("drive-harddisk-symbolic", _("Ready for its disk to be copied"),
-                                  _("Shut your machine down and copy its disk. Do not start it again before: started "
-                                    "once, it would join the company itself."), shut)
+                                  _("Shut your machine down and copy its disk. Do not start it again before that: if "
+                                    "it starts even once, it joins the company itself."), shut)
 
     def enrolling_page(self) -> Gtk.Widget:
         page = common.status_page("network-transmit-receive-symbolic", _("Waiting for the admin machine to join "
-                                                                           "by itself"),
+                                                                           "automatically"),
                                   _("This copy of a prepared disk joins the company as soon as the admin machine "
                                     "answers. Keep it on the company's network; nothing else is needed."))
         spinner = Gtk.Spinner(spinning=True, width_request=32, height_request=32, halign=Gtk.Align.CENTER)
@@ -341,7 +341,7 @@ class EmployeeView(Adw.Bin):
         target = common.group(_("A model machine for a computer lab"))
         row = common.row(_("Prepare a disk image…"),
                          _("Before copying your machine's disk to others: it forgets who it is, and each copy joins "
-                           "the company by itself."), activatable=True)
+                           "the company automatically."), activatable=True)
         row.connect("activated", lambda _row: self.prepare_image())
         target.add(row)
         return target
@@ -366,8 +366,8 @@ class EmployeeView(Adw.Bin):
                     return
                 self.window.show_page()
                 reboot_dialog(self.window, _("Shut it down now and copy its disk"),
-                              _("Do not start your machine again before its disk is copied: started once, it would "
-                                "join the company itself, and its copies would share its place.") if result.get(
+                              _("Do not start your machine again before its disk is copied: if it starts even once, "
+                                "it joins the company itself, and its copies would share its place.") if result.get(
                                   "enroll") else _("Do not start your machine again before its disk is copied."),
                               _("Shut down"), power_off)
                 left_dialog(self.window, result)  # on top: read before the disk is copied
@@ -431,7 +431,7 @@ class EmployeeView(Adw.Bin):
                                   icon="dialog-warning-symbolic"))
             body.append(notice)
         self.file_group = common.group(_("Enrolment file"), _("If IT gave you a USB drive with an enrolment file, plug "
-                                                              "it in: it is found by itself."))
+                                                              "it in: it is found automatically."))
         self.file_group.set_header_suffix(common.button(_("Choose a file…"), lambda: self.pick_file(self.confirm_file)))
         self.file_rows = common.Rows(self.file_group)
         self.found_group = common.group(_("Find the admin machine"),
@@ -666,7 +666,7 @@ class RequestsPage:
                                                 _("When you ask IT for help, your request and their answers show here, "
                                                   "a few minutes after you send it."), ask))
             return
-        target = common.group(_("Your requests"), _("Newest first. IT's answers come here by themselves."))
+        target = common.group(_("Your requests"), _("Newest first. IT's answers appear here automatically."))
         for item in tickets:
             status = {"new": _("New"), "working": _("Being handled"), "waiting": _("Waiting for your answer"),
                       "done": _("Finished")}.get(item.get("status"), "")

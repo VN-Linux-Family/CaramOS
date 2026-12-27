@@ -68,7 +68,7 @@ def pending_rows(ctx: Context, target: common.Rows, refresh: Any) -> None:
         subtitle = text.sentence([machine.get("ip", ""), machine.get("mac", ""),
                                   _("asked at %s") % text.clock(entry.get("paired", "")), how])
         row = common.row(machine.get("name", machine_id[:8]), subtitle)
-        reject = common.button(_("Turn away"), lambda key=machine_id: decide(ctx, key, "reject", refresh))
+        reject = common.button(_("Reject"), lambda key=machine_id: decide(ctx, key, "reject", refresh))
         approve = common.button(_("Approve"), lambda key=machine_id: decide(ctx, key, "approve", refresh),
                                 "suggested-action")
         row.add_suffix(reject)
@@ -84,7 +84,7 @@ def decide(ctx: Context, machine_id: str, action: str, refresh: Any) -> None:
             if ok:
                 ctx.reload()
                 ctx.toast(_("%s joined the company.") % name if action == "approve" else
-                          _("%s was turned away.") % name)
+                          _("%s was rejected.") % name)
             else:
                 ctx.toast(answer.get("error", _("Could not change it.")), 8)
             refresh()
@@ -94,8 +94,8 @@ def decide(ctx: Context, machine_id: str, action: str, refresh: Any) -> None:
     if action == "approve":
         go()
     else:
-        common.confirm(ctx.window, _("Turn %s away?") % name,
-                       _("It gets nothing from the company. To add it later, pair it again."), _("Turn away"), go,
+        common.confirm(ctx.window, _("Reject %s?") % name,
+                       _("It gets nothing from the company. To add it later, pair it again."), _("Reject"), go,
                        destructive=True)
 
 
@@ -120,7 +120,7 @@ class AddMachinesPage(Page):
         self.clear()
         self.code_group = common.group(_("Pairing code"), _(
             "On each employee machine, open CaramOS Business, choose Employee machine and type this code. The code is "
-            "new each time, works for 10 minutes, and after 20 wrong tries adding stops by itself."))
+            "new each time, works for 10 minutes, and stops working after 20 wrong tries."))
         self.code_label = common.label("", "pairing-code", selectable=True, xalign=0.5)
         self.code_hint = common.secondary("", xalign=0.5)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=12, margin_bottom=12)
@@ -136,7 +136,7 @@ class AddMachinesPage(Page):
         self.approve_switch = Adw.SwitchRow(title=_("Approve each new machine"), use_markup=False,
                                             active=self.ctx.options["approve_machines"])
         self.approve_switch.set_subtitle(_("A new machine waits until you press Approve, and gets nothing from the "
-                                           "company before."))
+                                           "company until then."))
         self.approve_handler = self.approve_switch.connect("notify::active", self.approval_switched)
         approval.add(self.approve_switch)
         self.body.append(approval)
@@ -151,7 +151,7 @@ class AddMachinesPage(Page):
         lab.add(common.row(_("Prepare one machine, then copy its disk"),
                            _("Set up one machine as you want it. On it, open CaramOS Business and choose Prepare a disk "
                              "image, with an enrolment file. Shut it down and copy its disk to the others, for example "
-                             "with Clonezilla. Each copy joins the company by itself when it first starts.")))
+                             "with Clonezilla. Each copy joins the company automatically when it first starts.")))
         self.body.append(lab)
         self.body.append(common.link_label(_("Each step is in the guide."), _("Read the guide"),
                                            GUIDE.as_uri(), "dim-label", "secondary"))

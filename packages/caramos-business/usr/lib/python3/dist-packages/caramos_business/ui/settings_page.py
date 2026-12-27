@@ -31,7 +31,7 @@ def intro(key: str) -> str:
         "browser": _("Home page, bookmarks, websites blocked during working hours and safe search, for Firefox, "
                      "Chrome, Cốc Cốc, Edge and Brave."),
         "printers": _("Network printers set up on the machines."),
-        "wifi": _("Machines join the company's Wi-Fi by themselves. The password is sealed for each machine."),
+        "wifi": _("Machines join the company's Wi-Fi automatically. The password is sealed for each machine."),
         "apps": _("Apps from App Center's list that must be installed, or must not be."),
         "power": _("Shut machines down at the end of the day and turn them on in the morning."),
         "security": _("USB storage, locking the screen, and the firewall."),

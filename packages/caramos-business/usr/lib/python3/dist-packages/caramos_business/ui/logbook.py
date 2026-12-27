@@ -111,7 +111,7 @@ class BackupPage(Page):
     def handover_group(self) -> Adw.PreferencesGroup:
         group = common.group(_("Hand over to another machine"), _(
             "When the company changes its admin machine. The keys, the settings, the machine list and the activity log "
-            "go to the new machine over the network, encrypted; the employee machines find it by themselves, without "
+            "go to the new machine over the network, encrypted; the employee machines find it automatically, without "
             "pairing again. Your machine then stops being the admin machine."))
         group.add(common.row(_("On the new machine"), _(
             "Install CaramOS Business from the App Center, on the same network. Open it, choose Take over from the old "

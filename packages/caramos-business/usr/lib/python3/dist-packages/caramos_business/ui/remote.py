@@ -208,7 +208,7 @@ class RemoteHelp:
                 self.stop(_("Remote help did not start"), result.get("detail") or state or "")
             return False
         if not self.connected and time.monotonic() - self.started > ANSWER_SECONDS:
-            self.stop(_("No answer"), _("%s did not answer: it may be off, or nobody is at it.") % self.name)
+            self.stop(_("No answer"), _("%s did not answer: it may be off, or nobody is using it.") % self.name)
             return False
         return True
 

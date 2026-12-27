@@ -32,8 +32,8 @@ def feature_title(section: str) -> str:
 
     return {"wallpaper": _("Set the machines' wallpaper"), "folders": _("Desktop and Documents on the server"),
             "shares": _("Shared drives in the file manager"), "browser": _("Manage the browsers"),
-            "printers": _("Set up printers"), "power": _("Turn machines off and on by a schedule"),
-            "apps": _("Manage apps"), "usb": _("Manage USB storage"), "screen_lock": _("Lock the screen by itself"),
+            "printers": _("Set up printers"), "power": _("Shut down and start machines on a schedule"),
+            "apps": _("Manage apps"), "usb": _("Manage USB storage"), "screen_lock": _("Lock the screen automatically"),
             "firewall": _("Turn on the firewall"), "inventory": _("Automatic inventory"),
             "wifi": _("The company's Wi-Fi"), "shared": _("Shared machines"),
             "snapshots": _("Take system snapshots")}[section]
@@ -242,8 +242,8 @@ class Editors:
         hint.add_css_class("dim-label")
         target.add(hint)
         tidy = Adw.SwitchRow(title=_("Tidy the machines"),
-                             subtitle=_("Files left on a machine move to “Chưa sắp xếp” on the server. Nothing is "
-                                        "deleted."), active=bool(value.get("tidy", True)))
+                             subtitle=_("Files left on a machine move to the folder “Chưa sắp xếp” (“Not sorted yet”) "
+                                        "on the server. Nothing is deleted."), active=bool(value.get("tidy", True)))
 
         def tidied(row_: Adw.SwitchRow, _param: Any) -> None:
             value["tidy"] = row_.get_active()
@@ -254,7 +254,7 @@ class Editors:
         return [target]
 
     def shares(self, value: list[dict[str, Any]]) -> list[Gtk.Widget]:
-        target = common.group(_("Shared drives"), _("They show in the side bar of Files (Nemo, Thunar). Each employee "
+        target = common.group(_("Shared drives"), _("They show in the sidebar of Files (Nemo, Thunar). Each employee "
                                                     "signs in with their own account the first time."))
         target.set_header_suffix(common.button(_("Add…"), lambda: self.add_share(value)))
         if not value:
@@ -577,7 +577,7 @@ class Editors:
     # - Wi-Fi -
 
     def wifi(self, value: list[dict[str, Any]]) -> list[Gtk.Widget]:
-        target = common.group(_("Wi-Fi networks"), _("Laptops connect by themselves. The password is sealed for each "
+        target = common.group(_("Wi-Fi networks"), _("Laptops connect automatically. The password is sealed for each "
                                                      "machine and never shown again."))
         target.set_header_suffix(common.button(_("Add…"), lambda: self.add_network(value)))
         if not value:
@@ -732,7 +732,7 @@ class Editors:
     # - power -
 
     def power(self, value: dict[str, Any]) -> list[Gtk.Widget]:
-        off = common.group(_("Shut down by a schedule"))
+        off = common.group(_("Shut down on a schedule"))
         shutdown = value.get("shutdown")
         switch = Adw.SwitchRow(title=_("Shut the machines down at a set time"), active=shutdown is not None)
 
@@ -784,7 +784,7 @@ class Editors:
             explain.set_label(power_text(value))
             explain.set_margin_top(12)
             off.add(explain)
-        on = common.group(_("Turn on by a schedule"))
+        on = common.group(_("Start up on a schedule"))
         wake = value.get("wake")
         wake_switch = Adw.SwitchRow(title=_("Turn the machines on at a set time"), active=wake is not None)
 
@@ -803,8 +803,8 @@ class Editors:
             time_row.add_suffix(common.time_entry(wake["time"], lambda item: (wake.__setitem__("time", item),
                                                                                self.changed())))
             on.add(time_row)
-            note = common.secondary(_("A machine turns on by itself if it can: before each scheduled shutdown it sets "
-                                      "its own wake-up time, and this machine sends a Wake-on-LAN signal over the "
+            note = common.secondary(_("A machine turns on automatically if it can: before each scheduled shutdown it "
+                                      "sets its own wake-up time, and this machine sends a Wake-on-LAN signal over the "
                                       "network cable at that time, so it must be on. Some machines need Wake-on-LAN "
                                       "turned on in their BIOS."), "paragraph")
             note.set_margin_top(12)
@@ -944,8 +944,8 @@ class Editors:
         memory.add(allow)
         widgets.append(memory)
         note = common.secondary(_("Freezing cannot be on together with system snapshots, or with tidying Desktop and "
-                                  "Documents onto the server: saving refuses it. Remind people to keep their files on "
-                                  "the shared drive or a USB drive."), "paragraph")
+                                  "Documents onto the server: the settings cannot be saved with both on. Remind "
+                                  "people to keep their files on the shared drive or a USB drive."), "paragraph")
         widgets.append(note)
         return widgets
 

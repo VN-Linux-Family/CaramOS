@@ -14,7 +14,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
-from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages, system_update_apt  # noqa: E402
+from caramos_ota import dkms_trial, handover_download, old_kernel, own_apps, release_packages, system_update_apt  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 from host_files import engine_of_this_series as setUpModule  # noqa: E402,F401
@@ -89,6 +89,7 @@ class RunTestCase(unittest.TestCase):
         self.archives.mkdir()
         self.prepared = root / "handover.json"    # handover_download.STATE: not there unless a test writes it
         self.enterContext(patch.object(su, "HANDOVER_PREPARED", self.prepared))
+        self.enterContext(patch.object(handover_download, "STATE", self.prepared))
         config = SimpleNamespace(find_dir=lambda _name: f"{self.archives}/")
         self.enterContext(patch.dict(sys.modules, {"apt_pkg": SimpleNamespace(config=config),
                                                    "apt": SimpleNamespace(Cache=lambda: None)}))
@@ -703,8 +704,6 @@ class HandoverCleanupTests(RunTestCase):
         # What it does: test_boot_update.HandoverMarkTests.
         self.keep = self.enterContext(patch.object(auto_update, "keep_handover_packages"))
         # What it does: test_handover_download (the kernels autoremove names, nothing else).
-        from caramos_ota import handover_download
-
         self.kernels = self.enterContext(patch.object(handover_download, "_remove_old_kernels", return_value=False))
 
     def calls(self):

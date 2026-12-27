@@ -1253,15 +1253,40 @@ class KernelWaitsTests(RunTestCase):
 
         too_large = [su.diskspace.Shortage("/", 2 * self.MIB, 0)]
         self.prepared.write_text("{}", encoding="utf-8")
+        need = su.diskspace.Needs(self.MIB, self.MIB)
         with patch.object(su, "run_command", side_effect=runner), \
-                patch.object(su, "shortage", return_value=too_large):
-            self.assertEqual(too_large, su.lacking_room(su.diskspace.Needs(self.MIB, self.MIB)))
+                patch.object(su, "shortage", return_value=too_large), \
+                patch.object(su, "reckon", return_value=need):
+            self.assertEqual(too_large, su.lacking_room(["curl"], need))
             self.assertEqual(["drop"], steps)
             self.assertEqual(["caramos-branding_1.7.0.3_all.deb"], [path.name for path in self.archives.glob("*.deb")])
             self.prepared.unlink()
             steps.clear()
-            su.lacking_room(su.diskspace.Needs(self.MIB, self.MIB))
+            su.lacking_room(["curl"], need)
         self.assertEqual(["drop", "clean"], steps, "without a prepared handover the cache goes, after the used downloads")
+
+    def test_what_was_fetched_already_is_reckoned_anew_after_the_cache_is_emptied(self) -> None:
+        """The need leaves out what lies in apt's cache. Once the cache is emptied those files have to come again: with
+        the need of before, a run began that had no room for them."""
+
+        cached = self.archives / "curl_8_amd64.deb"
+        cached.write_bytes(b"x")
+
+        def run(line, **options):
+            if "clean" in line:
+                cached.unlink()
+            return self.runner(line, **options)
+
+        too_large = [su.diskspace.Shortage("/", 2 * self.MIB, 0)]
+        fetch = 400 * self.MIB
+        with patch.object(su, "run_command", side_effect=run), \
+                patch.object(su, "reckon", side_effect=lambda _names: su.diskspace.Needs(
+                    0 if cached.exists() else fetch, self.MIB)) as reckon, \
+                patch.object(su, "shortage", side_effect=lambda need: too_large if cached.exists() or need.download
+                             else []):
+            self.assertEqual(too_large, su.lacking_room(["curl"], su.reckon(["curl"])))
+        self.assertFalse(cached.exists())
+        self.assertEqual(2, reckon.call_count)
 
     def test_no_room_for_the_fixes_is_told_although_the_kernel_waits_too(self) -> None:
         """The words for a waiting kernel end with "Other fixes still install as usual"."""

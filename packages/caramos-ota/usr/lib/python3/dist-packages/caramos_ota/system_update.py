@@ -424,15 +424,16 @@ def drop_used_archives(folder: Path | None = None) -> int:
     return freed
 
 
-def lacking_room(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
+def lacking_room(names: list[str], need: diskspace.Needs | None) -> list[diskspace.Shortage]:
     """shortage(), asked again when the downloads of installed packages could go, and once more when apt's whole cache
-    could go (empty_apt_cache)."""
+    could be emptied after that (empty_apt_cache). `need` is reckon(names); it leaves out what apt had fetched already,
+    so it is reckoned anew once that is gone and has to be fetched again."""
 
     lacking = shortage(need)
     if lacking and drop_used_archives():
         lacking = shortage(need)
     if lacking and empty_apt_cache():
-        lacking = shortage(need)
+        lacking = shortage(reckon(names))
     return lacking
 
 
@@ -523,7 +524,7 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
     if not kernel:
         return ""
     need = reckon(kernel)
-    if lacking := lacking_room(need):   # before the trial, which needs room itself
+    if lacking := lacking_room(kernel, need):   # before the trial, which needs room itself
         return f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
     # The kernels that really come: a computer on Ubuntu's first list (6.8) does not get the one of the HWE list.
     releases = need.kernels if need else tuple(filter(None, [snapshot.kernel_release]))
@@ -892,7 +893,7 @@ def _update() -> int:
         phase, result = chosen
         if phase != (PHASE_REST if state.get("last_phase") == PHASE_SECURITY else PHASE_SECURITY):
             _room_waits(state, PHASE_REST if phase == PHASE_SECURITY else PHASE_SECURITY)   # it had nothing to install
-        lacking = lacking_room(reckon(result.install))
+        lacking = lacking_room(result.install, reckon(result.install))
         if lacking and any(is_kernel_package(name) for name in result.install):
             # The kernel is the largest part of it: without it the security fixes may fit.
             state["waits"] = f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"

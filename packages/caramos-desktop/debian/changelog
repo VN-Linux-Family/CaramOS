@@ -42,12 +42,14 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     letters, also with IBus and its Vietnamese on.
   * The Start menu finds Input Method by "unikey", "ibus" and "bộ gõ".
   * The classic Start menu of Cinnamon: the app that is called what is typed
-    comes first, then those whose name begins so.
+    comes first, then those whose name begins so. "Trợ năng" finds the
+    accessibility page.
   * Cinnamon: "Device removed unsafely" goes by itself like other notices and
     never piles up. It stayed until it was closed, one for each time a drive
     was pulled out, and all later notices waited unseen behind it.
     An urgent notice of any other program, such as "low disk space", goes
-    after ten seconds too; the bar keeps it.
+    after ten seconds too; the bar keeps it, also when the program marked it
+    as one that need not be kept, as the disk's and the battery's are.
   * Cinnamon: a notice that is there when the scale or the screen changes
     stays whole on the screen.
   * Cinnamon's lock screen says in Vietnamese that the password was wrong.

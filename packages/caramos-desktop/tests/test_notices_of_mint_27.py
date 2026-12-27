@@ -92,6 +92,22 @@ const tray = {
 tray._updateState();
 console.log(hidden);
 """
+# The end of a notice that is hidden: what the bar gets, and whether it may keep it.
+HIDDEN = """
+const State = { HIDDEN: 0 }, Urgency = { NORMAL: 1, CRITICAL: 3 }, NotificationDestroyedReason = { EXPIRED: 1 };
+const extensionsHandlingNotifications = 1;
+const seen = [];
+for (const urgency of [Urgency.CRITICAL, Urgency.NORMAL]) {
+    const notice = { urgency, isTransient: true, setTransient(value) { this.isTransient = value; } };
+    const tray = {
+        _notification: notice, _notificationRemoved: false, _notificationBin: { hide: () => {} },
+        emit: (signal, given) => seen.push([signal, given === notice, given.isTransient]),
+        %(method)s
+    };
+    tray._hideNotificationCompleted();
+}
+console.log(JSON.stringify(seen));
+"""
 
 
 def item_of(path: str):
@@ -154,6 +170,14 @@ class QueueTests(unittest.TestCase):
         for keepers, timer, gone in ((1, 0, 1), (1, 7, 0), (0, 0, 0)):
             with self.subTest(keepers=keepers, timer=timer):
                 self.assertEqual(gone, run(QUEUE % {"keepers": keepers, "timer": timer, "method": method}))
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_the_bar_keeps_a_critical_notice(self) -> None:
+        """The bar's applet leaves out transient notices, and the settings daemon sends "low disk space" and the battery's
+        warning as such: after their ten seconds they would be gone for good. An ordinary transient one still goes."""
+        method = re.search(r"^    _hideNotificationCompleted: function \(\) {.*?^    }", in_use("messageTray.js"), re.S | re.M)[0]
+        self.assertEqual([["notify-applet-update", True, False], ["notify-applet-update", True, True]],
+                         run(HIDDEN % {"method": method}))
 
 
 class LockScreenTests(unittest.TestCase):

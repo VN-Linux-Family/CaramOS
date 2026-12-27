@@ -46,3 +46,14 @@
              const notificationExpired = (this._notificationTimeoutId === 0 &&
                  !isCritical && !this._locked) || this._notificationRemoved;
  
+@@ -1115,6 +1145,10 @@
+         this._notificationBin.child = null;
+         let notification = this._notification;
+         if (extensionsHandlingNotifications > 0 && !this._notificationRemoved) {
++            // CaramOS: the bar leaves transient ones out, and the warnings of a full disk and an empty battery are transient:
++            // nobody could find them again after their ten seconds.
++            if (notification.urgency === Urgency.CRITICAL)
++                notification.setTransient(false);
+             this.emit('notify-applet-update', notification);
+         } else {
+             if (notification.isTransient)

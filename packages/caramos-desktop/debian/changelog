@@ -32,6 +32,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     graphics card driver, in the window and in full screen. Seven of ten
     starts in full screen were black there; mpv now scales the picture the
     simple way on such a computer, and nothing changes on any other.
+  * The boot menu, written by hand (update-grub) beside a kernel that is not
+    finished and has no initrd, still starts the newest kernel that can start.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

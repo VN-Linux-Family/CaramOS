@@ -1,3 +1,11 @@
+caramos-business (0.4.7) noble; urgency=medium
+
+  * The restart after leaving a company goes through the session, as the
+    menu's Restart does: programs can still ask about unsaved work.
+  * 0.4.6 is the number of a version for CaramOS 1.7.0.4.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 21:30:00 +0700
+
 caramos-business (0.4.5) noble; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux

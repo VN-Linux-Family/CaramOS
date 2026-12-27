@@ -430,6 +430,7 @@ FORM_CHECK = textwrap.dedent(
 
 
 class FormTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"), "no screen here")
     def test_every_kind_offers_the_details_ticked(self) -> None:
         done = subprocess.run([sys.executable, "-c", FORM_CHECK, str(APP)], capture_output=True, text=True,
                               env={**os.environ, "PYTHONPATH": str(ROOT / "usr/lib/python3/dist-packages"),

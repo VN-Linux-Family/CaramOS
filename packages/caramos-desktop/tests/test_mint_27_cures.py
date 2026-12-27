@@ -55,6 +55,82 @@ class FirstLoginTests(unittest.TestCase):
                               joined)
 
 
+class UnfinishedKernelTests(unittest.TestCase):
+    """update-grub by hand, beside a kernel that dpkg could not finish because a driver does not build for it: Ubuntu's
+    script put that kernel first in the menu, without an initrd, and the next start failed (UP-2). The boot menu's other
+    writers are kept away from it by lib/boot.sh."""
+
+    SETTING = PACKAGE_DIR / "series/resolute/payload/caramos-branding/etc/default/grub.d/70_caramos-kernel.cfg"
+
+    def top_level(self, kernels: dict[str, tuple[str, bool]], own: str = "", **script: str) -> str:
+        """GRUB_TOP_LEVEL after GRUB has read the setting, with these kernels: release -> state in dpkg, has an initrd.
+        `script`: the environment of the package's script that writes the menu."""
+        with tempfile.TemporaryDirectory(prefix="caramos-kernel-") as folder:
+            base = Path(folder)
+            (base / "boot").mkdir()
+            (base / "bin").mkdir()
+            for release, (state, initrd) in kernels.items():
+                (base / f"boot/vmlinuz-{release}").write_text("kernel", encoding="utf-8")
+                if initrd:
+                    (base / f"boot/initrd.img-{release}").write_text("initrd", encoding="utf-8")
+                if state:
+                    (base / f"state-linux-image-{release}").write_text(f"{state} ", encoding="utf-8")
+            query = base / "bin/dpkg-query"   # says what it knows, and fails for a package that it does not know
+            query.write_text(f'#!/bin/sh\nshift 3; code=0; for p; do cat "{base}/state-$p" 2>/dev/null || code=1; done; exit $code\n',
+                             encoding="utf-8")
+            query.chmod(0o755)
+            (base / "setting").write_text(self.SETTING.read_text(encoding="utf-8").replace("/boot/", f"{base}/boot/"),
+                                          encoding="utf-8")
+            # grub-mkconfig runs with -e, and its output is the menu: nothing may be said there.
+            done = subprocess.run(["sh", "-e", "-c", f'{own}\n. "$1"\nprintf "<%s>" "${{GRUB_TOP_LEVEL-}}"; set', "sh", str(base / "setting")],
+                                  env={"PATH": f"{base}/bin:/usr/bin:/bin", **script}, capture_output=True, text=True, check=True)
+            said, _, variables = done.stdout.partition(">")
+            self.assertEqual(done.stderr, "")
+            self.assertNotIn("caramos_", variables)
+            return said.removeprefix("<").replace(f"{base}/boot/vmlinuz-", "")
+
+    def test_the_menu_starts_a_kernel_that_can_start(self) -> None:
+        good = ("installed", True)
+        for state in ("unpacked", "half-configured", "half-installed", "triggers-pending", "triggers-awaited"):
+            with self.subTest(state=state):
+                self.assertEqual(self.top_level({"7.0.0-9-generic": good, "7.0.0-14-generic": good,
+                                                 "7.3.0-2-generic": (state, False)}), "7.0.0-14-generic")
+        self.assertEqual(self.top_level({"7.0.0-9-generic": good, "7.0.0-14-generic": ("unpacked", False),
+                                         "7.3.0-2-generic": ("half-configured", False)}), "7.0.0-9-generic")
+
+    def test_every_other_menu_stays_as_grub_makes_it(self) -> None:
+        good, stuck = ("installed", True), ("half-configured", False)
+        for name, kernels in {
+                "whole": {"7.0.0-14-generic": good, "7.3.0-2-generic": good},
+                "being finished, with its initrd": {"7.0.0-14-generic": good, "7.3.0-2-generic": ("half-configured", True)},
+                "a person's own, not from a package": {"7.0.0-14-generic": good, "7.9.1-mine": ("", False)},
+                "a person's own package": {"7.0.0-14-generic": good, "7.9.1-mine": ("installed", False)},
+                "the unfinished one is old": {"7.0.0-14-generic": stuck, "7.3.0-2-generic": good},
+                "no other can start": {"7.3.0-2-generic": stuck}, "one of the person's own behind it":
+                {"7.0.0-1-mine": ("installed", False), "7.3.0-2-generic": stuck}, "no kernel": {}}.items():
+            with self.subTest(name):
+                self.assertEqual(self.top_level(kernels), "")
+        self.assertEqual(self.top_level({"7.0.0-14-generic": good, "7.3.0-2-generic": stuck}, "GRUB_TOP_LEVEL=mine"), "mine")
+
+    def test_a_kernel_without_an_initrd_on_purpose_is_first_when_it_is_installed(self) -> None:
+        """The package of a kernel built by hand (make bindeb-pkg) writes the menu from its own script. dpkg calls it half
+        configured then, nobody writes the menu again after it, and only INITRD=No says that it needs no initrd."""
+        good, new = ("installed", True), ("half-configured", False)
+        kernels = {"7.0.0-14-generic": good, "7.9.1-mine": new}
+        self.assertEqual(self.top_level(kernels, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine", INITRD="No"), "")
+        # One that does want an initrd and has none, and an unfinished one beside the package that is being installed.
+        self.assertEqual(self.top_level(kernels, DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine", INITRD="Yes"),
+                         "7.0.0-14-generic")
+        self.assertEqual(self.top_level({**kernels, "7.10.0-2-generic": new}, INITRD="No",
+                                        DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.9.1-mine"), "")
+        self.assertEqual(self.top_level({"7.0.0-14-generic": good, "7.10.0-2-generic": new}, INITRD="No",
+                                        DPKG_MAINTSCRIPT_PACKAGE="linux-image-7.0.0-1-mine"), "7.0.0-14-generic")
+
+    def test_the_kernel_kept_for_a_driver_wins(self) -> None:
+        # caramos-ota's old_kernel.py names it in a file that GRUB reads after this one.
+        self.assertLess(self.SETTING.name, "zz-caramos-old-kernel.cfg")
+
+
 class FirefoxFirstStartTests(unittest.TestCase):
     def test_no_tab_with_an_english_page(self) -> None:
         """At Firefox's first start Mozilla's privacy notice, an English page, opened in a tab behind the welcome page.

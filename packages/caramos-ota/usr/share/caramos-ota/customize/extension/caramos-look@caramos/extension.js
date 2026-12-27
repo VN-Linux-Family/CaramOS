@@ -706,6 +706,33 @@ function bareDisable() {
 
 function init(meta) {}
 
+// Cinnamon's notifications applet goes on listening to the message tray after it left the bar (Cinnamon 6.6; cured after
+// 6.6.7). It then puts every notification into a list that is gone: several hundred error lines each, 1.5 MB in
+// ~/.xsession-errors (842 MB in eight hours, VM 24/12), and it stays in memory with every notification. A bound handler
+// does not say whose it is. This applet's reads ignoreTransientNotifications first, so each is asked with an empty,
+// transient notification: that of an applet still on a bar ends there too, before it has changed anything.
+function notificationsLetGo(applet) {
+    const tray = Main.messageTray;
+    const connections = tray && tray._signalConnections;
+    if (!connections || typeof applet._notification_added !== 'function') return;
+    try {
+        if (applet.settings && applet.settings.finalize) applet.settings.finalize();
+    } catch (e) {
+        global.logError(e);
+    }
+    let asked = false;
+    Object.defineProperty(applet, 'ignoreTransientNotifications', {configurable: true, set: () => {},
+                                                                   get: () => { asked = true; return true; }});
+    for (const [key, {id = Number(key), name, callback}] of Object.entries(connections)) {
+        if (name !== 'notify-applet-update' || !/\b_notification_added$/.test(callback.name)) continue;
+        asked = false;
+        try {
+            callback(tray, {isTransient: true, destroy: () => {}});
+        } catch (e) { /* another applet's, for want of a notification */ }
+        if (asked) tray.disconnect(id);
+    }
+}
+
 function sweepApplet(uuid, applet) {
     const AppletManager = imports.ui.appletManager;
     if (!applet || !applet.actor) return;
@@ -714,6 +741,7 @@ function sweepApplet(uuid, applet) {
     } catch (e) {
         return;
     }
+    if (uuid === NOTIFICATIONS) notificationsLetGo(applet);
     Main.uiGroup.get_children().forEach(child => {
         try {
             const menu = child._delegate;

@@ -3252,6 +3252,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._container = container;
         this._expandedPanel = new St.BoxLayout({ vertical: true, style_class: 'caramos-cc-expanded-panel', x_expand: true });
         this._expandedPanel.hide();
+        this._rowsAside = [];   // _makeRoom
 
         root.add_child(container);
         root.add_child(this._buildOverlay());
@@ -3460,6 +3461,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 ccDebug('inline-close-focus-transferred', { focus: ccActorDebug(global.stage.key_focus) });
                 this._expandedPanel.destroy_all_children();
                 this._expandedPanel.hide();
+                this._rowsBack();
                 this._expandedPanel.set_translation(0, 0, 0);
                 this._expandedPanel.opacity = 255;
                 ccDebug('inline-close-complete', { menuOpen: this.menu.isOpen, focus: ccActorDebug(global.stage.key_focus) });
@@ -3502,6 +3504,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         this._expandedPanel.remove_all_transitions();
         this._expandedPanel.destroy_all_children();
         this._expandedPanel.hide();
+        this._rowsBack();
         // The popup's height without any panel: what is left of the screen is the panel's.
         const [, popupHeight] = this.menu.actor.get_preferred_height(-1);
         this._expandedKind = kind;
@@ -3560,7 +3563,10 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
 
         this._anchorRow = anchorRow;
         fillFn(body);
-        scroll.style = `max-height: ${this._inlineListRoom(popupHeight, head)}px;`;
+        const scale = global.ui_scale || 1;   // lengths in a style are for a scale of 1
+        const wanted = kind === 'power' ? body.get_preferred_height(-1)[1] : INLINE_LIST_MIN_ROOM * scale;
+        const room = this._makeRoom(kind, popupHeight, wanted, this._inlineListRoom(popupHeight, head));
+        scroll.style = `max-height: ${Math.floor(room / scale)}px;`;
 
         // Entrance animation: fade + slight slide down.
         this._expandedPanel.opacity = 0;
@@ -3595,8 +3601,46 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             global.logError(e);
         }
         const [, headHeight] = head.get_preferred_height(-1);
-        return Math.max(INLINE_LIST_MIN_ROOM,
-            Math.floor(areaHeight - 2 * POPUP_EDGE_MARGIN - popupHeight - headHeight - INLINE_CARD_CHROME));
+        return Math.floor(areaHeight - 2 * POPUP_EDGE_MARGIN - popupHeight - headHeight
+            - INLINE_CARD_CHROME * (global.ui_scale || 1));
+    }
+
+    // On a low screen (1280x800, 1366x768) the popup fits, but not with a panel open: the power menu showed "Suspend"
+    // alone. The rows nearest the popup's end now stand aside until the panel closes. For the power menu they leave
+    // the popup as high as it was, so its button stays under the pointer. ROOM is what the screen has left for the
+    // panel's list, WANTED what the list should get. Returns the height the list may take.
+    _makeRoom(kind, popupHeight, wanted, room) {
+        if (room >= wanted) return room;
+        // The popup measures itself after each step: the looks give the rows and the panel margins of their own.
+        const popup = () => this.menu.actor.get_preferred_height(-1)[1];
+        const rows = this._container.get_children().filter(row =>
+            row !== this._expandedPanel && row !== this._anchorRow && row.visible);
+        this._expandedPanel.show();
+        let height = popup();
+        while (rows.length && (kind === 'power' ? height > popupHeight : room < wanted)) {
+            const row = rows.pop(), before = height;
+            row.hide();
+            this._rowsAside.push(row);
+            height = popup();
+            room += before - height;
+        }
+        // What the last row gave too much stays empty at the popup's end, and the power menu needs no limit.
+        if (kind === 'power' && height <= popupHeight) {
+            this._roomFiller = new St.Widget({ height: 0 });
+            this._container.add_child(this._roomFiller);
+            this._roomFiller.height = Math.max(0, popupHeight - popup());
+            return popupHeight;
+        }
+        return Math.max(INLINE_LIST_MIN_ROOM * (global.ui_scale || 1), room);
+    }
+
+    _rowsBack() {
+        if (this._roomFiller) this._roomFiller.destroy();
+        this._roomFiller = null;
+        const rows = this._rowsAside;
+        this._rowsAside = [];
+        rows.forEach(row => row.show());
+        if (rows.includes(this._brightnessRow.actor) && !this._brightnessReady) this._brightnessRow.actor.hide();
     }
 
     _applyDim(dim) {
@@ -4255,7 +4299,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         }
         const percent = Math.max(0, Math.min(100, Math.round(numericValue)));
         setSliderEnabled(this._brightnessRow, true);
-        this._brightnessRow.actor.show();
+        if (!this._rowsAside.includes(this._brightnessRow.actor)) this._brightnessRow.actor.show();
         if (this._brightnessSliderDragging || this._brightnessApplyId || this._brightnessInFlight || this._brightnessPending !== null) return;
         this._updatingSliders = true;
         setSliderValue(this._brightnessRow, percent / 100);

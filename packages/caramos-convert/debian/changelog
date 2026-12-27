@@ -7,8 +7,12 @@ caramos-convert (1.0.2) noble; urgency=medium
   * A single account that cannot be tried first is no longer spoken of as
     several.
   * The one line for the terminal, run with sh, says to run it with bash.
+  * A Linux Mint that was installed in Vietnamese, or in English with Vietnam
+    as the place, can be converted again. With the packages of CaramOS 1.7.0.3
+    the trial run refused it, because of /etc/locale.conf: the language there
+    gets its full name, vi_VN.UTF-8.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:35:11 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 17:16:07 +0700
 
 caramos-convert (1.0.1) noble; urgency=medium
 

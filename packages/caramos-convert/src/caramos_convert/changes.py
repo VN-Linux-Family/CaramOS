@@ -49,6 +49,9 @@ WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
     r"/etc/ssl/certs/", r"/etc/(?:xml|sgml)/", r"/etc/fonts/conf\.d/", r"/etc/dconf/db/[^/]+$",
     r"/etc/apparmor\.d/(?:local|cache|cache\.d)/", r"/etc/python3(?:\.\d+)?/", r"/etc/udev/hwdb\.bin$",
     r"/etc/dictionaries-common/",
+    # The language of the system, which the installer and Mint's own settings write: caramos-settings-common turns vi_VN into
+    # vi_VN.UTF-8 in both and leaves every other line as it is (55-locale.postinst).
+    r"/etc/(?:default/locale|locale\.conf)$",
     # caramos-settings-common puts its own lines into these two and keeps the others (its README).
     r"/etc/(?:firefox|chromium|opt/chrome)/policies/",
     # Indexes of everything in a folder.

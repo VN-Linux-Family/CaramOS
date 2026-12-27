@@ -288,12 +288,12 @@ class SystemTests(LayerCase):
                      "etc/systemd/system/multi-user.target.wants/a.service", "etc/dconf/db/local",
                      "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc",
                      "usr/libexec/warpinator/google/__pycache__/c.pyc", "usr/share/applications/mimeapps.list",
-                     "usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth"):
+                     "usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth", "etc/locale.conf", "etc/default/locale"):
             self.on_the_computer(name)
             self.on_the_copy(name)
         self.assertEqual([], self.not_allowed())
         for name in ("etc/passwd.mine", "etc/fstab", "etc/dconf/db/local.d/10-lab", "etc/crypttab", "etc/hosts",
-                     "boot/mine", "etc/default/grub", "usr/share/applications/mine.desktop",
+                     "boot/mine", "etc/default/grub", "etc/locale.gen", "etc/locale.conf.mine", "usr/share/applications/mine.desktop",
                      "usr/share/plymouth/themes/mine/a.plymouth", "usr/libexec/mine/tool"):
             with self.subTest(name=name):
                 self.on_the_computer(name)

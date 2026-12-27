@@ -1,4 +1,4 @@
-# Dates CaramOS changes in Cinnamon's calendar applet (gettext domain "cinnamon"). Mint's Vietnamese catalog is
+# What CaramOS changes in Cinnamon: the dates of its calendar applet and one button (gettext domain "cinnamon"). Mint's Vietnamese catalog is
 # /usr/share/locale/vi/LC_MESSAGES/cinnamon.mo (cinnamon-l10n): its dates read "ngày 10 Tháng 12 năm 2026" and
 # "Tháng 12 10, 2026", because glibc's vi_VN names the month "Tháng 12". gettext looks in vi_VN before vi, message by
 # message, so this catalog holds only the changes. The calendar picks these formats by LC_TIME's language.
@@ -21,3 +21,7 @@ msgstr "%A, ngày %-e tháng %-m năm %Y"
 # The date at the top of the calendar: "10 tháng 12 năm 2026", as the lunar calendar's migration writes it.
 msgid "%B %-e, %Y"
 msgstr "%-e tháng %-m năm %Y"
+
+# The question before a restart, when a program has unsaved work: Mint's button says "Bỏ qua hoặc tiếp tục" ("or").
+msgid "Ignore and continue"
+msgstr "Bỏ qua và tiếp tục"

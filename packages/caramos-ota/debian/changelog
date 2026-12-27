@@ -71,6 +71,10 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     could neither restart nor shut down any more, and a second press lost the
     text. "Đăng xuất" of the Windows Start asks the same way. On Xfce a small
     question comes first when a program says it has unsaved work.
+  * Update Center: a window that is hours old checks anew also when Start or
+    the taskbar only raises it.
+  * The scanner's name is "Quét tài liệu" in the menus, and the question
+    before a restart says "Bỏ qua và tiếp tục", not "Bỏ qua hoặc tiếp tục".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

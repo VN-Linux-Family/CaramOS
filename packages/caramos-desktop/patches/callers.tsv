@@ -21,3 +21,6 @@ taskbar-room	6.6	/usr/share/cinnamon/js/ui/panel.js	^ +if \(!(\w+) && centerNatu
 taskbar-room	6.8	/usr/share/cinnamon/js/ui/panel.js	^\s*const (\w+ertical) = this\.panelPosition	isVertical
 taskbar-room	6.8	/usr/share/cinnamon/js/ui/panel.js	^ +if \(!(\w+) && centerNaturalWidth \+ 2 \*	isVertical
 modal-dialogs	6.8	/usr/share/cinnamon/js/ui/modalDialog.js	^class (\w+) extends BaseDialog\.BaseDialog	ModalDialog
+notices	6.8	/usr/share/cinnamon/js/ui/automountManager.js	^\s+(notifyUnsafe\w+)\(drive\.get_name\(\)\);	notifyUnsafeRemoval
+notices	6.8	/usr/share/cinnamon/js/ui/messageTray.js	^\s+this\._updateNotificationTimeout\((NOTIFICATION_CRITICAL\w+) \* 1000\);	NOTIFICATION_CRITICAL_TIMEOUT_WITH_APPLET
+lock-screen-words	6.8	/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js	\._authClient\.connect\('auth-error', this\.(\w+)\.	_onAuthError

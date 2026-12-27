@@ -57,6 +57,7 @@ WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-f
            "/usr/share/cinnamon/js/ui/main.js": "driver-notice",
            "/usr/share/cinnamon/js/ui/automountManager.js": "notices",
            "/usr/share/cinnamon/js/ui/messageTray.js": "notices",
+           "/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js": "lock-screen-words",
            "/usr/share/applications/cinnamon-screenshot.desktop": "vietnamese-screenshot",
            "/usr/share/applications/org.x.superlight.desktop": "vietnamese-superlight",
            "/usr/share/applications/org.x.velocitty.desktop": "vietnamese-velocitty",

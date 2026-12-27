@@ -330,6 +330,8 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
+# Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, và lời giải thích về Secure Boot.
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -346,15 +348,43 @@ new = f'''    {marker} has two answers that mean two things.
             'warning_dialog_label': 'Bạn có chắc muốn dừng cài đặt không?',
             'cancelbutton': '_Cài tiếp',
             'exitbutton': '_Dừng cài đặt',
+            'wireless_section_label': 'Có mạng thì máy tự nhận múi giờ và tải thêm những phần còn thiếu trong lúc cài. '
+                                      'Không có mạng vẫn cài được.',
+            'no_wireless': 'Chưa kết nối Wi-Fi lúc này',
+            'preparing_ud_label': 'Đang chuẩn bị driver...',
+            'efi_secureboot_info':
+                'Phần mềm của bên thứ ba mà bạn chọn cài có cả driver cho card màn hình hoặc Wi-Fi của máy này. Máy đang '
+                'bật Secure Boot, nên các driver đó chỉ chạy khi bạn xác nhận.\\n\\n'
+                'Bạn đặt một mật khẩu ở đây. Cài xong, máy khởi động lại và hỏi đúng mật khẩu đó một lần, để biết chắc '
+                'chính bạn đồng ý.\\n\\n'
+                'Nếu không xác nhận, CaramOS vẫn chạy bình thường, chỉ là không dùng được các driver đó.',
+            'recovery_key_enable': 'Tạo khóa khôi phục',
+            'recovery_key_warning': 'Khóa này mở được ổ đĩa khi bạn quên khóa bảo mật. Máy tạo sẵn cho bạn, nhưng tệp chỉ '
+                                    'được lưu tạm. Bạn nhớ chép tệp sang USB hoặc một nơi an toàn khác trước khi khởi động '
+                                    'lại máy.',
+            'recovery_key_label': 'Khóa khôi phục:',
+            'verified_recovery_key_label': 'Nhập lại khóa khôi phục:',
+            'show_recovery_key': 'Hiện khóa khôi phục:',
+            'recovery_key_location_label': 'Lưu vào:',
+            'recovery_key_location_warning': 'Nên lưu khóa vào USB, đừng lưu vào ổ gắn trong máy.',
+            'recovery_key_filename': 'Chọn nơi lưu khóa khôi phục',
+            'save_recovery_key_info': 'Chưa lưu được khóa khôi phục:\\n\\n${{ERRORMSG}}',
+            'recovery_too_short': 'Khóa ngắn',
+            'recovery_weak': 'Khóa yếu',
+            'recovery_fair': 'Khóa khá tốt',
+            'recovery_good': 'Khóa tốt',
+            'recovery_strong': 'Khóa mạnh',
+            'recovery_mismatch': 'Hai khóa không giống nhau',
         }}
-        if name in words:
-            return words[name]
+        word = words.get(name.removeprefix('ubiquity/text/'))
+        if word is not None:
+            return word
 {old}'''
 if marker in source:
     print("[OK] i18n.py đã được sửa từ trước")
 elif source.count(old) == 1:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
-    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau")
+    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau, trang Wi-Fi và khóa khôi phục có tiếng Việt")
 else:
     sys.exit("[LỖI] i18n.py khác bản đã biết, không sửa được")
 PY

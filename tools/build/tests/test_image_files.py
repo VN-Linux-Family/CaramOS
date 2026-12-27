@@ -354,6 +354,32 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                              ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
                               "_Cancel", "_Quit"])
 
+    # What ubiquity 24.04 and 26.04 have no Vietnamese for, on pages that a person sees.
+    ONLY_ENGLISH = ("wireless_section_label", "no_wireless", "preparing_ud_label", "efi_secureboot_info", "recovery_key_enable",
+                    "recovery_key_warning", "recovery_key_label", "verified_recovery_key_label", "show_recovery_key",
+                    "recovery_key_location_label", "recovery_key_location_warning", "recovery_key_filename",
+                    "save_recovery_key_info")
+
+    def test_the_wifi_page_and_the_recovery_key_are_in_vietnamese(self) -> None:
+        """Who installed in Vietnamese on a laptop without a cable read English on the Wi-Fi page."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        space: dict[str, object] = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": mock.MagicMock()}):
+            exec(compile(self.files()["i18n.py"], "i18n.py", "exec"), space)
+        space["get_translations"] = lambda: {f"ubiquity/text/{name}": {"c": "English"} for name in self.ONLY_ENGLISH}
+        for name in self.ONLY_ENGLISH:
+            for asked in (name, f"ubiquity/text/{name}"):  # by the name of the widget, and by that of the template
+                with self.subTest(asked=asked):
+                    word = space["get_string"](asked, "vi_VN.UTF-8")
+                    self.assertNotEqual(word, "English")
+                    self.assertNotIn("\\", word)
+                    self.assertEqual(space["get_string"](asked, "en_US.UTF-8"), "English")
+        # The page puts the reason in.
+        self.assertIn("${ERRORMSG}", space["get_string"]("ubiquity/text/save_recovery_key_info", "vi"))
+        # These have no template: without a word of ours the page keeps the English of its .ui file.
+        self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
+        self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
         window "Trình cài đặt đã bị ngắt" with a traceback."""

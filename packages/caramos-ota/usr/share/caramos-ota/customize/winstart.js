@@ -205,8 +205,8 @@ var WinStart = class WinStart {
             const settings = isSetting(app);
             const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
             const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
-            pool.push({app, name: app.get_name(), settings,
-                       hay: fold(`${app.get_name()} ${gen} ${kw} ${id}`)});
+            pool.push({app, name: app.get_name(), settings,   // with the words people type for it, as the launcher
+                       hay: fold(`${app.get_name()} ${gen} ${kw} ${id} ${caramosSearch.EXTRA_KEYWORDS[id] || ''}`)});
         }
         pool.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         return pool;

@@ -411,6 +411,7 @@ const EXTRA_KEYWORDS = {
     'cinnamon-settings-users.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',
     'mintsysadm-settings-user.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',  // Linux Mint 27
     'cinnamon-settings-power.desktop': 'pin, battery, sạc, tiết kiệm điện',
+    'cinnamon-settings-accessibility.desktop': 'trợ năng, phóng to, đọc màn hình, khuyết tật, accessibility',
     'blueman-manager.desktop': 'bluetooth, tai nghe không dây, loa không dây',
     'org.gnome.DiskUtility.desktop': 'usb, ổ cứng, định dạng, format',
     'cinnamon-settings.desktop': 'control panel, bảng điều khiển, settings',

@@ -36,6 +36,11 @@ if (search.settingsFirst) {
     out.settings = [['trợ năng', apps.slice(0, 1)], ['trợ n', apps.slice(0, 1)], ['trợ năng', apps], ['trợ n', apps],
                     ['đĩa', apps]].map(([typed, some]) => search.settingsFirst(typed, some, [{name: 'Trợ năng'}]));
 }
+// Mint 27's page for accessibility has another name; people type the word of their telephone.
+const id = 'cinnamon-settings-accessibility.desktop';
+const page = {id, name: 'Khả năng Truy cập', fields: search.makeFields({name: 'Khả năng Truy cập', englishName: 'Accessibility',
+              keywords: 'kính phóng đại;nói chuyện;truy cập', curated: search.EXTRA_KEYWORDS[id] || ''})};
+out.page = ['trợ năng', 'tro nang'].map(typed => search.rank(typed, [page]).length);
 console.log(JSON.stringify(out));
 """
 
@@ -54,6 +59,7 @@ class NameFirstTests(unittest.TestCase):
         # The English name is a name too: exactly it before one that begins so and was opened lately.
         self.assertEqual("Ghi chú", out["found"]["notes"][0])
         self.assertTrue(out["sorted"])
+        self.assertEqual([1, 1], out["page"])
         return out
 
     def test_the_menus_of_caramos_looks(self) -> None:
@@ -76,6 +82,8 @@ class WindowsStartTests(unittest.TestCase):
     def test_the_windows_start_asks_which_group_comes_first(self) -> None:
         text = (LOOKS / "winstart.js").read_text(encoding="utf-8")
         self.assertIn("caramosSearch.settingsFirst(typed, apps, settings)", text)
+        # Its settings are found by their own text: with the words people type for them, as everywhere else.
+        self.assertRegex(text, r"hay: fold\(`[^`]*\$\{caramosSearch\.EXTRA_KEYWORDS\[id\] \|\| ''\}`\)")
         self.assertIn("caramosSearch.nameMatch(typed, b.name) - caramosSearch.nameMatch(typed, a.name)", text)
 
 

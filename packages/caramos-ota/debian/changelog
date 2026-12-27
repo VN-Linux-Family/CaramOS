@@ -99,6 +99,9 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     first, then those whose name begins so. "Trợ năng" came below an app that
     only has these words in its description or was opened lately, and in the
     Windows Start below every app.
+  * Cinnamon's Start menus find the accessibility page by "trợ năng", and the
+    Windows Start finds a settings page by the same everyday words as the
+    other menus ("máy chiếu", "mật khẩu").
   * CaramOS Looks on Xfce: the wallpaper of a look goes to a second screen
     that was plugged in later too, and a window that closes while the panels
     are put in order no longer ends that step.

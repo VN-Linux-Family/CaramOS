@@ -1,5 +1,6 @@
 An app called exactly what was typed comes first, then those whose name begins so; before, an app opened lately with
 the words among its keywords could stand above it.
+"Trợ năng", the word people know from their telephone, finds the page that Mint calls "Khả năng Truy cập".
 
 --- a/5.8/caramosSearch.js
 +++ b/5.8/caramosSearch.js
@@ -33,7 +34,15 @@ the words among its keywords could stand above it.
          results.push({entry, score});
      }
      results.sort((a, b) => b.score - a.score || a.entry.name.length - b.entry.name.length ||
-@@ -587,8 +603,8 @@
+@@ -380,6 +396,7 @@
+     'caramos-app-center.desktop': 'cài ứng dụng, cài phần mềm, cửa hàng, store, microsoft store',
+     'mintsysadm-settings-user.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',
+     'cinnamon-settings-power.desktop': 'pin, battery, sạc, tiết kiệm điện',
++    'cinnamon-settings-accessibility.desktop': 'trợ năng, phóng to, đọc màn hình, khuyết tật, accessibility',
+     'blueman-manager.desktop': 'bluetooth, tai nghe không dây, loa không dây',
+     'org.gnome.DiskUtility.desktop': 'usb, ổ cứng, định dạng, format',
+     'cinnamon-settings.desktop': 'control panel, bảng điều khiển, settings',
+@@ -587,8 +604,8 @@
      return {title: sameProgram ? texts.instead(sameProgram) : texts.section, results};
  }
  

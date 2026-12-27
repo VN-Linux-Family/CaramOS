@@ -33,6 +33,11 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * Update Center: why a computer whose turn has not come did not update
     stands under the version, no longer below all the changes. Opened again
     after an hour or more, an open window checks anew.
+  * Update Center: opened while the daily system update runs, it says that
+    another update is running, no longer "a few seconds" until that is over.
+  * The welcome window after an update: "Xong" puts the new look on, as its
+    page says, "Để sau" keeps the one on the screen; the page scrolls when a
+    bigger text makes it taller than the screen.
   * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
     computers: a click on a pupil's screen opened nothing.
   * The folders of a new account are "Video" and "Công khai", not "Ảnh động"

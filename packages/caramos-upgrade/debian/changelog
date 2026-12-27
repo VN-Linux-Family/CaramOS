@@ -6,7 +6,8 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     when a script of that package speaks of the same path.
   * When nothing comes over the network for a minute, the window says so. It
     waits for an hour, and goes on by itself when the network is back.
-  * The number on the screen of the upgrade does not fall after a power cut.
+  * The number on the screen of the upgrade does not fall after a power cut,
+    and a further try no longer stands at 99 % from beginning to end.
     When all of it has to be done once more, that is said, and nobody reads
     of "three tries" any more.
   * A computer with a MySQL or MariaDB server goes up: the new server writes

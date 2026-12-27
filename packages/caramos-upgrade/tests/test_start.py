@@ -253,19 +253,23 @@ class StartTests(unittest.TestCase):
         self.assertLessEqual(shown[-1], 99)
 
     def test_the_number_never_falls(self) -> None:
-        """45 before the cut and 9 after it, seen on a machine: before it the number counts what is unpacked, after it what is whole."""
+        """45 before the cut and 9 after it, seen on a machine: before it the number counts what is unpacked, after it what is whole.
+        Only a try that failed at its last look leaves 99, and the whole next one would stand there."""
         self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
         self.computer.armed()
         self.computer.boot(cut_at="before-repair")
         shown = self.computer.root / WORK.relative_to("/") / offline.SHOWN
         self.assertTrue(shown.exists())
-        for before, first in (("93", 93), ("", None)):
+        for before, first in (("99", 90), ("", None)):
             with self.subTest(before):
                 shown.write_text(before)
                 calls = len(self.computer.calls("plymouth display-message"))
                 self.computer.boot(cut_at="before-repair")
                 said = [int(match[1]) for line in self.computer.calls("plymouth display-message")[calls:] if (match := re.search(r"\((\d+)%\)", line))]
-                self.assertEqual(said[0], first) if first else self.assertLess(said[0], 93)
+                self.assertEqual(said[0], first) if first else self.assertLessEqual(said[0], 90)
+        for before, first in (("45", 45), ("99", 90), ("", 0), ("-3", 0)):
+            shown.write_text(before)
+            self.assertEqual(offline.Start(self.computer.root, offline=False)._shown(), first, before)
 
     def test_the_status_is_written_anew(self) -> None:
         """`dpkg --configure -a` writes the file anew each time, also when it has nothing to do."""

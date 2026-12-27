@@ -51,9 +51,11 @@ LOG = Path("var/log/caramos-upgrade.log")
 LEAST_CHARGE = 20
 # At a start nobody else installs anything for long.
 LOCK_SECONDS = 60
-# How far the screen has come, below the folder of the view. After a cut the number goes on from there, and never falls. Without
-# the file, or with nothing in it, it is worked out from the packages.
+# How far the screen has come, below the folder of the view. After a cut the number goes on from there; without the file, or with
+# nothing in it, it is worked out from the packages. Above MOST a try would have no room to show that it moves: one that failed at
+# its last look was at 99, and the whole next one stood there.
 SHOWN = "shown"
+MOST = 90
 # So long a question waits on the screen.
 ANSWER_SECONDS = 120
 # Under a program of ours every service of a package would start in the middle of the change, and some of them wait for a
@@ -253,14 +255,14 @@ class Start:
     def _done(self, made: Journal) -> int:
         """How much of the packages a try before this one has brought, in percent: from 0 again it would look as if all were lost."""
         try:
-            return min(90, 100 - 100 * len(self.view.not_there(made.files)) // len(made.files)) if made.files else 0
+            return min(MOST, 100 - 100 * len(self.view.not_there(made.files)) // len(made.files)) if made.files else 0
         except ViewError:
             log.exception("how far it was")
             return 0
 
     def _shown(self) -> int:
         try:
-            return min(99, max(0, int((self.view.work / SHOWN).read_text(encoding="ascii"))))
+            return min(MOST, max(0, int((self.view.work / SHOWN).read_text(encoding="ascii"))))
         except (OSError, ValueError):
             return 0
 

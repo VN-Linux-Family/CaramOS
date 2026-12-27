@@ -1,3 +1,13 @@
+caramos-business (0.4.9) noble; urgency=medium
+
+  * "Log out" from the company with unsaved work in a program: the desktop
+    asks. Cinnamon waited for that program for ever and showed nothing; Xfce
+    lost the work.
+  * 0.4.7 and 0.4.8 are the numbers of two versions that wait on other
+    branches.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:40:00 +0700
+
 caramos-business (0.4.5) noble; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux

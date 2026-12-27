@@ -319,14 +319,11 @@ fn lock_screen(context: &Context) -> Result<(), String> {
     }
 }
 
-/// Logs the user out: the desktop's own way, else logind's.
+/// Logs the user out: the desktop's own way, else logind's. With unsaved work in a program the desktop asks first: without
+/// a question Cinnamon's session waited for that program for ever, with nothing to be seen, and Xfce's lost the work.
 fn logout(context: &Context) {
-    let done = match context.desktop {
-        Desktop::Cinnamon => process::run("cinnamon-session-quit", &["--logout", "--no-prompt"], TOOL_TIMEOUT),
-        Desktop::Xfce => process::run("xfce4-session-logout", &["--logout", "--fast"], TOOL_TIMEOUT),
-        Desktop::Other => process::run("false", &[], TOOL_TIMEOUT),
-    }
-    .is_ok_and(|output| output.success());
+    let done = logout_command(context.desktop, unsaved_work(context.desktop))
+        .is_some_and(|command| process::run(command[0], &command[1..], TOOL_TIMEOUT).is_ok_and(|output| output.success()));
     if !done {
         if let Some(session) = &context.session_id {
             let _ = process::run("loginctl", &["terminate-session", session], TOOL_TIMEOUT);
@@ -334,10 +331,55 @@ fn logout(context: &Context) {
     }
 }
 
+/// What logs out: with a question when there is unsaved work.
+fn logout_command(desktop: Desktop, unsaved: bool) -> Option<&'static [&'static str]> {
+    match (desktop, unsaved) {
+        (Desktop::Cinnamon, false) => Some(&["cinnamon-session-quit", "--logout", "--no-prompt"]),
+        (Desktop::Cinnamon, true) => Some(&["cinnamon-session-quit", "--logout"]),
+        (Desktop::Xfce, false) => Some(&["xfce4-session-logout", "--logout", "--fast"]),
+        (Desktop::Xfce, true) => Some(&["xfce4-session-logout"]),
+        (Desktop::Other, _) => None,
+    }
+}
+
+/// Whether a program told the session of something unsaved: it holds up the end of the session (flag 1). A session
+/// manager without that question (Xfce 4.18) has none.
+fn unsaved_work(desktop: Desktop) -> bool {
+    let (name, path, method) = match desktop {
+        Desktop::Cinnamon => ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager.IsInhibited"),
+        Desktop::Xfce => ("org.xfce.SessionManager", "/org/xfce/SessionManager", "org.xfce.Session.Manager.IsInhibited"),
+        Desktop::Other => return false,
+    };
+    process::run("gdbus", &["call", "--session", "--timeout", "5", "--dest", name, "--object-path", path, "--method", method, "1"], TOOL_TIMEOUT)
+        .is_ok_and(|output| output.success() && says_true(&output.stdout))
+}
+
+/// gdbus's answer with one boolean.
+fn says_true(answer: &str) -> bool {
+    answer.trim() == "(true,)"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_logout_with_unsaved_work_asks() {
+        for desktop in [Desktop::Cinnamon, Desktop::Xfce] {
+            let plain = logout_command(desktop, false).unwrap();
+            let asking = logout_command(desktop, true).unwrap();
+            assert!(plain.contains(&"--no-prompt") || plain.contains(&"--fast"));
+            assert!(!asking.contains(&"--no-prompt") && !asking.contains(&"--fast"));
+            assert_eq!(plain[0], asking[0]);
+        }
+        // Xfce's own window: its --logout would go at once.
+        assert_eq!(logout_command(Desktop::Xfce, true).unwrap().len(), 1);
+        assert!(logout_command(Desktop::Other, true).is_none());
+        assert!(says_true("(true,)\n"));
+        assert!(!says_true("(false,)\n"));
+        assert!(!says_true(""));
+    }
 
     #[test]
     fn prompt_options() {

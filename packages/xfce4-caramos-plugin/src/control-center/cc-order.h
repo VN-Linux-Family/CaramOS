@@ -25,6 +25,10 @@
  * panel along the side of the screen only touches the bar's end. */
 gboolean cc_order_over (const GdkRectangle *middle, const GdkRectangle *bar);
 
+/* Only on X11. A Wayland session (xfce4-panel 4.20) gives no window its place, so every panel seems to lie over every
+ * wider one, and GTK keeps the owner's address there after the owner is gone. */
+gboolean cc_order_works_on (GdkDisplay *display);
+
 /* Once per process: every window of the panel that lies over a bar belongs to it, now and after each move. */
 void cc_order_install (void);
 

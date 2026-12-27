@@ -30,6 +30,22 @@ test_over (void)
   g_assert_false (cc_order_over (&second_apps, &BAR));
 }
 
+/* Panels that hide themselves all wait at one place outside the screen: none of them lies over another there. */
+static void
+test_hidden (void)
+{
+  const GdkRectangle bar = { -9999, -9999, 1920, 40 }, dock = { -9999, -9999, 300, 48 };
+
+  g_assert_false (cc_order_over (&dock, &bar));
+}
+
+static void
+test_wayland (void)
+{
+  g_assert_false (cc_order_works_on (NULL));
+  g_assert_false (cc_order_works_on (g_object_new (GDK_TYPE_DISPLAY, NULL))); /* no X11 one, as Wayland's */
+}
+
 /* A window as the panel makes its own. */
 static GtkWidget *
 panel (const char *name, int x, int y, int width, int height)
@@ -100,6 +116,15 @@ test_windows (void)
   top = panel ("XfcePanelWindow", 0, 10, 600, 40);
   g_assert_true (WAIT (owner (apps) == xid (top)));
 
+  /* That bar is removed and another one made in its place, which can get the address of the one before. */
+  for (int i = 0; i < 20; i++)
+    {
+      gtk_widget_destroy (top);
+      pump (20);
+      top = panel ("XfcePanelWindow", 0, 10, 600, 40);
+      g_assert_true (WAIT (owner (apps) == xid (top)));
+    }
+
   gtk_widget_destroy (apps);
   gtk_widget_destroy (other);
   gtk_widget_destroy (top);
@@ -114,6 +139,8 @@ main (int argc, char **argv)
 
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/order/over", test_over);
+  g_test_add_func ("/order/hidden", test_hidden);
+  g_test_add_func ("/order/wayland", test_wayland);
   if (display)
     g_test_add_func ("/order/windows", test_windows);
   return g_test_run ();

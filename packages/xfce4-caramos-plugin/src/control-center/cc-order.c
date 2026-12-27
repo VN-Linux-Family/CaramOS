@@ -10,9 +10,13 @@
  * See cc-order.h.
  */
 
+#include <gdk/gdkx.h>
+
 #include "cc-order.h"
 
-#define OWNER "caramos-order-bar" /* on a panel's GdkWindow: the bar's GdkWindow it belongs to, only compared */
+/* On a panel's GdkWindow: the X window of the bar it belongs to. Not the bar's GdkWindow: a bar that is made after
+ * another one was removed can get the same address. */
+#define OWNER "caramos-order-bar"
 
 static guint waiting; /* order_panels() comes in this idle source */
 
@@ -21,6 +25,9 @@ cc_order_over (const GdkRectangle *middle, const GdkRectangle *bar)
 {
   int center = middle->y + middle->height / 2;
 
+  /* A panel that hides itself waits outside the screen, every one at the same place (-9999). */
+  if (bar->x + bar->width <= 0 || bar->y + bar->height <= 0)
+    return FALSE;
   return middle->width < bar->width && middle->x >= bar->x && middle->x + middle->width <= bar->x + bar->width
          && center >= bar->y && center < bar->y + bar->height;
 }
@@ -58,9 +65,9 @@ order_panels (gpointer data)
 
           if (bar == NULL || !cc_order_over (&middle_area, &bar_area))
             continue;
-          if (g_object_get_data (G_OBJECT (middle), OWNER) != bar)
+          if (g_object_get_data (G_OBJECT (middle), OWNER) != GSIZE_TO_POINTER (GDK_WINDOW_XID (bar)))
             {
-              g_object_set_data (G_OBJECT (middle), OWNER, bar);
+              g_object_set_data (G_OBJECT (middle), OWNER, GSIZE_TO_POINTER (GDK_WINDOW_XID (bar)));
               gdk_window_set_transient_for (middle, bar);
               gdk_window_raise (middle); /* the bar may have been clicked before */
             }
@@ -80,12 +87,18 @@ window_placed (GSignalInvocationHint *hint, guint n_params, const GValue *params
   return TRUE;
 }
 
+gboolean
+cc_order_works_on (GdkDisplay *display)
+{
+  return GDK_IS_X11_DISPLAY (display);
+}
+
 void
 cc_order_install (void)
 {
   static gboolean installed;
 
-  if (installed)
+  if (installed || !cc_order_works_on (gdk_display_get_default ()))
     return;
   installed = TRUE;
   g_type_ensure (GTK_TYPE_WIDGET);

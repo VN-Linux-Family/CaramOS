@@ -47,6 +47,7 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 | `nemo` | Files (Nemo) | The menu items that Mint's catalog "translates" as English: Cut, Copy, Pin, Move to Trash, and others; the heading "My Computer", which was too long |
 | `nemo-extensions` | Files (Nemo) | The same in "Share this folder", "Resize", "Rename by tags" |
 | `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize; the question after a change of the display, which was cut off; "Ngủ" for suspend in the question before a shutdown and on the power page |
+| `muffin` | Cinnamon's window manager | "Không hiểu màn hình" for a screen that does not tell its name, on the page for the displays |
 | `captain` | The installer behind apt: links | Its button "Install" |
 | `xfce4-panel` | The Xfce panel | "Đăng nhập" (log in) for "Log Out...", and English words |
 | `xfce4-terminal` | The terminal of Xfce | "Terminal" for "Trình dòng lệnh" in its title, menu and settings |

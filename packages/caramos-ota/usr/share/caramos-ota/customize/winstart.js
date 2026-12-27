@@ -538,8 +538,9 @@ var WinStart = class WinStart {
     }
 
     _tile(app) {
+        // From the top: in the middle of its cell, a tile with a name of one line had its icon lower than its neighbours.
         const button = new St.Button({style_class: 'caramos-ws-tile', reactive: true, track_hover: true,
-                                      width: this.cellW, height: this.cellH});
+                                      y_align: St.Align.START, width: this.cellW, height: this.cellH});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ws-tile-box'});
         button._icon = app.create_icon_texture(this.pinIcon);
         box.add(button._icon, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});

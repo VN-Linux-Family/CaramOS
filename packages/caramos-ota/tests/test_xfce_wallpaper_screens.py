@@ -4,11 +4,10 @@ has no property of its own yet and showed another picture; what a screen has bes
 from __future__ import annotations
 
 import subprocess
-import sys
 import unittest
 from unittest import mock
 
-from test_customize_packaging import APP, vendored
+from test_customize_packaging import vendored
 
 XRANDR = """Screen 0: minimum 320 x 200, current 3840 x 1080, maximum 16384 x 16384
 eDP-1 connected primary 1920x1080+0+0 (normal left inverted right x axis y axis) 344mm x 194mm
@@ -18,11 +17,9 @@ DP-1 disconnected (normal left inverted right x axis y axis)
 LAPTOP, SECOND = (f"/backdrop/screen0/monitor{name}/workspace0" for name in ("eDP-1", "HDMI-1"))
 
 
-@vendored(APP / "xfce.py")
 class ScreensTests(unittest.TestCase):
     def written(self, live: bool) -> dict:
-        with mock.patch.object(sys, "path", [str(APP), *sys.path]):
-            import xfce
+        xfce = vendored("xfce")
         written = {}
         with mock.patch.object(xfce, "live", lambda: live), \
                 mock.patch.object(xfce, "props", lambda channel, base="/": [f"{LAPTOP}/image-style", f"{LAPTOP}/last-image"]), \

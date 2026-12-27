@@ -57,6 +57,7 @@ class SeriesWordsTests(unittest.TestCase):
         self.assertEqual("Tìm ứng dụng", self.catalog("xfce4-appfinder")["Application Finder"])
         self.assertEqual("Không tạo được tệp nén", self.catalog("thunar-archive-plugin")["Failed to create archive"])
         self.assertEqual("Quét tài liệu", self.catalog("simple-scan")["Document Scanner"])
+        self.assertEqual("Màn hình chưa rõ tên", self.catalog("muffin")["Unknown Display"])
         self.assertEqual("Bỏ qua và tiếp tục", self.catalog("cinnamon")["Ignore and continue"])
         # The question for the password on Xfce: Ubuntu's language pack has "Một ứng dụng là cố gắng thực hiện...".
         asked = self.catalog("polkit-gnome-1")["An application is attempting to perform an action that requires privileges. "

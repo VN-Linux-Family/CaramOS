@@ -73,7 +73,7 @@ from caramos_convert.rehearse import PYTHON, Person, Tell
 from caramos_convert.trial import Copy
 from caramos_convert.view import View
 
-from . import account, aside, cuts, finish, steps
+from . import account, aside, cuts, finish, mysql, steps
 from . import packages as packages_module
 from .computer import HOMES
 from .finding import LOST_BY, Finding
@@ -377,7 +377,8 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
         saved = []
     programs = {path: name for path in (*lost, *other) if (name := _program(copy.real, path))}
     lost, other = ([path for path in paths if path not in programs] for paths in (lost, other))
-    data = sorted({*programs.values(), *_databases_gone(copy.real, copy.root)})
+    moved = {"MariaDB"} if "mariadb-server" in came and mysql.moved(copy.real) else set()
+    data = sorted({*programs.values(), *_databases_gone(copy.real, copy.root), *moved})
     kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name)
                   and not _of_the_installer(copy.real, change.path.with_suffix("")))
     return [*(Finding("data", name) for name in data[:LINES]),

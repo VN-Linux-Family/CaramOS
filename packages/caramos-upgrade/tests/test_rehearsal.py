@@ -262,6 +262,22 @@ class LookTests(unittest.TestCase):
                 self.assertEqual(self.look(), [f"data {name}"])
                 shutil.rmtree(self.tmp / "two")
 
+    def test_the_data_of_mariadb_in_a_folder_of_the_person(self) -> None:
+        """The package of 11.8 writes a file of settings that is read last and says /var/lib/mysql: the server ran with the old copy there."""
+        self.machine.write("/etc/mysql/my.cnf", "[client-server]\n!includedir /etc/mysql/mariadb.conf.d/\n")
+        own = self.machine.write("/etc/mysql/mariadb.conf.d/50-server.cnf", "")
+        real = rehearse._system
+        for text, server, said in (("[mysqld]\n#datadir = /srv/sql\n", "mariadb-server", []), ("[mariadb]\ndatadir=/var/lib/mysql/\n", "mariadb-server", []),
+                                   ("[mysqldump]\ndatadir=/srv/sql\n", "mariadb-server", []), ("[mysqld]\ndatadir = /srv/sql  # new\n", "app", []),
+                                   ("[mysqld]\ndatadir = /srv/sql  # new\n", "mariadb-server", ["data MariaDB"]),
+                                   ("[mariadbd-10.11]\ndatadir='/srv/sql'\n", "mariadb-server", ["data MariaDB"])):
+            own.write_text(text, encoding="utf-8")
+            self.scripted("exit 0")
+            with self.subTest(text=text, server=server), mock.patch.object(
+                    rehearse, "_system", lambda copy, people, came, name=server: real(copy, people, [*came, name])):
+                self.assertEqual(self.look(), said)
+            shutil.rmtree(self.tmp / "two")
+
     def test_nobody_moves_the_files_of_a_program(self) -> None:
         """Whoever did as the page said, and moved files out of /var/lib/mysql, would have broken the databases."""
         for path in ("/var/lib/grafana/grafana.db", "/srv/sql/ibdata1", "/srv/family/photos.txt"):

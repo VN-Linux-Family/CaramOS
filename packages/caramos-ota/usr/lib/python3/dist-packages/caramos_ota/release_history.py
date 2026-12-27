@@ -26,7 +26,7 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "Ổ đĩa mã hóa: lúc mở máy có ô để gõ mật khẩu, gõ tới đâu hiện dấu chấm tới đó.",
             "Máy có bộ Office thì file .csv mở bằng bộ Office đó, không còn mở bằng trình soạn thảo văn bản.",
             "ISO mới 1.7.0.3: cài cạnh Windows an toàn hơn. Trình cài đặt xem Windows đã tắt hẳn chưa rồi mới chia lại "
-            "ổ đĩa, chưa thì nó chỉ bạn cách làm. Cài kiểu xóa sạch ổ đĩa có mã hóa thì trình cài đặt hỏi lại trước "
+            "ổ đĩa, chưa thì nó chỉ bạn cách làm. Chọn xóa sạch ổ đĩa và bật mã hóa thì trình cài đặt hỏi lại trước "
             "khi xóa, bấm Quay lại là mọi thứ còn nguyên. Cài đè lên CaramOS cũ mà không định dạng thì máy vẫn khởi "
             "động bình thường, không còn chạy nhầm kernel cũ. Trang chọn Wi-Fi và phần khóa khôi phục ổ đĩa giờ là "
             "tiếng Việt.",

@@ -51,7 +51,7 @@ caramos-ota (1.7.0.3-0caramos1) noble; urgency=medium
       trình soạn thảo văn bản.
     - ISO mới 1.7.0.3: cài cạnh Windows an toàn hơn. Trình cài đặt xem Windows
       đã tắt hẳn chưa rồi mới chia lại ổ đĩa, chưa thì nó chỉ bạn cách làm.
-      Cài kiểu xóa sạch ổ đĩa có mã hóa thì trình cài đặt hỏi lại trước khi
+      Chọn xóa sạch ổ đĩa và bật mã hóa thì trình cài đặt hỏi lại trước khi
       xóa, bấm Quay lại là mọi thứ còn nguyên. Cài đè lên CaramOS cũ mà không
       định dạng thì máy vẫn khởi động bình thường, không còn chạy nhầm kernel
       cũ. Trang chọn Wi-Fi và phần khóa khôi phục ổ đĩa giờ là tiếng Việt.
@@ -80,9 +80,8 @@ caramos-ota (1.7.0.3-0caramos1) noble; urgency=medium
       encryption, the installer now asks before it wipes anything, and Go Back
       leaves your files as they were. A computer installed over an older
       CaramOS without formatting now starts normally, no longer with the old
-      kernel.
-      The Wi-Fi page and recovery key page are now in Vietnamese when you
-      install in Vietnamese.
+      kernel. The Wi-Fi page and recovery key page are now in Vietnamese when
+      you install in Vietnamese.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:35:11 +0700
 

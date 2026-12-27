@@ -6,7 +6,8 @@ files, and what is written lands in a folder of ours. The copy has processes, a 
 - no network device is up, and no socket of the host is in reach: /run, /tmp and /dev/shm are empty, so there is no
   system bus and no systemd, and maintainer scripts do what they do on a computer that is being installed;
 - /dev has no disk, /boot/efi is an empty folder, and other disks and network drives are not there;
-- the programs that write the boot loader are stand-ins, which note how they were called (STAND_INS);
+- the programs that write the boot loader, and the one that loads the profiles of AppArmor, are stand-ins, which note how
+  they were called (STAND_INS);
 - root in there may not mount, load a module or a profile of AppArmor, or set the clock.
 
 Two things keep it from the real files, each without the other. Every command of the copy runs where the real / is not
@@ -86,14 +87,16 @@ sys.exit(trial.enter(sys.argv[2], sys.argv[3:]))
 """, str(Path(__file__).resolve().parents[1]))
 
 CALLS = Path("run/caramos-convert/stand-ins")
-# What each program of the boot loader answers in the copy.
+# What each of these programs answers in the copy.
 # grub-multi-install belongs to the signed GRUB of a computer with UEFI. It looks for the partition that the
 # computer starts from, and the copy has no disks: the package would fail on every such computer.
-STAND_INS = {"/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/lib/grub/grub-multi-install": "",
+# Nobody in the copy may load a profile of AppArmor. The scripts of Debian's packages go on without one; pgAdmin's ends with
+# an error, and the computer would be refused although nothing is wrong with it.
+STAND_INS = {"/usr/sbin/apparmor_parser": "", "/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/lib/grub/grub-multi-install": "",
              "/usr/sbin/grub-probe": "ext2", "/usr/bin/efibootmgr": ""}
 STAND_IN = """\
 #!/bin/sh
-# A rehearsal of caramos-convert: the boot loader of the computer stays as it is.
+# A rehearsal of caramos-convert: the computer itself stays as it is.
 echo "$0 $*" >> /{calls}
 echo "{answer}"
 """
@@ -293,14 +296,14 @@ def _stand_ins(copy: Copy) -> None:
     done = subprocess.run(copy.command("sh", "-c", "\n".join(lines)), env=copy.environment, stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, errors="replace", check=False)
     if done.returncode:
-        raise TrialError(f"the stand-ins for the boot loader: {done.stderr.strip() or done.returncode}")
+        raise TrialError(f"the stand-ins: {done.stderr.strip() or done.returncode}")
     # Such as another diversion of the same program.
     if done.stderr.strip():
         log.info("the stand-ins: %s", done.stderr.strip())
 
 
 def calls(root: Path) -> list[str]:
-    """How the programs of the boot loader were called in the copy."""
+    """How the programs of STAND_INS were called in the copy."""
     try:
         return (root / CALLS).read_text(encoding="utf-8", errors="replace").splitlines()
     except FileNotFoundError:

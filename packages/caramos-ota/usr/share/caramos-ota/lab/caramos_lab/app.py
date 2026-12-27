@@ -719,8 +719,21 @@ def build_window(app):
                 else:
                     self.adder_start(room)
 
+            asked_older: list[str] = []
+
+            def show_older(address: str) -> bool:
+                if address not in asked_older:
+                    asked_older.append(address)
+                    older.set_label(older_line(asked_older))
+                    older.set_visible(True)
+                return False
+
             def registered(student: pairing.Student) -> bool:
                 show_student(student, backend != VEYON)
+                if student.ip in asked_older:  # updated in the meantime
+                    asked_older.remove(student.ip)
+                    older.set_label(older_line(asked_older))
+                    older.set_visible(bool(asked_older))
                 if backend == VEYON:
                     self.adder_send(room, student)
                 return False
@@ -731,15 +744,6 @@ def build_window(app):
                 count.set_label(text)
                 count.remove_css_class("dim-label")
                 count.add_css_class("error")
-
-            asked_older: list[str] = []
-
-            def show_older(address: str) -> bool:
-                if address not in asked_older:
-                    asked_older.append(address)
-                    older.set_label(older_line(asked_older))
-                    older.set_visible(True)
-                return False
 
             refused_addresses: list[str] = []
 

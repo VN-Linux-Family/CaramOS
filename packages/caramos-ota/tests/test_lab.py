@@ -1262,6 +1262,12 @@ class WindowTests(unittest.TestCase):
         self.assertIn("012 345", shown["open"])
         self.assertTrue([text for text in shown["open"] if "192.168.1.30, 192.168.1.31" in text], shown["open"])
         self.assertTrue([text for text in shown["open"] if "192.168.1.32" in text], "the computer that is refused")
+        older = {key: [text for text in shown[key] if "CaramOS" in text and "192.168.1.3" in text]
+                 for key in ("one_updated", "both_updated")}
+        self.assertEqual(1, len(older["one_updated"]), shown["one_updated"])
+        self.assertIn("192.168.1.31", older["one_updated"][0])
+        self.assertNotIn("192.168.1.30", older["one_updated"][0], "it was updated and is paired now")
+        self.assertEqual([], older["both_updated"], "no computer is left that has to be updated")
         self.assertNotIn("012 345", shown["stopped"], "a code that no longer works is not shown")
         self.assertIn(_("The code was mistyped too many times, so pairing has stopped. Go back and open this page again "
                         "for a new code."), shown["stopped"])

@@ -119,7 +119,7 @@ def main() -> int:
         code = "012345"
 
         def __init__(self, *_args, **told) -> None:
-            Server.told = told
+            Server.told = {**told, "registered": _args[4]}
 
         def start(self):
             return self
@@ -139,6 +139,11 @@ def main() -> int:
         Server.told["on_refused"]("192.168.1.32")
         settle()
         result["pairing"] = {"open": describe(page)["labels"]}
+        # Each of the two is updated, then paired: the page no longer asks for its update.
+        for key, address in (("one_updated", "192.168.1.30"), ("both_updated", "192.168.1.31")):
+            Server.told["registered"](pairing.Student(f"may-{address[-2:]}", address, f"52:54:00:00:00:{address[-2:]}"))
+            settle()
+            result["pairing"][key] = describe(page)["labels"]
         Server.told["on_stopped"]()
         settle()
         result["pairing"]["stopped"] = describe(page)["labels"]

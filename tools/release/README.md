@@ -270,8 +270,11 @@ only make a 5% row for a release that has none. Tests use caramos-ota's `tests/f
 python3 -I tools/release/r2_keep.py cinnamon|xfce NEW_ISO --offered URL < names-on-r2   # prints those to delete; exit 1 refused, 2 called wrongly
 ```
 
-R2 keeps the ISO just uploaded, those of the two highest releases, and the one that the site's download button leads
-to (`URL`, the address that `https://caramos.vietnamlinuxfamily.net/tai/<edition>` redirects to). The last step of
+R2 keeps the ISO just uploaded, those of the two highest releases, the highest release of every major line (the last
+1.x stays after 2.0.1 and 2.0.2: computers that cannot go up are installed from it, and the way back from CaramOS 2 by
+a USB stick needs it), and the one that the site's download button leads to (`URL`, the address that
+`https://caramos.vietnamlinuxfamily.net/tai/<edition>` redirects to). Trial ISOs (`CaramOS-2.0.0-test2-…`) never count
+and are never deleted: they leave R2 by hand. The last step of
 `build.yml` (a release tag) and of `r2-upload.yml` (by hand) deletes what is printed. When the site gives no such
 address, or one of the two ISOs is not on R2, nothing is deleted and the step is red. After a release tag there is
 nothing to do then: the release is complete, and the next one deletes what is left over.

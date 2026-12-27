@@ -1091,6 +1091,70 @@ class KeepPlaceTests(unittest.TestCase):
         self.assertLessEqual(abs(before - after), 1, (before, after))
 
 
+class PromptFocusTests(unittest.TestCase):
+    """What Enter presses when a question comes up while somebody types: never what loses their work. The focus was asked for
+    before the button was in the window, and GTK gave it to the first one, "Log out" (seen on Xfce, 27 December 2026)."""
+
+    CHECK = """if True:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib
+        from caramos_business.ui import prompts
+
+        cases = [("unsaved", []), ("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
+                                                 "--postpone-minutes", "15"])]
+        found = []
+
+        def activate(app):
+            app.hold()
+
+            def run(index):
+                if index == len(cases):
+                    app.quit()
+                    return False
+                kind, options = cases[index]
+                window = prompts.build(kind, prompts.parse(kind, options), app, found.append)
+                GLib.timeout_add(300, press, index, window)
+                return False
+
+            def press(index, window):
+                window.get_focus().emit("clicked")
+                window.destroy()
+                run(index + 1)
+                return False
+
+            run(0)
+
+        application = Adw.Application(application_id="net.vietnamlinuxfamily.CaramOSBusinessTest")
+        application.connect("activate", activate)
+        application.run([])
+        print(found)
+    """
+
+    def test_enter_never_loses_work(self) -> None:
+        broadwayd = shutil.which("gtk4-broadwayd")
+        if broadwayd is None:
+            self.skipTest("gtk4-broadwayd is not installed")
+        display = f":{230 + os.getpid() % 100}"
+        with tempfile.TemporaryDirectory() as runtime:
+            server = subprocess.Popen([broadwayd, display], env=dict(os.environ, XDG_RUNTIME_DIR=runtime),
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.addCleanup(server.wait, 10)
+            self.addCleanup(server.terminate)
+            socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
+            for _ in range(300):
+                if socket.exists():
+                    break
+                time.sleep(0.1)
+            result = subprocess.run([sys.executable, "-c", self.CHECK], capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, GDK_BACKEND="broadway", BROADWAY_DISPLAY=display,
+                                             XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
+                                             PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
+        self.assertEqual(0, result.returncode, result.stderr[-2000:])
+        self.assertEqual("['stay', 'postpone']", result.stdout.strip().splitlines()[-1])
+
+
 class FormDialogTests(unittest.TestCase):
     """Enter in a form's text field presses its action ("Thêm phòng ban" did nothing in 0.3.0), drawn by GTK's
     broadway backend in a private display when gtk4-broadwayd is installed."""

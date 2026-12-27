@@ -8,6 +8,8 @@ caramos-business (0.4.10) noble; urgency=medium
   * The same on Xfce: a window of ours says to save first and has two
     buttons. Xfce's own window had "Log out" greyed out, gave no reason, and
     Enter put the machine to sleep.
+  * The company's questions: Enter, from somebody who was typing when one came,
+    presses the button that loses nothing ("Stay logged in", "Postpone").
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:50:00 +0700
 

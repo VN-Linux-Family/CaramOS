@@ -100,7 +100,7 @@ def count_down(seconds: int, sleep=time.sleep) -> None:
 
     if seconds >= COUNTDOWN_NOTICE_FROM:
         notify(_("Screenshot in %d seconds") % seconds,
-               _("Open the menu or window you want now. A shutter sound says when the screen is taken."),
+               _("Open the menu or window you want now. You will hear a shutter sound when the screenshot is taken."),
                COUNTDOWN_SHOWN_MS)
     for _second in range(seconds):
         play(TICK)

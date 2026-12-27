@@ -24,7 +24,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -56,7 +56,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -110,7 +110,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -149,7 +149,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -194,7 +194,7 @@
           "value": "launcher",
           "label": {
             "vi": "Bảng ứng dụng CaramOS",
-            "en": "CaramOS launcher (launcher-3)"
+            "en": "CaramOS launcher"
           }
         },
         {
@@ -234,7 +234,7 @@
       "type": "switch",
       "label": {
         "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
-        "en": "No groups, every app by name"
+        "en": "No groups, all apps by name"
       },
       "default": false,
       "advanced": true,

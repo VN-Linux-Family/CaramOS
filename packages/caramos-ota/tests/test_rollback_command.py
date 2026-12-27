@@ -26,7 +26,7 @@ class RollbackTests(unittest.TestCase):
 
     def test_an_update_that_was_packages_only_has_nothing_to_take_back(self) -> None:
         said = self.rollback({"target_version": "1.7.0", "planned_migrations": [], "completed_migrations": []})
-        self.assertIn("nothing to take back", said)
+        self.assertIn("nothing to undo", said)
         self.assertNotIn("Packages to rollback", said)
 
     def test_an_update_of_steps_is_told_as_before(self) -> None:

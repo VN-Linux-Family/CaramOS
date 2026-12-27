@@ -424,7 +424,7 @@ class _Analysis:
 
         if offline and not wifi and not wired and not snapshot.net:
             self._add("wifi", CRITICAL, "network:none", _("No network card found"), _(
-                "CaramOS finds neither a Wi-Fi card nor a network port. The Wi-Fi card may be turned off in "
+                "CaramOS found neither a Wi-Fi card nor a network port. The Wi-Fi card may be turned off in "
                 "the BIOS settings. You can still get online with your phone over a USB cable."
             ), connect_help=True)
 
@@ -473,7 +473,8 @@ class _Analysis:
                        "Open Driver Manager and install the Broadcom driver it suggests.")
             actions = (_action(DRIVER_MANAGER), _action(REPORT))
         if offline and not snapshot.live and (proposal is None or proposal.offline):
-            notes.append((_("No internet? It installs from the CaramOS USB stick: plug the stick in first."), True))
+            notes.append((_("No internet? The driver can be installed from the CaramOS USB stick: plug it in "
+                            "first."), True))
         if snapshot.secure_boot:
             notes.append((_("Secure Boot is on: after installing, Driver Check shows how to allow the driver."),
                           False))
@@ -813,8 +814,8 @@ class _Analysis:
                 self._add("printer", WARNING, f"printer:usb-error:{device.key}",
                           _("The printer is not connected properly"),
                           _("The computer sees this Canon printer but cannot talk to it over USB, so no driver "
-                            "can use it yet. Unplug the USB cable and plug it into another USB port of the "
-                            "computer, best one at the back and not through a hub; if it happens again, try "
+                            "can use it yet. Unplug the USB cable and plug it into another USB port on the "
+                            "computer, preferably one at the back and not through a hub; if it happens again, try "
                             "another cable. Then turn the printer off and on, and check again."),
                           device, (_action(REPORT),))
                 continue
@@ -826,7 +827,7 @@ class _Analysis:
                 detail = _(
                     "This Canon printer speaks Canon's own printer language (CAPT), so it prints nothing without a "
                     "CAPT driver. Install captdriver, an open-source driver for it; the printer is then set up "
-                    "by itself."
+                    "automatically."
                 )
                 if device.product not in knowledge.CAPTDRIVER_WORKS:
                     detail += " " + _("Support for this model is still experimental.")

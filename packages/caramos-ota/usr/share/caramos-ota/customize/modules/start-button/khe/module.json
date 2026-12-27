@@ -56,14 +56,14 @@
           "picture": "khe-color",
           "hint": {
             "vi": "Logo của menu đang dùng: hoa khế CaramOS, nếu bạn chưa đổi",
-            "en": "The menu's own logo: CaramOS's star fruit, unless it was changed"
+            "en": "The menu's default logo: CaramOS's star fruit, unless it was changed"
           }
         },
         {
           "value": "khe-spin",
           "label": {
             "vi": "Khế động",
-            "en": "Turning star fruit"
+            "en": "Animated star fruit"
           },
           "picture": "khe-color",
           "spin": true,
@@ -80,7 +80,7 @@
           },
           "hint": {
             "vi": "Đứng yên",
-            "en": "Stands still"
+            "en": "Does not move"
           }
         },
         {

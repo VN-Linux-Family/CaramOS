@@ -114,7 +114,7 @@
           "value": "theme",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -173,7 +173,7 @@
           "value": "theme",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -212,7 +212,7 @@
           "value": "on",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {

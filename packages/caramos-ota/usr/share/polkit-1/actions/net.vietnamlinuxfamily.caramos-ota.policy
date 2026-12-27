@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <action id="net.vietnamlinuxfamily.caramos-ota.upgrade">
-    <description>Run CaramOS OTA upgrade</description>
+    <description>Install CaramOS updates</description>
     <description xml:lang="vi">Chạy cập nhật OTA của CaramOS</description>
     <message>Authentication is required to install CaramOS updates</message>
     <message xml:lang="vi">Cần xác thực để cài bản cập nhật CaramOS</message>
@@ -99,7 +99,7 @@
   <action id="net.vietnamlinuxfamily.caramos-ota.look-system">
     <description>Set the look or the boot screen for every account</description>
     <description xml:lang="vi">Đặt giao diện hoặc màn khởi động cho mọi tài khoản</description>
-    <message>Authentication is required to set the look or the boot screen for every account of this computer</message>
+    <message>Authentication is required to set the look or the boot screen for every account on this computer</message>
     <message xml:lang="vi">Cần xác thực để đặt giao diện hoặc màn khởi động cho mọi tài khoản trên máy này</message>
     <icon_name>preferences-desktop-theme</icon_name>
     <defaults>

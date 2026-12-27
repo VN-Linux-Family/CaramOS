@@ -267,9 +267,9 @@ def moved_sentence() -> str:
     """For a computer that Linux Mint's tool moved to Mint 27, or began to (release.moved_by_mint)."""
 
     if upgrade_unfinished():
-        return _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
-                 "not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. "
-                 "If there is none, write to us in Feedback & Help.")
+        return _("Linux Mint's own tool has started moving this computer to Mint 27 but has not finished, so CaramOS "
+                 "updates are paused here for now. To go back, open Timeshift and restore a snapshot from before the "
+                 "upgrade. If there is none, write to us in Feedback & Help.")
     return _("CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here any more. Your own files are "
              "still there. To get CaramOS back, open Timeshift and restore a snapshot from before the upgrade. If "
              "there is none, write to us in Feedback & Help.")
@@ -350,10 +350,12 @@ def self_update_waits(candidate: str, reason: str) -> None:
     if reason == auto_update.HELD:
         log_info(f"caramos-ota is on hold: CaramOS {release} waits, and the other CaramOS packages update only as far "
                  "as this version lists them")
-        print(_("caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this "
-                "version lists them. To let it in: sudo apt-mark unhold caramos-ota") % release)
+        print(_("caramos-ota is on hold, so CaramOS %s cannot be installed, and the other CaramOS packages update "
+                "only as far as the version you have allows. To release it, run: "
+                "sudo apt-mark unhold caramos-ota") % release)
     else:
-        words = _("CaramOS %s waits.") % release   # not inside the f-string, where xgettext does not look
+        # Not inside the f-string, where xgettext does not look.
+        words = _("CaramOS %s is not installed yet.") % release
         print(f"{words} {why_it_waits(reason)}".rstrip())
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
@@ -698,9 +700,9 @@ def end_waiting(reason: str, detail: str, *, unattended: bool, old_parent: bool,
     if words:
         print(words)
     elif reason:
-        print(f"{_('Part of this update waits.')} {why_it_waits(reason, detail)}".rstrip())
+        print(f"{_('Part of this update is not installed yet.')} {why_it_waits(reason, detail)}".rstrip())
     else:
-        print(_("Part of this update waits."))
+        print(_("Part of this update is not installed yet."))
     offer_what_is_left(unattended=unattended, turn=turn)
     code = EXIT_PENDING
     if old_parent:
@@ -1046,7 +1048,7 @@ def do_rollback(state: dict[str, Any]) -> None:
     packages = [p for p in txn.get("packages", []) if isinstance(p, dict)]
     if not packages and not txn.get("planned_migrations"):
         # A version that is packages only: the PPA keeps no older version of them to go back to.
-        print(_("There is nothing to take back: the last update did not keep the older versions. Nothing was changed on "
+        print(_("There is nothing to undo: the last update did not keep the older versions. Nothing was changed on "
                 "this computer."))
         log_info(f"Nothing to roll back in transaction {txn_id}")
         return
@@ -1139,7 +1141,7 @@ Exit codes:
     parser.add_argument(
         "--auto-update",
         choices=("on", "off"),
-        help="Turn automatic updates on or off (on: new CaramOS versions install by themselves; the default)",
+        help="Turn automatic updates on or off (on: new CaramOS versions install automatically; the default)",
     )
     parser.add_argument(
         "--system-updates",

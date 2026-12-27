@@ -2106,7 +2106,7 @@ class PackagingTests(unittest.TestCase):
         for reason in (auto_update.IN_USE, auto_update.NO_NETWORK, auto_update.TIME_LIMIT, auto_update.GAVE_UP):
             self.assertIn(reason, auto_update.REASONS)
             self.assertTrue(ui.waiting_text(reason))
-        self.assertIn("next start", ui.waiting_text(auto_update.IN_USE))
+        self.assertIn("next time the computer starts", ui.waiting_text(auto_update.IN_USE))
 
 
 class HotfixNotesTests(unittest.TestCase):

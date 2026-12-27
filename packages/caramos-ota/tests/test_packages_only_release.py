@@ -382,14 +382,14 @@ class PackagesOnlyTests(unittest.TestCase):
                 self.assertEqual((reason, ""), auto_update.pending_wait(state))
                 self.assertTrue(auto_update.whole_update_waits(state), "nothing of the update went in")
                 self.assertEqual(notifier.LOGIN_SILENT, self.login(), "not again at every login")
-                self.assertNotIn("Part of this update waits", self.output)
+                self.assertNotIn("Part of this update is not installed yet", self.output)
                 self.assertIn(notifier_ui.until_a_click_text(reason).split("\n")[0], self.output)
                 # The page after Update: the title is not "part of it", the text no promise of "by itself".
                 title, text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=reason,
                                                        until_a_click=True)
                 self.assertEqual(notifier_ui.result_texts(CANCELLED, None, can_ask_for_help=False)[0], title)
                 self.assertEqual(notifier_ui.until_a_click_text(reason), text)
-                for words in ("Part of this update", "by itself"):
+                for words in ("Part of this update", "by itself", "automatically"):
                     self.assertNotIn(words, title + text)
                 self.assertIn("nothing was installed", text)
                 self.assertIn("click Update", text)
@@ -413,7 +413,7 @@ class PackagesOnlyTests(unittest.TestCase):
         self.switch(True)
         self.decision = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
         self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
-        self.assertIn("Part of this update waits", self.output)
+        self.assertIn("Part of this update is not installed yet", self.output)
         self.assertIn(cli.why_it_waits(auto_update.ROLLOUT), self.output)
         title, _text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=auto_update.ROLLOUT)
         self.assertEqual(notifier_ui.result_texts(PENDING, None, can_ask_for_help=False)[0], title)

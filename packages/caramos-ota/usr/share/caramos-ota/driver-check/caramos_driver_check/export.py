@@ -128,7 +128,7 @@ def report_html(report: Report, snapshot: Snapshot | None, system: dict, when: d
     for disk in system.get("disks") or []:
         kind = _("SSD") if disk["ssd"] else _("hard disk")
         row(_("Disk"), " ".join(part for part in (disk["model"], gigabytes(disk["size"]), kind) if part))
-    row(_("Start-up firmware"), "UEFI" if system.get("uefi") else _("Legacy BIOS"))
+    row(_("Boot mode"), "UEFI" if system.get("uefi") else _("Legacy BIOS"))
     checked = ", ".join(part for part in (str(system.get("system") or ""),
                                           "Linux " + kernel_version(report.kernel) if report.kernel else "") if part)
     if report.live:
@@ -139,7 +139,7 @@ def report_html(report: Report, snapshot: Snapshot | None, system: dict, when: d
     if report.needs_connection:
         summary = _("This computer cannot get online yet: its network card needs a driver.")
     elif problems:
-        summary = _("{count} things need attention; everything else works.").format(count=len(problems))
+        summary = _("Things that need attention: {count}. Everything else works.").format(count=len(problems))
     else:
         summary = _("CaramOS found drivers for all the hardware it checked.")
 

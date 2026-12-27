@@ -69,7 +69,7 @@ typedef enum
 typedef enum
 {
   LN_START_RECENT, /* start-group = recent: the sidebar opens on "Mở gần đây" (or its first group without it) */
-  LN_START_ALL,    /* start-group = all: an "All applications" group heads the sidebar and is the one it opens on */
+  LN_START_ALL,    /* start-group = all: an "All apps" group heads the sidebar and is the one it opens on */
 } LnStart;
 
 #define LN_SETTINGS_FONT_MAX 64

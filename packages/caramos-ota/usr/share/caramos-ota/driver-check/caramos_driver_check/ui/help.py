@@ -80,11 +80,11 @@ def kinds() -> dict[str, Kind]:
                          "network cable but the laptop has no port.”"), probe=True, report=True),
         "os": Kind("help-browser-symbolic", _("Ask for help"), _("Something does not work and you need advice"),
                    _("What is the problem?"),
-                   _("For example: “Since this morning there is no sound, also with headphones. I already "
-                     "restarted the computer.”"), probe=False, report=True),
+                   _("For example: “There has been no sound since this morning, not even with headphones. I have "
+                     "already restarted the computer.”"), probe=False, report=True),
         "bug": Kind("caramos-bug-symbolic", _("Report a bug"), _("CaramOS or one of its apps does something wrong"),
                     _("What went wrong?"),
-                    _("For example: “The Update Center stops halfway every time I install updates, also after "
+                    _("For example: “The Update Center stops halfway every time I install updates, even after "
                       "a restart.”"), probe=False, report=True),
         # Feedback too: a wish ("drivers for my receipt printer") is often a question about this computer.
         "feedback": Kind("chat-symbolic", _("Send feedback"), _("An idea or a wish for CaramOS"),
@@ -220,9 +220,9 @@ class HelpForm(Gtk.Box):
         self.details_note = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.details_note.set_margin_start(28)
         self.details_note.append(_point("security-high-symbolic", _(
-            "The hardware and its drivers, the printers, the CaramOS version, how the screen locks and the computer "
-            "sleeps, and recent errors. Only the VNLF team sees them, never the community. E-mail and IP addresses, "
-            "the computer's name and your user name are taken out.")))
+            "The hardware and its drivers, the printers, the CaramOS version, the screen lock and sleep settings, and "
+            "recent errors. Only the VNLF team sees them, never the community. Email and IP addresses, the computer's "
+            "name and your user name are removed.")))
         form.append(self.details_note)
         self.logs: tuple[Log, ...] = ()
         self.with_logs = Gtk.CheckButton(active=True)
@@ -230,8 +230,8 @@ class HelpForm(Gtk.Box):
         self.logs_note = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.logs_note.set_margin_start(28)
         self.logs_note.append(_point("security-high-symbolic", _(
-            "Only the VNLF team sees the log, never the community. E-mail and IP addresses, the computer's name "
-            "and your user name are taken out.")))
+            "Only the VNLF team sees the log, never the community. Email and IP addresses, the computer's name "
+            "and your user name are removed.")))
         form.append(self.logs_note)
 
         preview = Gtk.Expander(label=_("See what will be sent"))
@@ -574,7 +574,7 @@ def probe_failed_page(probe: hwprobe.ProbeResult, *, title: str, on_back: Callab
 
     content = page_box(18)
     content.append(icon_bubble("dialog-warning-symbolic", 40, "status-bubble", "status-warning"))
-    content.append(label(_("The hardware profile was not made"), "hero-title", xalign=0.5))
+    content.append(label(_("The hardware profile could not be created"), "hero-title", xalign=0.5))
     if probe.refused:
         reason = _("hw-probe needs your password to read the hardware, and the password was not entered.")
     else:
@@ -599,7 +599,7 @@ def upload_failed_page(result: helpdesk.UploadResult, *, title: str, on_back: Ca
     content.append(icon_bubble("dialog-warning-symbolic", 40, "status-bubble", "status-warning"))
     content.append(label(_("The pictures and videos were not sent"), "hero-title", xalign=0.5))
     if result.error == "unavailable":
-        reason = _("VNLF does not take pictures and videos from CaramOS yet.")
+        reason = _("VNLF does not accept pictures and videos from CaramOS yet.")
     elif result.error == "network":
         reason = _("Could not reach VNLF. Check the internet connection and try again.")
     elif result.error == "rate-limited":
@@ -639,7 +639,7 @@ def result_page(result: helpdesk.SendResult, payload: dict, *, title: str, done_
         content.append(icon_bubble("emblem-ok-symbolic", 40, "status-bubble", "status-ok"))
         content.append(label(_("Your request was sent"), "hero-title", xalign=0.5))
         content.append(label(_("VNLF answers on your request's page. You can open it again any time from Feedback "
-                               "& Help (the question mark in the panel)."), "hero-subtitle", xalign=0.5))
+                               "& Help (the question mark on the taskbar)."), "hero-subtitle", xalign=0.5))
         if payload.get("contact"):
             content.append(label(_("They may also contact you at: %s") % payload["contact"], "dim-label",
                                  xalign=0.5))

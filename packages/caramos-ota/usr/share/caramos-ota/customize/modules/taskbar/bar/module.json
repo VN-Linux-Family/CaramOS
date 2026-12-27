@@ -215,7 +215,7 @@
           "value": "caramos",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -240,7 +240,7 @@
       "type": "choice",
       "label": {
         "vi": "Nền bo tròn ở góc phải",
-        "en": "Pills at the right"
+        "en": "Pills on the right"
       },
       "default": "one",
       "xfce": "status-2",
@@ -249,7 +249,7 @@
           "value": "one",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -429,7 +429,7 @@
       "type": "color",
       "label": {
         "vi": "Màu nền ứng dụng đang dùng",
-        "en": "Behind the app in use"
+        "en": "Background of the app in use"
       },
       "default": "auto",
       "auto": true,
@@ -491,7 +491,7 @@
       "type": "color",
       "label": {
         "vi": "Màu dấu ứng dụng đang dùng",
-        "en": "Mark of the app in use"
+        "en": "Marker colour of the app in use"
       },
       "default": "auto",
       "auto": true,

@@ -9,7 +9,9 @@ Sau khi sửa chữ trong mã:
 ```bash
 cd packages/xfce4-caramos-plugin
 xgettext --language=C --from-code=UTF-8 --keyword=_ --add-comments=Translators: \
-  --package-name=caramos-launcher -o po/caramos-launcher.pot src/launcher/*.c src/appname/*.c src/workspaces/*.c
+  --package-name=caramos-launcher -o po/caramos-launcher.pot src/launcher/*.[ch] src/appname/*.c src/workspaces/*.c
+xgettext --language=C --from-code=UTF-8 --keyword --keyword=P_ --join-existing --add-comments=Translators: \
+  --package-name=caramos-launcher -o po/caramos-launcher.pot src/control-center/*.c
 msgmerge --update --backup=none po/vi.po po/caramos-launcher.pot
 msgfmt --check --statistics -o /dev/null po/vi.po
 ```

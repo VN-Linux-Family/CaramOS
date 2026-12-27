@@ -312,7 +312,7 @@ class WindowTests(Site):
                 mock.patch.object(ui, "_status_page") as page:
             ui.build_upgrade_failed_page(PENDING, "", None, None)
             text, buttons = page.call_args.args[4:6]
-            self.assertIn("not open for this computer right now", text)
+            self.assertIn("not available for this computer right now", text)
             self.assertNotIn("internet", text)
             self.assertEqual(["Close"], buttons, "another try would only ask for the password again")
             ui.build_upgrade_failed_page(FAILED, "", None, None)

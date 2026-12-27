@@ -2,7 +2,7 @@
 Type=Application
 Name=Welcome to CaramOS
 Name[vi]=Chào mừng đến với CaramOS
-Comment=Driver Check and the look at a new account's first login
+Comment=Shows Driver Check and a choice of looks the first time a new account logs in
 Comment[vi]=Kiểm tra driver và chọn giao diện ở lần đăng nhập đầu
 Exec=caramos-customize --first-run
 Icon=caramos-customize

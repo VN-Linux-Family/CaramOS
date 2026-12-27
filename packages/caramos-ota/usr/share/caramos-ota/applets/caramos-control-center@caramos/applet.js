@@ -3841,7 +3841,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         if (state.pending) {
             body.add_child(new St.Label({ text: _('Processing…'), style_class: 'caramos-cc-expand-empty' }));
         }
-        this._addSessionAction(body, 'media-playback-pause-symbolic', _('Suspend'), 'Suspend', state.canSuspend);
+        this._addSessionAction(body, 'media-playback-pause-symbolic', _('Sleep'), 'Suspend', state.canSuspend);
         this._addSessionAction(body, 'weather-clear-night-symbolic', _('Hibernate'), 'Hibernate', state.canHibernate);
         this._addSessionAction(body, 'view-refresh-symbolic', _('Restart…'), 'Restart', state.canRestart);
         this._addSessionAction(body, 'system-shutdown-symbolic', _('Shut down…'), 'Shutdown', state.canShutdown);

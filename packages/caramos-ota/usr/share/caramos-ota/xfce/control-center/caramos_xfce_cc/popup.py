@@ -287,7 +287,7 @@ class Popup(CardPopup):
         self.b.drives.remove(drive.key)
 
     def _drive_writing(self, _backend: object, name: str) -> None:
-        notify(_("CaramOS Control Center"), _("Writing the last files to %s") % name, _("Do not unplug it yet."),
+        notify(_("CaramOS Control Center"), _("Finishing writing to %s") % name, _("Do not unplug it yet."),
                "drive-removable-media", transient=True)
 
     def _drive_removed(self, _backend: object, name: str, removed: bool, error: str) -> None:
@@ -662,7 +662,7 @@ class Popup(CardPopup):
             self.inline.append(w.empty_text(_("Session service unavailable")))
             return
         for action, icon_name, text, capable in (
-                ("suspend", "media-playback-pause-symbolic", _("Suspend"), state.can_suspend),
+                ("suspend", "media-playback-pause-symbolic", _("Sleep"), state.can_suspend),
                 ("hibernate", "weather-clear-night-symbolic", _("Hibernate"), state.can_hibernate),
                 ("restart", "view-refresh-symbolic", _("Restart…"), state.can_restart),
                 ("shutdown", "system-shutdown-symbolic", _("Shut down…"), state.can_shutdown)):
@@ -691,7 +691,7 @@ class Popup(CardPopup):
         }[action]
         self.inline.append(w.label(question, "caramos-cc-dialog-question", ellipsize=False))
         if session.unsaved_work():
-            self.inline.append(w.empty_text(_("An app is busy or has unsaved work. What is not saved will be lost.")))
+            self.inline.append(w.empty_text(_("An app is busy or has unsaved work. Anything unsaved will be lost.")))
         buttons = Gtk.Box(spacing=10, homogeneous=True)
         cancel = w.styled(Gtk.Button(label=_("Cancel")), "caramos-cc-dialog-btn")
         cancel.connect("clicked", lambda *_: self._cancel_confirm())

@@ -31,9 +31,9 @@ def _disk(detail: str) -> str:
     if mount == "/boot":
         return _("The boot partition (/boot) is too full for this update.")
     if not (needed.isascii() and needed.isdigit()):
-        return _("The disk is too full for this update.")
+        return _("The drive is too full for this update.")
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
-             "update then installs by itself after the next check.") % megabytes_to_free(int(needed))
+             "update then installs automatically after the next check.") % megabytes_to_free(int(needed))
 
 
 def _half_installed(detail: str) -> str:
@@ -56,22 +56,24 @@ def sentence(reason: str, detail: str = "") -> str:
     if reason == auto_update.DISK:
         return _disk(detail)
     return {
-        auto_update.ROLLOUT: _("This version goes out to groups of computers in turn. Yours updates by itself when its "
-                               "turn comes."),
-        auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not ask the CaramOS site whether its turn has come. It "
-                                           "asks again tomorrow."),
-        auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer tries again tomorrow."),
-        auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check goes on with it."),
+        auto_update.ROLLOUT: _("This version is being sent out to computers in stages. Yours will update "
+                               "automatically when its turn comes."),
+        auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not reach the CaramOS site to find out whether its "
+                                           "turn has come. It will ask again tomorrow."),
+        auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer will try again "
+                                     "tomorrow."),
+        auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check will continue the "
+                                      "download."),
         auto_update.PPA_DISABLED: _("The CaramOS update source is turned off on this computer, so new versions cannot "
                                     "arrive."),
         auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot "
                                 "be installed."),
         auto_update.HALF_INSTALLED: _half_installed(detail),
-        auto_update.APT_BUSY: _("Another program is installing software. This update goes on at the next check."),
-        auto_update.IN_USE: _("This update changes the desktop, so it installs by itself at the next start, before the "
-                              "login screen."),
-        auto_update.LIVE: _("The computer runs from a USB stick, so it does not update by itself."),
-        auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
+        auto_update.APT_BUSY: _("Another program is installing software. This update will continue at the next check."),
+        auto_update.IN_USE: _("This update changes the desktop, so it installs automatically the next time the "
+                              "computer starts, before the login screen."),
+        auto_update.LIVE: _("The computer is running from a USB stick, so it does not update automatically."),
+        auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update automatically."),
     }.get(reason, "")
 
 

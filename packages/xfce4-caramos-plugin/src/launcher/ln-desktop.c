@@ -91,7 +91,7 @@ const char *
 ln_desktop_failed_reason (const GError *error)
 {
   if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NO_SPACE))
-    return _("The disk is full.");
+    return _("The drive is full.");
   if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED)
       || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_READ_ONLY))
     return _("Your Desktop folder does not allow new files.");

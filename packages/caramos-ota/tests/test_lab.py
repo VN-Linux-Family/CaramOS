@@ -1308,7 +1308,8 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(1, adder["visits"], "three visits of the pairing page, one helper")
         self.assertEqual(1, len(adder["sent"]))
         self.assertIn("may-hs01", adder["sent"][0])
-        message = _("The students' computers that paired are not in the room yet, because the password was not given.")
+        message = _("The students' computers that paired are not in the room yet, because the password was not "
+                    "entered.")
         self.assertEqual([message], adder["refused"], "a refused password is said on the page")
         self.assertEqual(1, adder["after_refusal"], "a later visit does not ask by itself")
         self.assertEqual([message], adder["refused_again"])

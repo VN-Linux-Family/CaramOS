@@ -99,7 +99,7 @@
       "type": "choice",
       "label": {
         "vi": "Tự đổi sang ảnh khác trong cùng thư mục",
-        "en": "Change the picture from its folder"
+        "en": "Rotate through the pictures in its folder"
       },
       "default": "off",
       "applies_not_all": {
@@ -192,7 +192,7 @@
           "value": "centered",
           "label": {
             "vi": "Ở giữa, cỡ thật",
-            "en": "Centred, real size"
+            "en": "Centred, actual size"
           }
         },
         {

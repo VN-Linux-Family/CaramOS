@@ -884,7 +884,7 @@ build_home (LnWindow *w)
         {
           if (w->all == NULL)
             w->all = ln_groups_arrange (w->model, LN_GROUPS_FLAT);
-          sidebar_add (w, _("All applications"), "applications-other", GROUP_ALL);
+          sidebar_add (w, _("All apps"), "applications-other", GROUP_ALL);
         }
       if (w->settings.show_recent)
         sidebar_add (w, _("Recently opened"), "document-open-recent", GROUP_RECENT);
@@ -1900,7 +1900,7 @@ on_menu_power (GtkButton *button, gpointer user_data)
   question = styled (gtk_label_new (power_question (power)), "caramos-ln-menu-question");
   gtk_label_set_xalign (GTK_LABEL (question), 0);
   gtk_box_pack_start (GTK_BOX (menu), question, FALSE, FALSE, 0);
-  unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. What is not saved will be lost.")),
+  unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. Anything unsaved will be lost.")),
                     "caramos-ln-menu-question");
   gtk_label_set_xalign (GTK_LABEL (unsaved), 0);
   gtk_label_set_line_wrap (GTK_LABEL (unsaved), TRUE);

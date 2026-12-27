@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-launcher\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 15:09+0000\n"
+"POT-Creation-Date: 2026-12-27 20:15+0700\n"
 "PO-Revision-Date: 2026-12-15 21:00+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese\n"
@@ -16,34 +16,206 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/launcher/ln-plugin.c:348
-msgid "Apps"
-msgstr "Ứng dụng"
+#: src/launcher/ln-desktop.c:94
+msgid "The drive is full."
+msgstr "Ổ đĩa đã đầy."
 
-#: src/launcher/ln-window.c:1021
-msgid "Search for apps and settings…"
-msgstr "Tìm ứng dụng, cài đặt…"
+#: src/launcher/ln-desktop.c:97
+msgid "Your Desktop folder does not allow new files."
+msgstr "Thư mục Màn hình nền đang không cho thêm tệp."
 
-#: src/launcher/ln-window.c:1046
-msgid "Recently opened"
-msgstr "Mở gần đây"
+#: src/launcher/ln-desktop.c:98
+msgid "The icon could not be written."
+msgstr "Máy không ghi được biểu tượng này."
 
-#: src/launcher/ln-window.c:1065 src/launcher/ln-window.c:1066
-msgid "Back"
-msgstr "Quay lại"
+#: src/launcher/ln-desktop.h:16
+msgid "The icon could not be put on the desktop"
+msgstr "Chưa đưa được biểu tượng ra màn hình nền"
 
-#: src/launcher/ln-window.c:1081
+#: src/launcher/ln-pad.c:472
+#, c-format
+msgid "Page %d"
+msgstr "Trang %d"
+
+#: src/launcher/ln-pad.c:1165 src/launcher/ln-window.c:1493
+#: src/launcher/ln-winstart.c:1203
+msgid "Add to the desktop"
+msgstr "Đưa ra màn hình nền"
+
+#: src/launcher/ln-pad.c:1167 src/launcher/ln-window.c:1498
+#: src/launcher/ln-winstart.c:1208
+msgid "Uninstall"
+msgstr "Gỡ cài đặt"
+
+#: src/launcher/ln-pad.c:1744
+msgid "Search"
+msgstr "Tìm kiếm"
+
+#: src/launcher/ln-pad.c:1769 src/launcher/ln-window.c:2709
 msgid "No apps found."
 msgstr "Không tìm thấy ứng dụng nào."
 
-#: src/launcher/ln-window.c
+#: src/launcher/ln-plugin.c:130 src/launcher/ln-plugin.c:504
+#: src/launcher/ln-winstart.c:905
+msgid "Apps"
+msgstr "Ứng dụng"
+
+#: src/launcher/ln-window.c:881 src/launcher/ln-window.c:2663
+#: src/launcher/ln-winstart.c:692
+msgid "Pinned"
+msgstr "Đã ghim"
+
+#: src/launcher/ln-window.c:887
+msgid "All apps"
+msgstr "Tất cả ứng dụng"
+
+#: src/launcher/ln-window.c:890 src/launcher/ln-window.c:2672
+msgid "Recently opened"
+msgstr "Mở gần đây"
+
+#: src/launcher/ln-window.c:1487
+msgid "Unpin"
+msgstr "Bỏ ghim"
+
+#: src/launcher/ln-window.c:1487
+msgid "Pin to the top"
+msgstr "Ghim lên đầu menu"
+
+#: src/launcher/ln-window.c:1736
+msgid "Shut down now?"
+msgstr "Tắt máy bây giờ?"
+
+#: src/launcher/ln-window.c:1736
+msgid "Restart now?"
+msgstr "Khởi động lại bây giờ?"
+
+#: src/launcher/ln-window.c:1736
+msgid "Log out now?"
+msgstr "Đăng xuất bây giờ?"
+
+#: src/launcher/ln-window.c:1742 src/launcher/ln-window.c:1823
+#: src/launcher/ln-window.c:1834 src/launcher/ln-window.c:1925
+#: src/launcher/ln-winstart.c:1292
+msgid "Shut down"
+msgstr "Tắt máy"
+
+#: src/launcher/ln-window.c:1742 src/launcher/ln-window.c:1924
+#: src/launcher/ln-winstart.c:1293
+msgid "Restart"
+msgstr "Khởi động lại"
+
+#: src/launcher/ln-window.c:1742 src/launcher/ln-window.c:1825
+#: src/launcher/ln-window.c:1926 src/launcher/ln-winstart.c:1272
+msgid "Log out"
+msgstr "Đăng xuất"
+
+#: src/launcher/ln-window.c:1827
+msgid "Lock"
+msgstr "Khóa"
+
+#: src/launcher/ln-window.c:1833 src/launcher/ln-window.c:1913
+msgid "Cancel"
+msgstr "Hủy"
+
+#: src/launcher/ln-window.c:1903 src/launcher/ln-winstart.c:1121
+msgid "An app is busy or has unsaved work. Anything unsaved will be lost."
+msgstr "Có ứng dụng đang bận hoặc chưa lưu. Phần chưa lưu sẽ mất."
+
+#: src/launcher/ln-window.c:1923 src/launcher/ln-winstart.c:1291
+msgid "Sleep"
+msgstr "Ngủ"
+
+#: src/launcher/ln-window.c:2608
+msgid "Search for apps and settings…"
+msgstr "Tìm ứng dụng, cài đặt…"
+
+#: src/launcher/ln-window.c:2626 src/launcher/ln-winstart.c:1373
+msgid "Power"
+msgstr "Nguồn"
+
+#: src/launcher/ln-window.c:2693 src/launcher/ln-window.c:2694
+#: src/launcher/ln-winstart.c:800 src/launcher/ln-winstart.c:822
+msgid "Back"
+msgstr "Quay lại"
+
+#: src/launcher/ln-window.c:2710 src/launcher/ln-winstart.c:906
 msgid "Get it from the App Center"
 msgstr "Cài thêm từ App Center"
 
-#: src/control-center/cc-indicator.c:185
+#: src/launcher/ln-window.c:2717 src/launcher/ln-winstart.c:910
+msgid "Files"
+msgstr "Tệp"
+
+#: src/launcher/ln-winstart.c:179
+msgid "Just now"
+msgstr "Vừa xong"
+
+#: src/launcher/ln-winstart.c:181
 #, c-format
-msgid "%d new notifications"
-msgstr "%d thông báo mới"
+msgid "%d min ago"
+msgstr "%d phút trước"
+
+#: src/launcher/ln-winstart.c:184
+#, c-format
+msgid "%d h ago"
+msgstr "%d giờ trước"
+
+#: src/launcher/ln-winstart.c:191
+#, c-format
+msgid "Yesterday at %s"
+msgstr "Hôm qua lúc %s"
+
+#: src/launcher/ln-winstart.c:692 src/launcher/ln-winstart.c:800
+msgid "All"
+msgstr "Tất cả"
+
+#: src/launcher/ln-winstart.c:704 src/launcher/ln-winstart.c:822
+msgid "Recommended"
+msgstr "Đề xuất"
+
+#: src/launcher/ln-winstart.c:704
+msgid "More"
+msgstr "Thêm"
+
+#: src/launcher/ln-winstart.c:717 src/launcher/ln-winstart.c:825
+msgid "Files you open will show up here."
+msgstr "Tệp bạn mở gần đây sẽ hiện ở đây."
+
+#: src/launcher/ln-winstart.c:900
+msgid "No results."
+msgstr "Không tìm thấy kết quả nào."
+
+#: src/launcher/ln-winstart.c:904 src/launcher/ln-winstart.c:908
+msgid "Settings"
+msgstr "Cài đặt"
+
+#: src/launcher/ln-winstart.c:1270
+msgid "Change account settings"
+msgstr "Đổi cài đặt tài khoản"
+
+#: src/launcher/ln-winstart.c:1271
+msgid "Lock screen"
+msgstr "Khoá"
+
+#: src/launcher/ln-winstart.c:2009
+msgid "Search for apps, settings and files"
+msgstr "Tìm ứng dụng, cài đặt và tệp"
+
+#: src/appname/an-buttons.c:163
+msgid "Restore"
+msgstr "Khôi phục"
+
+#: src/appname/an-buttons.c:163
+msgid "Maximize"
+msgstr "Phóng to"
+
+#: src/appname/an-buttons.c:180
+msgid "Close"
+msgstr "Đóng"
+
+#: src/appname/an-buttons.c:181
+msgid "Minimize"
+msgstr "Thu nhỏ"
 
 #: src/appname/an-name.c:163
 msgid "Desktop"
@@ -55,195 +227,68 @@ msgstr "Màn hình nền"
 msgid "Workspace %d"
 msgstr "Không gian làm việc %d"
 
-#: src/launcher/ln-pad.c:1301
-msgid "Search"
-msgstr "Tìm kiếm"
-
-#. Translators: what a screen reader says for a page dot of Launchpad; %d is its number from 1.
-#: src/launcher/ln-pad.c:357
+#: src/control-center/cc-indicator.c:213
 #, c-format
-msgid "Page %d"
-msgstr "Trang %d"
+msgid "%d new notifications"
+msgstr "%d thông báo mới"
 
-#: src/launcher/ln-window.c:731
-msgid "All applications"
-msgstr "Tất cả ứng dụng"
-
-#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1188 src/launcher/ln-window.c:1199
-msgid "Shut down"
-msgstr "Tắt máy"
-
-#: src/launcher/ln-window.c:1121 src/launcher/ln-window.c:1190
-msgid "Log out"
-msgstr "Đăng xuất"
-
-#: src/launcher/ln-window.c:1192
-msgid "Lock"
-msgstr "Khóa"
-
-#. Translators: the question before the launcher's Shut down button shuts the computer down.
-#: src/launcher/ln-window.c:1120
-msgid "Shut down now?"
-msgstr "Tắt máy bây giờ?"
-
-#. Translators: the question before the launcher's Log out button ends the session.
-#: src/launcher/ln-window.c:1120
-msgid "Log out now?"
-msgstr "Đăng xuất bây giờ?"
-
-#. Translators: the question before the launcher's Restart button starts the computer again.
-msgid "Restart now?"
-msgstr "Khởi động lại bây giờ?"
-
-#: src/launcher/ln-window.c:1880
-msgid "An app is busy or has unsaved work. What is not saved will be lost."
-msgstr "Có ứng dụng đang bận hoặc chưa lưu. Phần chưa lưu sẽ mất."
-
-#: src/launcher/ln-window.c:1198
-msgid "Cancel"
-msgstr "Hủy"
-
-#: src/appname/an-buttons.c:155
-msgid "Close"
-msgstr "Đóng"
-
-#: src/appname/an-buttons.c:156
-msgid "Minimize"
-msgstr "Thu nhỏ"
-
-#. Translators: a button on the top bar that maximises the active window.
-#: src/appname/an-buttons.c:138
-msgid "Maximize"
-msgstr "Phóng to"
-
-#. Translators: the same button while the window is maximised: it goes back to its size.
-#: src/appname/an-buttons.c:138
-msgid "Restore"
-msgstr "Khôi phục"
-
-#. The Windows 11 Start (ln-winstart.c, launcher-5): the words of CaramOS Looks' winstart.js on Cinnamon.
-msgid "Search for apps, settings and files"
-msgstr "Tìm ứng dụng, cài đặt và tệp"
-
-msgid "Pinned"
-msgstr "Đã ghim"
-
-#. A right click on an app of the launcher (ln-window.c, launcher-6), as launcher.js on Cinnamon.
-msgid "Unpin"
-msgstr "Bỏ ghim"
-
-msgid "Pin to the top"
-msgstr "Ghim lên đầu menu"
-
-msgid "The icon could not be put on the desktop"
-msgstr "Chưa đưa được biểu tượng ra màn hình nền"
-
-msgid "Add to the desktop"
-msgstr "Đưa ra màn hình nền"
-
-msgid "Uninstall"
-msgstr "Gỡ cài đặt"
-
-msgid "All"
-msgstr "Tất cả"
-
-msgid "Recommended"
-msgstr "Đề xuất"
-
-msgid "More"
-msgstr "Thêm"
-
-msgid "Files you open will show up here."
-msgstr "Tệp bạn mở gần đây sẽ hiện ở đây."
-
-msgid "No results."
-msgstr "Không tìm thấy kết quả nào."
-
-msgid "Settings"
-msgstr "Cài đặt"
-
-msgid "Files"
-msgstr "Tệp"
-
-msgid "Just now"
-msgstr "Vừa xong"
-
+#: src/control-center/cc-low-disk.c:47
 #, c-format
-msgid "%d min ago"
-msgstr "%d phút trước"
+msgid ""
+"Only %s is free on the drive with your files. Empty the Trash or delete "
+"large files you no longer need."
+msgstr ""
+"Ổ chứa tệp của bạn chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn "
+"không dùng nữa nhé."
 
+#: src/control-center/cc-low-disk.c:49
 #, c-format
-msgid "%d h ago"
-msgstr "%d giờ trước"
+msgid ""
+"Only %s is free on the system drive. Empty the Trash or delete large files "
+"you no longer need."
+msgstr ""
+"Ổ chứa hệ thống chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn "
+"không dùng nữa nhé."
 
-#, c-format
-msgid "Yesterday at %s"
-msgstr "Hôm qua lúc %s"
+#: src/control-center/cc-low-disk.c:136
+msgid "See What Takes Space"
+msgstr "Xem thứ gì chiếm chỗ"
 
-msgid "Change account settings"
-msgstr "Đổi cài đặt tài khoản"
+#: src/control-center/cc-low-disk.c:140
+msgid "Open Trash"
+msgstr "Mở Thùng rác"
 
-msgid "Lock the screen"
-msgstr "Khoá"
+#: src/control-center/cc-low-disk.c:144
+msgid "The drive is almost full"
+msgstr "Ổ đĩa sắp đầy"
 
-msgid "Sign out"
-msgstr "Đăng xuất"
-
-msgid "Sleep"
-msgstr "Ngủ"
-
-msgid "Restart"
-msgstr "Khởi động lại"
-
-msgid "Power"
-msgstr "Nguồn"
-
-msgid "Sound"
-msgstr "Âm thanh"
-
-msgid "Mic"
-msgstr "Mic"
-
-msgid "Display"
-msgstr "Màn hình"
-
-#, c-format
-msgid "Turn %s on or off"
-msgstr "Bật hoặc tắt %s"
-
+#: src/control-center/cc-network.c:84
 #, c-format
 msgid "Connected to Wi-Fi “%s”"
 msgstr "Đã kết nối Wi-Fi “%s”"
 
+#: src/control-center/cc-network.c:86
 msgid "Connected to the wired network"
 msgstr "Đã kết nối mạng dây"
 
+#: src/control-center/cc-network.c:88
 #, c-format
 msgid "Connected to “%s”"
 msgstr "Đã kết nối “%s”"
 
-msgid "The disk is almost full"
-msgstr "Ổ đĩa sắp đầy"
+#: src/control-center/cc-popup.c:2434
+msgid "Sound"
+msgstr "Âm thanh"
 
+#: src/control-center/cc-popup.c:2435
+msgid "Mic"
+msgstr "Mic"
+
+#: src/control-center/cc-popup.c:2436
+msgid "Display"
+msgstr "Màn hình"
+
+#: src/control-center/cc-widgets.c:546
 #, c-format
-msgid "Only %s is free on the system drive. Empty the Trash or delete large files you no longer need."
-msgstr "Ổ chứa hệ thống chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn không dùng nữa nhé."
-
-#, c-format
-msgid "Only %s is free on the drive with your files. Empty the Trash or delete large files you no longer need."
-msgstr "Ổ chứa tệp của bạn chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn không dùng nữa nhé."
-
-msgid "See What Takes Space"
-msgstr "Xem thứ gì chiếm chỗ"
-
-msgid "Open Trash"
-msgstr "Mở Thùng rác"
-
-msgid "The disk is full."
-msgstr "Ổ đĩa đã đầy."
-
-msgid "Your Desktop folder does not allow new files."
-msgstr "Thư mục Màn hình nền đang không cho thêm tệp."
-
-msgid "The icon could not be written."
-msgstr "Máy không ghi được biểu tượng này."
+msgid "Turn %s on or off"
+msgstr "Bật hoặc tắt %s"

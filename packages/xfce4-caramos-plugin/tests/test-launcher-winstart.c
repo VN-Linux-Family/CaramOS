@@ -774,7 +774,7 @@ test_flyout_tells_of_unsaved_work (Fixture *f, gconstpointer data)
       line = children->data;
       g_assert_true (GTK_IS_LABEL (line));
       g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (line)), ==,
-                       "An app is busy or has unsaved work. What is not saved will be lost.");
+                       "An app is busy or has unsaved work. Anything unsaved will be lost.");
       g_assert_false (gtk_widget_get_visible (line));
       gtk_widget_show (line); /* the session manager's answer (test-plugin has a whole one) */
       for (int n = 0; n < 20; n++)

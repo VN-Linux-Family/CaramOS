@@ -8,7 +8,7 @@
   },
   "description": {
     "vi": "Bảng nổi ở góc trái: ô tìm, ứng dụng mở gần đây, mọi ứng dụng từ A đến Z",
-    "en": "A floating panel in the left corner: search, recently opened apps, every app A to Z"
+    "en": "A floating panel in the left corner: search, recently opened apps, all apps from A to Z"
   },
   "hooks": [
     "launcher"
@@ -57,7 +57,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -107,7 +107,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -162,7 +162,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -202,7 +202,7 @@
           "value": "system",
           "label": {
             "vi": "Mặc định của menu",
-            "en": "The menu's own"
+            "en": "The menu's default"
           }
         },
         {
@@ -393,7 +393,7 @@
       "type": "switch",
       "label": {
         "vi": "Bỏ nhóm, mọi ứng dụng xếp theo tên",
-        "en": "No groups, every app by name"
+        "en": "No groups, all apps by name"
       },
       "default": false,
       "advanced": true,

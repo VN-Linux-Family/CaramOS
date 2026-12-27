@@ -205,8 +205,8 @@ def main(argv: Sequence[str] = ()) -> int:
             pass
         # Also what an empty history needs to say the first time.
         notify(_("Clipboard history is on"),
-               _("From now on, what you copy is kept, also after a restart: Super+V pastes it again. To turn this off, "
-                 "open CopyQ from the start menu, then its Preferences."))
+               _("From now on, what you copy is kept, even after a restart: press Super+V to paste it again. To turn this off, "
+                 "open CopyQ from the Start menu, then its Preferences."))
     elif shown and printed.strip() == EMPTY:
         notify(_("Nothing copied yet"), _("Copy some text or a picture (Ctrl+C), then press Super+V again."))
     return 0 if shown else 1

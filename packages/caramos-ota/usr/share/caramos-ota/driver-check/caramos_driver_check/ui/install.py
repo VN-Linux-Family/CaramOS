@@ -33,9 +33,9 @@ def error_text(code: str) -> str:
         "busy": _("Another driver installation is running. Wait for it to finish and try again."),
         "apt": _("Installing the packages failed. The details below show why; you can also send a hardware "
                  "report to ask the community."),
-        "kernel": _("This driver needs a newer kernel, and another driver of this computer does not work with that kernel "
-                    "yet, so nothing was installed. The details below name it: if you no longer need it, remove it and "
-                    "try again."),
+        "kernel": _("This driver needs a newer kernel, and another driver on this computer does not work with that "
+                    "kernel yet, so nothing was installed. The details below name it: if you no longer need it, "
+                    "remove it and try again."),
         "space": _("There is not enough free disk space for this driver. Free up some space and try again."),
         "download": _("Canon's driver could not be downloaded from Canon's website. Check that this computer is "
                       "online and try again."),
@@ -83,7 +83,7 @@ class InstallView(Gtk.Box):
         else:
             title = ngettext("Installing %d driver", "Installing %d drivers", len(installs)) % len(installs)
         texts.append(label(title, "hero-title"))
-        texts.append(label(_("Please keep the computer on. Depending on the network this takes a few minutes."),
+        texts.append(label(_("Please keep the computer on. This takes a few minutes, depending on your network."),
                            "hero-subtitle"))
         self.stage = label(_("Waiting for your password…"), "stage-label")
         self.stage.set_margin_top(10)

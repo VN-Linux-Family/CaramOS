@@ -84,7 +84,7 @@
       },
       "description": {
         "vi": "Khi chọn Tự đặt. %H giờ, %M phút, %a thứ, %d ngày, %m tháng, %Y năm",
-        "en": "With Your own. %H hour, %M minute, %a weekday, %d day, %m month, %Y year"
+        "en": "For “Your own”: %H hour, %M minute, %a weekday, %d day, %m month, %Y year"
       },
       "default": "%a %d/%m  %H:%M",
       "max": 40,
@@ -104,7 +104,7 @@
       },
       "description": {
         "vi": "Hiện trong ô Hôm nay nếu ô này đang bật; nếu không thì hiện cạnh ngày, khi Cách hiện là Ngày",
-        "en": "In Today while Today is shown; otherwise by the date, when Show is Date"
+        "en": "Shown in Today when Today is on; otherwise next to the date, when Show is set to Date"
       },
       "default": true
     },
@@ -162,7 +162,7 @@
           "value": "bar",
           "label": {
             "vi": "Như đồng hồ trên thanh",
-            "en": "As the clock on the bar"
+            "en": "Same as the clock on the bar"
           }
         },
         {
@@ -203,7 +203,7 @@
       },
       "description": {
         "vi": "Ví dụ số điện thoại, để ai nhặt được máy thì gọi lại. Để trống nếu không cần.",
-        "en": "A phone number, say, for whoever finds the computer. Empty: none"
+        "en": "For example, a phone number for whoever finds the computer. Leave it empty for no message."
       },
       "default": "",
       "max": 80,

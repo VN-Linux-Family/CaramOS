@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=CaramOS Computer Lab session
-Comment=Keep a lab student's computer from locking, sleeping or turning its screen off, or give the account its settings back after the computer left the lab
+Comment=Keeps a student's computer in the lab from locking, sleeping or turning its screen off, and gives the account its settings back once the computer has left the lab
 Exec=/usr/share/caramos-ota/lab/caramos-lab-login
 Terminal=false
 NoDisplay=true

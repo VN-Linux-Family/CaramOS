@@ -1,0 +1,13 @@
+#!/usr/bin/python3 -I
+"""The window of caramos-upgrade, started by the program as the person (person.open_window of caramos-convert). The pipe is
+stdin and stdout. The package has the modules in dist-packages; in a checkout (the tests) they are beside this file, which
+python3 -I does not look at by itself."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from caramos_upgrade import window  # noqa: E402
+
+sys.exit(window.main(sys.argv[1:]))

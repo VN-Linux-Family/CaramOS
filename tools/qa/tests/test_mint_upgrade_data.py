@@ -1,9 +1,9 @@
 """The daily comparison of Mint's upgrade data (.github/workflows/mint-upgrade-data.yml).
 
-GitHub runs a schedule only from the default branch. While main is CaramOS 1.x, main's copy of the workflow checks out
-caramos-2.0 and runs that branch's own tool, and does nothing, green, when the branch or the tool is not there. On
-caramos-2.0 (its tree has the tool) the file of the same name runs its own tree. The two meet when caramos-2.0 takes main
-in: caramos-2.0 keeps its own file. This test holds on both sides, so a merge that keeps the wrong one is red.
+GitHub runs a schedule only from the default branch. A tree with caramos-upgrade's tool runs its own tree: caramos-2.0,
+and main since it carries caramos-upgrade for noble (CaramOS 1.7.0.4), whose package takes main's table. A main without
+the package would check out caramos-2.0 and run that branch's tool, and do nothing, green, when the branch or the tool is
+not there (MainTests). This test holds on every side, so a merge that keeps the wrong file is red.
 
 No test reaches the network: the steps run with stand-ins for git and for the tool.
 """
@@ -61,9 +61,9 @@ class BothLinesTests(unittest.TestCase):
         self.assertIn("    timeout-minutes: ", workflow)
 
 
-@unittest.skipIf(ON_THE_2_0_LINE, "the tree is caramos-2.0's: its file runs its own tree")
+@unittest.skipIf(ON_THE_2_0_LINE, "the tree has caramos-upgrade's tool: its file runs its own tree")
 class MainTests(unittest.TestCase):
-    """main of 1.x: the copy that runs caramos-2.0's tool."""
+    """A main without caramos-upgrade: the copy that runs caramos-2.0's tool."""
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-mint-data-")
@@ -121,9 +121,9 @@ class MainTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "asked: ['check'] 1\n")
 
 
-@unittest.skipUnless(ON_THE_2_0_LINE, "the tree is main's of 1.x: its copy checks out caramos-2.0")
+@unittest.skipUnless(ON_THE_2_0_LINE, "the tree has no caramos-upgrade: its copy checks out caramos-2.0")
 class TwoZeroTests(unittest.TestCase):
-    """caramos-2.0, and main once it is CaramOS 2: the file runs the tree it lives in."""
+    """caramos-2.0, and main with caramos-upgrade: the file runs the tree it lives in."""
 
     def test_its_own_tree(self) -> None:
         workflow = text()

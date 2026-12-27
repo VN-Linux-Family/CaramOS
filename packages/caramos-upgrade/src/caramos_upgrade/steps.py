@@ -1,0 +1,223 @@
+"""The upgrade proper: Mint's and CaramOS's packages, the sources of the computer, the kernel and the menu of the boot.
+
+The rehearsal runs it in a copy of the computer, and later the real upgrade runs the same on the computer itself. Every step
+can be done again after a cut: what is done already stays. How it can end (Outcome):
+
+    ""        all of it is done, and finish.py has to look at it
+    room      the disk is full
+    apt       the packages did not come through, also after a repair; the detail has apt's words
+    initrd    the files that start the new kernel could not be made
+    grub      the menu of the boot could not be written
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import subprocess
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from caramos_convert import install, locks
+from caramos_convert import view as convert_view
+from caramos_convert.journal import sync_folder
+from caramos_convert.texts import FULL
+from caramos_convert.view import without_credentials
+
+from . import again, cuts, sources
+from .view import OUR_FILES, SHARE, UpgradeView
+
+log = logging.getLogger("caramos_upgrade")
+
+CODES = ("room", "apt", "initrd", "grub")
+# How often the packages are begun. Between two times dpkg finishes what it can, and apt puts right what is half there.
+TRIES = 3
+KERNEL = re.compile(r"\blinux-image-(?:unsigned-)?(\d[\w.+~-]*)")
+# Where GRUB's packages have written down which disk and which partition the computer starts from.
+LOADER_PLACES = ("grub-pc/install_devices", "grub-efi/install_devices")
+NO_PARTITION = "grub-efi/install_devices_empty"
+# Of the words of apt, what the report has room for.
+LAST_LINES = 40
+
+
+@dataclass(frozen=True)
+class Outcome:
+    code: str = ""
+    detail: str = ""
+
+
+def run(view: UpgradeView, names: Sequence[str], off: Collection[str], removals: Collection[str],
+        bar: Callable[[int], None], *, repair: bool = False, moved: Mapping[str, str] = sources.NOWHERE,
+        added: Collection[str] = ()) -> Outcome:
+    """`names`, `off` and `removals` (what the plan takes away) are those of the look, and every file is in the cache. `bar`
+    gets the percent. `added`: what the plan brings that was not there. `repair`: an upgrade was cut here, and what is half there is made whole first."""
+    forget_lost_disks(view.root)
+    outcome = packages(view, names, removals, lambda percent: bar(percent * 9 // 10), repair=repair, added=added)
+    if outcome.code:
+        return outcome
+    # After the packages: a file that is as its package brought it gets its new form from the package, and dpkg asks nothing.
+    cuts.point("sources", view.root)
+    switch_sources(view.root, off, moved)
+    return boot(view.root)
+
+
+def forget_lost_disks(root: Path) -> None:
+    """A computer that got another disk, or whose disk is a clone, still has the name of the old one in debconf. With
+    nobody there to answer, GRUB's packages fail over it, and so would the whole upgrade. Without a name the one for UEFI
+    takes the partition at /boot/efi, and the one for BIOS leaves on the disk what starts the computer today. Of several
+    disks those that are there stay written down.
+    A computer with a BIOS can have the packages for UEFI, GRUB's folder for it, and no partition at /boot/efi. They ask then
+    whether that is right, and fail as well when nobody answers. It is: what starts the computer today goes on doing so."""
+    for question in LOADER_PLACES:
+        code, _, value = _debconf(root, f"GET {question}").partition(" ")
+        names = value.replace(",", " ").split() if code == "0" else []
+        there = [name for name in names if (root / name.lstrip("/")).exists()]
+        if there != names:
+            log.warning("%s names %s, which is not there", question, ", ".join(name for name in names if name not in there))
+            _debconf(root, f"SET {question} {', '.join(there)}" if there else f"RESET {question}")
+    _debconf(root, f"SET {NO_PARTITION} true")
+    _debconf(root, f"FSET {NO_PARTITION} seen true")
+
+
+def _without_the_loader(view: UpgradeView) -> None:
+    """grub-install can fail on a disk that is there, too: no room before the first partition. The package ends with 1 then,
+    each time, and the computer would stay half upgraded over it. Without a disk it comes through, and the loader that is
+    on the disk goes on starting the computer. In any other state than the one that a failed script leaves, the package
+    only waits for another one, and its disk stays written down. packages() calls it only after a try of its own has
+    failed: before the first repair after a cut, "half-configured" says no more than that the power went while the script
+    ran, and the disk has room. Taken away then, no later update of GRUB would ever reach that disk."""
+    if view.states().get("grub-pc", ("", ""))[1] == "half-configured":
+        log.warning("GRUB cannot be written on its disk: the one that is there stays")
+        _debconf(view.root, f"RESET {LOADER_PLACES[0]}")
+
+
+def _debconf(root: Path, order: str) -> str:
+    done = subprocess.run([*_in(root), "debconf-communicate"], input=f"{order}\n", env={**os.environ, **locks.UNATTENDED},
+                          capture_output=True, text=True, errors="replace", check=False)
+    if done.returncode:
+        log.warning("debconf, %s: %s", order, done.stderr.strip() or done.returncode)
+    return done.stdout.strip()
+
+
+def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str], bar: Callable[[int], None], *,
+             repair: bool = False, added: Collection[str] = ()) -> Outcome:
+    environment = {**view.environment(), **locks.UNATTENDED}
+    words, shown = "", 0
+
+    def share(low: int, high: int) -> Callable[[int], None]:
+        """A part of the bar, which never goes back. A repair can take as long as all the rest: somebody who sees the same
+        number for ten minutes switches the computer off once more."""
+        def part(percent: int) -> None:
+            nonlocal shown
+            shown = max(shown, low + (high - low) * percent // 100)
+            bar(shown)
+        return part
+
+    hit = again.note(view) if repair else []
+    for number in range(TRIES):
+        half = 50 if number or repair else 0
+        if half:
+            log.warning("the packages did not come through; repair number %s", number)
+            cuts.point("before-repair", view.root)
+            if number:
+                _without_the_loader(view)
+            locks.dpkg(view.root, ["--configure", "-a"], bar=share(0, half // 2), packages=len(install.unclean(view.states())))
+            # Only what the person has read about may go. Without the repair the next try says what is wrong.
+            if more := sorted(set(view.repair_takes()) - set(removals)):
+                log.error("no repair by apt: it would take away %s", ", ".join(more))
+            else:
+                locks.run(view.repair_command(), environment, share(half // 2, half), together=True)
+        cuts.point("before-apt", view.root)
+        # What had to go (`name-`) can have gone before a cut. When the new release has no such package, apt would do nothing at all.
+        there = view.states()
+        order = [name for name in names if not name.endswith("-") or name[:-1] in there]
+        done = locks.run(view.upgrade_command(order), environment, share(half, 90 if hit else 100), together=True)
+        if done.returncode == 0:
+            if half:
+                lost(view, added, environment)
+            if hit:
+                again.run(view, _in(view.root), environment, share(90, 100))
+            return Outcome()
+        words = done.stdout
+        if any(map(FULL.search, words.splitlines())):
+            return Outcome("room")
+    return Outcome("apt", "\n".join(without_credentials(words).splitlines()[-LAST_LINES:]))
+
+
+def lost(view: UpgradeView, added: Collection[str], environment: Mapping[str, str]) -> None:
+    """apt brings what a package recommends only along with a new version of that package. After a cut the new version can be
+    there already and the other one not, and then nobody asks for it again: systemd-cryptsetup, without which the second
+    disk of a computer stays locked, was lost like that. What does not come is a fault that finish.look() names."""
+    states = view.states()
+    if names := sorted(name for name in added if states.get(name, ("", ""))[1] != "installed"):
+        log.warning("not there after the repair, though it was in the plan: %s", ", ".join(names))
+        if locks.run(view.add_command(names), environment, together=True).returncode == 0:
+            locks.run(view.auto_command(names), environment, together=True)
+
+
+def switch_sources(root: Path, off: Collection[str], moved: Mapping[str, str] = sources.NOWHERE) -> None:
+    """The person's sources go to the new release as well, and those that have nothing for it are switched off. Ours are
+    those of CaramOS 2 afterwards, also when somebody had changed the file."""
+    folder = root / "etc/apt/sources.list.d"
+    for path in (root / "etc/apt/sources.list", *convert_view._source_files(folder)):
+        if path.is_file() and path.name not in OUR_FILES:
+            _write(path, sources.switched(convert_view._read(path), path.suffix == ".sources", off, moved))
+    for name in OUR_FILES:
+        path, wanted = folder / name, convert_view._read(root / SHARE / name)
+        modern = path.suffix == ".sources"
+        there = convert_view._entries(convert_view._read(path), modern) if path.is_file() else []
+        if not {entry.uri for entry in convert_view._entries(wanted, modern)} <= {entry.uri for entry in there} \
+                or sources.of_the_old_release(convert_view._read(path), modern):
+            _write(path, wanted)
+
+
+def _write(path: Path, text: str) -> None:
+    """The whole file or the old one, also after a cut, with the rights that it had: a source can hold a password."""
+    old = path.stat() if path.exists() else None
+    if old and path.read_bytes() == text.encode("utf-8", "surrogateescape"):
+        return
+    # Through a link, which somebody may have made there.
+    target = Path(os.path.realpath(path))
+    new = target.with_name(f"{target.name}.caramos-new")
+    new.unlink(missing_ok=True)
+    with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+        file.write(text.encode("utf-8", "surrogateescape"))
+        os.fchmod(file.fileno(), old.st_mode & 0o7777 if old else 0o644)
+        if old:
+            os.fchown(file.fileno(), old.st_uid, old.st_gid)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(new, target)
+    sync_folder(target.parent)
+    log.info("%s is for the new release now", path)
+
+
+def boot(root: Path) -> Outcome:
+    """The packages have done both already, and a failure of theirs is easily lost among thousands of lines. Here it is
+    asked for by itself, and an error is one."""
+    kernel = new_kernel(root)
+    if not kernel:
+        return Outcome("initrd", "linux-image-generic names no kernel")
+    environment = {**os.environ, **locks.UNATTENDED}
+    for code, command in (("initrd", ["update-initramfs", "-u", "-k", kernel]), ("grub", ["update-grub"])):
+        cuts.point(code, root)
+        done = locks.run([*_in(root), *command], environment, together=True)
+        if done.returncode:
+            full = any(map(FULL.search, done.stdout.splitlines()))
+            return Outcome("room" if full else code, "\n".join(done.stdout.splitlines()[-LAST_LINES:]))
+    return Outcome()
+
+
+def new_kernel(root: Path) -> str:
+    """The kernel that the computer starts next, such as 7.0.0-56-generic, from what its package asks for: a computer that
+    gets the newer kernels can have had the very same one before. Ubuntu has several lists of kernels, Mint asks for the
+    first and a computer of 1.x has another: GRUB starts the newest of all."""
+    shown = subprocess.run(["dpkg-query", f"--admindir={root / 'var/lib/dpkg'}", "--show", "--showformat=${Depends}\\n",
+                            "linux-image-generic*"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    return max(KERNEL.findall(shown.stdout), key=lambda release: [int(part) for part in re.findall(r"\d+", release)], default="")
+
+
+def _in(root: Path) -> list[str]:
+    return [] if root == Path("/") else ["chroot", str(root)]

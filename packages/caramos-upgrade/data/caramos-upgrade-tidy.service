@@ -1,0 +1,13 @@
+[Unit]
+Description=Forget the copy of CaramOS 1.7 when its 30 days are over, and downloads that nobody uses
+# Nothing starts on a computer that has no such copy, none was half made, and nothing was downloaded.
+ConditionPathIsDirectory=|/var/lib/caramos-upgrade
+ConditionPathIsDirectory=|/var/cache/caramos-upgrade
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-upgrade/way-back --tidy
+# 5: the upgrade is at work. Tomorrow is soon enough.
+SuccessExitStatus=5
+Nice=19
+IOSchedulingClass=idle

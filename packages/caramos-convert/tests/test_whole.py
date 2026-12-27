@@ -228,7 +228,9 @@ class SourcesTests(WholeCase):
                 log = computer.read("/var/log/dpkg.log") + computer.output()
                 self.assertNotIn("Configuration file", log)
                 entries = self.entries(computer)
-                self.assertEqual((entries.count(PPA), entries.count(LOTUS)), (1, 1), entries)
+                # Lotus's address ends with the series that the packages of this run were built for.
+                lotus = [entry for entry in entries if entry.startswith(LOTUS.removesuffix("noble"))]
+                self.assertEqual((entries.count(PPA), len(lotus)), (1, 1), entries)
                 aside = computer.root / ASIDE
                 for path, content in persons.items():
                     self.assertFalse((computer.root / path.lstrip("/")).exists() and path not in FOUR, path)

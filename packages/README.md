@@ -284,6 +284,15 @@ packages/
 │   ├── src/
 │   ├── support/
 │   └── tests/
+├── caramos-upgrade/
+│   ├── README.md
+│   ├── Makefile
+│   ├── apt/
+│   ├── data/
+│   ├── debian/
+│   ├── src/
+│   ├── tests/
+│   └── tools/
 ├── caramos-gtk-trim/
 │   ├── Makefile
 │   ├── data/
@@ -375,6 +384,17 @@ Cách đưa file tới người dùng: [docs/release-process.md](../docs/release
 Tài liệu chi tiết:
 
 - [caramos-convert/README.md](./caramos-convert/README.md)
+
+### `caramos-upgrade/`
+
+Đưa máy CaramOS 1.x (Linux Mint 22.3) lên CaramOS 2.x (Linux Mint 27) mà không cần cài lại máy: xem máy có lên được
+không, tải về, thử trước trên một bản sao, rồi nâng lúc khởi động lại, có đường quay về. Gói lên PPA cho noble cùng bản
+1.x có lời mời (1.7.0.4) nhưng không gói nào kéo nó theo và nó không vào danh sách gói của bản phát hành: chỉ khi người
+dùng bấm lời mời trong Trung tâm cập nhật, caramos-ota mới cài bản mới nhất trên PPA. Test: `make test`; dựng: `make deb`.
+
+Tài liệu chi tiết:
+
+- [caramos-upgrade/README.md](./caramos-upgrade/README.md)
 
 ### `caramos-gtk-trim/`
 

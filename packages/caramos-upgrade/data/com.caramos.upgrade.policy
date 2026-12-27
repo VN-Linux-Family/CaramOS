@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The program itself, which cli.py calls through pkexec, and the way back: that one restarts the computer and takes away what
+     was added since, so it asks for the password each time. -->
+<policyconfig>
+  <vendor>CaramOS</vendor>
+  <vendor_url>https://caramos.vietnamlinuxfamily.net</vendor_url>
+  <icon_name>system-software-update</icon_name>
+  <action id="com.caramos.upgrade">
+    <description>Upgrade this computer to CaramOS 2</description>
+    <description xml:lang="vi">Nâng máy này lên CaramOS 2</description>
+    <message>An administrator's password is needed to upgrade this computer to CaramOS 2.</message>
+    <message xml:lang="vi">Cần mật khẩu quản trị để nâng máy này lên CaramOS 2.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/caramos-upgrade</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.caramos.upgrade.way-back">
+    <description>Go back to CaramOS 1.7</description>
+    <description xml:lang="vi">Quay về CaramOS 1.7</description>
+    <message>An administrator's password is needed to restart this computer and go back to CaramOS 1.7.</message>
+    <message xml:lang="vi">Cần mật khẩu quản trị để khởi động lại máy và quay về CaramOS 1.7.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/caramos-upgrade/way-back</annotate>
+  </action>
+</policyconfig>

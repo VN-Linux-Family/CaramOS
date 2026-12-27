@@ -1,0 +1,16 @@
+#!/bin/sh
+# Keeps the package while an upgrade is under way: without it nothing could finish it. One that only waits for the restart is
+# called off, as "Để sau" does it.
+set -e
+
+if [ "$1" = remove ] && [ -e "$DPKG_ROOT/var/lib/caramos/upgrading" ] && [ -z "${DPKG_ROOT:-}" ]; then
+    caramos-upgrade --disarm || {
+        echo 'Máy đang nâng dở lên CaramOS 2. Bạn khởi động lại để máy làm nốt.' >&2
+        echo 'The upgrade of this computer to CaramOS 2 is not finished. Restart it, and it goes on.' >&2
+        exit 1
+    }
+fi
+
+#DEBHELPER#
+
+exit 0

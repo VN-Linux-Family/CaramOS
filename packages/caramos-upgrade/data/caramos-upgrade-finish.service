@@ -1,0 +1,15 @@
+# After the first start of CaramOS 2, and with a network: whether something newer waits already (caramos_upgrade/after.py).
+[Unit]
+Description=Last steps after the upgrade of this computer to CaramOS 2
+Documentation=https://caramos.vietnamlinuxfamily.net
+ConditionPathExists=/var/lib/caramos/after-upgrade
+ConditionPathExists=!/var/lib/caramos/upgrading
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-upgrade/run after
+# No network yet: the timer comes again.
+SuccessExitStatus=1
+KillMode=mixed
+TimeoutStartSec=1h
+TimeoutStopSec=15min

@@ -42,6 +42,8 @@ OLD_MINT = f"{MINT} older"
 # Versions of 22.1 and of 22.3; base-files has its own for each release.
 OLDER = {"base-files": ("", machines.BASE_FILES["22.3"]), "mint-info-cinnamon": ("2024.11.20", "2025.11.11"),
          "cinnamon": ("6.4.14+xia", "6.6.9+zena")}
+# Ubuntu 26.04's, with a solver of its own. Linux Mint 22, the only one that this program converts, has apt 2.
+APT_3 = int(subprocess.run(["apt-get", "--version"], capture_output=True, text=True, check=True).stdout.split()[1].split(".")[0]) >= 3
 # Where Mint's own program for software sources writes; people choose a mirror there.
 OFFICIAL = "official-package-repositories.list"
 

@@ -1,0 +1,39 @@
+#!/bin/sh
+# The entry "back to CaramOS 1.7" in the menu of the boot. caramos-upgrade puts this file here together with the copy of the
+# system from before the upgrade, and takes it away with it. While the file `go` lies beside the kernel, that entry starts by
+# itself: the way back was asked for, or was cut and has to go on.
+set -e
+folder=/boot/caramos-before
+{ [ -e $folder/vmlinuz ] && [ -e $folder/initrd.img ] && [ -e $folder/cmdline ]; } || exit 0
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+inside=$(make_system_path_relative_to_its_root $folder)
+found=$(prepare_grub_to_access_device "$GRUB_DEVICE_BOOT")
+cat <<EOF
+menuentry 'Quay về CaramOS 1.7 / Back to CaramOS 1.7' --class recovery --id caramos-before {
+$found
+linux $inside/vmlinuz $(cat $folder/cmdline)
+initrd $inside/initrd.img
+}
+EOF
+# After a start that failed GRUB shows its menu, and somebody sees this entry. Where it cannot write that down it always shows the
+# menu with UEFI, and never with BIOS (00_header).
+case " $($grub_probe --target=abstraction /boot/grub 2>/dev/null) $($grub_probe --target=fs /boot/grub 2>/dev/null) " in
+*" lvm "* | *" diskfilter "* | *" btrfs "* | *" zfs "*)
+cat <<EOF
+if [ "\$grub_platform" = pc ]; then
+set timeout_style=menu
+set timeout=5
+fi
+EOF
+;;
+esac
+cat <<EOF
+set caramos_root="\$root"
+$found
+if [ -f $inside/go ]; then
+set default=caramos-before
+set timeout_style=menu
+set timeout=3
+fi
+set root="\$caramos_root"
+EOF

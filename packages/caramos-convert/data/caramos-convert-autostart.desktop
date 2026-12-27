@@ -2,7 +2,7 @@
 Type=Application
 Name=Convert to CaramOS: what is left to do
 Name[vi]=Chuyển sang CaramOS: việc còn dở
-Comment=Shows once a conversion that did not finish, or its result
+Comment=Shows the result of a conversion once, or one that did not finish
 Comment[vi]=Báo việc chuyển máy còn dở, hoặc kết quả của lần chuyển trước
 Exec=caramos-convert --reminder
 Icon=system-software-update

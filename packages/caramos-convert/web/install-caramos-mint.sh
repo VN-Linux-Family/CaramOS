@@ -145,7 +145,7 @@ check_computer() {
     arch=$(dpkg --print-architecture 2>/dev/null || true)
     if [ "$arch" != amd64 ]; then
         stop 'Hệ điều hành trên máy này không phải bản 64 bit cho chip Intel hoặc AMD, nên không chuyển thẳng sang CaramOS được.' \
-            'The system on this computer is not one for 64-bit Intel or AMD processors, so it cannot be converted to CaramOS.'
+            'The system on this computer is not made for 64-bit Intel or AMD processors, so it cannot be converted to CaramOS.'
     fi
     if [ ! -e "$ROOT/etc/linuxmint/info" ]; then
         stop "Máy này không chạy Linux Mint nên không chuyển thẳng sang CaramOS được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới." \
@@ -176,7 +176,7 @@ fetch() {
         wget -q --tries=3 --timeout=20 -O "$2" "$1" </dev/null
     else
         stop 'Máy không có curl hay wget để tải file. Bạn cài một trong hai (sudo apt install curl) rồi chạy lại.' \
-            'Neither curl nor wget is here to download the file. Install one of them (sudo apt install curl), then run this again.'
+            'Neither curl nor wget is installed, so the file cannot be downloaded. Install one of them (sudo apt install curl), then run this again.'
     fi
 }
 
@@ -271,7 +271,7 @@ apt_run() {
         if [ -z "$told" ]; then
             told=1
             say 'Trình cập nhật của Linux Mint hoặc một chương trình cài đặt khác đang chạy. Mình đợi nó xong rồi làm tiếp, bạn không cần làm gì.' \
-                'The Update Manager of Linux Mint or another installer is at work. This waits until it is done; you need not do anything.'
+                'The Update Manager of Linux Mint or another installer is running. This waits until it is done; you do not need to do anything.'
         fi
         sleep "$WAIT_SECONDS"
     done
@@ -291,7 +291,7 @@ disk_full() {
 why() {
     if locked "$1"; then
         say 'Một chương trình cài đặt khác vẫn chạy sau 15 phút. Bạn đợi nó xong (hoặc khởi động lại máy) rồi chạy lại dòng lệnh.' \
-            'Another installer was still at work after 15 minutes. Wait until it is done, or restart the computer, then run the line again.'
+            'Another installer was still running after 15 minutes. Wait until it is done, or restart the computer, then run the line again.'
     elif grep -qE "dpkg was interrupted|dpkg --configure -a" "$1"; then
         say 'Lần cài phần mềm trước trên máy bị ngắt giữa chừng. Bạn chạy lệnh sudo dpkg --configure -a, đợi xong rồi chạy lại dòng lệnh.' \
             'An earlier install on this computer was cut off. Run sudo dpkg --configure -a, wait until it ends, then run the line again.'
@@ -326,7 +326,7 @@ install_package() {
         # A source that does not answer must not stop it here: what the package needs is mostly there already, and the
         # program names every such source before it asks.
         say 'Có nguồn phần mềm không cập nhật được (xem các dòng phía trên). Mình vẫn thử cài tiếp.' \
-            'A software source could not be updated (see above). The install is tried all the same.'
+            'A software source could not be updated (see above). The installation is tried anyway.'
     fi
     step 'Cài chương trình Chuyển sang CaramOS…' 'Installing Convert to CaramOS…'
     if ! apt_run "$WORK/install.log" install -y --no-install-recommends \
@@ -346,7 +346,7 @@ stop_after() {
     if [ -n "$GOES_ON" ] && installed; then
         printf '\n'
         say 'apt chưa cài được bản vừa tải, có thể vì lần chuyển trước bị ngắt giữa chừng. Chương trình có sẵn trên máy sẽ sửa và làm tiếp.' \
-            'apt could not install the file, maybe because the conversion was cut off. The program that is here already repairs that and goes on.'
+            'apt could not install the file, maybe because the conversion was cut off. The program that is already here repairs that and continues.'
         return 0
     fi
     printf '\n' >&2
@@ -419,7 +419,7 @@ menu_hint() {
 
 goes_on() {
     say 'Lần chuyển trước bị ngắt giữa chừng. Bạn đã đồng ý từ trước nên chương trình làm tiếp, không hỏi lại.' \
-        'The conversion was cut off before its end. You said yes to it then, so the program goes on without another question.'
+        'The conversion was cut off before its end. You said yes to it then, so the program continues without another question.'
 }
 
 open_window() {

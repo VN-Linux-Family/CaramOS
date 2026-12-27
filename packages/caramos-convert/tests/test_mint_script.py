@@ -610,7 +610,7 @@ class AptTests(ScriptCase):
         self.run_script()
         self.assertEqual(self.result.returncode, 1)
         self.assertEqual(len(self.calls("sleep")), 2)
-        self.assertIn("still at work after 15 minutes", self.result.stderr)
+        self.assertIn("still running after 15 minutes", self.result.stderr)
         self.assertEqual(self.calls("caramos-convert"), [])
 
     def test_what_apt_says_in_plain_words(self) -> None:
@@ -685,7 +685,7 @@ class CutConversionTests(ScriptCase):
         for wrong in ("dpkg --configure -a\n", "has not been converted", "install all updates", "has changed",
                       "leaves everything as it is", "asks you"):
             self.assertNotIn(wrong, self.output().replace(self.INTERRUPTED, ""))
-        self.assertIn("goes on", self.output())
+        self.assertIn("continues", self.output())
 
     def test_an_install_that_apt_refuses(self) -> None:
         for said in (self.INTERRUPTED, "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages."):

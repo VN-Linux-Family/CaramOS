@@ -181,18 +181,18 @@ WORDS: dict[str, dict[str, str]] = {
         "switch-vi": "Tiếng Việt",
         "switch-en": "English",
         "looking": "Looking at this computer…",
-        "busy": "Other software is being installed. This goes on once that is done.",
+        "busy": "Other software is being installed. This continues once that is done.",
         "offer-title": "Turn this computer into CaramOS",
         "offer-lead": "The Linux Mint on this computer becomes {name}, without a reinstall.",
         "keeps-bold": "Stays as it is:",
         "keeps": " your documents, photos and everything else in your home folder; the apps you have, Flatpaks "
                  "too; software sources you added yourself.",
         "changes-bold": "Changes:",
-        "changes": " the look of every account here (panel, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
+        "changes": " the look of every account here (taskbar, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
                    "and the way updates arrive. The old look settings are put aside, so you can bring them back.",
         "trial-bold": "A trial run comes first:",
         "trial": " once everything is downloaded, the whole change is tried on a copy, for {who}. If all is "
-                 "well, the real one starts by itself. If not, it ends there and you keep Linux Mint as it is.",
+                 "well, the real one starts automatically. If not, it ends there and you keep Linux Mint as it is.",
         "trial-all": "every account",
         "trial-some": "every account except those named under “Good to know”",
         "im-bold": "Typing:",
@@ -230,11 +230,11 @@ WORDS: dict[str, dict[str, str]] = {
         "notes": "Good to know",
         "details": "Details",
         "progress-title": "Converting to CaramOS",
-        "progress-close": "You can close this window; the work goes on, and the window comes back at the end.",
+        "progress-close": "You can close this window; the work continues, and the window comes back when it is done.",
         "ask-title": "The backup could not be made.",
-        "ask-body": "Timeshift reported an error. You can go on without a backup, or stop here and keep Linux Mint "
+        "ask-body": "Timeshift reported an error. You can continue without a backup, or stop here and keep Linux Mint "
                     "as it is.",
-        "continue": "Go on without a backup",
+        "continue": "Continue without a backup",
         "stop": "Stop",
         "converted-body": "Save your work, then restart to start using it. Each account gets the new look the first time "
                           "it logs in after that.",
@@ -255,10 +255,10 @@ WORDS: dict[str, dict[str, str]] = {
                       "internet, check that the disk has room, then press Try again.",
         "half-stuck-terminal": "The computer still works, but several restarts could not finish the job. Connect to "
                                "the internet, check that the disk has room, then run sudo caramos-convert again.",
-        "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then press "
-                "Try again.",
-        "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then "
-                         "run sudo caramos-convert again.",
+        "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the Trash, then "
+                "press Try again.",
+        "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the Trash, "
+                         "then run sudo caramos-convert again.",
         "full-half": "The computer still works.",
         "full-by-itself": "Once there is room, a restart finishes the job too.",
         "retry": "Try again",
@@ -268,13 +268,13 @@ WORDS: dict[str, dict[str, str]] = {
         "again": "press Check again",
         "again-terminal": "run sudo caramos-convert again",
         "again-open": "open Convert to CaramOS from the menu again",
-        "goes-on": "An earlier conversion was not finished. It goes on now.",
-        "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}\n"
+        "goes-on": "An earlier conversion was not finished. It continues now.",
+        "terminal-go-on": "If the connection drops, the conversion continues. To see how far it has got: {command}\n"
                           "Once that command is gone, the computer has been converted: restart it.",
         "login-note": "This computer has been converted to CaramOS. Restart it to start using it: sudo reboot",
         "ask-snapshot": "Make a Timeshift backup before the change? [Y/n] ",
         "ask-start": "Convert this computer to CaramOS now? [y/N] ",
-        "ask-continue": "Go on without a backup? [y/N] ",
+        "ask-continue": "Continue without a backup? [y/N] ",
         "said-later": "Nothing was changed.",
         "no-start": "This computer cannot be converted yet. Fix the points above, then run sudo caramos-convert again.",
         "can-convert": "This computer can be converted to CaramOS.",
@@ -377,7 +377,7 @@ PROBLEMS = {
                        "changed. Move {folder} to an ext4 partition, then {again}.",
         "foreign-source": "The repository {detail}, which you added, cannot be read. It is left as it is; the "
                           "conversion does not need it.",
-        "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
+        "battery": "The battery is at {detail}%. Please plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
         "wayland": "These accounts log in to a Wayland session: {names}. CaramOS cannot set up its look and Vietnamese "
                    "typing there yet. After the conversion, pick the session without “Wayland” in its name on the login "

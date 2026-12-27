@@ -414,6 +414,22 @@ class WindowTests(unittest.TestCase):
         one.press("back-go")
         self.assertEqual(self.ran, [["/usr/bin/caramos-upgrade", "--go-back"]])
 
+    def test_the_notes_of_the_new_version(self) -> None:
+        """Nobody who came up from 1.7 was ever offered 2.0's notes. The button is there only when there are some."""
+        with mock.patch.object(window, "has_notes", return_value=False):
+            self.assertNotIn("news", self.make(UPGRADED).buttons)
+        with mock.patch.object(window, "has_notes", return_value=True):
+            one = self.make(UPGRADED, press="news")
+            self.assertEqual((self.ran, one.page), ([["/usr/bin/caramos-ota-notifier", "--whats-new"]], "upgraded"))
+            self.assertLessEqual({"use", "news", "back"}, set(one.buttons))
+            self.assertNotIn("news", self.make(ARMED).buttons)
+
+    def test_an_update_center_without_that_page(self) -> None:
+        for state in (None, mock.Mock(running_version_rows=lambda _version: []), mock.Mock(running_version_rows=lambda _version: [("a", "b")])):
+            with mock.patch.dict(sys.modules, {"caramos_ota": mock.Mock(), "caramos_ota.release_metadata": mock.Mock(PRODUCT_VERSION="2.0.0"),
+                                               "caramos_ota_notifier": mock.Mock(), "caramos_ota_notifier.state": state}):
+                self.assertEqual(state is not None and bool(state.running_version_rows("")), window.has_notes())
+
     def test_the_way_back_that_does_not_begin(self) -> None:
         """No password, or an error: the person reads it, and the question stays."""
         one = self.make(UPGRADED, press="back")

@@ -120,6 +120,7 @@ WORDS = {
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
+        "news": "Có gì mới trong bản này",
         "back-ask-title": "Về lại CaramOS 1.7?",
         "back-ask": "Bạn lưu tài liệu đang mở trước đã. Máy khởi động lại rồi đưa hệ thống về như trước khi nâng, "
                     "mất khoảng 10 đến 30 phút. Bạn đừng tắt máy trong lúc đó. Tài liệu (kể cả làm sau khi nâng), "
@@ -282,6 +283,7 @@ WORDS = {
         "upgraded-way": "Does something not work, or not suit you? You can go back to CaramOS 1.7 until the end of {date}.",
         "back": "Go back to CaramOS 1.7…",
         "use": "Continue",
+        "news": "What's new in this version",
         "back-ask-title": "Go back to CaramOS 1.7?",
         "back-ask": "Save your open documents first. The computer restarts and puts the system back as it was before "
                     "the upgrade, in about 10 to 30 minutes. Please leave it on meanwhile. Documents (also the ones made since), "

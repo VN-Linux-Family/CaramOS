@@ -35,6 +35,7 @@ Gdk.set_program_class("caramos-upgrade")
 AGAIN = (PROGRAM, "--window")
 DISARM = (PROGRAM, "--disarm")
 GO_BACK = (PROGRAM, "--go-back")
+WHATS_NEW = ("/usr/bin/caramos-ota-notifier", "--whats-new")
 # systemd's offline update: while it points at the folder of the upgrade, the next start upgrades (arm.py of the engine).
 LINK = Path("/system-update")
 # After so long without a sign the page says that an old computer takes its time here.
@@ -48,6 +49,16 @@ def armed() -> bool:
     try:
         return os.readlink(LINK) == str(WORK)
     except OSError:
+        return False
+
+
+def has_notes() -> bool:
+    """Whether the Update Center has notes of the CaramOS that runs here, and can open them: that came with 2.0's."""
+    try:
+        from caramos_ota.release_metadata import PRODUCT_VERSION
+        from caramos_ota_notifier.state import running_version_rows
+        return bool(running_version_rows(PRODUCT_VERSION))
+    except Exception:  # noqa: BLE001 - the page is good without the button
         return False
 
 
@@ -245,7 +256,7 @@ class Controller(base.Controller):
         if result.details:
             self._details(result.details)
         self._note()
-        self._actions(result.actions)
+        self._actions((result.actions[0], "news", *result.actions[1:]) if self.page == "upgraded" and has_notes() else result.actions)
 
     def _page_later(self) -> None:
         """The person restarts later, and any start will do the upgrade: that has to be said once more."""
@@ -293,7 +304,7 @@ class Controller(base.Controller):
 
     def _actions(self, names: tuple[str, ...]) -> None:
         do = {"close": self.quit, "use": self.quit, "retry": self._retry, "check": self._retry, "restart": self._restart,
-              "restart-upgrade": self._restart_and_upgrade, "restart-later": self._restart_later, "disarm": self._disarm, "back": self._ask_back}
+              "restart-upgrade": self._restart_and_upgrade, "restart-later": self._restart_later, "disarm": self._disarm, "back": self._ask_back, "news": self._news}
         for number, name in enumerate(names):
             # What takes something back stands on its own side.
             aside = name in ("disarm", "back") and number > 0
@@ -342,6 +353,13 @@ class Controller(base.Controller):
             self.page = ""
             self.message = messages.result("disarmed")
         self.render()
+
+    def _news(self) -> None:
+        """The notes open beside this window, which stays: the way back is on it."""
+        try:
+            self.run(list(WHATS_NEW))
+        except OSError as error:
+            log(f"could not start {WHATS_NEW[0]}: {error}")
 
     def _ask_back(self) -> None:
         self.page = "back"

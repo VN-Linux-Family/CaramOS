@@ -43,7 +43,7 @@ PATCHED_FOR_RESOLUTE = {
 }
 
 # What a computer of 1.x has before it goes to 2.0: the main PPA on 24 December 2026, then 1.7.0.1's list
-# (ppa_packages.json); 1.7.0.2 changes caramos-ota and caramos-desktop only. A higher number for noble comes in here.
+# (ppa_packages.json), then what 1.7.0.4 leaves; 1.7.0.2 and 1.7.0.3 change no number here. A higher number for noble comes in here.
 LEFT_BY_1X = {
     "caramos-artwork": ("0.2", "0.2.1"),
     "caramos-business": ("0.4.3", "0.4.4", "0.4.5", "0.4.6"),
@@ -152,7 +152,7 @@ class Numbers(unittest.TestCase):
         self.assertEqual(folders - set(tool.OWN_RELEASE), tested)
 
     def test_a_computer_that_comes_up_from_1x_gets_an_upgrade(self):
-        """What 1.7.0.1 and 1.7.0.2 leave on a computer, against what 2.0 has: never the same number, never a lower one."""
+        """What 1.7.0.1 to 1.7.0.4 leave on a computer, against what 2.0 has: never the same number, never a lower one."""
 
         rows = {row.source: row.version for row in series_list.rows(TOP, ppa.BY_UBUNTU["resolute"])}
         for source, versions in LEFT_BY_1X.items():
@@ -174,7 +174,8 @@ class Numbers(unittest.TestCase):
     def test_the_numbers_of_the_releases(self):
         """caramos-ota and caramos-desktop: from 1.7.0.1 or a hotfix after it, through the test builds of 2.0.0, to 2.0.0."""
 
-        for last in ("1.7.0-0caramos1", "1.7.0.1-0caramos1", "1.7.0.1-0caramos2", "1.7.0.2-0caramos1", "1.7.0.3-0caramos1"):
+        for last in ("1.7.0-0caramos1", "1.7.0.1-0caramos1", "1.7.0.1-0caramos2", "1.7.0.2-0caramos1", "1.7.0.3-0caramos1",
+                     "1.7.0.4-0caramos1"):
             self.assert_rising(last, "2.0.0~test0-0caramos1", "2.0.0~test1-0caramos1", "2.0.0~test2-0caramos1",
                                "2.0.0-0caramos1", "2.0.0-0caramos2", "2.0.0.1-0caramos1")
         # Why the release commit comes before the evening: a tree that still says 1.7.0.1 gives a number BELOW 1.7.0.1.

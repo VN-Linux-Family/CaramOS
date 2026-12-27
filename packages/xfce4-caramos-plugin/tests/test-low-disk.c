@@ -19,6 +19,27 @@
 
 static char *started;
 
+/* The watch asks GIO; these two stand in for it, as symbols of the program come before those of a library: a home folder
+ * on a network that hangs, whose question is only counted, and the look that the timer does once a minute. */
+static guint home_asked;
+static GAsyncReadyCallback home_answer;
+static GSourceFunc timer_look;
+
+void
+g_file_query_info_async (GFile *file, const char *attributes, GFileQueryInfoFlags flags, int priority,
+                         GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data)
+{
+  home_asked++;
+  home_answer = callback;
+}
+
+guint
+g_timeout_add_seconds (guint interval, GSourceFunc function, gpointer data)
+{
+  timer_look = function;
+  return g_timeout_add (interval * 1000, function, data);
+}
+
 static gboolean
 note_command (const char *const *argv)
 {
@@ -82,6 +103,29 @@ test_words_and_buttons (void)
   cc_spawn_set_hook (NULL);
 }
 
+static void
+test_home_that_hangs (void)
+{
+  GObject *watch = cc_low_disk_new ();
+  GFile *home = g_file_new_for_path (g_get_home_dir ());
+  GTask *task;
+
+  g_assert_nonnull (timer_look);
+  for (guint minute = 0; minute < 5; minute++)
+    timer_look (watch);
+  g_assert_cmpuint (home_asked, ==, 1); /* each question holds a thread */
+  /* The network is back, with an error or not: asked again. */
+  task = g_task_new (home, NULL, home_answer, watch);
+  g_task_return_new_error (task, G_IO_ERROR, G_IO_ERROR_TIMED_OUT, "for this test");
+  g_object_unref (task);
+  while (g_main_context_iteration (NULL, FALSE))
+    ;
+  timer_look (watch);
+  g_assert_cmpuint (home_asked, ==, 2);
+  g_object_unref (home);
+  g_object_unref (watch);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -89,5 +133,6 @@ main (int argc, char **argv)
   g_test_add_func ("/low-disk/limits", test_limits);
   g_test_add_func ("/low-disk/not-again-and-again", test_not_again_and_again);
   g_test_add_func ("/low-disk/words-and-buttons", test_words_and_buttons);
+  g_test_add_func ("/low-disk/home-that-hangs", test_home_that_hangs);
   return g_test_run ();
 }

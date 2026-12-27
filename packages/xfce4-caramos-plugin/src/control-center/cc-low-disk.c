@@ -81,6 +81,7 @@ struct _CcLowDisk
   guint32 notice; /* the last one, 0 for none */
   CcLowDiskState system;
   CcLowDiskState home;
+  gboolean home_asked; /* no answer about the home folder yet */
 };
 
 G_DEFINE_FINAL_TYPE (CcLowDisk, cc_low_disk, G_TYPE_OBJECT)
@@ -152,6 +153,8 @@ looked_at (GObject *source, GAsyncResult *result, gpointer user_data, gboolean h
   GFileInfo *info = g_file_query_filesystem_info_finish (G_FILE (source), result, &error);
   CcLowDisk *self = user_data;
 
+  if (home && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+    self->home_asked = FALSE;
   if (info == NULL)
     {
       g_debug ("low disk: %s", error->message);
@@ -184,14 +187,20 @@ on_home (GObject *source, GAsyncResult *result, gpointer user_data)
 static void
 on_home_drive (GObject *source, GAsyncResult *result, gpointer user_data)
 {
-  CcLowDisk *self;
-  GFileInfo *info = g_file_query_info_finish (G_FILE (source), result, NULL);
+  CcLowDisk *self = user_data;
+  GError *error = NULL;
+  GFileInfo *info = g_file_query_info_finish (G_FILE (source), result, &error);
   GFileInfo *system;
   GFile *root;
 
   if (info == NULL)
-    return; /* also when cancelled: the object is gone */
-  self = user_data;
+    {
+      /* Cancelled: the object is gone. */
+      if (!g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+        self->home_asked = FALSE;
+      g_error_free (error);
+      return;
+    }
   /* The system's own drive never waits for a network. */
   root = g_file_new_for_path ("/");
   system = g_file_query_info (root, G_FILE_ATTRIBUTE_ID_FILESYSTEM, G_FILE_QUERY_INFO_NONE, NULL, NULL);
@@ -199,12 +208,15 @@ on_home_drive (GObject *source, GAsyncResult *result, gpointer user_data)
       && g_strcmp0 (g_file_info_get_attribute_string (info, G_FILE_ATTRIBUTE_ID_FILESYSTEM),
                     g_file_info_get_attribute_string (system, G_FILE_ATTRIBUTE_ID_FILESYSTEM)) != 0)
     g_file_query_filesystem_info_async (G_FILE (source), ATTRIBUTES, G_PRIORITY_LOW, self->cancellable, on_home, self);
+  else
+    self->home_asked = FALSE;
   g_clear_object (&system);
   g_object_unref (root);
   g_object_unref (info);
 }
 
-/* Each question goes to a thread of GIO: a home folder on a network that hangs must not hold the panel. */
+/* Each question goes to a thread of GIO: a home folder on a network that hangs must not hold the panel. Its thread waits
+ * then, so it is not asked again before it answered: one more thread a minute would take them all. */
 static gboolean
 look (gpointer user_data)
 {
@@ -213,8 +225,12 @@ look (gpointer user_data)
   GFile *home = g_file_new_for_path (g_get_home_dir ());
 
   g_file_query_filesystem_info_async (root, ATTRIBUTES, G_PRIORITY_LOW, self->cancellable, on_system, self);
-  g_file_query_info_async (home, G_FILE_ATTRIBUTE_ID_FILESYSTEM, G_FILE_QUERY_INFO_NONE, G_PRIORITY_LOW,
-                           self->cancellable, on_home_drive, self);
+  if (!self->home_asked)
+    {
+      self->home_asked = TRUE;
+      g_file_query_info_async (home, G_FILE_ATTRIBUTE_ID_FILESYSTEM, G_FILE_QUERY_INFO_NONE, G_PRIORITY_LOW,
+                               self->cancellable, on_home_drive, self);
+    }
   g_object_unref (root);
   g_object_unref (home);
   return G_SOURCE_CONTINUE;

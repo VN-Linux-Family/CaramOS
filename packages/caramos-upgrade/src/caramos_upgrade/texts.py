@@ -31,6 +31,7 @@ WORDS = {
         "download": "Cần tải {download}. Nâng xong, hệ thống chiếm thêm {growth}.",
         "no-growth": "Cần tải {download}. Nâng xong, hệ thống không chiếm thêm chỗ.",
         "removes": "Các gói sẽ gỡ: {names}.",
+        "line-of": "{file}, dòng {number}",
         "way-back": "Đường quay về: máy tự cất một bản sao hệ thống trước khi nâng.",
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
@@ -89,6 +90,7 @@ WORDS = {
         "download": "Download: {download}. The system takes {growth} more afterwards.",
         "no-growth": "Download: {download}. The system takes no more room afterwards.",
         "removes": "To be removed: {names}.",
+        "line-of": "{file}, line {number}",
         "way-back": "The way back: a copy of the system is put aside before the upgrade.",
         "way-back-timeshift": "The way back: a Timeshift snapshot is made before the upgrade.",
         "problems": "To fix before the upgrade:",
@@ -236,8 +238,13 @@ PROBLEMS = {
                  "dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn. Tài khoản MySQL còn đăng nhập "
                  "kiểu cũ (mysql_native_password, hay gặp ở trang web PHP lâu năm) sẽ không vào được nữa, nên bạn đổi kiểu đăng nhập "
                  "cho các tài khoản đó trước.",
+        "mysql-setting": "MySQL 8.4 không còn những cài đặt dưới đây. Chỉ cần sót một dòng là MySQL không khởi động được, và "
+                         "máy không nâng xong:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
                    "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
+        "postgresql": "Dữ liệu PostgreSQL {version} trên máy (cụm {cluster}) vẫn nằm yên và vẫn dùng được sau khi nâng, nhưng PostgreSQL "
+                      "{version} không được cập nhật nữa. Bạn đừng gỡ nó khi chưa chuyển dữ liệu. Nâng xong, bạn chạy dòng lệnh dưới đây "
+                      "để chuyển dữ liệu sang PostgreSQL 18.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
         "local-pkg": "Phần mềm này không có trong kho nào, thường là do bạn tự cài từ file: {names}. Nâng xong, máy vẫn giữ bản "
@@ -329,8 +336,13 @@ PROBLEMS = {
         "mysql": "The upgrade brings MySQL 8.4, which rewrites your databases in a form that MySQL 8.0 cannot read. Save a copy in "
                  "your own folder first, with the line below. MySQL accounts that still log in the old way (mysql_native_password, "
                  "common with older PHP sites) will be locked out, so change those before you upgrade.",
+        "mysql-setting": "MySQL 8.4 no longer has the settings below. It does not start while one of them is there, and the "
+                         "upgrade would not finish:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
         "mariadb": "The upgrade brings MariaDB 11.8, which rewrites your databases in a form that MariaDB 10.11 cannot read. Save a "
                    "copy in your own folder first, with the line below.",
+        "postgresql": "Your databases in PostgreSQL {version} (cluster {cluster}) stay as they are and go on working after the "
+                      "upgrade, but PostgreSQL {version} gets no more updates. Keep it until the data is moved: after the upgrade, "
+                      "the line below moves it to PostgreSQL 18.",
         "foreign-pkg": "This software from {place} does not exist for CaramOS 2 yet: {names}. Remove it, or wait for "
                        "the repository, then {again}.",
         "local-pkg": "No repository has this software, which was probably installed from a file: {names}. It keeps its old "
@@ -517,6 +529,7 @@ COMMANDS = {
     "dkms-kernel": "sudo apt remove {detail}",
     "mysql": "sudo mysqldump --all-databases --routines --events --single-transaction > ~/mysql.sql",
     "mariadb": "sudo mariadb-dump --all-databases --routines --events --single-transaction > ~/mariadb.sql",
+    "postgresql": "sudo pg_upgradecluster {detail}",
 }
 # Drivers that no menu shows, as people speak of them.
 BROADCOM = {"vi": "driver Wi-Fi Broadcom ({name})", "en": "Broadcom's Wi-Fi driver ({name})"}
@@ -590,6 +603,11 @@ def problem(lang: str, code: str, detail: str, *, names: Names | None = None, wi
         values["names"] = joined(lang, words)
     elif code == "dkms-kernel":
         values["names"] = ", ".join(DRIVERS[one][lang].format(name=one) if one in DRIVERS else named(lang, one, names) for one in words)
+    elif code == "postgresql":
+        values |= {"version": words[0], "cluster": words[1]}
+    elif code == "mysql-setting":
+        lines = re.findall(r"(?m)^(.+):(\d+) (\S+)$", detail)
+        values["lines"] = "\n".join(f"• {word(lang, 'line-of', file=printable(file), number=number)}: {one}" for file, number, one in lines)
     elif code == "dkms":
         # card/1.0
         values["names"] = ", ".join(re.sub("/(.+)", r" (\1)", one) for one in words)

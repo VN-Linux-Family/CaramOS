@@ -11,7 +11,7 @@ from pathlib import Path
 from caramos_convert import checks as convert_checks
 from caramos_convert.view import Simulation, _read, _source_files, whose
 
-from . import dkms, drivers, kernel, mint, sources
+from . import dkms, drivers, kernel, mint, mysql, sources
 from .finding import Found
 from .view import Known, UpgradeView
 
@@ -92,7 +92,8 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
             or BOOT.fullmatch(name) or name in left or name in used)]
     if lost:
         found.add("removes", " ".join(lost))
-    _databases(found)
+    _databases(view.root, found)
+    keep = _old_clusters(view.root, here, then, found)
     # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
     # version from a source that is gone.
     stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
@@ -105,18 +106,32 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         found.add("behind", " ".join(behind))
     if stays := [name for name in old if name not in behind]:
         found.add("stays", " ".join(stays))
-    if gone := [name for name in dropped if name in stay]:
+    if gone := [name for name in dropped if name in stay and name not in keep]:
         found.add("dropped", " ".join(gone))
 
 
-def _databases(found: Found) -> None:
+def _databases(root: Path, found: Found) -> None:
     """The servers whose new version rewrites the data at its first start, so that the old one cannot read it any more (seen with
     the packages of 24.04 and 26.04). The person has to save a copy before, as nothing but the way back brings it again."""
     comes = {*found.simulation.installs, *found.simulation.upgrades}
     if "mysql-server" in comes and "mysql-server-8.0" in found.simulation.removals:
         found.add("mysql")
+        if lines := mysql.refused(root):
+            found.add("mysql-setting", "\n".join(lines))
     if "mariadb-server" in found.simulation.upgrades:
         found.add("mariadb")
+
+
+def _old_clusters(root: Path, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:
+    """PostgreSQL keeps each version in packages of its own. The one that the new release has not got stays, runs on with its
+    data and gets no updates, until the person moves the data: a line for each cluster. Gives the packages these need."""
+    need = set()
+    for name in here:
+        if (match := re.fullmatch(r"postgresql-(\d+)", name)) and name in then and not then[name].addresses:
+            for cluster in sorted(root.glob(f"etc/postgresql/{match[1]}/*/postgresql.conf")):
+                found.add("postgresql", f"{match[1]} {cluster.parent.name}")
+                need |= {name, f"postgresql-client-{match[1]}"}
+    return need
 
 
 def _new_already(root: Path) -> list[str]:

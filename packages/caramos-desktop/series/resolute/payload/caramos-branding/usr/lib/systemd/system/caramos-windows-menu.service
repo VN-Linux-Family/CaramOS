@@ -1,0 +1,11 @@
+[Unit]
+Description=Boot menu: how Windows with BitLocker is started
+ConditionPathIsDirectory=/sys/firmware/efi/efivars
+ConditionPathExists=/boot/grub/grub.cfg
+ConditionPathExists=/etc/grub.d/30_caramos-windows
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/caramos/windows-with-bitlocker --refresh
+Nice=19
+IOSchedulingClass=idle

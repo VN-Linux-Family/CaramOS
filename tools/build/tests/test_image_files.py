@@ -1681,7 +1681,8 @@ cat {fake}/$file
         names = self.windows_functions()
         exec(compile(ast.Module(body=[method], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
         part = types.SimpleNamespace
-        for locale, words in (("vi_VN.UTF-8", "Ổ Windows đang khóa bằng BitLocker."), ("en_US.UTF-8", "Your Windows drive is locked with BitLocker.")):
+        for locale, words in (("vi_VN.UTF-8", "Ổ Windows đang khóa bằng BitLocker. Bạn nên lưu sẵn khóa khôi phục"),
+                              ("en_US.UTF-8", "Your Windows drive is locked with BitLocker. Save its 48-digit recovery key")):
             page = mock.MagicMock()
             ui = part(page_advanced=page, controller=part(_wizard=part(locale=locale)))
             with mock.patch.dict(sys.modules, {"gi": gtk, "gi.repository": gtk}):

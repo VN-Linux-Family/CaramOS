@@ -1,0 +1,6 @@
+# On by the link in timers.target.wants beside it. To switch it off: sudo systemctl mask caramos-windows-menu.timer
+[Unit]
+Description=Boot menu: look once after the start whether BitLocker of Windows has changed
+
+[Timer]
+OnBootSec=45s

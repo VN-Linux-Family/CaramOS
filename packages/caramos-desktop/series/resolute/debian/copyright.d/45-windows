@@ -1,0 +1,6 @@
+Files: series/resolute/payload/caramos-branding/boot/grub/caramos-windows.psf
+Copyright: none, public domain
+License: public-domain-console-font
+ "All console fonts are public domain by nature." (the copyright file of console-setup)
+Comment: Vietnamese-Fixed16.psf.gz of Ubuntu 26.04's package console-setup-linux, unpacked. The fixed font of the X
+ Window System in the size 8x16, with the letters of Vietnamese, for a message on the screen before CaramOS starts.

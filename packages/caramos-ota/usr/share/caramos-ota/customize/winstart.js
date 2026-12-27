@@ -690,19 +690,20 @@ var WinStart = class WinStart {
         box.add(new St.Label({style_class: 'caramos-ws-name', text: GLib.get_real_name() || GLib.get_user_name()}),
                 {y_fill: false, y_align: St.Align.MIDDLE});
         user.set_child(box);
-        // Windows 11's account menu and power menu; restart and shut down act at once, as there.
+        // Windows 11's account menu and power menu. Cinnamon's own question comes before the session ends: logging out with
+        // --no-prompt skips it, and a program with unsaved work then holds the session up without a word.
         user.connect('clicked', () => this._flyout(user, [
             [null, tr('Đổi cài đặt tài khoản', 'Change account settings'), 'cinnamon-settings user'],
             [null, tr('Khoá', 'Lock'), 'cinnamon-screensaver-command --lock'],
-            [null, tr('Đăng xuất', 'Sign out'), 'cinnamon-session-quit --logout --no-prompt'],
+            [null, tr('Đăng xuất', 'Sign out'), 'cinnamon-session-quit --logout'],
         ], false));
         foot.add(user, {expand: true, x_fill: false, x_align: St.Align.START, y_fill: false, y_align: St.Align.MIDDLE});
         const power = new St.Button({style_class: 'caramos-ws-power', reactive: true, track_hover: true,
                                      child: new St.Icon({icon_name: 'system-shutdown-symbolic', icon_size: 16})});
         power.connect('clicked', () => this._flyout(power, [
             [SLEEP_ICON, tr('Ngủ', 'Sleep'), 'systemctl suspend'],
-            ['system-shutdown-symbolic', tr('Tắt máy', 'Shut down'), 'cinnamon-session-quit --power-off --no-prompt'],
-            ['system-reboot-symbolic', tr('Khởi động lại', 'Restart'), 'cinnamon-session-quit --reboot --no-prompt'],
+            ['system-shutdown-symbolic', tr('Tắt máy', 'Shut down'), 'cinnamon-session-quit --power-off'],
+            ['system-reboot-symbolic', tr('Khởi động lại', 'Restart'), 'cinnamon-session-quit --reboot'],
         ], true));
         foot.add(power, {x_fill: false, y_fill: false, y_align: St.Align.MIDDLE});
         return foot;

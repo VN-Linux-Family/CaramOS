@@ -1,0 +1,150 @@
+#!/bin/sh
+# Windows whose drive is locked with BitLocker, started from CaramOS's boot menu without its recovery key.
+#
+# BitLocker's key opens only when the firmware itself has started Windows: behind GRUB it finds other measurements in the
+# TPM and asks for the 48 digits. GRUB cannot tell the firmware what to start next, a kernel can. So the entry "Windows"
+# (/etc/grub.d/30_caramos-windows) starts CaramOS's kernel with this file as the first program (rdinit=), before any disk
+# is opened. It sets BootNext, which counts for one start only, and restarts. BootOrder stays, no disk is written.
+# When something is missing it says so and becomes the ordinary first program: CaramOS starts. It never waits for a key.
+#
+# GRUB hands this file to the kernel beside the initrd ("newc:"), so it works with every kernel, also with an initrd that
+# was made before the file came. It has only what an initrd has: busybox, without od, hexdump, head and chattr.
+#
+#   caramos-windows find PARTUUID    on a running system: the number of the firmware's entry, as 0003
+
+vars=${CARAMOS_EFIVARS:-/sys/firmware/efi/efivars}
+global=8be4df61-93ca-11d2-aa0d-00e098032b8c
+# How often it was tried. The kernel lets a new start overwrite only variables that it knows, so this one has the name
+# space of the kernel's own crash records, which passes over names it does not know.
+tries=$vars/CaramosWindows-cfc8fc79-be2e-4ddc-97f0-9f98bfe298a0
+
+# The bytes of a partition's id as the firmware writes them, the way plain() leaves them.
+id_bytes() {
+    set -- $(echo "$1" | sed 's/^\(..\)\(..\)\(..\)\(..\)-\(..\)\(..\)-\(..\)\(..\)-/\4\3\2\1\6\5\8\7/; s/-//g; s/../& /g')
+    for byte; do
+        case $byte in
+            00) ;;
+            0[aA]) printf '\001' ;;
+            *) printf "\\$(printf %03o "0x$byte")" ;;
+        esac
+    done
+}
+
+# A variable as text: a shell and grep take no zero bytes, and a line end inside an id would split it.
+plain() { tr -d '\000' < "$1" | tr '\n' '\001'; }
+
+# The number changes when a person or Windows writes the list anew, so it is looked up each time: by the loader and by
+# the partition it is on. An entry that is switched off does not count.
+find_entry() {
+    id=$(id_bytes "$1")
+    [ -n "$id" ] || return 1
+    for entry in "$vars"/Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-"$global"; do
+        [ -r "$entry" ] || continue
+        plain "$entry" | LC_ALL=C grep -qiF '\EFI\Microsoft\Boot\bootmgfw.efi' || continue
+        plain "$entry" | LC_ALL=C grep -qF -- "$id" || continue
+        # The first byte after the four of efivarfs, its lowest bit: 1 is "active".
+        [ -n "$(tail -c +5 "$entry" | cut -b 1 | sed -n 1p | tr -dc '\001\003\005\007\011\013\015\017')" ] || continue
+        number=${entry##*/Boot}
+        echo "${number%%-*}"
+        return 0
+    done
+    return 1
+}
+
+# With "remember the last choice" a firmware that comes back without Windows would restart for ever. Three starts, each
+# within three minutes of the one before, are allowed: an update of Windows restarts that often.
+too_often() {
+    now=$(cat "${CARAMOS_RTC:-/sys/class/rtc/rtc0/since_epoch}" 2>/dev/null) || now=0
+    count=0 last=0
+    if [ -r "$tries" ]; then
+        set -- $(tail -c +5 "$tries")
+        count=${1:-0} last=${2:-0}
+    fi
+    case "$count$last$now" in *[!0-9]*) count=0 last=0 now=0 ;; esac
+    if [ $((now - last)) -lt 0 ] || [ $((now - last)) -ge 180 ]; then
+        count=0
+    fi
+    if [ "$count" -ge 3 ]; then
+        rm -f "$tries"
+        return 0
+    fi
+    printf '\007\000\000\000%s %s' "$((count + 1))" "$now" > "$tries"
+    return 1
+}
+
+# start_windows PARTUUID: does not come back when all goes well; else $why has the reason, Vietnamese|English.
+start_windows() {
+    if [ "$1" = gone ]; then
+        why="Không thấy Windows trên ổ đĩa nữa.|Windows is no longer on the drive."
+        return 1
+    fi
+    [ -d "$vars" ] && [ -n "$(ls "$vars" 2>/dev/null)" ] || mount -t efivarfs efivarfs "$vars" 2>/dev/null
+    why="Danh sách khởi động của máy không có Windows.|This computer's boot list has no Windows."
+    number=$(find_entry "$1") || return 1
+    # A firmware deletes BootNext before it follows it. Still there: this one does not follow it.
+    why="Máy này không nhận lệnh mở thẳng Windows.|This computer cannot start it directly."
+    if [ -e "$vars/BootNext-$global" ]; then
+        rm -f "$vars/BootNext-$global"
+        return 1
+    fi
+    if [ -n "$2" ] && too_often; then
+        why="Đã thử ba lần mà Windows không mở.|Windows did not start, after three tries."
+        return 1
+    fi
+    low=${number#??} high=${number%??}
+    printf "\\007\\000\\000\\000\\$(printf %03o "0x$low")\\$(printf %03o "0x$high")" 2>/dev/null > "$vars/BootNext-$global" || return 1
+    reboot -f
+    sleep 10
+    echo b > "${CARAMOS_SYSRQ:-/proc/sysrq-trigger}"
+    sleep 10
+    rm -f "$vars/BootNext-$global"
+    return 1
+}
+
+if [ "$1" = find ]; then
+    find_entry "$2"
+    exit
+fi
+[ "$$" = 1 ] || { echo "caramos-windows: only for the start of the computer" >&2; exit 2; }
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# Not a mounted /dev: these files keep it busy, and the ordinary first program wants to mount its own.
+mkdir -p /proc /sys /dev
+[ -e /dev/null ] || mknod /dev/null c 1 3
+[ -e /dev/tty1 ] || mknod /dev/tty1 c 4 1
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+partition='' again=''
+for word in $(cat /proc/cmdline); do
+    case $word in
+        caramos.windows=*) partition=${word#*=} ;;
+        caramos.windows_again) again=1 ;;
+    esac
+done
+start_windows "$partition" "$again"
+
+# The kernel's own font has no Vietnamese letters; this one comes along like this file. After a quiet start the console
+# comes some time after the first letter on it (a blank is none), and a font given before that is lost.
+printf . > /dev/tty1
+for _ in 1 2 3 4 5; do
+    sleep 1
+    ! grep -qs 1 $(grep -ls 'frame buffer' /sys/class/vtconsole/*/name | sed 's/name$/bind/') /dev/null || break
+done
+setfont -C /dev/tty1 /caramos-windows.psf 2>/dev/null
+{
+    printf '\033[2J\033[H\n\n'
+    printf '  %s\n' "Chưa mở được Windows. ${why%%|*}"
+    [ "$partition" = gone ] || printf '  %s\n' "Bạn bật lại máy, bấm phím chọn ổ khởi động (thường là F12, F9 hay Esc)," \
+        "rồi chọn Windows Boot Manager."
+    printf '  %s\n' "CaramOS sẽ mở sau 10 giây." "" "Windows could not be started. ${why#*|}"
+    [ "$partition" = gone ] || printf '  %s\n' "Restart, press the key for the boot list (often F12, F9 or Esc)" \
+        "and choose Windows Boot Manager."
+    printf '  %s\n' "CaramOS starts in 10 seconds."
+} > /dev/tty1 2>/dev/null
+sleep 1
+setfont -C /dev/tty1 /caramos-windows.psf 2>/dev/null
+sleep 9
+umount /sys/firmware/efi/efivars 2>/dev/null
+umount /sys
+umount /proc
+exec /init

@@ -1,0 +1,11 @@
+# The boot menu's own entry for a Windows with BitLocker goes with the package: without the program that finds it, GRUB's
+# script for the other systems has Windows again. 20-boot.postrm has written the menu when it has CaramOS's theme; here
+# is the menu without it. When it cannot be written, the old entry finds its file gone and starts Windows behind GRUB.
+menu=$DPKG_ROOT/boot/grub/grub.cfg
+case "$1" in
+    remove)
+        if [ -f "$menu" ] && grep -q '^[[:space:]]*# caramos-windows: ' "$menu"; then
+            caramos_boot_menu || true
+        fi
+        ;;
+esac

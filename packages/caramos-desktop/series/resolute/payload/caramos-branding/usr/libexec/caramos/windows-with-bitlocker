@@ -1,0 +1,139 @@
+#!/usr/bin/python3 -IB
+"""The Windows on this computer that asks for BitLocker's 48-digit recovery key unless the firmware itself starts it.
+
+BitLocker's key lies in the TPM and opens only after the same start as the one it was bound to, and the header of the
+locked drive says which measurements count (PCR):
+  7, 11         Windows was started by the firmware, with Secure Boot. Behind GRUB it asks for the key.
+  0, 2, 4, 11   BitLocker was switched on while Windows had been started from our menu (or without Secure Boot). Started
+                by the firmware it would ask now; from the menu it does not. That entry stays as it is.
+Only the first kind is named here, one line each, for the boot menu (/etc/default/grub.d/61_caramos-windows.cfg and
+/etc/grub.d/30_caramos-windows):
+  <id of the file system with Windows' loader>|<id of that partition>|<its device>|<one, or more: how many Windows>
+Nothing at all without UEFI, without such a Windows in the firmware's own list, or when the person hid it from the menu
+($GRUB_OS_PROBER_SKIP_LIST). It mounts nothing and only reads.
+
+  windows-with-bitlocker --refresh   writes the menu again when it does not fit any more: Windows can switch BitLocker
+                                     on and off, and bind its key anew, while CaramOS is off (caramos-windows-menu.timer)
+"""
+
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+
+START = os.environ.get("CARAMOS_WINDOWS_START", "/boot/grub/caramos-windows")
+EFIVARS = os.environ.get("CARAMOS_EFIVARS", "/sys/firmware/efi/efivars")
+MENU = os.environ.get("CARAMOS_GRUB_CFG", "/boot/grub/grub.cfg")
+SETTINGS = os.environ.get("CARAMOS_GRUB_DEFAULT", "/etc/default/grub")
+EFI, DATA = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7"
+SIGNATURE = b"-FVE-FS-"
+
+
+def output(*command):
+    return subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, check=True).stdout
+
+
+def entries(data, start, end):
+    """The records of BitLocker's header: a length, what it is, the kind of its content, then the content."""
+    while start + 8 <= end:
+        length, what, kind = struct.unpack_from("<3H", data, start)
+        if length < 8:
+            return
+        yield what, kind, data[start + 8:start + length]
+        start += length
+
+
+def bound_to_firmware(device):
+    """Whether the key in the TPM is bound to PCR 7. False when anything is not as expected."""
+    with open(device, "rb", buffering=0) as drive:
+        first = drive.read(512)
+        if first[3:11] != SIGNATURE:
+            return False
+        for offset in struct.unpack_from("<3Q", first, 0xB0):  # three copies of the same
+            drive.seek(offset)
+            data = drive.read(65536)
+            if data[:8] != SIGNATURE:
+                continue
+            size, _version, header = struct.unpack_from("<3I", data, 64)
+            for what, kind, key in entries(data, 64 + header, min(64 + size, len(data))):
+                if what == 2 and kind == 8 and struct.unpack_from("<H", key, 26)[0] & 0xFF00 == 0x0100:  # opened by the TPM
+                    for _, inner, content in entries(key, 28, len(key)):
+                        if inner == 6:
+                            return bool(struct.unpack_from("<I", content)[0] & 1 << 7)
+            return False
+    return False
+
+
+def partitions(nodes, disk=None):
+    for node in nodes:
+        if node.get("parttype"):
+            yield node, disk
+        yield from partitions(node.get("children", []), disk or node["name"])
+
+
+def in_firmware(partuuid):
+    return subprocess.run(["sh", START, "find", partuuid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def windows():
+    if not os.path.isdir(EFIVARS) or not os.path.isfile(START):
+        return []
+    parts = list(partitions(json.loads(output("lsblk", "-Jpo", "NAME,PARTTYPE,FSTYPE,UUID,PARTUUID,RM"))["blockdevices"]))
+    drives = [(node, disk) for node, disk in parts if node["parttype"] == DATA and node["fstype"] in ("ntfs", "BitLocker")]
+    if not any(node["fstype"] == "BitLocker" for node, _ in drives):
+        return []
+    skip = re.split(r"[\s,;]+", os.environ.get("GRUB_OS_PROBER_SKIP_LIST", "").lower())
+    loaders = [(node, disk) for node, disk in parts
+               if node["parttype"] == EFI and node["uuid"] and node["partuuid"] and in_firmware(node["partuuid"])]
+    found = []
+    for node, disk in loaders:
+        if any(word.partition("@")[0] == node["uuid"].lower() for word in skip):
+            continue
+        # Windows' loader can be on another disk than Windows: with no drive of Windows beside it, every fixed disk counts.
+        near = [drive for drive, other in drives if other == disk] or [drive for drive, _ in drives if not drive["rm"]]
+        if any(drive["fstype"] == "BitLocker" and bound_to_firmware(drive["name"]) for drive in near):
+            found.append("|".join((node["uuid"], node["partuuid"], node["name"], "more" if len(loaders) > 1 else "one")))
+    return found
+
+
+def refresh():
+    with open(MENU, encoding="utf-8", errors="replace") as menu:
+        have = set(re.findall(r"^\s*# caramos-windows: (\S+)$", menu.read(), re.M))
+    # As update-grub reads them; the one of CaramOS among them asks this program.
+    want = output("sh", "-c", '. "$1"; for f in "$1".d/*.cfg; do [ ! -e "$f" ] || . "$f"; done; echo "$CARAMOS_WINDOWS"', "sh", SETTINGS)
+    if have == {line.split("|")[1] for line in want.split()}:
+        return 0
+    states = subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Status}\n", "linux-image-*"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True).stdout.split()
+    if any(state not in ("installed", "config-files", "not-installed") for state in states):
+        print("a kernel is not finished; it writes the boot menu when it is")
+        return 0
+    # Beside the old menu and then in its place: a full disk or a power cut never leaves half a menu.
+    new = MENU + ".caramos-new"
+    try:
+        subprocess.run(["update-grub", "-o", new], check=True)
+        if os.path.getsize(new) == 0:
+            raise OSError("the new menu is empty")
+        os.chmod(new, os.stat(MENU).st_mode & 0o777)
+        with open(new, "rb") as written:
+            os.fsync(written.fileno())
+        os.replace(new, MENU)
+    except (OSError, subprocess.CalledProcessError) as error:
+        for leftover in (new, new + ".new"):
+            if os.path.exists(leftover):
+                os.unlink(leftover)
+        print(f"the boot menu stays as it is: {error}")
+        return 1
+    print("the boot menu was written again: BitLocker of Windows has changed")
+    return 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--refresh"]:
+        sys.exit(refresh())
+    try:
+        print(*windows(), sep="\n")
+    except (OSError, ValueError, KeyError, TypeError, struct.error, subprocess.SubprocessError) as error:
+        sys.exit(f"windows-with-bitlocker: {error}")

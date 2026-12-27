@@ -179,6 +179,42 @@ test_search_settings_last (void)
   appearance->folded = name;
 }
 
+/* What is typed is the name of a settings dialog: it comes before the apps that have the words elsewhere, or only begin
+ * so. Then the names that begin with all that was typed, before those that begin with its first word. */
+static void
+test_search_name_first (void)
+{
+  g_autoptr (LnModel) model = load ();
+  const char *const typed[] = { "giao diện", "giao dien", "giaodien", "giao  DIỆN " };
+  LnApp *files = ln_model_lookup (model, "files.desktop");
+  LnApp *editor = ln_model_lookup (model, "editor.desktop");
+  LnApp *appearance = ln_model_lookup (model, "appearance.desktop");
+
+  /* For this test only: an app called "Giao diện mới" and one called "Giao" with "diện" among its keywords. */
+  g_free (files->folded);
+  files->folded = g_strdup ("giao dien moi");
+  g_free (files->tight);
+  files->tight = g_strdup ("giaodienmoi ");
+  g_free (files->hay);
+  files->hay = g_strdup ("giao dien moi");
+  g_free (editor->folded);
+  editor->folded = g_strdup ("giao");
+  g_free (editor->hay);
+  editor->hay = g_strdup ("giao dien giaodien");
+  for (guint i = 0; i < G_N_ELEMENTS (typed); i++)
+    {
+      g_autoptr (GPtrArray) found = search (model, typed[i]);
+
+      g_assert_cmpuint (found->len, ==, 3);
+      g_assert_true (found->pdata[0] == appearance);
+      g_assert_true (found->pdata[1] == files);
+      g_assert_true (found->pdata[2] == editor);
+      g_assert_cmpint (ln_model_name_match (appearance, typed[i]), ==, 2);
+      g_assert_cmpint (ln_model_name_match (files, typed[i]), ==, 1);
+      g_assert_cmpint (ln_model_name_match (editor, typed[i]), ==, 0);
+    }
+}
+
 /* The ids of a list of uses, in its order, and their uses as "3,1,1". */
 static char *
 uses_text (GPtrArray *list)
@@ -652,6 +688,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher/search", test_search);
   g_test_add_func ("/launcher/search-telex", test_search_telex);
   g_test_add_func ("/launcher/search-settings-last", test_search_settings_last);
+  g_test_add_func ("/launcher/search-name-first", test_search_name_first);
   g_test_add_func ("/launcher/recent", test_recent);
   g_test_add_func ("/launcher/defaults", test_defaults);
   g_test_add_func ("/launcher/load-async", test_load_async);

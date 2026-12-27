@@ -242,6 +242,20 @@ function bestReading(ways, score) {
     return Math.max(...ways.map(([typedWords, worth]) => score(typedWords) * worth));
 }
 
+// How a name stands to what was typed: 2 it is exactly that, 1 it begins with it, 0 neither. Spaces do not count.
+function nameMatch(query, name) {
+    const typed = fold(query).split(SPLIT).join('');
+    const whole = (Array.isArray(name) ? name.join(' ') : fold(name)).split(SPLIT).join('');
+    return typed === '' || !whole.startsWith(typed) ? 0 : whole === typed ? 2 : 1;
+}
+
+// Whether the best of the settings goes above the apps, where they are a group of their own (the Windows Start): Enter
+// opens the first line, and that is the one whose name fits best. apps, settings: [{name}], the best first.
+function settingsFirst(query, apps, settings) {
+    const best = list => Math.max(0, ...list.map(item => nameMatch(query, item.name)));
+    return best(settings) > best(apps);
+}
+
 // items: [{item, fields, name}]; recent: ids of the apps opened lately, the newest first. The best first.
 function rank(query, entries, recent = []) {
     const typedWords = words(query);
@@ -259,6 +273,8 @@ function rank(query, entries, recent = []) {
         if (position >= 0) {
             score += RECENT_BONUS * (1 - position / Math.max(recent.length, 1));
         }
+        // Above everything else the name typed, then the names that begin so, in the language shown or in English.
+        score += Math.max(nameMatch(query, entry.name), nameMatch(query, entry.fields.englishName || ''));
         results.push({entry, score});
     }
     results.sort((a, b) => b.score - a.score || a.entry.name.length - b.entry.name.length ||
@@ -660,9 +676,9 @@ function appCenterTitle(apps) {
     return apps.length > 0 && instead.size === 1 && !instead.has(null) ? texts.instead(apps[0].instead) : texts.section;
 }
 
-const exported = {fold, words, withinOne, wordScore, fieldScore, itemScore, makeFields, rank, textScore, suggest,
-                  appCenterLink, searchApps, appCenterResults, makeInstalled, entryFor, appCenterApps, appCenterTitle,
-                  WEAK_APP, STRONG_SUGGESTION, THRESHOLD, WEIGHTS, EXTRA_KEYWORDS};
+const exported = {fold, words, withinOne, wordScore, fieldScore, itemScore, makeFields, nameMatch, settingsFirst, rank,
+                  textScore, suggest, appCenterLink, searchApps, appCenterResults, makeInstalled, entryFor, appCenterApps,
+                  appCenterTitle, WEAK_APP, STRONG_SUGGESTION, THRESHOLD, WEIGHTS, EXTRA_KEYWORDS};
 
 if (typeof module !== 'undefined') {
     module.exports = exported;

@@ -5,6 +5,10 @@ xfce4-caramos-plugin (2.25.1) noble; urgency=medium
     every window; now it belongs to the bar under it, stays in front of that
     bar after a click there, and lies below a window in full screen, also
     after the taskbar was started again.
+  * Start menu, Windows Start and Launchpad: the app that is called what is
+    typed comes first, then those whose name begins so. In the Windows Start
+    the settings stand above the apps when the name typed is there: "trợ năng"
+    and Enter opened another app.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 00:20:00 +0700
 

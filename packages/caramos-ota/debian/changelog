@@ -88,6 +88,10 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the taskbar only raises it.
   * The scanner's name is "Quét tài liệu" in the menus, and the question
     before a restart says "Bỏ qua và tiếp tục", not "Bỏ qua hoặc tiếp tục".
+  * The search of the Start menus: the app that is called what is typed comes
+    first, then those whose name begins so. "Trợ năng" came below an app that
+    only has these words in its description or was opened lately, and in the
+    Windows Start below every app.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

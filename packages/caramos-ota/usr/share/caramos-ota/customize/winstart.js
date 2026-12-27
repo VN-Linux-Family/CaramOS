@@ -454,17 +454,21 @@ var WinStart = class WinStart {
         if (more.some(a => a.score >= caramosSearch.STRONG_SUGGESTION))
             ranked = ranked.filter(e => e.score >= caramosSearch.WEAK_APP);
         const apps = ranked.slice(0, 10);
-        const settings = byName(this.pool.filter(e => e.settings && match(e.hay))).slice(0, 6);
+        const settings = byName(this.pool.filter(e => e.settings && match(e.hay)))
+            .sort((a, b) => caramosSearch.nameMatch(typed, b.name) - caramosSearch.nameMatch(typed, a.name)).slice(0, 6);
         // Files: the recent ones that match at once, then those of the home folder (homesearch.js) when typing pauses.
         if (!this._recentFiles) this._recentFiles = recentFiles(60);
         this._files.search(q);
         this._recentFound = homesearch.recentItems(this._recentFiles, words);
         const list = this._resultList = this._list();
         const app = e => this._appRow(e.app);
+        const showSettings = () => this._group(list, tr('Cài đặt', 'Settings'), settings, app);
+        const settingsFirst = caramosSearch.settingsFirst(typed, apps, settings);
+        if (settingsFirst) showSettings();
         this._group(list, tr('Ứng dụng', 'Apps'), apps, app);
         this._group(list, caramosSearch.appCenterTitle(more), more,
                     a => this._row(a.create_icon_texture(this.rowIcon), a.get_name(), () => this._launchApp(a)));
-        this._group(list, tr('Cài đặt', 'Settings'), settings, app);
+        if (!settingsFirst) showSettings();
         this._none = null;
         if (!this.rows.length) {
             this._none = new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')});

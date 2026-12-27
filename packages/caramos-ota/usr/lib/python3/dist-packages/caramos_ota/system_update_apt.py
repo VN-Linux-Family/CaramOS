@@ -316,6 +316,38 @@ def _sort_out(cache: Any, pkgs: list[Any], holds: bool) -> tuple[set[str], set[s
         rest = [pkg for pkg in rest if pkg.name not in left_out and pkg.name not in alone]
 
 
+def builds_drivers(cache: Any, names: Iterable[str]) -> list[str]:
+    """The packages that these upgrades bring, themselves too, whose kernel module DKMS builds on this computer."""
+
+    try:
+        _mark_all(cache, [cache[name] for name in names])
+        return sorted(item.name for item in cache.get_changes() if not item.marked_delete
+                      and any(version.package.name == "dkms" for dependency in item.candidate.get_dependencies(*NEEDS)
+                              for version in dependency.target_versions))
+    finally:
+        cache.clear()
+
+
+def without(cache: Any, names: Iterable[str], out: Iterable[str]) -> list[str]:
+    """These upgrades less the ones in `out` and those that would bring one of them back."""
+
+    out = set(out)
+    rest = [name for name in names if name not in out]
+    while rest:
+        try:
+            back = out & _mark_all(cache, [cache[name] for name in rest])
+            if not back:
+                return rest
+            bringing = _bringing(cache, back)
+        finally:
+            cache.clear()
+        fewer = [name for name in rest if name not in bringing]
+        if len(fewer) == len(rest):
+            return []   # APT does not say which one it is
+        rest = fewer
+    return rest
+
+
 def _held_in_the_way(cache: Any, pkgs: list[Any]) -> dict[str, tuple[str, ...]]:
     """{name: the packages on hold that this upgrade would change}, of the upgrades that go in when APT ignores every
     hold."""

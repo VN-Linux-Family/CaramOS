@@ -13,7 +13,7 @@ When it waits (skip_reason, exit code 0)
     happens then, and the timer tries again the next day.
 
 Phases
-    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits"}. A run does "security" when the last
+    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits", "kernel_since"}. A run does "security" when the last
     one did "rest" or there was none, else "rest": a computer with 500 packages waiting gets the security ones first and
     the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
 
@@ -42,6 +42,9 @@ The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
     kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). What lacks room
     on the system disk without the kernel too is not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    When it has waited for a driver for some months, the session's notifier says so once ("kernel_since" in STATE_FILE).
+    A new version of a driver's own package waits in the same way, with what brings it, while DKMS cannot build it for
+    the kernels that are here; and it never goes in together with a new kernel, which was tried with the old version.
     A kernel that an earlier version took all the same, and that such a module keeps from being finished, is finished
     without it, and the computer goes on starting the kernel it runs (old_kernel).
     When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
@@ -72,10 +75,11 @@ from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
 from .release import between_two_bases, moved_by_mint
-from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
-                                needs, restore_auto_command)
-from .system_update_plan import (DKMS_FAILS, DKMS_NOT_TRIED, NO_ROOM, NO_ROOM_KERNEL, PHASE_REST, PHASE_SECURITY,
-                                 WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security, plan as make_plan)
+from .system_update_apt import (APT_GET, auto_installed, build_packages, builds_drivers, candidate_kernel_release,
+                                command, needs, restore_auto_command, without)
+from .system_update_plan import (DKMS_FAILS, DKMS_NO_PREBUILT, DKMS_NOT_TRIED, NO_ROOM, NO_ROOM_KERNEL, PHASE_REST,
+                                 PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
+                                 plan as make_plan, without_modules)
 
 STATE_FILE = STATE_DIR / "system-update.json"
 NOTICE_FILE = STATE_DIR / "reboot-required-notice"
@@ -420,6 +424,44 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
     return f"{DKMS_FAILS}: {', '.join(failing)}" if failing else ""
 
 
+def _drivers_wait(result: Plan) -> Plan:
+    """The plan without the new versions of drivers that DKMS cannot build for the kernels that are here."""
+
+    try:
+        if not result.install or not _trial().AUTOINSTALLER.exists():
+            return result
+        import apt
+
+        cache = apt.Cache()
+        drivers = builds_drivers(cache, result.install)
+        if not drivers:
+            return result
+        if any(is_kernel_package(name) for name in result.install):
+            out, why = drivers, f"{DKMS_NOT_TRIED}: with the new kernel, a later run"
+        else:
+            running, newest = os.uname().release, _old_kernel("_newest", default="")
+            # With DKMS's switch the newest one is skipped when a driver does not build: this version may be the cure.
+            skips = _old_kernel("skips", default=False)
+            kernels = [running, *([newest] if newest and newest != running and not skips else [])]
+            try:
+                out = _trial().failing_packages(drivers, kernels, apt_get=APT_GET, stop_asked=lambda: _stop_asked)
+                why = DKMS_FAILS
+            except Stopped:
+                raise
+            except Exception as error:  # noqa: BLE001 - dkms_trial.NotTried
+                out, why = drivers, f"{DKMS_NOT_TRIED}: {error or type(error).__name__}"
+        if out:
+            rest = without(cache, result.install, out)
+            result.skipped.update({name: why if name in out else f"needs {', '.join(out)}"
+                                   for name in result.install if name not in rest})
+            result.install = rest
+    except Stopped:
+        raise
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"System update: the new versions of drivers cannot be looked at ({type(error).__name__}: {error})")
+    return result
+
+
 def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
     """(phase, plan) of this run: "security" after "rest" or a first run, else "rest"; the other phase when the
     first has nothing to install; None when neither has."""
@@ -435,7 +477,10 @@ def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
                 result = make_plan(snapshot.packages, phase=phase, running_kernel=running,
                                    kernel_waits_for=snapshot.kernel_waits)
         elif any(is_kernel_package(name) for name in result.skipped):
-            snapshot.kernel_waits = ""   # for a reason of the packages (held, NVIDIA): what an earlier run found is over
+            # For a reason of the packages (held, NVIDIA): what an earlier run found is over.
+            nvidia = [name.removeprefix("nvidia-dkms-") for name in without_modules(snapshot.packages)]
+            snapshot.kernel_waits = f"{DKMS_NO_PREBUILT}: {', '.join(f'NVIDIA {one}' for one in nvidia)}" if nvidia else ""
+        result = _drivers_wait(result)
         _log_plan(phase, result, snapshot.packages)
         if result.install:
             return phase, result
@@ -465,6 +510,8 @@ def _install(names: list[str]) -> int:
 def install_all(names: list[str], installed: list[str]) -> list[str]:
     """Install the plan; the names that did were added to `installed`, the names that failed are returned."""
 
+    if not names:
+        return []
     code = _install(names)
     if code == 0:
         installed.extend(names)
@@ -670,17 +717,22 @@ def _finish(state: dict[str, Any], failed: bool) -> int:
 def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
     """state["waits"]: why the kernel waits. A run of the other phase does not come to the kernel; what the last one
     found stands then, as long as a new kernel is there. When no kernel waits, the one that is there can still be kept
-    back for a driver (old_kernel)."""
+    back for a driver (old_kernel). state["kernel_since"]: since when it waits, for whatever reason."""
 
     why = snapshot.kernel_waits
+    kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
+    not_asked = why is None and kernel_there
     if why is None:
         why = str(state.get("waits") or "")
-        kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
-        if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM_KERNEL}: "))):
+        if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{DKMS_NO_PREBUILT}: ", f"{NO_ROOM_KERNEL}: "))):
             why = ""
     if not why and (kept_for := _old_kernel("waiting_for", default=[])):
         why = f"{DKMS_FAILS}: {', '.join(kept_for)}"
     state["waits"] = why
+    if why:
+        state.setdefault("kernel_since", _stamp())
+    elif not not_asked:
+        state.pop("kernel_since", None)
 
 
 def _update() -> int:
@@ -705,6 +757,7 @@ def _update() -> int:
             state["waits"] = f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
             result = make_plan(snapshot.packages, phase=phase, running_kernel=os.uname().release,
                                kernel_waits_for=state["waits"])
+            result = _drivers_wait(result)
             _log_plan(phase, result, snapshot.packages)
             lacking = shortage(reckon(result.install)) if result.install else []
         if lacking:

@@ -261,12 +261,20 @@ def system_update_texts() -> tuple[str, str]:
     )
 
 
+def waits_for_drivers(why: str) -> str:
+    """The drivers that keep the new kernel away, as a person reads them ("evdi, virtualbox"); "" for another reason."""
+
+    reason, _colon, detail = str(why or "").partition(": ")
+    if reason not in (system_update_plan.DKMS_FAILS, system_update_plan.DKMS_NO_PREBUILT):
+        return ""
+    return ", ".join(module.split("/")[0] for module in detail.split(", "))
+
+
 def system_waits_text(why: str) -> str:
     """Why system fixes wait, under the switches ("" for none): the "waits" of caramos_ota.system_update's state."""
 
     reason, _colon, detail = str(why or "").partition(": ")
-    if reason == system_update_plan.DKMS_FAILS and detail:
-        drivers = ", ".join(module.split("/")[0] for module in detail.split(", "))
+    if drivers := waits_for_drivers(why):
         return _("The new kernel waits until this computer's own drivers work with it: %s. Other fixes still install as "
                  "usual.") % drivers
     if reason == system_update_plan.DKMS_NOT_TRIED:

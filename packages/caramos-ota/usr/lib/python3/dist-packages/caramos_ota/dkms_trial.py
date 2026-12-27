@@ -9,6 +9,9 @@ The trial is the real build in a mount namespace of its own: the headers of the 
 temporary folder and unpacked over /usr/src and /usr/lib/modules, DKMS builds there, and nothing of it is left when the
 process ends. It has process numbers of its own too, so all of it ends with the process that began it. What a power cut
 leaves in WORK goes at the next run (sweep). A shutdown ends the trial at once (Stopped). Standard library only.
+
+failing_packages() asks the same of a new version of such a driver's package and the kernels that are here: that one
+leaves dpkg broken too, and the version that worked is gone by then.
 """
 
 from __future__ import annotations
@@ -35,17 +38,22 @@ BUILD_TIMEOUT = 1800
 NOT_FOR_THIS_KERNEL = 77   # dkms build: the module's own dkms.conf rules this kernel out (BUILD_EXCLUSIVE_*)
 AUTOINSTALL = re.compile(r"^\s*AUTOINSTALL=[\"']?[yY]", re.MULTILINE)
 
-# $1 the folder with the downloaded headers, $2 the new kernel, $3 a folder for the layers, then <module>/<version>...
-# What does not build comes out on descriptor 3, with the exit code of dkms. When each one builds, the command of the
-# kernel's own script has the last word ("*": it also fails for a BUILD_DEPENDS that is not there). Nothing is signed: for
-# a computer without a signing key DKMS would make one and ask the firmware to take it. Status 9: no trial was possible.
-SCRIPT = r"""
+# Both trials begin with this. $1 the folder with the downloaded packages, $2 the new kernel, $3 a folder for the layers.
+# What does not build comes out on descriptor 3, with the exit code of dkms. Nothing is signed: for a computer without a
+# signing key DKMS would make one and ask the firmware to take it. Status 9: no trial was possible.
+LAYERS = r"""
 debs=$1 kernel=$2 layers=$3; shift 3
 export DEBIAN_FRONTEND=noninteractive TMPDIR="$layers/tmp"; mkdir -p "$TMPDIR" || exit 9
 for place in /usr/src /usr/lib/modules /var/lib/dkms /etc/dkms; do
     here=$layers$place; mkdir -p "$here/up" "$here/work" || exit 9
     mount -t overlay overlay -o "lowerdir=$place,upperdir=$here/up,workdir=$here/work" "$place" || exit 9
 done
+mkdir -p /etc/dkms/framework.conf.d && echo 'sign_file=/nonexistent' > /etc/dkms/framework.conf.d/zz-trial.conf || exit 9
+"""
+
+# Then <module>/<version>... When each one builds, the command of the kernel's own script has the last word ("*": it also
+# fails for a BUILD_DEPENDS that is not there).
+SCRIPT = LAYERS + r"""
 for deb in "$debs"/*.deb; do
     case ${deb##*/} in linux-*) into=unpacked ;; libc6_*) continue ;; *) into=libs ;; esac
     dpkg-deb -x "$deb" "$layers/$into" || exit 9
@@ -57,12 +65,36 @@ for place in usr/src usr/lib/modules lib/modules; do
     [ ! -d "$layers/unpacked/$place" ] || cp -a "$layers/unpacked/$place/." "/$place/" || exit 9
 done
 [ -e "/usr/lib/modules/$kernel/build/Makefile" ] || exit 9
-mkdir -p /etc/dkms/framework.conf.d && echo 'sign_file=/nonexistent' > /etc/dkms/framework.conf.d/zz-trial.conf || exit 9
 bad=
 for one in "$@"; do
     dkms build -m "${one%/*}" -v "${one#*/}" -k "$kernel" || { echo "$one $?" >&3; bad=1; }
 done
 [ -n "$bad" ] || dkms autoinstall --kernelver "$kernel" || echo "* $?" >&3
+exit 0
+"""
+
+# Then the kernels that are here. As the packages' own script does (/usr/lib/dkms/common.postinst): the old build of that
+# version goes, a kernel without headers is skipped, and so is one that the module rules out (77).
+PACKAGES_SCRIPT = LAYERS + r"""
+mkdir -p "$layers/new" || exit 9
+for deb in "$debs"/*.deb; do
+    package=${deb##*/}; package=${package%%_*}
+    dpkg-deb -x "$deb" "$layers/new/$package" || exit 9
+    for conf in "$layers/new/$package"/usr/src/*/dkms.conf; do
+        [ -e "$conf" ] || continue
+        source=${conf%/dkms.conf}
+        module=$(bash -c '. "$1" > /dev/null 2>&1; echo "$PACKAGE_NAME/$PACKAGE_VERSION"' sh "$conf")
+        case $module in ?*/?*) ;; *) module=$(echo "${source##*/}" | sed 's,-\([0-9]\),/\1,') ;; esac
+        [ ! -e "/var/lib/dkms/$module" ] || dkms remove "$module" --all
+        rm -rf "/usr/src/${source##*/}" && cp -a "$source" /usr/src/ || exit 9
+        dkms add "$module" || { echo "$package $?" >&3; continue; }
+        for one in "$@"; do
+            [ -e "/lib/modules/$one/build/include" ] || continue
+            dkms build "$module" -k "$one"; status=$?
+            case $status in 0 | 77) ;; *) echo "$package $status" >&3 ;; esac
+        done
+    done
+done
 exit 0
 """
 
@@ -148,6 +180,37 @@ def to_build(release: str, running: str, tree: Path = TREE) -> dict[str, bool]:
     return found
 
 
+def _end(words: str | None) -> str:
+    return " ".join((words or "").split())[-300:]
+
+
+def _tried(script: str, packages: list[str], release: str, arguments: list[str], apt_get: tuple[str, ...], work: Path,
+           stop_asked: Callable[[], bool], run: Callable[..., subprocess.CompletedProcess]) -> dict[str, str]:
+    """{what does not build: the exit code of dkms}, of one script with these packages downloaded."""
+
+    options = {"stdin": subprocess.DEVNULL, "capture_output": True, "text": True, "errors": "replace",
+               "timeout": BUILD_TIMEOUT, "check": False, "env": {**os.environ, "LC_ALL": "C"}}   # words for the log
+    try:
+        if stop_asked():
+            raise Stopped
+        with _stoppable(), _folder(work) as folder:
+            debs, layers, answer = folder / "debs", folder / "layers", folder / "failed"
+            (debs / "partial").mkdir(parents=True)
+            layers.mkdir()
+            got = run([*apt_get, "-y", "--download-only", "--no-install-recommends",
+                       "-o", f"Dir::Cache::archives={debs}", "install", *packages], **options)
+            if got.returncode != 0:
+                raise OSError(f"no {'headers' if script is SCRIPT else 'packages'}: {_end(got.stderr)}")
+            done = run(["unshare", "--mount", "--propagation", "private", "--pid", "--kill-child", "--mount-proc",
+                        "sh", "-c", f'exec 3>"$0"\n{script}', str(answer), str(debs), release, str(layers), *arguments],
+                       **options)
+            if done.returncode != 0:
+                raise OSError(f"exit code {done.returncode}: {_end(done.stderr)}")
+            return dict(line.rsplit(" ", 1) for line in answer.read_text(encoding="utf-8").splitlines())
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        raise NotTried(str(error)) from error
+
+
 def failing(release: str, *, running: str | None = None, apt_get: tuple[str, ...] = ("apt-get",),
             tree: Path = TREE, work: Path = WORK, dkms: Path = AUTOINSTALLER,
             stop_asked: Callable[[], bool] = lambda: False,
@@ -160,31 +223,25 @@ def failing(release: str, *, running: str | None = None, apt_get: tuple[str, ...
 
     if not dkms.exists():
         return []   # DKMS was removed and left its folder: nothing builds, so nothing fails
-    options = {"stdin": subprocess.DEVNULL, "capture_output": True, "text": True, "errors": "replace",
-               "timeout": BUILD_TIMEOUT, "check": False, "env": {**os.environ, "LC_ALL": "C"}}   # words for the log
     try:
         modules = to_build(release, running or os.uname().release, tree)
-        if not modules:
-            return []
-        if stop_asked():
-            raise Stopped
-        with _stoppable(), _folder(work) as folder:
-            debs, layers, answer = folder / "debs", folder / "layers", folder / "failed"
-            (debs / "partial").mkdir(parents=True)
-            layers.mkdir()
-            got = run([*apt_get, "-y", "--download-only", "--no-install-recommends",
-                       "-o", f"Dir::Cache::archives={debs}", "install", f"linux-headers-{release}"], **options)
-            if got.returncode != 0:
-                raise OSError(f"no headers: {(got.stderr or '').strip()[-300:]}")
-            done = run(["unshare", "--mount", "--propagation", "private", "--pid", "--kill-child", "--mount-proc",
-                        "sh", "-c", f'exec 3>"$0"\n{SCRIPT}', str(answer), str(debs), release, str(layers), *modules],
-                       **options)
-            if done.returncode != 0:
-                raise OSError(f"exit code {done.returncode}: {(done.stderr or '').strip()[-300:]}")
-            codes = dict(line.rsplit(" ", 1) for line in answer.read_text(encoding="utf-8").splitlines())
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError) as error:
         raise NotTried(str(error)) from error
+    if not modules:
+        return []
+    codes = _tried(SCRIPT, [f"linux-headers-{release}"], release, list(modules), apt_get, work, stop_asked, run)
     if "*" in codes:
         return list(modules)
     return [module for module, used in modules.items()
             if module in codes and (used or codes[module] != str(NOT_FOR_THIS_KERNEL))]
+
+
+def failing_packages(packages: list[str], kernels: list[str], *, apt_get: tuple[str, ...] = ("apt-get",),
+                     work: Path = WORK, dkms: Path = AUTOINSTALLER, stop_asked: Callable[[], bool] = lambda: False,
+                     run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> list[str]:
+    """Those of these packages whose waiting version does not build for one of these kernels. NotTried and Stopped as in
+    failing()."""
+
+    if not packages or not dkms.exists():
+        return []
+    return sorted(_tried(PACKAGES_SCRIPT, packages, kernels[0], kernels, apt_get, work, stop_asked, run))

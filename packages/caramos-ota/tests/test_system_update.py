@@ -1016,6 +1016,89 @@ class KernelWaitsTests(RunTestCase):
         self.assertEqual("", self.state()["waits"])
 
 
+class DriverUpgradeTests(RunTestCase):
+    """A new version of a package whose driver DKMS builds here: one that does not build leaves dpkg broken."""
+
+    def driver_run(self, *, failing=(), skips=False, kernel=()):
+        self.packages(pkg("bash"), pkg("evdi-dkms"), pkg("libevdi1"), *(pkg(name) for name in kernel))
+        if skips:
+            (old_kernel.ROOT / "etc/dkms").mkdir(parents=True)
+            (old_kernel.ROOT / old_kernel.SKIP).write_text("")
+        trial = {"side_effect": failing} if isinstance(failing, Exception) else {"return_value": list(failing)}
+        with patch.object(dkms_trial, "AUTOINSTALLER", self.settings.parent), \
+                patch.dict(sys.modules, {"apt": SimpleNamespace(Cache=dict)}), \
+                patch.object(su, "builds_drivers", lambda _cache, names: [n for n in names if n == "evdi-dkms"]), \
+                patch.object(su, "without", lambda _cache, names, out: [n for n in names if "evdi" not in n]), \
+                patch.object(old_kernel, "_newest", return_value=KERNEL), \
+                patch.object(su.os, "uname", return_value=SimpleNamespace(release="6.8.0-1-generic")), \
+                patch.object(dkms_trial, "failing_packages", **trial) as tried:
+            self.assertEqual(0, su.run())
+        return tried
+
+    def test_one_that_does_not_build_waits_with_what_brings_it(self) -> None:
+        tried = self.driver_run(failing=["evdi-dkms"])
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual((["evdi-dkms"], ["6.8.0-1-generic", KERNEL]), tried.call_args.args[:2])
+        self.assertTrue(self.logged("evdi-dkms (dkms-does-not-build"), self.logs)
+
+    def test_one_that_could_not_be_tried_waits(self) -> None:
+        self.driver_run(failing=dkms_trial.NotTried("no headers"))
+        self.assertEqual([["bash"]], self.runner.installs())
+
+    def test_one_that_builds_goes_in(self) -> None:
+        self.driver_run()
+        self.assertEqual([["bash", "evdi-dkms", "libevdi1"]], self.runner.installs())
+
+    def test_a_kernel_that_dkms_skips_anyway_is_not_asked(self) -> None:
+        """The newest kernel waits for a better driver already: this may be it."""
+
+        self.assertEqual(["6.8.0-1-generic"], self.driver_run(skips=True).call_args.args[1])
+
+    def test_never_in_one_run_with_a_new_kernel(self) -> None:
+        """The kernel was tried with the version that is here."""
+
+        tried = self.driver_run(kernel=KERNEL_MEMBERS)
+        tried.assert_not_called()
+        self.assertEqual([sorted(["bash", *KERNEL_MEMBERS])], self.runner.installs())
+
+    def test_a_fault_in_the_check_stops_no_update(self) -> None:
+        with patch.object(dkms_trial, "AUTOINSTALLER", self.settings.parent), \
+                patch.object(su, "builds_drivers", side_effect=RuntimeError("x")):
+            self.packages(pkg("bash"))
+            self.assertEqual(0, su.run())
+        self.assertEqual([["bash"]], self.runner.installs())
+
+
+class OldKernelNoticeTests(RunTestCase):
+    """Since when the computer waits for a new kernel, for the notice after some months."""
+
+    def note(self, waits, *, packages=()):
+        state = self.kept
+        su._note_waits(state, su.Snapshot(list(packages), set(), None, waits))
+        return state.get("kernel_since")
+
+    def test_the_day_stands_while_the_kernel_waits_for_whatever_reason(self) -> None:
+        self.kept = {}
+        first = self.note("dkms-does-not-build: evdi/1")
+        self.assertEqual(NOW.isoformat(timespec="seconds"), first)
+        self.now += timedelta(days=40)
+        kernel = [pkg(KERNEL_MEMBERS[0])]
+        for waits in ("no-room-for-kernel: /boot 9", "dkms-not-tried: x", None, "dkms-does-not-build: evdi/2"):
+            self.assertEqual(first, self.note(waits, packages=kernel), waits)
+        self.assertIsNone(self.note(""))
+        self.assertEqual(self.now.isoformat(timespec="seconds"), self.note("dkms-no-prebuilt: NVIDIA 470"))
+
+    def test_an_nvidia_driver_without_ready_made_modules_is_named(self) -> None:
+        self.packages(pkg("bash"), Pkg("nvidia-dkms-470", "1", "1", UPDATES, False, True, False, ()),
+                      *(pkg(name) for name in KERNEL_MEMBERS))
+        self.assertEqual(0, su.run())
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual("dkms-no-prebuilt: NVIDIA 470", self.state()["waits"])
+        self.packages(pkg("curl", SECURITY), *self.snapshot.packages)
+        su.run()   # the other phase does not come to the kernel
+        self.assertEqual("dkms-no-prebuilt: NVIDIA 470", self.state()["waits"])
+
+
 class PlanArgumentTests(unittest.TestCase):
     def test_the_install_command_is_the_one_of_system_update_apt(self):
         from caramos_ota.system_update_apt import command

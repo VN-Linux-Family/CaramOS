@@ -137,6 +137,25 @@ class StampTests(TreeTestCase):
         self.assertEqual(stamp.real_version(self.desktop), "1.7.0-0caramos1")
         self.assertEqual(stamp.base_version(self.desktop), "1.7.0")
 
+    def test_the_stamp_is_dated_after_the_entry_below_it(self) -> None:
+        # prepare-release dates a release for its morning; a test build of the evening before comes after it all the
+        # same, or lintian finds the newest entry older than the one below it.
+        later = self.desktop_text.replace("Sun, 20 Dec 2026 10:00:00 +0700", "Sat, 26 Dec 2099 09:00:00 +0700")
+        self.desktop.write_text(later, encoding="utf-8")
+        stamp.stamp_tree(self.tree, 1, auto=False)
+        self.assertTrue(self.desktop.read_text(encoding="utf-8").endswith(later))
+        self.assertIn(f" -- {MAINTAINER}  Sat, 26 Dec 2099 09:01:00 +0700\n", self.desktop.read_text(encoding="utf-8"))
+        # The other changelog keeps today's date: its entry below is older.
+        self.assertNotIn("2099", self.ota.read_text(encoding="utf-8"))
+
+    def test_a_date_that_cannot_be_read_stamps_nothing(self) -> None:
+        self.desktop.write_text(self.desktop_text.replace("Sun, 20 Dec 2026 10:00:00 +0700", "sometime"),
+                                encoding="utf-8")
+        before = self.ota.read_bytes()
+        with self.assertRaisesRegex(ValueError, "cannot be read"):
+            stamp.stamp_tree(self.tree, 1, auto=False)
+        self.assertEqual(self.ota.read_bytes(), before)
+
     def test_stamps_only_the_changelogs_that_exist(self) -> None:
         self.ota.unlink()
         self.assertEqual(stamp.stamp_tree(self.tree, 1, auto=False), {"caramos-desktop": "1.7.0~test1-0caramos1"})

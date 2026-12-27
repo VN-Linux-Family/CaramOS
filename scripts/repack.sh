@@ -98,6 +98,32 @@ name_output_iso() {
     OUTPUT_ISO="CaramOS-${CARAMOS_VERSION}${test_part}-${MINT_EDITION}-amd64.iso"
 }
 
+# Mã nguồn mà bản dựng này dùng: commit, và số tệp khác với commit đó (sửa, thêm hay xóa; tệp trong .gitignore không tính).
+# Cây không có .git, hay .git của một worktree nằm ngoài container, thì là "unknown".
+source_state() {
+    local commit changes
+    # safe.directory: root dựng trong cây của người khác, git sẽ từ chối nếu không có dòng này.
+    local -a git=(git -c "safe.directory=*" -C "$SCRIPT_DIR")
+    if commit="$("${git[@]}" rev-parse --verify 'HEAD^{commit}' 2>/dev/null)" &&
+        [ "$(cd "$SCRIPT_DIR" && pwd -P)" = "$("${git[@]}" rev-parse --show-toplevel 2>/dev/null)" ] &&
+        changes="$("${git[@]}" --no-optional-locks status --porcelain --untracked-files=all 2>/dev/null)"; then
+        printf 'COMMIT=%s\nLOCAL_CHANGES=%s\n' "$commit" "$(printf '%s' "$changes" | grep -c '^' || true)"
+    else
+        printf 'COMMIT=unknown\nLOCAL_CHANGES=unknown\n'
+    fi
+}
+
+# .disk/caramos-build: ISO này được dựng từ đâu. tools/release/home_iso.py đọc nó trước khi một ISO dựng trên máy của mình
+# được gắn vào tag của bản phát hành. Mã nguồn đổi giữa lúc dựng gói và lúc đóng gói thì không commit nào đúng cho cả ISO.
+write_build_record() {
+    local state
+    state="$(source_state)"
+    [ "$state" = "$(cat "$WORK_DIR/source-state" 2>/dev/null)" ] || state=$'COMMIT=unknown\nLOCAL_CHANGES=unknown'
+    mkdir -p "$WORK_DIR/custom/.disk" &&
+        printf '%s\nVERSION=%s\nMINT_VERSION=%s\nEDITION=%s\n' "$state" "$CARAMOS_VERSION" "$MINT_VERSION" "$MINT_EDITION" \
+            > "$WORK_DIR/custom/.disk/caramos-build" || error "Không ghi được $WORK_DIR/custom/.disk/caramos-build"
+}
+
 # ISO dùng isolinux mà thiếu mã MBR thì vẫn boot được từ đĩa và máy ảo, nhưng ghi ra USB thì máy BIOS không khởi động được.
 check_usb_boot_code() {
     if [ -f "$WORK_DIR/custom/isolinux/isolinux.bin" ] && [ ! -f "$ISOHYBRID_MBR" ]; then
@@ -118,6 +144,7 @@ step_repack_iso() {
     name_output_iso
     check_squashfs
     check_usb_boot_code
+    write_build_record
 
     # Cập nhật md5sum. Bỏ isolinux.bin và boot.cat như Mint: xorriso sửa
     # isolinux.bin (-boot-info-table) và tạo lại boot.cat sau khi hash.

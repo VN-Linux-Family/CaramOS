@@ -34,6 +34,10 @@ Bản 1.7.0 chỉ làm trên Mint 22 (noble), trên nhánh `caramos-1.7-packages
 5. Dựng ISO xong, cài một máy và xem các thay đổi vừa nhận có thật trên máy đó.
    Bản dựng tự dừng khi ISO 2.0 thiếu một gói mà ISO 1.x cuối cùng có và chưa ai ghi lý do (`tools/build/dropped-packages.tsv`). Chương trình người dùng vẫn cần thì thêm vào danh sách gói của 2.0, đừng ghi lý do cho qua.
 
+## Phát hành 2.x
+
+2.x phát hành từ nhánh này, 1.x vẫn từ `main`. Các bước nằm trong [release-process.md](../release-process.md): làm theo thứ tự chung, và đọc mục cuối của trang đó, "CaramOS 2.x: những chỗ làm khác", có cả ISO dựng trên máy của mình và cách dừng khẩn.
+
 ## Nhân Linux: đổi ở một chỗ
 
 Mint 27 có nhân 7.0. CaramOS 2.x dùng nhân 7.3 trong kho của Ubuntu, qua danh sách gói `linux-generic-hwe-26.04-edge`.

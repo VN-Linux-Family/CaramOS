@@ -91,6 +91,7 @@ MEDIUM_LEFT_OUT = (
     "md5sum.txt",
     "isolinux/isolinux.bin",
     "isolinux/boot.cat",
+    ".disk/caramos-build",  # the commit of the build (repack.sh): another one in every ISO
 )
 # The files that repack.sh writes no line of md5sum.txt for: xorriso changes the last two after it.
 NOT_IN_MD5SUM = ("md5sum.txt", "isolinux/isolinux.bin", "isolinux/boot.cat")

@@ -46,6 +46,11 @@ TIMESHIFT = ("timeshift-launcher",)
 # "Thử lại" when no engine hears it any more: the menu entry starts a new one (cli.PROGRAM), as the reminder does.
 RETRY = ("/usr/bin/caramos-convert", "--window")
 
+# Through the session, as CaramOS's own windows restart: the desktop asks when a program has unsaved work, which
+# `systemctl reboot` alone would lose. A computer that was converted has caramos-ota; without it, the plain way.
+RESTART = ("sh", "-c", '/usr/bin/python3 -c "import sys; from caramos_ota import session_restart; '
+                       'sys.exit(not session_restart.restart_computer())" || exec systemctl reboot')
+
 
 def log(text: str) -> None:
     print(f"caramos-convert window: {text}", file=sys.stderr, flush=True)
@@ -434,7 +439,7 @@ class Controller:
         self.quit()
 
     def _restart(self) -> None:
-        self.run(["systemctl", "reboot"])
+        self.run(list(RESTART))
 
     def _restart_later(self) -> None:
         self.page = "later"

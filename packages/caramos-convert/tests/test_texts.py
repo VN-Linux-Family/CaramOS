@@ -52,8 +52,8 @@ EXACT = {
     ("word", "ask-title"): "Chưa tạo được bản sao lưu.",
     ("word", "continue"): "Làm tiếp không cần bản sao lưu",
     ("word", "stop"): "Dừng lại",
-    ("word", "converted-body"): "Bạn khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới ở lần đăng nhập "
-                                "đầu tiên sau đó.",
+    ("word", "converted-body"): "Bạn lưu việc đang làm rồi khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện "
+                                "mới ở lần đăng nhập đầu tiên sau đó.",
     ("word", "restart"): "Khởi động lại",
     ("word", "restart-later"): "Để lát nữa",
     ("word", "save-way-back"): "Lưu cách quay lại",

@@ -416,7 +416,7 @@ def drop_used_archives(folder: Path | None = None) -> int:
             return 0
         done = {name.replace(":", "%3a") + ".deb" for status, _tab, name in
                 (line.partition("\t") for line in output.splitlines()) if status == "installed"}
-        from . import handover_download   # only here, as in handover_prepared()
+        from . import handover_download   # only here: most runs have nothing to do with a handover
 
         done -= handover_download.prepared_files()
         with open(folder / "lock", "a", encoding="utf-8") as lock:

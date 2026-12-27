@@ -4,6 +4,7 @@ src/caramos_convert usr/lib/caramos-upgrade/
 src/caramos_upgrade usr/lib/caramos-upgrade/
 src/caramos-upgrade usr/bin/
 data/*.service usr/lib/systemd/system/
+data/postgresql@.service.d usr/lib/systemd/system/
 data/*.timer usr/lib/systemd/system/
 src/at-start usr/lib/caramos-upgrade/
 src/run usr/lib/caramos-upgrade/

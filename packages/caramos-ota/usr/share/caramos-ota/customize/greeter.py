@@ -1,9 +1,9 @@
 """Xfce's lock screen is the login screen (light-locker hands the screen to LightDM's slick-greeter), so Đồng hồ's lock
 screen options are the login screen's there, for every account (owner, 21/12: "In lên hình nền khoá"):
 
-- "Đồng hồ trên màn hình khoá": slick-greeter's own clock (show-clock, clock-format in /etc/lightdm/slick-greeter.conf):
+- "Đồng hồ trên màn hình khóa": slick-greeter's own clock (show-clock, clock-format in /etc/lightdm/slick-greeter.conf):
   "Ẩn" hides it, "Như đồng hồ trên thanh" gives it the bar's hours and seconds, "Mặc định của máy" leaves slick-greeter's.
-- "Lời nhắn trên màn hình khoá": drawn into a copy of the login screen's picture (background), in the place, font and
+- "Lời nhắn trên màn hình khóa": drawn into a copy of the login screen's picture (background), in the place, font and
   size of Cinnamon's lock screen message (cinnamon-screensaver's clock.py and stage.py), on a dark backing as its
   darkened picture gives it there. slick-greeter is not changed.
 

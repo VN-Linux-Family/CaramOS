@@ -114,9 +114,9 @@ WORDS = {
         "upgraded-grub": "Máy vẫn khởi động bình thường, nhưng chương trình khởi động ở đầu ổ đĩa chưa ghi lại được nên vẫn là bản "
                          "cũ, và các bản cập nhật sau của nó cũng sẽ không vào được ổ. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình "
                          "để được giúp.",
-        "upgraded-saved": "Vài file hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
-                          "từng tự sửa file nào thì mở ở đó để xem lại.",
-        "more-files": "{count} file khác",
+        "upgraded-saved": "Vài tệp hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
+                          "từng tự sửa tệp nào thì mở ở đó để xem lại.",
+        "more-files": "{count} tệp khác",
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
@@ -148,7 +148,7 @@ WORDS = {
         "changed": "Phần mềm trên máy vừa thay đổi so với lúc bạn bấm Bắt đầu, nên máy chưa nâng. Bạn bấm Kiểm tra lại để xem lại "
                    "từ đầu.",
         "unbegun-title": "Máy chưa nâng, vẫn là CaramOS 1.7",
-        "damaged": "Có file đã tải về bị hỏng nên máy chưa bắt đầu nâng. Bạn bấm Thử lại, máy tự tải lại file đó.",
+        "damaged": "Có tệp đã tải về bị hỏng nên máy chưa bắt đầu nâng. Bạn bấm Thử lại, máy tự tải lại tệp đó.",
         "weak": "Pin gần hết mà máy chưa cắm sạc, nên máy chưa bắt đầu nâng. Bạn cắm sạc rồi bấm Thử lại.",
         "interrupted": "Máy mất điện trước khi kịp nâng, nên chưa có gì thay đổi. Bạn bấm Thử lại khi nào sẵn sàng.",
         "other-update": "Máy đang chờ khởi động lại để cài một bản cập nhật khác. Bạn khởi động lại, rồi mở lại Lên CaramOS 2 "
@@ -178,10 +178,10 @@ WORDS = {
                       "trong thư mục của bạn vẫn để nguyên.",
         "half-no-way": "Máy đã tự làm tiếp mà vẫn chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
         "half-blocked": "{names} được cài sau khi việc nâng dừng giữa chừng, nên giờ máy không nâng tiếp được. Bạn gỡ đi rồi thử lại.",
-        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+        "lost-files": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng không được. "
                       "Bạn về lại CaramOS 1.7 để có máy dùng ngay, rồi hôm nào muốn thì nâng lại từ đầu. Tài liệu trong thư mục của "
                       "bạn vẫn để nguyên.",
-        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+        "lost-files-no-way": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng "
                              "không được. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình nhé.",
         "waiting-title": "Đợi một chút nhé",
         "waiting": "Nếu máy hỏi mật khẩu, bạn nhập mật khẩu quản trị.",
@@ -192,7 +192,7 @@ WORDS = {
         "gone": "Máy vẫn là CaramOS 1.7, chưa đổi gì. Phần đã tải được giữ lại, bạn bấm Thử lại để làm tiếp.",
         "room": "Ổ đĩa không còn đủ chỗ nên máy chưa bắt đầu nâng, và chưa đổi gì.",
         "internal-title": "Chương trình gặp lỗi",
-        "internal": "Bạn mở Góp ý & hỗ trợ và gửi file {path} cho bọn mình.",
+        "internal": "Bạn mở Góp ý & hỗ trợ và gửi tệp {path} cho bọn mình.",
     },
     "en": {
         "app": "Upgrade to CaramOS 2",

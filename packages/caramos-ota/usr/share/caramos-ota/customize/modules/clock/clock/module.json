@@ -146,7 +146,7 @@
       "key": "lock_clock",
       "type": "choice",
       "label": {
-        "vi": "Đồng hồ trên màn hình khoá",
+        "vi": "Đồng hồ trên màn hình khóa",
         "en": "Clock on the lock screen"
       },
       "default": "system",
@@ -182,7 +182,7 @@
         "en": "Clock stays still"
       },
       "description": {
-        "vi": "Đồng hồ trên màn hình khoá không trôi quanh màn hình",
+        "vi": "Đồng hồ trên màn hình khóa không trôi quanh màn hình",
         "en": "The lock screen's clock does not drift around the screen"
       },
       "default": false,
@@ -198,7 +198,7 @@
       "key": "lock_message",
       "type": "text",
       "label": {
-        "vi": "Lời nhắn trên màn hình khoá",
+        "vi": "Lời nhắn trên màn hình khóa",
         "en": "Message on the lock screen"
       },
       "description": {

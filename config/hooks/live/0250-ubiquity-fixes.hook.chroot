@@ -110,14 +110,14 @@ PATCHES = {
             if lang.startswith('vi') and too_small:
                 text = (
                     'Phân vùng %s quá nhỏ để cài CaramOS bên cạnh: CaramOS cần khoảng %s, '
-                    'phân vùng này chỉ nhường được %s, và xoá bớt dữ liệu trên đó cũng không '
+                    'phân vùng này chỉ nhường được %s, và xóa bớt dữ liệu trên đó cũng không '
                     'thêm được chỗ. Bấm "Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ, hoặc cài '
                     'CaramOS lên ổ khác.' % (resize_path, wanted, spare))
             elif lang.startswith('vi'):
                 text = (
                     'Phân vùng %s còn quá ít chỗ trống để cài CaramOS bên cạnh: cần dọn '
-                    'thêm khoảng %s. Bạn xoá bớt dữ liệu trên phân vùng này (trong Windows: '
-                    'xoá tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
+                    'thêm khoảng %s. Bạn xóa bớt dữ liệu trên phân vùng này (trong Windows: '
+                    'xóa tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
                     '"Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ.' % (resize_path, need))
             elif too_small:
                 text = (

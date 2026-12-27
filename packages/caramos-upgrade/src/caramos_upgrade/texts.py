@@ -36,7 +36,7 @@ WORDS = {
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
         "notes": "Bạn nên biết:",
-        "more-saved": "và {count} file khác",
+        "more-saved": "và {count} tệp khác",
         "details": "Máy báo:",
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
@@ -51,7 +51,7 @@ WORDS = {
         "not-downloaded": "Chưa tải đủ, nên máy chưa chạy thử được.",
         "kept": "Máy chưa đổi gì. Phần đã tải được giữ lại cho lần sau.",
         "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa. "
-                 "Nâng thật sẽ lâu hơn, vì máy phải ghi chắc từng file xuống ổ đĩa.",
+                 "Nâng thật sẽ lâu hơn, vì máy phải ghi chắc từng tệp xuống ổ đĩa.",
         "found": "Chạy thử thấy có chỗ chưa ổn:",
         "accounts": "Từng tài khoản:",
         "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2. Còn một bước chưa thử được là ghi lại chương trình khởi động "
@@ -184,7 +184,7 @@ PROBLEMS = {
         "file-system": "Thư mục {folder} nằm trên phân vùng {kind}, máy không chạy thử việc nâng cấp trên đó được. Bạn "
                        "chuyển {folder} sang phân vùng ext4 rồi {again}.",
         "cgroup1": "Máy đang được đặt để khởi động theo kiểu cũ của Linux (cgroup v1), CaramOS 2 không chạy được kiểu này. "
-                   "Bạn bỏ {detail} trong cài đặt của GRUB (chương trình khởi động máy, file /etc/default/grub), chạy sudo "
+                   "Bạn bỏ {detail} trong cài đặt của GRUB (chương trình khởi động máy, tệp /etc/default/grub), chạy sudo "
                    "update-grub, khởi động lại rồi {again}.",
         "nvidia470": "Card NVIDIA của máy cần driver {detail}, mà CaramOS 2 không còn driver này. Bạn cứ dùng tiếp "
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
@@ -242,17 +242,17 @@ PROBLEMS = {
                  "kiểu cũ (mysql_native_password, hay gặp ở trang web PHP lâu năm) sẽ không vào được nữa, nên bạn đổi kiểu đăng nhập "
                  "cho các tài khoản đó trước.",
         "mysql-setting": "MySQL 8.4 không còn những cài đặt dưới đây. Chỉ cần sót một dòng là MySQL không khởi động được, và "
-                         "máy không nâng xong:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
+                         "máy không nâng xong:\n{lines}\nBạn mở tệp bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
                    "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
         "mariadb-setting": "MariaDB 11.8 không còn nhận những cài đặt dưới đây. Chỉ cần sót một dòng là sau khi nâng, MariaDB không "
-                           "khởi động được:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
+                           "khởi động được:\n{lines}\nBạn mở tệp bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "postgresql": "Dữ liệu PostgreSQL {version} trên máy (cụm {cluster}) vẫn nằm yên và vẫn dùng được sau khi nâng, nhưng PostgreSQL "
                       "{version} không được cập nhật nữa. Bạn đừng gỡ nó khi chưa chuyển dữ liệu. Nâng xong, bạn chạy dòng lệnh dưới đây "
                       "để chuyển dữ liệu sang PostgreSQL 18.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
-        "local-pkg": "Phần mềm này được cài từ file riêng, không kho nào có: {names}. Nâng xong, bản đang có vẫn ở lại máy. Nếu "
+        "local-pkg": "Phần mềm này được cài từ tệp riêng, không kho nào có: {names}. Nâng xong, bản đang có vẫn ở lại máy. Nếu "
                      "không mở được nữa thì bạn cài lại từ App Center, hoặc tải bản dành cho Ubuntu 26.04 trên trang của phần "
                      "mềm đó.",
         "held": "Phần mềm này đang bị giữ ở bản cũ nên chưa nâng được: {names}. Bạn chạy dòng lệnh dưới đây để bỏ giữ rồi "
@@ -265,7 +265,7 @@ PROBLEMS = {
                 "rồi {again}.",
         "boot": "Phân vùng /boot còn trống {free}, mà cần {needed} để chứa nhân Linux mới (phần lõi của hệ thống). Bạn gỡ "
                 "bớt nhân cũ rồi {again}.",
-        "efi": "Phân vùng khởi động /boot/efi còn trống {free}, mà cần {needed}. Trong đó có file khởi động của máy, có khi "
+        "efi": "Phân vùng khởi động /boot/efi còn trống {free}, mà cần {needed}. Trong đó có tệp khởi động của máy, có khi "
                "của cả Windows, nên bạn đừng tự xóa. Mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
         "unmeasured": "Chưa đo được hệ thống trên máy chiếm bao nhiêu chỗ, nên chưa biết ổ đĩa có đủ chỗ cất bản sao không. "
                       "Bạn {again}. Vẫn vậy thì mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
@@ -389,7 +389,7 @@ ENDS = {
         "fetch-offline": "Mất mạng giữa lúc tải. Bạn xem lại mạng rồi {again}, máy tải tiếp phần còn thiếu.",
         "fetch-room": "Ổ đĩa gần đầy nên máy ngừng tải. Bạn dọn bớt rồi {again}.",
         "fetch-renewed": "Kho phần mềm vừa thay gói mới đúng lúc máy đang tải. Lát nữa bạn {again}.",
-        "fetch-damaged": "Có file tải về bị hỏng, tải lại vẫn hỏng. Bạn thử mạng khác rồi {again}.",
+        "fetch-damaged": "Có tệp tải về bị hỏng, tải lại vẫn hỏng. Bạn thử mạng khác rồi {again}.",
         "fetch-failed": "Chưa tải được phần mềm của bản mới. Lát nữa bạn {again}.",
     },
     "en": {
@@ -408,7 +408,7 @@ FOUND = {
     "vi": {
         "package": "Có phần mềm không cài được bản mới: {names}. {help}",
         "apt": "Việc cài phần mềm của bản mới dừng giữa chừng. {help}",
-        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. File và "
+        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. Tệp và "
                  "cài đặt riêng của bạn vẫn còn nguyên.",
         "dpkg": "Cài xong nhưng còn phần mềm chưa ổn. {help}",
         "depends": "Cài xong nhưng có phần mềm thiếu phần nó cần. {help}",
@@ -432,19 +432,19 @@ FOUND = {
         "room": "Ổ đĩa gần đầy giữa lúc chạy thử. Bạn dọn bớt rồi {again}.",
         "copy": "Chưa tạo được bản sao của máy để chạy thử. Bạn khởi động lại máy rồi {again}.",
         "changed": "Phần mềm trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong rồi {again}.",
-        "system": "Nâng cấp sẽ làm mất vài file trên máy mà không phần mềm nào giữ. File nào bạn cần thì chép sang thư mục "
+        "system": "Nâng cấp sẽ làm mất vài tệp trên máy mà không phần mềm nào giữ. Tệp nào bạn cần thì chép sang thư mục "
                   "riêng của bạn trước. {help}",
         "place": "Nâng cấp sẽ động vào thư mục riêng của tài khoản, việc này không được phép xảy ra. {help}",
         "account": "Có tài khoản không giữ được cài đặt. {help}",
         "data": "Bản nâng cấp sẽ đụng tới dữ liệu của {names} trên máy này mà chưa chắc giữ được nguyên vẹn. Bạn đừng chuyển hay xóa "
-                "file nào của {names}, vì phần mềm này đang dùng chúng. Bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật "
+                "tệp nào của {names}, vì phần mềm này đang dùng chúng. Bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật "
                 "tới tháng 4/2029. {help}",
-        "rewritten": "Nâng cấp sẽ ghi đè vài file trên máy, nội dung đang có trong đó sẽ mất. File nào bạn tự tạo thì chuyển "
+        "rewritten": "Nâng cấp sẽ ghi đè vài tệp trên máy, nội dung đang có trong đó sẽ mất. Tệp nào bạn tự tạo thì chuyển "
                      "sang thư mục khác rồi {again}.",
-        "kept": "Vài file cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
+        "kept": "Vài tệp cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
                 "gì. Phần nào chạy lạ sau khi nâng thì so với bản mới nằm ngay cạnh, tên có đuôi .dpkg-dist hoặc .ucf-dist.",
-        "saved": "Vài file hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
-                 "vào thư mục /var/backups/caramos-1.7. File nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
+        "saved": "Vài tệp hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
+                 "vào thư mục /var/backups/caramos-1.7. Tệp nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
     },
     "en": {
         "package": "The new version of some software does not install: {names}. {help}",

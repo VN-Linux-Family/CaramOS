@@ -251,7 +251,7 @@ msgstr "Mỗi nấc âm lượng: %d%%"
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:295
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:298
 msgid "CaramOS Control Center"
-msgstr "Trung tâm điều khiển CaramOS"
+msgstr "Control Center của CaramOS"
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3199
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:56

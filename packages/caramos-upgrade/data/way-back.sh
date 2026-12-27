@@ -117,7 +117,7 @@ if [ -n "$START" ]; then
 else
   mkdir -p "$T"
   attach "$(field "$ROOT" 1)" "$(field "$ROOT" 3)" "$(field "$ROOT" 2)" "$T" ||
-    give_up "không mở được ổ đĩa của máy. Ổ có mật khẩu thì bạn bấm vào nó trong trình quản lý file trước." \
+    give_up "không mở được ổ đĩa của máy. Ổ có mật khẩu thì bạn bấm vào nó trong trình quản lý tệp trước." \
       "the computer's disk cannot be opened. If it is encrypted, unlock it in the file manager first."
 fi
 
@@ -201,7 +201,7 @@ After a power cut it continues at the next start."
   [ $status != 3 ] || give_up "bản sao hệ thống không còn nguyên vẹn." "the copy of the system
 is not whole."
   [ $status != 4 ] || give_up "ổ đĩa không đủ chỗ trống.
-Bạn xóa bớt file lớn trong CaramOS 2 rồi thử lại." \
+Bạn xóa bớt tệp lớn trong CaramOS 2 rồi thử lại." \
     "there is not enough room on the disk.
 Delete some large files in CaramOS 2 and try again."
   say "Có lỗi, việc quay về chưa xong.

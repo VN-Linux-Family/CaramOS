@@ -3,7 +3,7 @@
 Name=Sign with a USB token
 Name[vi]=Ký số bằng USB token
 Comment=Sign these PDF files with the certificate on your USB token
-Comment[vi]=Ký các file PDF này bằng chứng thư số trong USB token
+Comment[vi]=Ký các tệp PDF này bằng chứng thư số trong USB token
 Exec=/usr/bin/caramos-ky-pdf %F
 Icon-Name=application-certificate
 Selection=notnone

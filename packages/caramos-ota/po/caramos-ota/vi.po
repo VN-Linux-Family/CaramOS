@@ -1192,7 +1192,7 @@ msgstr "Chưa thu thập"
 
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:73
 msgid "Open containing folder"
-msgstr "Mở thư mục chứa file"
+msgstr "Mở thư mục chứa tệp"
 
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:75
 msgid "Collect now"
@@ -1935,7 +1935,7 @@ msgstr "Hãy cài driver NVIDIA %s thay thế: driver bị lỗi sẽ được g
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:657
 msgid ""
 "Open Driver Manager and choose the open-source nouveau driver to remove it."
-msgstr "Mở Trình quản lý driver và chọn driver mã nguồn mở nouveau để gỡ nó."
+msgstr "Mở Quản lý Trình điều khiển và chọn driver mã nguồn mở nouveau để gỡ nó."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:659
 msgid "The NVIDIA driver did not install"
@@ -2349,7 +2349,7 @@ msgid ""
 "need, then try again."
 msgstr ""
 "Driver cần khoảng %(need)s chỗ trống trên ổ hệ thống, nhưng ổ chỉ còn trống "
-"%(free)s. Hãy dọn Thùng rác hoặc xoá các tệp lớn không còn cần rồi thử lại."
+"%(free)s. Hãy dọn Thùng rác hoặc xóa các tệp lớn không còn cần rồi thử lại."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/install.py:35
 #, python-format
@@ -2829,9 +2829,9 @@ msgid ""
 "never the community. Email and IP addresses, the computer's name and your "
 "user name are removed."
 msgstr ""
-"Phần cứng và driver, máy in, phiên bản CaramOS, cách màn hình khoá và máy đi "
+"Phần cứng và driver, máy in, phiên bản CaramOS, cách màn hình khóa và máy đi "
 "ngủ, cùng những lỗi gần đây. Chỉ đội VNLF xem, cộng đồng không thấy. Địa chỉ "
-"email, địa chỉ IP, tên máy và tên người dùng của bạn đã được xoá."
+"email, địa chỉ IP, tên máy và tên người dùng của bạn đã được xóa."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:233
 msgid ""
@@ -2839,7 +2839,7 @@ msgid ""
 "addresses, the computer's name and your user name are removed."
 msgstr ""
 "Chỉ đội VNLF xem nhật ký, cộng đồng không thấy. Địa chỉ email, địa chỉ IP, "
-"tên máy và tên người dùng của bạn đã được xoá khỏi nhật ký."
+"tên máy và tên người dùng của bạn đã được xóa khỏi nhật ký."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:237
 msgid "See what will be sent"
@@ -3337,7 +3337,7 @@ msgid ""
 "share the link with VNLF. Or ask for help again once this computer is "
 "online: the profile is then made and attached for you."
 msgstr ""
-"Chép file sang máy có mạng, tải lên linux-hardware.org rồi gửi link cho "
+"Chép tệp sang máy có mạng, tải lên linux-hardware.org rồi gửi link cho "
 "VNLF. Hoặc chờ máy bạn có mạng rồi nhờ giúp đỡ lại: hồ sơ sẽ được tạo và "
 "đính kèm giúp bạn."
 
@@ -4753,7 +4753,7 @@ msgid ""
 "\n"
 "Or copy your files to a USB disk from Windows, and choose “A folder” here."
 msgstr ""
-"BitLocker, tính năng mã hoá ổ đĩa của Windows, đang khoá ổ này nên CaramOS "
+"BitLocker, tính năng mã hóa ổ đĩa của Windows, đang khóa ổ này nên CaramOS "
 "không đọc được. Hãy khởi động Windows, tắt BitLocker cho ổ này (Cài đặt > "
 "Quyền riêng tư & bảo mật > Mã hóa thiết bị, hoặc Pa-nen Điều khiển > Mã hóa "
 "Ổ đĩa BitLocker > Tắt BitLocker) rồi đợi đến khi Windows báo đã giải mã "
@@ -4787,7 +4787,7 @@ msgid ""
 "Inside the computer, {size}. Locked with BitLocker: Windows has to unlock it "
 "first."
 msgstr ""
-"Ổ trong máy, {size}. BitLocker đang khoá ổ: cần mở khoá trong Windows trước."
+"Ổ trong máy, {size}. BitLocker đang khóa ổ: cần mở khóa trong Windows trước."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:208
 #, python-brace-format
@@ -4813,7 +4813,7 @@ msgstr "Thư mục C:\\Users của máy cũ, chia sẻ qua mạng nội bộ."
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:223
 msgid "This Windows disk is locked"
-msgstr "Ổ Windows này đang bị khoá"
+msgstr "Ổ Windows này đang bị khóa"
 
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:232
 msgid "Opening the Windows disk…"

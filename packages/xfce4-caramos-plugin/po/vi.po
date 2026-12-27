@@ -195,7 +195,7 @@ msgstr "Đổi cài đặt tài khoản"
 
 #: src/launcher/ln-winstart.c:1271
 msgid "Lock screen"
-msgstr "Khoá"
+msgstr "Khóa"
 
 #: src/launcher/ln-winstart.c:2009
 msgid "Search for apps, settings and files"

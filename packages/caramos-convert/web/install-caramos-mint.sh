@@ -119,7 +119,7 @@ check_filled() {
 }
 
 unfilled() {
-    stop 'File này là bản mẫu chưa điền phiên bản và mã kiểm tra, nên không làm gì cả. Bạn dùng file trên trang caramos.vietnamlinuxfamily.net.' \
+    stop 'Tệp này là bản mẫu chưa điền phiên bản và mã kiểm tra, nên không làm gì cả. Bạn dùng tệp trên trang caramos.vietnamlinuxfamily.net.' \
         'This is the unfilled template of the script, so it does nothing. Use the one on caramos.vietnamlinuxfamily.net.'
 }
 
@@ -139,7 +139,7 @@ check_computer() {
         return 0
     fi
     if ! command -v dpkg >/dev/null 2>&1 || ! command -v apt-get >/dev/null 2>&1; then
-        stop "Máy này không chạy Linux Mint nên không chuyển thẳng sang CaramOS được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới." \
+        stop "Máy này không chạy Linux Mint nên không chuyển thẳng sang CaramOS được. Bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới." \
             "This computer does not run Linux Mint, so it cannot be converted to CaramOS. You can download the ISO file at caramos.vietnamlinuxfamily.net and install CaramOS from it."
     fi
     arch=$(dpkg --print-architecture 2>/dev/null || true)
@@ -148,7 +148,7 @@ check_computer() {
             'The system on this computer is not made for 64-bit Intel or AMD processors, so it cannot be converted to CaramOS.'
     fi
     if [ ! -e "$ROOT/etc/linuxmint/info" ]; then
-        stop "Máy này không chạy Linux Mint nên không chuyển thẳng sang CaramOS được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới." \
+        stop "Máy này không chạy Linux Mint nên không chuyển thẳng sang CaramOS được. Bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới." \
             "This computer does not run Linux Mint, so it cannot be converted to CaramOS. You can download the ISO file at caramos.vietnamlinuxfamily.net and install CaramOS from it."
     fi
 }
@@ -157,7 +157,7 @@ check_computer() {
 make_work() {
     if ! WORK=$(mktemp -d "${TMPDIR:-/tmp}/caramos-mint.XXXXXXXX" 2>/dev/null); then
         WORK=''
-        stop "Ổ đĩa hết chỗ hoặc không ghi được, nên chưa tải được gì. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
+        stop "Ổ đĩa hết chỗ hoặc không ghi được, nên chưa tải được gì. Bạn dọn bớt tệp (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
             "The disk is full or cannot be written, so nothing was downloaded. Free some space (the Trash and the Downloads folder, for example), then run the line again.$UNCHANGED_EN"
     fi
     # apt reads the file as the user _apt. Nobody but root can write here.
@@ -175,7 +175,7 @@ fetch() {
     elif command -v wget >/dev/null 2>&1; then
         wget -q --tries=3 --timeout=20 -O "$2" "$1" </dev/null
     else
-        stop 'Máy không có curl hay wget để tải file. Bạn cài một trong hai (sudo apt install curl) rồi chạy lại.' \
+        stop 'Máy không có curl hay wget để tải tệp. Bạn cài một trong hai (sudo apt install curl) rồi chạy lại.' \
             'Neither curl nor wget is installed, so the file cannot be downloaded. Install one of them (sudo apt install curl), then run this again.'
     fi
 }
@@ -188,7 +188,7 @@ download() {
     case "$status" in
         0) ;;
         22 | 8) # the server answered with an error: curl, wget
-            stop "Máy chủ không có file này, có thể vì đã có bản mới hơn. Bạn mở trang $PAGE_URL, chép lại dòng lệnh rồi chạy.$UNCHANGED_VI" \
+            stop "Máy chủ không có tệp này, có thể vì đã có bản mới hơn. Bạn mở trang $PAGE_URL, chép lại dòng lệnh rồi chạy.$UNCHANGED_VI" \
                 "The server does not have this file, maybe because there is a newer version. Open $PAGE_URL, copy the line again and run it.$UNCHANGED_EN"
             ;;
         23 | 3) # the file could not be written: curl, wget
@@ -196,16 +196,16 @@ download() {
             exit 1
             ;;
         *)
-            stop "Không tải được file. Bạn kiểm tra mạng rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
+            stop "Không tải được tệp. Bạn kiểm tra mạng rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
                 "The file could not be downloaded. Check the network and run the line again.$UNCHANGED_EN"
             ;;
     esac
     got=$(sha256sum "$DEB" | cut -d ' ' -f 1)
     if [ "$got" != "$DEB_SHA256" ]; then
-        stop "File tải về không đúng mã kiểm tra (SHA-256), có thể vì tải bị đứt giữa chừng, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.$UNCHANGED_VI Mã cần có: $DEB_SHA256, mã của file: $got" \
+        stop "Tệp tải về không đúng mã kiểm tra (SHA-256), có thể vì tải bị đứt giữa chừng, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.$UNCHANGED_VI Mã cần có: $DEB_SHA256, mã của tệp: $got" \
             "The downloaded file does not have the right SHA-256 sum, maybe because the download broke off, so it is not installed. Run the line again in a few minutes.$UNCHANGED_EN Expected $DEB_SHA256, got $got"
     fi
-    say 'File đúng mã kiểm tra SHA-256.' 'The SHA-256 sum of the file is right.'
+    say 'Tệp đúng mã kiểm tra SHA-256.' 'The SHA-256 sum of the file is right.'
 }
 
 # -- 3. the package's own answer -------------------------------------------------------------------------------------
@@ -217,7 +217,7 @@ check_support() {
             disk_full >&2
             exit 1
         fi
-        stop 'File tải về không đọc được, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.' \
+        stop 'Tệp tải về không đọc được, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.' \
             'The downloaded file cannot be read, so it is not installed. Run the line again in a few minutes.'
     fi
     # shellcheck disable=SC2016 # expanded by sh
@@ -283,7 +283,7 @@ no_room() {
 }
 
 disk_full() {
-    say 'Ổ đĩa hết chỗ. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.' \
+    say 'Ổ đĩa hết chỗ. Bạn dọn bớt tệp (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.' \
         'The disk is full. Free some space (the Trash and the Downloads folder, for example), then run the line again.'
 }
 
@@ -500,7 +500,7 @@ main() {
     check_filled
     say "Dòng lệnh này tải và cài chương trình Chuyển sang CaramOS ${DEB_VERSION}, rồi mở nó lên. Máy chỉ đổi khi bạn đồng ý trong chương trình đó." \
         "This downloads and installs Convert to CaramOS ${DEB_VERSION}, then opens it. The computer changes only when you say yes there."
-    say "Nội dung file lệnh này: $SELF_URL. Hướng dẫn: $PAGE_URL" "This script: $SELF_URL. Guide: $PAGE_URL"
+    say "Nội dung tệp lệnh này: $SELF_URL. Hướng dẫn: $PAGE_URL" "This script: $SELF_URL. Guide: $PAGE_URL"
     check_root
     check_computer
     make_work

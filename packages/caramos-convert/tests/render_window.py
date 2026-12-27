@@ -80,7 +80,7 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                           "detail": "disk: / 4200000000 1700000000\n+ caramos-extra\nremoves: gdebi"}], "details"),
     ("refused", [{"type": "result", "ok": False, "code": "lmde", "way_back": "",
                   "detail": "Máy này chạy LMDE, bản Linux Mint dựa trên Debian, nên không chuyển thẳng sang CaramOS "
-                            "được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới.\n"
+                            "được. Bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới.\n"
                             "This computer runs LMDE, the Debian edition of Linux Mint, so it cannot be converted "
                             "directly. The ISO at caramos.vietnamlinuxfamily.net installs CaramOS anew."}], None),
 ]

@@ -64,9 +64,9 @@ WORDS = {
         "stage-arm": "Đang xem lại máy lần cuối…",
         "stage-wait": "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp…",
         "no-back": "Máy không có đường quay về nào.",
-        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+        "lost-files": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng không được. "
                       "Bạn về lại CaramOS 1.7 bằng lệnh: sudo caramos-upgrade --go-back",
-        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+        "lost-files-no-way": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng "
                              "không được. Bạn nhắn cho bọn mình nhé: https://caramos.vietnamlinuxfamily.net",
         "goes-on": "Máy đã bắt đầu nâng cấp rồi. Bạn khởi động lại để máy làm tiếp.",
     },
@@ -146,7 +146,7 @@ BOOT = {
         "back": "Máy sẽ tự tắt rồi bật lại, sau đó quay về CaramOS 1.7.",
         "issue": "Máy chưa nâng cấp xong lên CaramOS 2. Hãy bật lại máy, rồi chọn làm tiếp hoặc quay về.\n"
                  "Nếu cần giúp: https://caramos.vietnamlinuxfamily.net",
-        "issue-files": "Máy chưa nâng cấp xong lên CaramOS 2, vì vài file đã tải bị mất hoặc hỏng.\n"
+        "issue-files": "Máy chưa nâng cấp xong lên CaramOS 2, vì vài tệp đã tải bị mất hoặc hỏng.\n"
                        "Bạn đăng nhập, nối mạng rồi chạy: sudo caramos-upgrade --go-on\n"
                        "Nếu cần giúp: https://caramos.vietnamlinuxfamily.net",
     },

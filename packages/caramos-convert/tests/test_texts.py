@@ -171,7 +171,7 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(texts.result("vi", "rehearsal", detail), (
             "Chạy thử chưa ổn, máy vẫn là Linux Mint như cũ.",
             "Phần mềm vlc cài không xong. Tài khoản an chưa đổi được giao diện và bộ gõ. Việc chuyển sẽ làm mất hoặc đổi "
-            "/etc/my file, một file không thuộc phần mềm nào. Xử lý xong, bạn bấm Kiểm tra lại."))
+            "/etc/my file, một tệp không thuộc phần mềm nào. Xử lý xong, bạn bấm Kiểm tra lại."))
         self.assertIn("run sudo caramos-convert again", texts.result("en", "rehearsal", detail, terminal=True)[1])
         many = "\n".join(f"place an /home/an/{number}" for number in range(9))
         self.assertIn("Còn 6 điều nữa", texts.result("vi", "rehearsal", many)[1])
@@ -261,7 +261,7 @@ class CodeTests(unittest.TestCase):
         detail = "Unpacking caramos-artwork ...\ndpkg: error: failed to write (No space left on device)\nE: Sub-process"
         self.assertEqual(texts.result("vi", "half", detail), (
             "Chưa chuyển xong",
-            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
+            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi bấm Thử lại. "
             "Máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
         stuck = texts.result("vi", "half", detail, by_itself=False)[1]
         self.assertIn("Ổ đĩa hết chỗ", stuck)

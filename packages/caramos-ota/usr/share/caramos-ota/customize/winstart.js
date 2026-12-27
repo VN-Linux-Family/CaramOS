@@ -699,7 +699,7 @@ var WinStart = class WinStart {
         // --no-prompt skips it, and a program with unsaved work then holds the session up without a word.
         user.connect('clicked', () => this._flyout(user, [
             [null, tr('Đổi cài đặt tài khoản', 'Change account settings'), 'cinnamon-settings user'],
-            [null, tr('Khoá', 'Lock'), 'cinnamon-screensaver-command --lock'],
+            [null, tr('Khóa', 'Lock'), 'cinnamon-screensaver-command --lock'],
             [null, tr('Đăng xuất', 'Log out'), 'cinnamon-session-quit --logout'],
         ], false));
         foot.add(user, {expand: true, x_fill: false, x_align: St.Align.START, y_fill: false, y_align: St.Align.MIDDLE});

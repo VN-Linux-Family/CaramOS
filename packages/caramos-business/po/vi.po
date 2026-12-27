@@ -1234,7 +1234,7 @@ msgstr "không cho đổi"
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:28
 #, python-format
 msgid "Desktop and Documents in %s."
-msgstr "Desktop và Tài liệu nằm ở %s."
+msgstr "Màn hình nền và Tài liệu nằm ở %s."
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:31
 #, python-format
@@ -1810,7 +1810,7 @@ msgstr "Công ty đặt hình nền."
 
 #: usr/lib/python3/dist-packages/caramos_business/transparency.py:81
 msgid "Your Desktop and Documents are kept on the company's server."
-msgstr "Desktop và Tài liệu của bạn nằm trên máy chủ của công ty."
+msgstr "Màn hình nền và Tài liệu của bạn nằm trên máy chủ của công ty."
 
 #: usr/lib/python3/dist-packages/caramos_business/transparency.py:84
 #, python-format
@@ -3044,7 +3044,7 @@ msgstr "của bạn"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:274
 msgid "Desktop and Documents"
-msgstr "Desktop và Tài liệu"
+msgstr "Màn hình nền và Tài liệu"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:275
 msgid "on the server"
@@ -3130,7 +3130,7 @@ msgid ""
 "machine within half a minute, the wallpaper stays as it is. Files on the "
 "server stay there."
 msgstr ""
-"Những gì công ty đặt sẽ được gỡ: Desktop và Tài liệu trở về máy bạn trong "
+"Những gì công ty đặt sẽ được gỡ: thư mục Màn hình nền và Tài liệu trở về máy bạn trong "
 "nửa phút, hình nền giữ như hiện tại. Tệp trên máy chủ vẫn còn ở đó."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:336
@@ -5135,7 +5135,7 @@ msgstr "Đặt hình nền cho các máy"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:33
 msgid "Desktop and Documents on the server"
-msgstr "Desktop và Tài liệu trên máy chủ"
+msgstr "Màn hình nền và Tài liệu trên máy chủ"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:34
 msgid "Shared drives in the file manager"
@@ -5272,7 +5272,7 @@ msgid ""
 "server or NAS. Each employee signs in to the server with their own account "
 "the first time."
 msgstr ""
-"Desktop và Tài liệu của mỗi nhân viên là thư mục của họ trên máy chủ hoặc "
+"Màn hình nền và Tài liệu của mỗi nhân viên là thư mục của họ trên máy chủ hoặc "
 "NAS của công ty. Lần đầu, mỗi nhân viên đăng nhập máy chủ bằng tài khoản của "
 "mình."
 
@@ -5933,7 +5933,7 @@ msgid ""
 "Each employee's Desktop and Documents in their own folder on the company's "
 "server or NAS."
 msgstr ""
-"Desktop và Tài liệu của mỗi nhân viên nằm trong thư mục riêng trên máy chủ "
+"Màn hình nền và Tài liệu của mỗi nhân viên nằm trong thư mục riêng trên máy chủ "
 "hoặc NAS của công ty."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:30

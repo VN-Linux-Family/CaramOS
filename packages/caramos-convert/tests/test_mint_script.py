@@ -460,7 +460,7 @@ class DownloadTests(ScriptCase):
         self.set("download", "offline")
         self.run_script()
         self.assert_nothing_installed()
-        self.assertIn("Không tải được file", self.result.stderr)
+        self.assertIn("Không tải được tệp", self.result.stderr)
 
     def test_a_file_that_is_no_longer_on_the_server(self) -> None:
         self.set("download", "gone")

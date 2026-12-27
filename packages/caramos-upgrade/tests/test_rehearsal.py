@@ -319,7 +319,7 @@ class LookTests(unittest.TestCase):
         self.scripted("for f in $DPKG_ROOT/etc/mono/certstore/*; do echo new > $f; done")
         found = self.look()
         self.assertEqual(found, [f"saved /etc/mono/certstore/{number:03}.cer" for number in range(230)])
-        for lang, last in (("vi", "và 210 file khác"), ("en", "and 210 more")):
+        for lang, last in (("vi", "và 210 tệp khác"), ("en", "and 210 more")):
             words = texts.found(lang, "saved", [rehearse.Finding.read(line) for line in found])[1]
             self.assertEqual((len(words), words[0], words[-1]), (21, "/etc/mono/certstore/000.cer", last))
 

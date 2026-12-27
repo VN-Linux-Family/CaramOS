@@ -175,12 +175,12 @@ caramos_convert_packages() {
 # Vietnamese and one in English. Returns 1 for a code it does not know.
 caramos_convert_refusal() {
     local vi en iso_vi iso_en
-    iso_vi='Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới.'
+    iso_vi='Bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới.'
     iso_en='You can download the ISO file at caramos.vietnamlinuxfamily.net and install CaramOS from it.'
     case "$1" in
         arch)
             # Of the system, not of the computer: a 32-bit system runs on many 64-bit processors.
-            vi='Hệ điều hành trên máy này không phải bản 64 bit cho chip Intel hoặc AMD, nên không chuyển thẳng sang CaramOS được. Nếu chip của máy đúng là loại đó, bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới.'
+            vi='Hệ điều hành trên máy này không phải bản 64 bit cho chip Intel hoặc AMD, nên không chuyển thẳng sang CaramOS được. Nếu chip của máy đúng là loại đó, bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới.'
             en='The system on this computer is not made for 64-bit Intel or AMD processors, so it cannot be converted to CaramOS. If the processor is one of those, you can download the ISO file at caramos.vietnamlinuxfamily.net and install CaramOS from it.'
             ;;
         caramos)

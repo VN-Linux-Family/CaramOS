@@ -141,9 +141,9 @@ WORDS: dict[str, dict[str, str]] = {
                       "còn chỗ không, rồi bấm Thử lại.",
         "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, "
                                "xem ổ đĩa còn chỗ không, rồi chạy lại sudo caramos-convert.",
-        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi "
                 "bấm Thử lại.",
-        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi "
                          "chạy lại sudo caramos-convert.",
         "full-half": "Máy vẫn dùng được.",
         "full-by-itself": "Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt.",
@@ -651,7 +651,7 @@ REHEARSAL = {
         "way-back": "Tài khoản {name} đổi được, nhưng chưa trả lại được giao diện Mint.",
         "untried": "Lúc này máy không xem được thư mục riêng của {name} nên không chạy thử cho tài khoản này được.",
         "place": "Việc chuyển sẽ động vào {rest} của tài khoản {name}.",
-        "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một file không thuộc phần mềm nào.",
+        "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một tệp không thuộc phần mềm nào.",
         "copy": "Máy chưa tạo được bản sao để chạy thử.",
         "room": "Ổ đĩa gần hết chỗ giữa lúc chạy thử.",
         "changed": "Phần mềm hoặc tài khoản trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong đã.",

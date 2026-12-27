@@ -477,6 +477,35 @@ word_begins (const LnApp *app, const GPtrArray *word)
   return FALSE;
 }
 
+/* WORD is a whole word of TEXT: "co" in "kich thuoc co icon", not in "thanh cong cu". */
+static gboolean
+text_has (const char *text, const char *word)
+{
+  gsize length = strlen (word);
+
+  for (const char *p = strstr (text, word); length > 0 && p != NULL; p = strstr (p + 1, word))
+    if ((p == text || !g_ascii_isalnum (p[-1])) && !g_ascii_isalnum (p[length]))
+      return TRUE;
+  return FALSE;
+}
+
+/* Every one of WORDS is a whole word of the app's text. */
+static gboolean
+whole_words (const LnApp *app, const GPtrArray *words)
+{
+  for (guint w = 0; w < words->len; w++)
+    {
+      const GPtrArray *word = words->pdata[w];
+      gboolean found = FALSE;
+
+      for (guint i = 0; i < word->len && !found; i++)
+        found = text_has (app->hay, word->pdata[i]);
+      if (!found)
+        return FALSE;
+    }
+  return TRUE;
+}
+
 /* The app's file is called so: "terminal" in "xfce4-terminal.desktop", whose Vietnamese name does not say it. */
 static gboolean
 id_begins (const LnApp *app, const GPtrArray *word)
@@ -540,7 +569,7 @@ GPtrArray *
 ln_model_search (LnModel *model, const char *query)
 {
   g_autoptr (GPtrArray) words = query_words (query);
-  GPtrArray *rank[12];
+  GPtrArray *rank[14];
   GPtrArray *found = g_ptr_array_new ();
 
   if (words->len == 0)
@@ -556,15 +585,17 @@ ln_model_search (LnModel *model, const char *query)
         all = has_word (app, words->pdata[w]);
       if (all)
         {
-          /* The name typed, then those that begin with all of it, then with its first word, then the file's, then a word
-           * that begins as typed, then the rest; apps before settings in each. */
+          /* The name typed, then those that begin with all of it, then with its first word, then the file's, then
+           * those that have every word as typed, then a word that begins so, then the rest; apps before settings in
+           * each. */
           int name = name_match (app, words);
           guint r = name == 2                            ? 0
                     : name == 1                          ? 2
                     : name_begins (app, words->pdata[0]) ? 4
                     : id_begins (app, words->pdata[0])   ? 6
-                    : word_begins (app, words->pdata[0]) ? 8
-                                                         : 10;
+                    : whole_words (app, words)           ? 8
+                    : word_begins (app, words->pdata[0]) ? 10
+                                                         : 12;
 
           g_ptr_array_add (rank[r + (app->settings ? 1 : 0)], app);
         }

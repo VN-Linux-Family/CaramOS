@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:16+0700\n"
+"POT-Creation-Date: 2026-12-27 00:11+0700\n"
 "PO-Revision-Date: 2026-11-21 01:00+0700\n"
 "Last-Translator: CaramOS\n"
 "Language-Team: Vietnamese\n"
@@ -149,7 +149,7 @@ msgstr "Máy quản lý không trả lời. Máy đó có đang bật và cùng 
 
 #: usr/lib/python3/dist-packages/caramos_business/client.py:139
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:204
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:539
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:553
 msgid "The code has 6 digits."
 msgstr "Mã gồm 6 chữ số."
 
@@ -182,7 +182,7 @@ msgstr "Thiếu mẫu biên bản bàn giao: hãy cài lại CaramOS Doanh nghi�
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:62
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:43
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:252
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:266
 msgid "Wallpaper"
 msgstr "Hình nền"
 
@@ -530,7 +530,7 @@ msgstr "cả công ty"
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:357
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:221
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:232
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:600
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:614
 #, python-format
 msgid "department %s"
 msgstr "phòng %s"
@@ -684,7 +684,9 @@ msgstr "Hãy tắt chế độ đóng băng trước."
 msgid ""
 "This report lists the software found on the machines. It does not prove that "
 "every use is licensed."
-msgstr "Báo cáo này liệt kê phần mềm tìm thấy trên các máy; nó không xác nhận việc sử dụng đã đủ bản quyền."
+msgstr ""
+"Báo cáo này liệt kê phần mềm tìm thấy trên các máy; nó không xác nhận việc "
+"sử dụng đã đủ bản quyền."
 
 #: usr/lib/python3/dist-packages/caramos_business/licences.py:161
 msgid "A licence needs a product name and a number of seats."
@@ -1161,7 +1163,9 @@ msgstr ""
 msgid ""
 "This report shows the technical state of the machines. It does not certify "
 "any level of information security."
-msgstr "Báo cáo hiện trạng kỹ thuật; không phải chứng nhận đạt cấp độ an toàn thông tin nào."
+msgstr ""
+"Báo cáo hiện trạng kỹ thuật; không phải chứng nhận đạt cấp độ an toàn thông "
+"tin nào."
 
 #: usr/lib/python3/dist-packages/caramos_business/server.py:174
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:260
@@ -1432,9 +1436,9 @@ msgid "Log out"
 msgstr "Đăng xuất"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:107
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:310
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:400
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:402
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:324
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:414
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:416
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:59
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:299
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:428
@@ -1443,8 +1447,8 @@ msgid "Restart"
 msgstr "Khởi động lại"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:108
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:160
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:354
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:174
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:368
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:59
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:299
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:428
@@ -1455,7 +1459,7 @@ msgstr "Tắt máy"
 #: usr/lib/python3/dist-packages/caramos_business/ui/common.py:210
 #: usr/lib/python3/dist-packages/caramos_business/ui/common.py:241
 #: usr/lib/python3/dist-packages/caramos_business/ui/departments.py:125
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:483
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:497
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:59
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:325
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:427
@@ -1589,16 +1593,16 @@ msgid "Ticket %s: an internal note."
 msgstr "Phiếu %s: ghi chú nội bộ."
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:283
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:650
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:660
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:664
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:674
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:27
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:32
 msgid "New"
 msgstr "Mới"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:283
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:650
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:660
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:664
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:674
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:27
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:32
 msgid "Being handled"
@@ -1611,8 +1615,8 @@ msgid "Waiting for the employee"
 msgstr "Chờ nhân viên trả lời"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:284
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:651
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:662
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:665
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:676
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:27
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:32
 msgid "Finished"
@@ -1953,7 +1957,7 @@ msgid "withdrawn on %s"
 msgstr "đã thu hồi ngày %s"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/adding.py:50
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:601
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:615
 #, python-format
 msgid "works until %s"
 msgstr "dùng được đến %s"
@@ -2059,7 +2063,7 @@ msgstr ""
 "Máy mới phải chờ bạn bấm Duyệt, và chưa nhận gì từ công ty trước lúc đó."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/adding.py:143
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:371
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:385
 msgid "Enrolment files"
 msgstr "Tệp ghép máy"
 
@@ -2157,7 +2161,7 @@ msgstr ""
 "tệp đã thêm vẫn ở lại."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/adding.py:261
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:472
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:486
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:519
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:522
 msgid "Department"
@@ -2311,7 +2315,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:309
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:310
 #: usr/lib/python3/dist-packages/caramos_business/ui/app.py:72
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:125
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:139
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:43
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:182
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:28
@@ -2325,7 +2329,7 @@ msgid "%(user)s asks for help on %(machine)s"
 msgstr "%(user)s nhờ hỗ trợ trên máy %(machine)s"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:393
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:652
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:666
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:115
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:78
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:167
@@ -2729,7 +2733,7 @@ msgid "Later"
 msgstr "Để sau"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/connect.py:89
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:427
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:441
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:89
 msgid "Connect"
 msgstr "Kết nối"
@@ -2868,11 +2872,11 @@ msgid "Close"
 msgstr "Đóng"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:114
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:116
 msgid "Your machine needs pairing again"
 msgstr "Máy bạn cần ghép lại"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:115
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:117
 msgid ""
 "It was paired by an older version of CaramOS Business. Pair it again to keep "
 "taking the company's settings."
@@ -2880,12 +2884,16 @@ msgstr ""
 "Máy được ghép bằng phiên bản CaramOS Doanh nghiệp cũ. Hãy ghép lại để tiếp "
 "tục nhận thiết lập của công ty."
 
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:131
+msgid "Back"
+msgstr "Quay lại"
+
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:137
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:151
 msgid "Your machine is a copy of a paired machine"
 msgstr "Máy bạn là bản sao của một máy đã ghép"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:138
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:152
 msgid ""
 "Its disk was cloned from another employee machine, so it does nothing for "
 "the company until it is paired again as a machine of its own."
@@ -2893,16 +2901,16 @@ msgstr ""
 "Ổ đĩa của máy bạn được sao từ một máy nhân viên khác, nên máy không áp dụng "
 "gì của công ty cho đến khi được ghép lại như một máy riêng."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:142
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:156
 msgid "Pair it again"
 msgstr "Ghép lại"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:164
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:178
 msgid "Ready for its disk to be copied"
 msgstr "Máy đã sẵn sàng để nhân ổ đĩa"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:165
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:179
 msgid ""
 "Shut your machine down and copy its disk. Do not start it again before: "
 "started once, it would join the company itself."
@@ -2910,11 +2918,11 @@ msgstr ""
 "Hãy tắt máy bạn rồi nhân ổ đĩa. Đừng bật lại máy trước lúc đó: bật lên một "
 "lần là máy tự vào công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:169
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:183
 msgid "Waiting for the admin machine to join by itself"
 msgstr "Đang chờ máy quản lý để tự ghép"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:171
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:185
 msgid ""
 "This copy of a prepared disk joins the company as soon as the admin machine "
 "answers. Keep it on the company's network; nothing else is needed."
@@ -2923,49 +2931,49 @@ msgstr ""
 "lời. Cứ để máy nối mạng của công ty, không cần làm gì thêm."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:192
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:206
 msgid "Waiting for the admin machine to approve your machine"
 msgstr "Đang chờ máy quản lý duyệt máy bạn"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:193
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:207
 msgid ""
 "The company approves each new machine. Until then your machine takes nothing "
 "from it."
 msgstr ""
 "Công ty duyệt từng máy mới. Trước lúc đó máy bạn chưa nhận gì từ công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:198
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:212
 #, python-format
 msgid "Connected to %s"
 msgstr "Đã kết nối với %s"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:199
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:213
 msgid "Your machine takes the company's settings from that admin machine."
 msgstr "Máy bạn nhận thiết lập của công ty từ máy quản lý đó."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:204
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:218
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:321
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
 msgid "Your machine is managed by the company"
 msgstr "Máy bạn do công ty quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:205
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:219
 msgid "What the company has turned on here, and what it never sees."
 msgstr ""
 "Công ty đã bật những gì trên máy bạn, và những gì công ty không bao giờ xem "
 "được."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:210
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:224
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:406
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:419
 msgid "Ask IT for help"
 msgstr "Nhờ IT hỗ trợ"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:210
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:224
 msgid ""
 "Send a short note to the company's IT. They see it with your machine's name "
 "and contact you."
@@ -2973,98 +2981,98 @@ msgstr ""
 "Gửi một lời nhắn ngắn cho bộ phận IT. Họ thấy lời nhắn kèm tên máy bạn và sẽ "
 "liên hệ với bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:212
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:611
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:612
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:648
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:226
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:625
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:626
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:662
 msgid "Your requests"
 msgstr "Yêu cầu của bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:212
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:226
 msgid "What you asked IT, and their answers."
 msgstr "Những gì bạn đã nhờ IT, và câu trả lời của IT."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:215
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:641
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:229
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:655
 msgid "Ask IT for help…"
 msgstr "Nhờ IT hỗ trợ…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:221
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:235
 msgid "Leave the admin machine"
 msgstr "Rời máy quản lý"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:222
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:236
 msgid ""
 "The company's settings are taken off your machine. Files on the server stay "
 "there."
 msgstr ""
 "Thiết lập của công ty được gỡ khỏi máy bạn. Tệp trên máy chủ vẫn còn ở đó."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:224
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:238
 msgid "Leave the company's admin machine…"
 msgstr "Rời máy quản lý của công ty…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:249
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:263
 msgid "Settings received"
 msgstr "Thiết lập đã nhận"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:249
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:263
 #, python-format
 msgid "version %d"
 msgstr "bản %d"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:250
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:254
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:259
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:264
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:268
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:273
 msgid "not yet"
 msgstr "chưa có"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:253
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:267
 msgid "the company's"
 msgstr "của công ty"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:253
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:267
 msgid "could not be set"
 msgstr "không đặt được"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:254
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:268
 msgid "your own"
 msgstr "của bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:270
 msgid "Desktop and Documents"
 msgstr "Desktop và Tài liệu"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:257
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:271
 msgid "on the server"
 msgstr "trên máy chủ"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:257
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:271
 msgid "on your machine for now"
 msgstr "tạm trên máy bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:258
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:272
 msgid "could not reach the server"
 msgstr "không kết nối được máy chủ"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:258
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:272
 msgid "on your machine"
 msgstr "trên máy bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:262
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:276
 #: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:422
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:882
 msgid "Freezing"
 msgstr "Đóng băng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:264
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:278
 msgid "Detail"
 msgstr "Chi tiết"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:269
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:283
 #, python-format
 msgid ""
 "The company manages your machine with CaramOS Business, from the machine %s. "
@@ -3073,15 +3081,15 @@ msgstr ""
 "Công ty quản lý máy bạn bằng CaramOS Doanh nghiệp, từ máy %s. Chỉ những gì "
 "ghi dưới đây được bật."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:271
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:285
 msgid "What the company does here"
 msgstr "Công ty làm gì trên máy bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:275
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:289
 msgid "What the company cannot see"
 msgstr "Công ty không xem được"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:279
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:293
 msgid ""
 "Personal Data Protection Law 91/2025/QH15, article 25: staff must know the "
 "measures used on their machines. Ask your company if something is unclear."
@@ -3090,31 +3098,31 @@ msgstr ""
 "biết các biện pháp dùng trên máy của mình. Nếu có gì chưa rõ, hãy hỏi công "
 "ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:282
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:284
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:296
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:298
 msgid "Managed by the company"
 msgstr "Do công ty quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:296
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:310
 msgid "Sent to IT."
 msgstr "Đã gửi cho bộ phận IT."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:308
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:401
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:322
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:415
 msgid "Restart to finish"
 msgstr "Khởi động lại để hoàn tất"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:309
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:402
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:323
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:416
 msgid "The machine needs a restart to remove the company's settings for good."
 msgstr "Máy cần khởi động lại để gỡ hẳn thiết lập của công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:315
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:329
 msgid "Leave the admin machine?"
 msgstr "Rời máy quản lý?"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:316
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:330
 msgid ""
 "What the company set is taken off: Desktop and Documents come back to your "
 "machine within half a minute, the wallpaper stays as it is. Files on the "
@@ -3123,20 +3131,20 @@ msgstr ""
 "Những gì công ty đặt sẽ được gỡ: Desktop và Tài liệu trở về máy bạn trong "
 "nửa phút, hình nền giữ như hiện tại. Tệp trên máy chủ vẫn còn ở đó."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:318
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:332
 msgid "Leave"
 msgstr "Rời"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:323
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:337
 msgid "A model machine for a computer lab"
 msgstr "Máy mẫu cho phòng máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:324
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:338
 msgid "Prepare a disk image…"
 msgstr "Chuẩn bị tạo ảnh đĩa…"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:325
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:339
 msgid ""
 "Before copying your machine's disk to others: it forgets who it is, and each "
 "copy joins the company by itself."
@@ -3144,26 +3152,26 @@ msgstr ""
 "Trước khi nhân ổ đĩa của máy bạn sang máy khác: máy quên mình là ai, và mỗi "
 "bản sao tự vào công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:336
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:350
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:429
 msgid "Enrolment file"
 msgstr "Tệp ghép máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:337
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:351
 msgid "None: each copy will be paired with a code"
 msgstr "Không có: mỗi bản sao sẽ được ghép bằng mã"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:347
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:361
 msgid "Could not prepare your machine."
 msgstr "Không chuẩn bị được máy bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:350
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:364
 msgid "Shut it down now and copy its disk"
 msgstr "Hãy tắt máy ngay và nhân ổ đĩa"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:351
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:365
 msgid ""
 "Do not start your machine again before its disk is copied: started once, it "
 "would join the company itself, and its copies would share its place."
@@ -3172,22 +3180,22 @@ msgstr ""
 "vào công ty, và các bản sao sẽ dùng chung chỗ của nó."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:353
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:367
 msgid "Do not start your machine again before its disk is copied."
 msgstr "Đừng bật lại máy bạn trước khi nhân xong ổ đĩa."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:360
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:474
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:374
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:488
 #: usr/lib/python3/dist-packages/caramos_business/ui/tickets_page.py:222
 msgid "Details"
 msgstr "Chi tiết"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:361
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:375
 msgid "What your machine forgets"
 msgstr "Những gì máy bạn quên"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:362
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:376
 msgid ""
 "Its pairing, its machine id (/etc/machine-id) and its SSH host keys. The "
 "enrolment file is kept for the copies' first start."
@@ -3195,12 +3203,12 @@ msgstr ""
 "Việc ghép máy, mã máy (/etc/machine-id) và khóa SSH của máy. Tệp ghép máy "
 "được giữ lại cho lần khởi động đầu của các bản sao."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:364
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:378
 msgid "Prepare a disk image"
 msgstr "Chuẩn bị tạo ảnh đĩa"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:365
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:379
 msgid ""
 "Your machine leaves the company and forgets who it is. With an enrolment "
 "file, each copy of its disk joins the company at its first start. "
@@ -3209,15 +3217,15 @@ msgstr ""
 "Máy bạn rời công ty và quên mình là ai. Có tệp ghép máy thì mỗi bản sao ổ "
 "đĩa tự vào công ty khi khởi động lần đầu. Xong thì tắt máy và nhân ổ đĩa."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:367
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:381
 msgid "Prepare"
 msgstr "Chuẩn bị"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:374
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:388
 msgid "Choose the enrolment file"
 msgstr "Chọn tệp ghép máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:398
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:412
 #, python-format
 msgid ""
 "The company removed your machine from the admin machine %(admin)s at "
@@ -3227,7 +3235,7 @@ msgstr ""
 "Công ty đã gỡ máy bạn khỏi máy quản lý %(admin)s lúc %(hour)s ngày %(day)s. "
 "Hãy khởi động lại máy để gỡ hẳn thiết lập của công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:405
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:419
 #, python-format
 msgid ""
 "The company removed your machine from the admin machine %(admin)s at "
@@ -3237,35 +3245,35 @@ msgstr ""
 "Các thiết lập của công ty đã được gỡ khỏi máy."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:407
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:421
 msgid "The company removed your machine"
 msgstr "Công ty đã gỡ máy bạn"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:425
 msgid "The enrolment file did not work"
 msgstr "Tệp ghép máy không dùng được"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:426
 msgid "It has expired or been used up: pair your machine with a code."
 msgstr "Tệp ghép máy đã hết hạn hoặc hết lượt: hãy ghép máy bạn bằng mã."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:429
 msgid ""
 "If IT gave you a USB drive with an enrolment file, plug it in: it is found "
 "by itself."
 msgstr ""
 "Nếu IT đưa bạn ổ USB có tệp ghép máy, hãy cắm vào: máy tự tìm thấy tệp."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:417
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:431
 msgid "Choose a file…"
 msgstr "Chọn tệp…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:419
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:433
 msgid "Find the admin machine"
 msgstr "Tìm máy quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:420
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:434
 msgid ""
 "On the admin machine, press Add machines: it shows a code. Both machines "
 "must be on the company's network."
@@ -3273,56 +3281,56 @@ msgstr ""
 "Trên máy quản lý, bấm Thêm máy: máy đó sẽ hiện một mã. Hai máy phải cùng "
 "mạng công ty."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:422
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:436
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:161
 msgid "Search again"
 msgstr "Tìm lại"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:425
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:439
 msgid "The 6-digit code on the admin machine"
 msgstr "Mã 6 số trên máy quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:450
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:464
 msgid "No enrolment file found"
 msgstr "Không thấy tệp ghép máy nào"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:458
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:472
 #: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:233
 #, python-format
 msgid "From %s"
 msgstr "Từ %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:459
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:473
 msgid "Join with this file…"
 msgstr "Ghép máy bằng tệp này…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:471
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:485
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:82
 msgid "Admin machine"
 msgstr "Máy quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:472
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:486
 msgid "none"
 msgstr "không có"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:473
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:487
 msgid "Works until"
 msgstr "Dùng được đến"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:475
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:489
 msgid "Admin machine's fingerprint"
 msgstr "Mã nhận diện máy quản lý"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:477
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:491
 msgid "Address"
 msgstr "Địa chỉ"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:479
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:493
 msgid "Join the company with this file?"
 msgstr "Ghép máy vào công ty bằng tệp này?"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:480
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:494
 msgid ""
 "Your machine will take the settings of the company's admin machine. Check "
 "that the name below is your company's."
@@ -3330,71 +3338,71 @@ msgstr ""
 "Máy bạn sẽ nhận thiết lập từ máy quản lý của công ty. Hãy kiểm tra tên bên "
 "dưới đúng là của công ty bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:484
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:498
 msgid "Join"
 msgstr "Ghép máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:495
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:547
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:509
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:561
 msgid "Connected: the company's settings come within a minute."
 msgstr "Đã kết nối: thiết lập của công ty sẽ tới trong vòng một phút."
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:497
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:549
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:511
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:563
 msgid "Connected: waiting for the admin machine to approve your machine."
 msgstr "Đã kết nối: đang chờ máy quản lý duyệt máy bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:499
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:551
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:513
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:565
 msgid "Could not connect."
 msgstr "Không kết nối được."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:508
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:522
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:188
 msgid "Searching…"
 msgstr "Đang tìm…"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:513
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:527
 msgid "No admin machine answered"
 msgstr "Không có máy quản lý nào trả lời"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:514
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:528
 msgid "Check that it is on, on the same network, and press Search again."
 msgstr "Kiểm tra máy quản lý đang bật, cùng mạng, rồi bấm Tìm lại."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:520
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:534
 msgid "adding machines now"
 msgstr "đang nhận thêm máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:520
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:534
 msgid "not adding machines now"
 msgstr "chưa mở nhận thêm máy"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:593
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:607
 msgid "on: changes are undone at restart"
 msgstr "đang bật: mọi thay đổi bị xóa khi khởi động lại"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:593
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:607
 msgid "from the next restart"
 msgstr "từ lần khởi động lại tới"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:595
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:609
 msgid ""
 "the company turned it off; the machine stays frozen until the next restart"
 msgstr "công ty đã tắt; máy vẫn đóng băng tới lần khởi động lại tới"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:600
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:614
 msgid "no department"
 msgstr "không thuộc phòng ban nào"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:635
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:649
 msgid "Your requests cannot be shown"
 msgstr "Chưa hiện được yêu cầu của bạn"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:636
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:650
 msgid ""
 "Your account has no group of its own, so the machine cannot keep your "
 "requests where only you can read them. IT still gets what you send with Ask "
@@ -3406,11 +3414,11 @@ msgstr ""
 "trợ; hãy nhờ IT trả lời qua điện thoại, hoặc tạo nhóm riêng cho tài khoản "
 "của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:644
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:658
 msgid "No request yet"
 msgstr "Chưa có yêu cầu nào"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:645
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:659
 msgid ""
 "When you ask IT for help, your request and their answers show here, a few "
 "minutes after you send it."
@@ -3418,21 +3426,21 @@ msgstr ""
 "Khi bạn nhờ IT hỗ trợ, yêu cầu và câu trả lời của IT hiện ở đây, vài phút "
 "sau khi gửi."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:648
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:662
 msgid "Newest first. IT's answers come here by themselves."
 msgstr "Mới nhất ở trên. Câu trả lời của IT tự hiện ở đây."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:650
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:661
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:664
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:675
 msgid "Waiting for your answer"
 msgstr "Chờ bạn trả lời"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:654
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:668
 #, python-format
 msgid "sent %s"
 msgstr "gửi lúc %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:658
+#: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:672
 msgid "No answer yet"
 msgstr "Chưa có trả lời"
 

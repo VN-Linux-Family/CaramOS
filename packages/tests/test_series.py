@@ -46,7 +46,7 @@ PATCHED_FOR_RESOLUTE = {
 # (ppa_packages.json); 1.7.0.2 changes caramos-ota and caramos-desktop only. A higher number for noble comes in here.
 LEFT_BY_1X = {
     "caramos-artwork": ("0.2", "0.2.1"),
-    "caramos-business": ("0.4.3", "0.4.4", "0.4.5"),
+    "caramos-business": ("0.4.3", "0.4.4", "0.4.5", "0.4.6"),
     "caramos-gtk-trim": ("1.0.0",),
     "caramos-ky-so": ("0.1.1", "0.1.2"),
     "fastfetch": ("2.71.0-0caramos1", "2.71.0-0caramos2"),

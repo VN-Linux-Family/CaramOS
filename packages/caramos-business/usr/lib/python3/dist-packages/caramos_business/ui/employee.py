@@ -101,7 +101,9 @@ def left_dialog(window: Any, result: dict[str, Any]) -> None:
 
 
 class EmployeeView(Adw.Bin):
-    def __init__(self, window: Any) -> None:
+    def __init__(self, window: Any, back: Any = None) -> None:
+        """back: the way to the first question (admin or employee machine), when this page was chosen there."""
+
         super().__init__()
         self.window = window
         self.paired = read_json(AGENT_STATE / "admin.json")
@@ -122,7 +124,19 @@ class EmployeeView(Adw.Bin):
             root = self.enrolling_page()
         else:
             root = self.pairing_page()
-        self.nav.add(Adw.NavigationPage(title=_("CaramOS Business"), child=common.toolbar(root)))
+        header = Adw.HeaderBar()
+        if back is not None:
+            # The first setup: "Employee machine" was a choice, so there is a way back to it (lab-20), as everywhere in
+            # GNOME: an arrow at the top left, and Alt+Left.
+            arrow = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=_("Back"))
+            arrow.connect("clicked", lambda _button: back())
+            header.pack_start(arrow)
+            keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
+            keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Alt>Left"),
+                                           action=Gtk.CallbackAction.new(lambda *_args: back() or True)))
+            self.add_controller(keys)
+            self.back_button = arrow
+        self.nav.add(Adw.NavigationPage(title=_("CaramOS Business"), child=common.toolbar(root, header=header)))
         self.set_child(self.nav)
 
     def every(self, seconds: int, work: Any) -> None:

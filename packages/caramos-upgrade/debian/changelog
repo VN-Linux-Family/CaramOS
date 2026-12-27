@@ -34,7 +34,8 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     and install it again.
   * No lines about a missing support.sh in the terminal and in the log.
   * The way back writes Vietnamese on the console with letters that have all
-    their marks, larger on a large screen.
+    their marks, larger on a large screen, and breaks no word at the end of a
+    line. Its question also takes the answer in quotation marks.
   * The page "This computer runs CaramOS 2" has the button "What's new in
     this version".
 

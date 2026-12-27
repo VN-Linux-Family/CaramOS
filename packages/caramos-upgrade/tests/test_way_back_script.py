@@ -93,6 +93,13 @@ class ScriptTests(unittest.TestCase):
         self.assertEqual(len(said), 2)
         lines = [line.replace('\\"', '"') for both in said for part in both for line in part.splitlines()]
         self.assertEqual([line for line in lines if len(line) > 64], [])
+        # And all others that the console shows: what somebody reads from a live USB first may be longer, a terminal has more room.
+        started = text[text.index("\ngive_up() {"):text.index('\nif [ -z "$START" ]; then')] + text[text.index("\ndrives others\n"):]
+        words = re.findall(r'(say|give_up) "((?:[^"\\]|\\.)*)"\s*(?:\\\n\s*)?"((?:[^"\\]|\\.)*)"', started)
+        self.assertGreater(len(words), 12)
+        before = {"say": ("", ""), "give_up": ("Chưa làm tiếp được: ", "Could not go back: ")}
+        said = [first + part for name, *both in words for first, part in zip(before[name], both)]
+        self.assertEqual([line for part in said for line in part.splitlines() if len(line) > 64], [])
         self.assertTrue(any('"co"' in line for line in lines) and any('"yes"' in line for line in lines), lines)
 
     def test_the_letters_of_the_console(self) -> None:
@@ -207,10 +214,11 @@ class ScriptTests(unittest.TestCase):
         self.assertIn("chưa có gì thay đổi", self.said)
 
     def test_chosen_in_the_menu(self) -> None:
-        for answer, goes in (("\n", False), ("khong\n", False), ("co\n", True), ("yes\n", True)):
+        for answer, goes in (("\n", False), ("khong\n", False), ("co\n", True), ("yes\n", True),
+                             ('"co"\n', True), ("'YES'\n", True), ('"khong"\n', False)):
             with self.subTest(answer=answer):
                 self.log.unlink(missing_ok=True)
-                name = f"r{answer.strip()}"
+                name = "r" + answer.strip().encode().hex()
                 root = self.drive(name, "boot/caramos-before/vmlinuz", *self.copy())
                 log = self.start(root, answer=answer)
                 self.assertEqual("back.py /mnt" in log, goes, self.said)

@@ -80,8 +80,12 @@ begun() {  # the files are being put back already: back.py has written so at two
 give_up() {
   if begun; then
     say "Chưa làm tiếp được: $1" "Could not go on: $2"
-    say "Việc quay về đang dở, máy chưa dùng được. Thư mục riêng của mọi người vẫn còn nguyên. Bạn xem lại chỗ trên rồi bấm Enter để máy làm tiếp." \
-      "The way back is half done, and the computer cannot be used yet. Everybody's files are safe. See to the point above, then press Enter to go on."
+    say "Việc quay về đang dở, máy chưa dùng được.
+Thư mục riêng của mọi người vẫn còn nguyên.
+Bạn xem lại chỗ trên rồi bấm Enter để máy làm tiếp." \
+      "The way back is half done, and the computer cannot be used yet.
+Everybody's files are safe.
+See to the point above, then press Enter to go on."
     # The flag stays: the next start has to come here again.
     [ -z "$START" ] || read -r answer || sleep 60
     again 1
@@ -124,7 +128,9 @@ if [ -n "$SOURCE" ]; then
   kind=$(field "$ROOT" 3); [ -z "$(field "$SOURCE" 2)" ] || kind=btrfs
   attach "$(field "$SOURCE" 1)" "$kind" "$(field "$SOURCE" 2)" $W/source ||
     { mount "/dev/disk/by-uuid/$(field "$SOURCE" 1)" $W/source && MOUNTED="$W/source $MOUNTED"; } ||
-    give_up "không thấy ổ đĩa chứa bản sao lưu của Timeshift. Bạn cắm ổ đó vào rồi thử lại." "the drive with Timeshift's snapshot is not there."
+    give_up "không thấy ổ đĩa chứa bản sao lưu
+của Timeshift. Bạn cắm ổ đó vào rồi thử lại." "the drive with Timeshift's snapshot
+is not there."
   S=$W/source/$(field "$SOURCE" 3)
 fi
 for one in dev proc sys; do
@@ -178,6 +184,8 @@ since CaramOS 2.
 Type \"yes\" and press Enter to begin.
 Press only Enter to change nothing and restart."
   read -r answer
+  # The question shows the word in quotation marks, and some people type them too.
+  for one in \" \'; do answer=${answer#"$one"} answer=${answer%"$one"}; done
   case $answer in co|CO|Co|có|yes|YES|Yes) ;; *) again 1; exit 0;; esac
 fi
 
@@ -189,11 +197,17 @@ After a power cut the next start goes on."
   chroot "$S" /usr/bin/python3 -IB "/mnt/$FOLDER/back.py" /mnt ${SOURCE:+/}
   status=$?
   [ $status != 0 ] || break
-  [ $status != 3 ] || give_up "bản sao hệ thống không còn nguyên vẹn." "the copy of the system is not whole."
-  [ $status != 4 ] || give_up "ổ đĩa không đủ chỗ trống. Bạn xóa bớt file lớn trong CaramOS 2 rồi thử lại." \
-    "there is not enough room on the disk. Delete some large files in CaramOS 2 and try again."
-  say "Có lỗi, việc quay về chưa xong. Bạn chụp lại màn hình này để nhắn cho CaramOS, rồi bấm Enter để làm tiếp." \
-    "Something went wrong and the way back is not finished. Take a picture of this screen, then press Enter to go on."
+  [ $status != 3 ] || give_up "bản sao hệ thống không còn nguyên vẹn." "the copy of the system
+is not whole."
+  [ $status != 4 ] || give_up "ổ đĩa không đủ chỗ trống.
+Bạn xóa bớt file lớn trong CaramOS 2 rồi thử lại." \
+    "there is not enough room on the disk.
+Delete some large files in CaramOS 2 and try again."
+  say "Có lỗi, việc quay về chưa xong.
+Bạn chụp lại màn hình này để nhắn cho CaramOS,
+rồi bấm Enter để làm tiếp." \
+    "Something went wrong and the way back is not finished.
+Take a picture of this screen, then press Enter to go on."
   read -r answer || sleep 60
 done
 say "Xong. Máy đã về CaramOS 1.7." "Done. This computer has CaramOS 1.7 again."

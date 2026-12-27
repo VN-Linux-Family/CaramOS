@@ -485,7 +485,7 @@ msgid "Restart to finish."
 msgstr "Khởi động lại để hoàn tất."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:491
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
 msgid "Save your work first."
 msgstr "Hãy lưu công việc đang làm trước."
 
@@ -626,7 +626,7 @@ msgstr "Đã sao chép"
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:719
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:182
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:186
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:111
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:168
 msgid "Ask for help"
@@ -658,7 +658,7 @@ msgstr "Có gì mới"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1053
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1225
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:178
 msgid "Later"
 msgstr "Để sau"
 
@@ -700,7 +700,7 @@ msgstr "Đóng"
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:590
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:617
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:690
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:183
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:125
 msgid "Try again"
 msgstr "Thử lại"
@@ -784,7 +784,7 @@ msgid "Saving the new version number…"
 msgstr "Đang lưu số phiên bản mới…"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:109
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:22
 msgid "Finishing…"
 msgstr "Đang hoàn tất…"
 
@@ -1059,7 +1059,7 @@ msgid "Collect now"
 msgstr "Thu thập ngay"
 
 #: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:89
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:177
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:181
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:336
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:492
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:724
@@ -1264,7 +1264,7 @@ msgstr "Chào mừng đến với CaramOS"
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:615
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:689
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:722
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:183
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:124
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:396
 #: usr/share/caramos-ota/windows-transfer/caramos_transfer/app.py:225
@@ -2964,41 +2964,45 @@ msgid "Reading the driver from the CaramOS USB stick…"
 msgstr "Đang đọc driver từ USB cài CaramOS…"
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:20
+msgid "Trying this computer's other drivers with the new kernel…"
+msgstr "Đang thử các driver khác của máy với kernel mới…"
+
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
 msgid "Downloading and installing the driver…"
 msgstr "Đang tải và cài driver…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:22
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:23
 msgid "Downloading Canon's driver from Canon's website…"
 msgstr "Đang tải driver từ trang web của Canon…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:23
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:24
 msgid "Setting up the printer…"
 msgstr "Đang thiết lập máy in…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:29
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:30
 msgid ""
 "This computer is not online. Get online (see the ways on the previous page) "
 "and try again."
 msgstr ""
 "Máy chưa có mạng. Hãy vào mạng (xem các cách ở trang trước) rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:30
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:31
 msgid ""
 "The CaramOS USB stick was not found. Plug it into this computer and try "
 "again."
 msgstr "Không tìm thấy USB cài CaramOS. Cắm USB vào máy rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:31
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:32
 msgid ""
 "This driver is not for this computer's hardware, so it was not installed."
 msgstr "Driver này không dành cho phần cứng của máy nên không được cài."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:32
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:33
 msgid ""
 "Another driver installation is running. Wait for it to finish and try again."
 msgstr "Đang có một lần cài driver khác. Chờ xong rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:33
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:34
 msgid ""
 "Installing the packages failed. The details below show why; you can also "
 "send a hardware report to ask the community."
@@ -3006,13 +3010,23 @@ msgstr ""
 "Cài gói bị lỗi. Xem lý do ở phần chi tiết bên dưới; bạn cũng có thể gửi báo "
 "cáo phần cứng để hỏi cộng đồng."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:35
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:36
+msgid ""
+"This driver needs a newer kernel, and another driver of this computer does "
+"not work with that kernel yet, so nothing was installed. The details below "
+"name it: if you no longer need it, remove it and try again."
+msgstr ""
+"Driver này cần kernel mới hơn, mà một driver khác trên máy chưa chạy được "
+"với kernel đó, nên chưa cài gì cả. Tên driver có trong phần chi tiết bên "
+"dưới: nếu không cần nó nữa, bạn gỡ đi rồi thử lại."
+
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:39
 msgid ""
 "There is not enough free disk space for this driver. Free up some space and "
 "try again."
 msgstr "Ổ đĩa không đủ chỗ trống để cài driver này. Hãy dọn bớt rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:36
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:40
 msgid ""
 "Canon's driver could not be downloaded from Canon's website. Check that this "
 "computer is online and try again."
@@ -3020,7 +3034,7 @@ msgstr ""
 "Không tải được driver từ trang web của Canon. Hãy kiểm tra kết nối mạng của "
 "máy rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:38
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:42
 msgid ""
 "The file from Canon's website is not the one CaramOS checked, so it was not "
 "installed. Canon may have changed it: ask the community for help."
@@ -3028,7 +3042,7 @@ msgstr ""
 "Tệp tải từ trang web của Canon không khớp với tệp CaramOS đã kiểm tra nên "
 "không được cài. Có thể Canon đã thay đổi tệp này: hãy nhờ cộng đồng giúp."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:40
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:44
 msgid ""
 "A program has Canon's printer daemon in its command line (see the details "
 "below), and Canon's installer would close it. Close it and try again."
@@ -3037,7 +3051,7 @@ msgstr ""
 "phần chi tiết bên dưới), nên trình cài đặt của Canon sẽ tắt nó. Hãy đóng "
 "chương trình đó rồi thử lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:42
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:46
 msgid ""
 "The driver is installed, but the printer could not be set up. The details "
 "below show why."
@@ -3045,71 +3059,71 @@ msgstr ""
 "Đã cài driver nhưng chưa thiết lập được máy in. Xem lý do ở phần chi tiết "
 "bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:43
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:47
 msgid "Something went wrong. The details below show what happened."
 msgstr "Đã có lỗi xảy ra. Xem phần chi tiết bên dưới."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:49
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:53
 #, python-format
 msgid "When you print, choose the printer “%s”."
 msgid_plural "When you print, choose one of these printers: %s."
 msgstr[0] "Khi in, hãy chọn máy in: %s."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:71
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:147
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:75
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:151
 msgid "Installing drivers"
 msgstr "Cài driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:80
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:84
 #, python-format
 msgid "Installing %d driver"
 msgid_plural "Installing %d drivers"
 msgstr[0] "Đang cài %d driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:82
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:86
 msgid ""
 "Please keep the computer on. Depending on the network this takes a few "
 "minutes."
 msgstr "Vui lòng không tắt máy. Tùy tốc độ mạng, việc này mất vài phút."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:84
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:88
 msgid "Waiting for your password…"
 msgstr "Đang chờ bạn nhập mật khẩu…"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:152
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:156
 msgid "The printer is ready"
 msgid_plural "The printers are ready"
 msgstr[0] "Máy in đã sẵn sàng"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:157
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:161
 msgid "The driver is installed"
 msgstr "Đã cài xong driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:158
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:162
 msgid "Restart the computer to start using it."
 msgstr "Khởi động lại máy để bắt đầu dùng."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:159
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:163
 msgid "It is working already; no restart needed."
 msgstr "Driver đã chạy, không cần khởi động lại."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:162
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:166
 msgid "The driver was not installed"
 msgstr "Chưa cài được driver"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:178
 msgid "Restart now"
 msgstr "Khởi động lại ngay"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:179
 msgid "Restart to finish"
 msgstr "Khởi động lại để hoàn tất"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:177
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:181
 msgid "Back to the results"
 msgstr "Quay lại kết quả"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:183
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:187
 msgid "Not installed"
 msgstr "Chưa cài được"
 

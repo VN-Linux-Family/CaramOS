@@ -286,7 +286,7 @@ class WindowTests(unittest.TestCase):
         one = self.make(ARMED)
         one.end_of_pipe()
         one.press("restart-upgrade")
-        self.assertEqual(self.ran, [["systemctl", "reboot"]])
+        self.assertEqual(self.ran, [list(window.base.RESTART)])
 
     def test_the_program_dies(self) -> None:
         """Before a result, at whatever page: the person reads what became of the computer, and can go on."""

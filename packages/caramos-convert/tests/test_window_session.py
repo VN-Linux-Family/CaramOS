@@ -11,7 +11,6 @@ import unittest
 from unittest import mock
 
 import test_window as base
-from caramos_convert import window
 from test_window import CONVERTED, OFFER, VI
 
 setUpModule, tearDownModule = base.setUpModule, base.tearDownModule
@@ -43,7 +42,7 @@ class Programs(base.WindowCase):
         self.assertEqual(command[-len(program):], program)
 
     def test_restart_belongs_to_the_person(self) -> None:
-        self.check(self.started("restart", CONVERTED), list(window.RESTART))
+        self.check(self.started("restart", CONVERTED), list(base.window.RESTART))
 
     def test_timeshift_belongs_to_the_person(self) -> None:
         self.check(self.started("timeshift", {**OFFER, "timeshift": "off"}), ["timeshift-launcher"])
@@ -53,7 +52,7 @@ class Programs(base.WindowCase):
         self.check(self.started("retry", failed, engine=False), ["/usr/bin/caramos-convert", "--window"])
 
     def test_without_a_user_manager(self) -> None:
-        self.assertEqual(self.started("restart", CONVERTED, manager=False), [list(window.RESTART)])
+        self.assertEqual(self.started("restart", CONVERTED, manager=False), [list(base.window.RESTART)])
 
 
 class InFront(base.WindowCase):

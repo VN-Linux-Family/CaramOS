@@ -16,7 +16,7 @@ from typing import Optional
 
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
-from .. import pkcs11, settings as settings_store, tsa
+from .. import browsers, pkcs11, settings as settings_store, tsa
 from ..i18n import _, ngettext
 from ..pinhints import PIN_STATE, dialog_hint, empty_list_text
 from .common import day, form_page, label, open_folder, pdf_filter, pill, secondary, status_page
@@ -121,6 +121,8 @@ class SignWindow(Adw.ApplicationWindow):
         self.module_row.connect("notify::selected", self.on_module_changed)
         advanced.add_row(self.tsa_entry)
         advanced.add_row(self.module_row)
+        if browsers.chromium_installed():
+            advanced.add_row(self.chrome_row())
         time_group.add(advanced)
         self.update_tsa_text()
 
@@ -136,6 +138,35 @@ class SignWindow(Adw.ApplicationWindow):
         # What to sign and with what on the left, how the signature looks on the right (two columns on a large screen).
         form = form_page(intro, [self.files_group, self.certs_group], [stamp_group, time_group], bar)
         self.stack.add_named(form, "form")
+
+    def chrome_row(self) -> Adw.ActionRow:
+        """Chrome reads tokens only from the person's own ~/.pki/nssdb: changed on their click only (Firefox gets the
+        token from the package, in its policies of the computer)."""
+        row = Adw.ActionRow(title=_("Use the USB token in Chrome"))
+        row.set_subtitle_lines(0)
+        button = Gtk.Button(label=_("Set up"), valign=Gtk.Align.CENTER)
+        row.add_suffix(button)
+        done_text = _("Chrome knows the USB token now. Close Chrome and open it again to use it.")
+        if browsers.chrome_has():
+            row.set_subtitle(done_text)
+            button.set_visible(False)
+            return row
+        row.set_subtitle(_("Firefox knows the token already. Chrome learns it for your account only, when you click "
+                           "Set up."))
+
+        def finished(result: tuple[bool, str]) -> bool:
+            ok, said = result
+            button.set_sensitive(not ok)
+            button.set_visible(not ok)
+            row.set_subtitle(done_text if ok else _("Chrome could not learn the token: %s") % (said or "modutil"))
+            return GLib.SOURCE_REMOVE
+
+        def clicked(*_args) -> None:
+            button.set_sensitive(False)
+            threading.Thread(target=lambda: GLib.idle_add(finished, browsers.chrome_add()), daemon=True).start()
+
+        button.connect("clicked", clicked)
+        return row
 
     def update_tsa_text(self) -> None:
         custom = self.tsa_entry.get_text().strip()

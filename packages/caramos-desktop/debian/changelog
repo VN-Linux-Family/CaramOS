@@ -34,6 +34,13 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     simple way on such a computer, and nothing changes on any other.
   * The boot menu, written by hand (update-grub) beside a kernel that is not
     finished and has no initrd, still starts the newest kernel that can start.
+  * An input method chosen in Input Method stays: IBus was lost at the next
+    login, and the window said "None" while Lotus ran. Whoever chose nothing
+    types with Lotus as before, and so does an account whose choice was
+    removed since.
+  * Xfce: the window that asks for an administrator's password takes plain
+    letters, also with IBus and its Vietnamese on.
+  * The Start menu finds Input Method by "unikey", "ibus" and "bộ gõ".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

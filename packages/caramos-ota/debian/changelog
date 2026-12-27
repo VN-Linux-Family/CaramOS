@@ -92,6 +92,9 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     ended together with the service that showed the notice.
   * Cinnamon's list for the power button says "Khóa màn hình", not "Khoá Màn
     hình".
+  * Computer Lab: the teacher gives the password once while the window is
+    open. Each visit of the pairing page asked again, and the questions piled
+    up. A refused password is said on the page, with "Thử lại".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

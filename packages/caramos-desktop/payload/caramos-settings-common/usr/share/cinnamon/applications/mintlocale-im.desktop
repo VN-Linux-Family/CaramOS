@@ -1,0 +1,15 @@
+[Desktop Entry]
+# CaramOS: Linux Mint's /usr/share/applications/mintlocale-im.desktop with words to find it by. "unikey" or "ibus" in
+# the Start menu found nothing (lab-20): people look for the input method by the names they know.
+Type=Application
+Name=Input method
+Name[vi]=Phương thức nhập
+Comment=Language settings
+Comment[vi]=Thiết lập ngôn ngữ
+Keywords=input method;keyboard;typing;Vietnamese;IBus;Fcitx;Lotus;Unikey;Telex;VNI;
+Keywords[vi]=bộ gõ;gõ tiếng Việt;tiếng Việt;bàn phím;IBus;Fcitx;Lotus;Unikey;Telex;VNI;
+Exec=mintlocale-im
+Icon=mintlocale-im
+Terminal=false
+StartupNotify=false
+Categories=GNOME;GTK;Settings;DesktopSettings;XFCE;X-XFCE-SettingsDialog;X-XFCE-SystemSettings;

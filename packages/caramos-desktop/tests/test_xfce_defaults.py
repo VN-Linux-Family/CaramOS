@@ -79,6 +79,10 @@ if SERIES == "resolute":
     # The picture of xfdesktop for a screen without a setting: caramos-artwork's.
     INTO_ARTWORK["default-background.jpg"] = "../../backgrounds/CaramOS/03-sage-mist-2k.jpg"
     IN_ETC |= {"/etc/apt/preferences.d/caramos-xfdesktop4.pref"}
+# New, no file of 1.x: the password window of Xfce (polkit-gnome) types plain letters, whatever the input method (lab-20,
+# test_mint_27_cures.PasswordWindowTests). It starts the agent, so it is no entry that is turned off.
+PASSWORD_AGENT = "autostart/polkit-gnome-authentication-agent-1.desktop"
+FROM_OVERLAY[PASSWORD_AGENT] = "865b648cf4544db8b6a59ab5f880cf390a05cb8211e88566b625e5af8e4d4ff4"
 # The 1.x entry with only the wrapper's folder changed: entry -> (its wrapper, sha256 of the 1.x entry).
 OLD_WRAPPERS, WRAPPERS = "/usr/local/libexec/", "/usr/libexec/caramos/"
 WRAPPED = {
@@ -195,7 +199,7 @@ class FilesTests(XfceCase):
 
     def test_the_other_login_entries_are_off(self) -> None:
         entries = {name for name in files_below(self.tree / OURS[1:]) if name.startswith("autostart/")}
-        for name in sorted(entries - WRAPPED.keys() - {SCREEN_BLANK}):
+        for name in sorted(entries - WRAPPED.keys() - {SCREEN_BLANK, PASSWORD_AGENT}):
             with self.subTest(name):
                 parser = configparser.RawConfigParser(strict=True, delimiters=("=",), comment_prefixes=("#",))
                 parser.optionxform = str

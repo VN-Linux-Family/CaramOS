@@ -64,6 +64,8 @@ HIDDEN = {
     "org.fcitx.fcitx5-migrator": "fcitx5-config-qt",
     "kbd-layout-viewer5": "fcitx5-config-qt",
 }
+# Entries it shows with other words (names and keywords), in the same folders: "Uninstall" there means the program too.
+SHOWN = {"mintlocale-im": "mintlocale"}
 LOCAL_FOLDER = "/usr/local/share/applications"
 HIDING_FOLDERS = (*(f"/usr/share/{session}/applications" for session in ("cinnamon", "cinnamon2d", "xfce4")),
                   LOCAL_FOLDER)
@@ -349,7 +351,7 @@ class GuardTests(unittest.TestCase):
         folders = {f"/{path.parent.relative_to(payload)}" for path in payload.glob("usr/share/*/applications/*.desktop")}
         self.assertEqual(folders | {LOCAL_FOLDER}, set(guard.HIDING_FOLDERS))
         for folder in folders:
-            self.assertEqual({f"{name}.desktop" for name in HIDDEN},
+            self.assertEqual({f"{name}.desktop" for name in (*HIDDEN, *SHOWN)},
                              {path.name for path in (payload / folder.lstrip("/")).iterdir()})
 
     def test_desktop_path_as_mint_reads_it(self) -> None:

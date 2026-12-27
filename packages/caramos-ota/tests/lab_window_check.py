@@ -130,6 +130,83 @@ def main() -> int:
     new = window({})
     new.teacher_setup()
     result["chosen"]["there"].append(chosen(new))
+    # The pairing page opened three times, as a teacher goes back and forth (lab-20, fault 3): one pkexec for the life of
+    # the window. A refused password is said on the page, a later visit does not ask again by itself, "Try again" does.
+    from gi.repository import Gio, GLib
+
+    started = []
+
+    class FakeHelper:
+        def __init__(self, argv, _flags):
+            self.argv, self.ended, self.written = argv, None, []
+            started.append(self)
+
+        def get_stdout_pipe(self):
+            return Gio.MemoryInputStream.new()
+
+        def get_stdin_pipe(self):
+            helper = self
+
+            class Pipe:
+                def write_bytes(self, data, _cancellable):
+                    helper.written.append(bytes(data.get_data()).decode("utf-8"))
+
+                def close(self, _cancellable):
+                    helper.written.append("EOF")
+            return Pipe()
+
+        def wait_async(self, _cancellable, callback):
+            self.ended = callback
+
+        def wait_finish(self, _task):
+            return True
+
+        def get_if_exited(self):
+            return True
+
+        def get_exit_status(self):
+            return 126
+
+    class FakeServer:
+        def __init__(self, *args, **kwargs):
+            self.on_student = args[4]
+
+        def start(self):
+            servers.append(self)
+            return self
+
+        def stop(self):
+            pass
+
+    servers: list = []
+
+    def banner(win):
+        return [item.get_title() for item in widgets(page_of(win), Adw.Banner)]
+
+    with mock.patch.object(Gio.Subprocess, "new", FakeHelper), \
+            mock.patch.object(pairing, "TeacherServer", FakeServer), \
+            mock.patch.object(system, "teacher_key", return_value=b"key"), \
+            mock.patch.object(GLib, "idle_add", lambda function, *args: function(*args)):
+        teacher = window(TEACHER_STATE)
+        for _visit in range(3):
+            teacher.start_pairing(TEACHER_STATE)
+            teacher.nav.pop()
+        visits = len(started)
+        teacher.start_pairing(TEACHER_STATE)
+        servers[-1].on_student(pairing.Student("may-hs01", "192.168.1.21", "52:54:00:00:00:21"))
+        sent = list(started[0].written)
+        started[0].ended(started[0], None)          # pkexec: the question was cancelled
+        refused = banner(teacher)
+        teacher.nav.pop()
+        teacher.start_pairing(TEACHER_STATE)
+        after_refusal = len(started)
+        refused_again = banner(teacher)
+        teacher.adder_start(TEACHER_STATE["room"], again=True)
+        result["adder"] = {"visits": visits, "sent": sent, "refused": refused, "after_refusal": after_refusal,
+                           "refused_again": refused_again, "retried": len(started),
+                           "resent": started[-1].written, "banner_after_retry": banner(teacher)}
+        teacher.on_close()
+        result["adder"]["closed"] = started[-1].written[-1:]
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

@@ -414,13 +414,13 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertIn("this._inlineListRoom(", body)
         self.assertIn("max-height: ", body)
         self.assertLess(body.index("fillFn(body);"), body.index("this._positionMenuSurface();"))
-        room = self._method_body("_inlineListRoom")
+        room = self._method_body("_popupRoom")
         self.assertIn("get_work_area_for_monitor(", room)
         self.assertIn("POPUP_EDGE_MARGIN", room)
 
-    def _low_screen_runs(self, kind: str, room: int, wanted: int, panel: int) -> dict:
+    def _low_screen_runs(self, kind: str, room: int, wanted: int, panel: int, screen: int = 520) -> dict:
         """Runs _makeRoom and _rowsBack in node: a popup 496 px high, its power button's row on top, eight rows of 56 px
-        below (one of them hidden all along), 8 px between them, and an open panel PANEL px high."""
+        below (one of them hidden all along), 8 px between them, an open panel PANEL px high, and SCREEN px for the popup."""
         node = shutil.which("node")
         if not node:
             self.skipTest("node is unavailable")
@@ -446,7 +446,7 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
             "  _brightnessRow: {actor: rows[4]}, _brightnessReady: true};\n"
             + "\n".join(methods) + "\n"
             "const before = high();\n"
-            f"const list = applet._makeRoom({json.dumps(kind)}, before, {wanted}, {room});\n"
+            f"const list = applet._makeRoom({json.dumps(kind)}, before, {wanted}, {room}, {screen});\n"
             "panel.show(); const open = high(), seen = rows.map(r => r.visible);\n"
             "panel.hide(); applet._rowsBack();\n"
             "console.log(JSON.stringify({list, grown: open - before, seen, closed: high() - before,\n"
@@ -464,6 +464,15 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         self.assertEqual(0, did["closed"])
         self.assertEqual([True, False] + [True] * 6 + [False, True], did["back"], "a row hidden before stays hidden")
 
+    def test_the_power_menu_of_a_popup_higher_than_the_screen_stays_on_it(self) -> None:
+        # 1280x720 at 150 % with large text: the popup is higher than the screen before the menu opens.
+        did = self._low_screen_runs("power", room=-190, wanted=230, panel=300, screen=440)
+        self.assertEqual(440 - 496, did["grown"], "the popup is as high as the screen allows")
+        # Not even all rows make room enough: the list is limited to what is left, and scrolls.
+        did = self._low_screen_runs("power", room=-280, wanted=230, panel=300, screen=350)
+        self.assertEqual(-280 + 7 * 64, did["list"])
+        self.assertLess(did["list"], 230)
+
     def test_a_list_on_a_low_screen_gets_its_least_room_from_the_last_rows(self) -> None:
         did = self._low_screen_runs("wifi", room=60, wanted=160, panel=300)
         self.assertEqual(60 + 2 * 64, did["list"])
@@ -473,6 +482,25 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         for kind in ("power", "wifi"):
             did = self._low_screen_runs(kind, room=400, wanted=230, panel=300)
             self.assertEqual((400, 308), (did["list"], did["grown"]))
+
+    def test_the_second_line_of_a_tile_is_measured_again(self) -> None:
+        # Lab 25/12: "K…" for "Không khả dụng", in the 16 px of "Tắt". An actor of Clutter keeps its width until
+        # queue_relayout(), and set_text() alone calls that only for a text that has a place on the screen.
+        self.assertNotIn("subtitleLabel.set_text(", self.source)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        helper = re.search(r"\nfunction setTileText\([\s\S]*?\n\}\n", self.source)
+        self.assertIsNotNone(helper)
+        script = helper.group(0) + (
+            "let kept = null, asked = 0;\n"
+            "const label = {text: 'Tắt', get_text() { return this.text; }, set_text(t) { this.text = t; },\n"
+            "  width() { return kept ??= this.text.length; }, clutter_text: {queue_relayout() { kept = null; asked++; }}};\n"
+            "const before = label.width();\n"
+            "setTileText(label, 'Không khả dụng'); setTileText(label, 'Không khả dụng');\n"
+            "console.log(JSON.stringify([before, label.width(), asked]));\n")
+        done = subprocess.run([node, "-e", script], check=True, capture_output=True, text=True).stdout
+        self.assertEqual([3, 14, 1], json.loads(done))
 
     def test_power_profiles_are_shown_in_fixed_order(self) -> None:
         self.assertIn("const POWER_PROFILE_ORDER = ['performance', 'balanced', 'power-saver'];", self.source)

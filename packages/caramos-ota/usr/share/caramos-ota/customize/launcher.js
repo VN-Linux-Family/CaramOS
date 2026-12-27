@@ -671,6 +671,7 @@ var Launcher = class Launcher {
             GLib.file_set_contents(PINS, ids.map(one => `${one}\n`).join(''));
         } catch (e) {
             global.logError(`caramos launcher: ${e}`);
+            Main.notify(tr('Chưa đưa được biểu tượng ra màn hình nền', 'The icon could not be put on the desktop'));
             return;
         }
         if (this.view !== 'home') return;   // going home builds it again

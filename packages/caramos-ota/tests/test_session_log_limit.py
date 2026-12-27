@@ -53,6 +53,10 @@ class SessionLogLimitTests(unittest.TestCase):
         self.assertIn(FAULT.decode().strip(), said)
         self.assertIn(f"\n[CaramOS] {said}".encode(), content)
 
+    def test_the_line_in_the_journal_is_a_warning(self) -> None:
+        # The Feedback app reads the journal from warnings up.
+        self.assertIn("\nSyslogLevel=warning\n", (UNITS / "caramos-session-log-limit.service").read_text())
+
     def test_programs_that_hold_the_log_open_write_on(self) -> None:
         self.fill(self.log, 60)
         with self.log.open("ab", buffering=0) as appends, self.log.open("r+b", buffering=0) as writes:

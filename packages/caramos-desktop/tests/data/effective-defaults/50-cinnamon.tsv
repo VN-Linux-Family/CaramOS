@@ -1,10 +1,3 @@
-X-Cinnamon	org.cinnamon	enabled-applets	['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']
-X-Cinnamon	org.cinnamon	favorite-apps	@as []
-X-Cinnamon	org.cinnamon	next-applet-id	11
-X-Cinnamon	org.cinnamon	panel-scale-text-icons	false
-X-Cinnamon	org.cinnamon	panel-zone-icon-sizes	'[{"panelId": 1, "left": 32, "center": 32, "right": 18}]'
-X-Cinnamon	org.cinnamon	panel-zone-symbolic-icon-sizes	'[{"panelId": 1, "left": 20, "center": 20, "right": 16}]'
-X-Cinnamon	org.cinnamon	panels-height	['1:48']
 X-Cinnamon	org.cinnamon.desktop.interface	clock-show-date	true
 X-Cinnamon	org.cinnamon.desktop.keybindings	custom-list	['custom0', 'custom1', 'custom2']
 X-Cinnamon	org.cinnamon.desktop.keybindings	looking-glass-keybinding	@as []

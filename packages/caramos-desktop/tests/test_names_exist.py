@@ -24,7 +24,7 @@ from pathlib import Path
 from harness import debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
-FRAGMENTS = PACKAGE_DIR / "gschema"
+FRAGMENTS = (PACKAGE_DIR / "gschema", PACKAGE_DIR / "gschema-cinnamon")
 ARTWORK = PACKAGE_DIR.parent / "caramos-artwork"
 MINTS_ENTRIES = PACKAGE_DIR / "tests/data/applications-22.3.tsv"
 EDITIONS = {"cinnamon", "xfce"}
@@ -61,7 +61,7 @@ NO_NAME = {
     ("org.cinnamon.settings-daemon.plugins.power", "lid-close-ac-action"): "one of the actions of the schema",
 }
 # The edition of a desktop's own fragment; the others are for both.
-EDITION_OF_FRAGMENT = {"50-cinnamon.override": "cinnamon", "60-xfce.override": "xfce"}
+EDITION_OF_FRAGMENT = {"50-bar.override": "cinnamon", "50-cinnamon.override": "cinnamon", "60-xfce.override": "xfce"}
 
 
 def settings(fragment: Path) -> list[tuple[str, str, str]]:
@@ -154,7 +154,7 @@ class NamesTests(unittest.TestCase):
         return any(path.is_file() for path in self.root.glob(how.format(name)))
 
     def test_settings_name_what_exists(self) -> None:
-        for fragment in sorted(FRAGMENTS.glob("*.override")):
+        for fragment in sorted(path for folder in FRAGMENTS for path in folder.glob("*.override")):
             for schema, key, text in settings(fragment):
                 how = kind(schema, key)
                 edition = EDITION_OF_FRAGMENT.get(fragment.name)

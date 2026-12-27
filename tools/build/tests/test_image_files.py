@@ -392,6 +392,11 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         # These have no template: without a word of ours the page keeps the English of its .ui file.
         self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
         self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
+        # The buttons of the box "Các tính năng nâng cao" said Cancel and OK (the first trial of 2.0).
+        self.assertEqual([space["get_string"](name, "vi_VN.UTF-8") for name in ("advanced_features_cancelbutton",
+                                                                               "advanced_features_okbutton")],
+                         ["_Hủy", "_Đồng ý"])
+        self.assertIsNone(space["get_string"]("advanced_features_okbutton", "en_US.UTF-8"))
 
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
@@ -499,6 +504,9 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
             self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
             self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
             self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+            # A partition kept without formatting: the title asks whether to go back to the partitioner, so the text says when.
+            self.assertIn("Description-vi.utf-8: Bạn có muốn quay lại trình phân vùng đĩa?\nExtended_description: The file system", text)
+            self.assertIn("vẫn giữ nguyên. Muốn định dạng phân vùng này thì bạn quay lại trình phân vùng.\\n\\nĐừng quên", text)
 
     def test_a_sentence_that_the_translators_changed_stops(self) -> None:
         for place in self.TEMPLATES:
@@ -548,6 +556,64 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         exec(textwrap.dedent("\n".join(source.partition(call)[2].splitlines()[:3])),
              {"self": types.SimpleNamespace(frontend=types.SimpleNamespace(allow_go_forward=said.append))})
         self.assertEqual(said, [True])
+
+    def test_an_error_after_the_copying_does_not_go_back_to_the_partitions(self) -> None:
+        """grub-install failed on an empty first disk; choosing the other disk and OK did nothing any more, 25 December 2026."""
+        path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
+        self.assertIn("[BỎ QUA] gtk_ui.py", self.run_hook().stdout)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("""class Wizard:
+    installing, installing_no_return, went_back = True, False, 0
+
+    def return_to_partitioning(self):
+        if self.installing and not self.installing_no_return:
+            self.went_back += 1
+
+    def maybe_start_installing(self):
+        # Start the actual install
+        dbfilter = install.Install(self, db=self.parallel_db)
+        dbfilter.start(auto_process=True)
+""" + self.UNLOCK, encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        names: dict = {"install": mock.MagicMock()}
+        exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
+        wizard = names["Wizard"]()
+        wizard.parallel_db = None
+        wizard.return_to_partitioning()
+        self.assertEqual(wizard.went_back, 1)  # partitioning itself failed: back is right
+        wizard.maybe_start_installing()
+        wizard.return_to_partitioning()
+        self.assertEqual(wizard.went_back, 1)
+
+    def test_dev_stays_until_the_account_with_an_encrypted_home_is_made(self) -> None:
+        """Without /dev/random ecryptfs asked for a passphrase where nobody could see it: the installation stood still, 25 December 2026."""
+        path = self.root / "usr/lib/ubiquity/user-setup/user-setup-apply"
+        self.assertIn("[BỎ QUA] user-setup-apply", self.run_hook().stdout)
+        path.parent.mkdir(parents=True)
+        path.write_text("""\tif [ "$ENCRYPT_HOME" = true ]; then
+\t\tumountdev=false
+\t\tif [ -z "$DEV" ]; then
+\t\t\tmount --bind /dev $ROOT/dev
+\t\t\tumountdev=:
+\t\tfi
+\t\tif $umountdev; then
+\t\t\tumount $ROOT/dev
+\t\tfi
+\tfi
+\techo adduser
+\tif [ "$HOME_EXISTED" ]; then
+\t\ttrue
+\tfi
+""", encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+        tools = 'mount() { echo "mount $1"; }; umount() { echo "umount $1"; }; ROOT=/t; HOME_EXISTED=; '
+        for given, wanted in (("ENCRYPT_HOME=true DEV=", ["mount --bind", "mount --make-private", "adduser", "umount /t/dev"]),
+                              ("ENCRYPT_HOME=true DEV=there", ["adduser"]), ("ENCRYPT_HOME=false DEV=", ["adduser"])):
+            run = subprocess.run(["sh", "-ec", f"{tools}{given.replace(' ', '; ')}\n{path.read_text(encoding='utf-8')}"], capture_output=True, text=True, check=False)
+            self.assertEqual((run.returncode, run.stdout.splitlines()), (0, wanted), run.stderr)
 
     def test_no_company_login_is_fetched_and_thrown_away(self) -> None:
         """With a network the installer put in adcli, realmd and sssd with some twenty packages, and took them out again."""

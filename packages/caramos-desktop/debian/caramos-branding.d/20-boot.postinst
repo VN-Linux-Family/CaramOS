@@ -9,6 +9,8 @@
 # changes it needs a new caramos-branding in the same release, or the old picture stays until the next kernel.
 # The state file knows nothing of the menu. Whoever changes 60_caramos.cfg, 60_caramos-theme.cfg or the menu's theme in
 # a later version adds that file to this check, with caramos_boot_menu behind it; otherwise it waits for the next kernel.
+# The 10 seconds of GRUB_RECORDFAIL_TIMEOUT in 60_caramos.cfg (1.7.0.4) wait for it on purpose: a computer that is
+# installed gets them with its next kernel, or with anything else that runs update-grub, and not one update-grub more.
 #
 # Nothing in here fails the script. What did not work is a line in the log, the state file is not written, and the next
 # version tries again (at once: a reinstall of caramos-branding). Until then the machine starts as before.

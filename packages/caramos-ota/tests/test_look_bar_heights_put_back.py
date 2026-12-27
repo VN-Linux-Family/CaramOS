@@ -197,6 +197,15 @@ class PutBackTests(unittest.TestCase):
             (applets / "Cinnamenu@json").mkdir(parents=True)
             self.assertEqual(self.bars(mac), self.login())
 
+    def test_a_dock_whose_hiding_never_came(self) -> None:
+        """1.6.0.1 left "1:false" under the macOS look, with the right heights: no choice of a person looks like that."""
+        mac = self.look("mac-light")
+        self.use(mac)
+        for lists in (["1:false"], None):
+            with self.subTest(lists):
+                shutil.rmtree(self.state, ignore_errors=True)
+                self.assertEqual(self.bars(mac), self.login({**self.bars(mac), "panels-autohide": lists}))
+
     def test_the_persons_own_stay(self) -> None:
         mac = self.look("mac-dark")
         self.use(mac)

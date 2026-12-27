@@ -120,7 +120,7 @@ BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says wh
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
-NO_CARAMOS_XFCE = 10  # exit code: an Xfce session without CaramOS's own Xfce, nothing changed (xfce_beside())
+NO_CARAMOS_XFCE = 10  # exit code: a session without CaramOS's own parts of that desktop, nothing changed (beside())
 BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
@@ -2097,6 +2097,36 @@ def layout(mods, sel):
             "panels-autohide": hide, "zones": zones}
 
 
+KEYBOARD = ("keyboard@cinnamon.org", 26)
+
+
+def types_with_ibus():
+    """Whether this account chose IBus (its engines are among Cinnamon's input sources) in place of Lotus. Lotus shows
+    its V in the tray itself; for IBus the bars had nothing that says which engine is on."""
+    import apply
+    try:
+        own = (HOME / ".config/caramos/input-method").read_text(encoding="utf-8").strip() == "own"
+    except (OSError, ValueError):
+        own = False
+    try:
+        own = own or re.search(r"(?m)^\s*run_im\s+ibus\b", (HOME / ".xinputrc").read_text(encoding="utf-8")) is not None
+    except (OSError, ValueError):
+        pass
+    return own and "('ibus', " in apply.run("gsettings", "get", "org.cinnamon.desktop.input-sources", "sources")
+
+
+def with_keyboard(applets):
+    """enabled-applets with Cinnamon's own sign of the input method right after the tray. For an account with IBus alone:
+    beside Lotus the applet would tell Cinnamon's tray that it stands for the input method."""
+    out, order = [], {}
+    for applet in applets:
+        panel, zone, _, uuid, inst = applet.split(":")
+        for item in [(uuid, inst)] + ([KEYBOARD] if uuid == ITEMS["tray"][0] else []):
+            n = order[panel, zone] = order.get((panel, zone), -1) + 1
+            out.append(f"{panel}:{zone}:{n}:{item[0]}:{item[1]}")
+    return out
+
+
 def luminance(hexcolor):
     h = hexcolor.lstrip("#")
     r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
@@ -3704,6 +3734,8 @@ def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     look = layout(mods, sel)
+    if types_with_ibus():
+        look["enabled-applets"] = with_keyboard(look["enabled-applets"])
     look.update(theme=theme["theme"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
                 cursor=apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]),
@@ -4105,7 +4137,7 @@ def first_run_wanted():
     """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (CaramOS Looks opened
     before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
     first-login windows wait while the mark is there and the chooser is not up yet."""
-    if not FIRST_RUN.exists() or xfce_beside():  # there the mark waits for the first Cinnamon login
+    if not FIRST_RUN.exists() or beside():  # there the mark waits for the first login of CaramOS's own desktop
         return False
     if SYSTEM_LOOK.exists():
         FIRST_RUN.unlink(missing_ok=True)
@@ -4164,9 +4196,28 @@ def xfce_beside():
     return not xfce.parts_here()
 
 
+def cinnamon_beside():
+    """The other way round: a Cinnamon session on CaramOS Xfce (`apt install cinnamon`), without CaramOS's Start menu,
+    which only caramos-settings-cinnamon has. A look's bar had no Start button there. Only where the session says that
+    it is Cinnamon: root's commands (pkexec) name no desktop."""
+    if "X-Cinnamon" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") or any((d / ESSENTIAL[0]).is_dir() for d in applet_dirs()):
+        return False
+    import xfce
+    return xfce.parts_here()
+
+
+def beside():
+    """Whether this session is of a desktop installed beside CaramOS's own: nothing of it is changed."""
+    return xfce_beside() or cinnamon_beside()
+
+
 def beside_words():
     """What the person is told there, in CaramOS Looks's window (customize.Beside): the line on top, also on stderr with
-    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has Cinnamon."""
+    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has that desktop."""
+    if desktop() == "cinnamon":
+        return (tr("CaramOS Looks chưa dùng được trong Cinnamon"),
+                tr("Máy chưa cài các gói của CaramOS bản Cinnamon, nên thanh tác vụ và giao diện Cinnamon vẫn giữ nguyên."),
+                tr("Muốn đổi giao diện, bạn đăng nhập vào Xfce rồi mở CaramOS Looks."))
     return (tr("CaramOS Looks chưa dùng được trong Xfce"),
             tr("Máy chưa cài các gói của CaramOS bản Xfce, nên thanh tác vụ và giao diện Xfce vẫn giữ nguyên."),
             tr("Muốn đổi giao diện, bạn đăng nhập vào Cinnamon rồi mở CaramOS Looks."))
@@ -4178,8 +4229,8 @@ ANYWHERE = {"-h", "--help", "list", "css", "export", "refresh"}
 
 
 def not_here(argv):
-    """Whether this command would change the desktop in a session where it must not (xfce_beside())."""
-    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and xfce_beside()
+    """Whether this command would change the desktop in a session where it must not (beside())."""
+    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and beside()
 
 
 def own_align():
@@ -4936,9 +4987,10 @@ def remember(new, own_wallpaper=False):
     HISTORY.mkdir(parents=True, exist_ok=True)
     have = history()
     n = int(have[-1].stem) + 1 if have and have[-1].stem.isdigit() else 1
-    (HISTORY / f"{n:06d}.json").write_text(json.dumps(
+    import apply
+    apply.write_whole(HISTORY / f"{n:06d}.json", json.dumps(
         {**{k: cur[k] for k in LOOK_KEYS if k in cur}, **({"own-wallpaper": True} if own_wallpaper else {})},
-        ensure_ascii=False, indent=1), encoding="utf-8")
+        ensure_ascii=False, indent=1))
     for old in history()[:-HISTORY_KEEP]:
         old.unlink()
 
@@ -4979,11 +5031,19 @@ def undo(pending=False, quiet=False):
 def back(pending, quiet=False):
     if pending and not PENDING.exists():  # CaramOS Looks answered while this waited for the lock
         return
-    entries = history()
-    if not entries:
-        PENDING.unlink(missing_ok=True)
-        sys.exit(NOTHING_TO_UNDO)
-    a = json.loads(entries[-1].read_text(encoding="utf-8"))
+    a = None
+    while a is None:
+        entries = history()
+        if not entries:
+            PENDING.unlink(missing_ok=True)
+            sys.exit(NOTHING_TO_UNDO)
+        try:
+            a = json.loads(entries[-1].read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+        if not isinstance(a, dict):  # cut off by a full disk or a crash: Hoàn tác goes to the look before it
+            a = None
+            entries[-1].unlink()
     try:
         run(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
             preset_id=a.get("preset"), keep=False, partial=True,
@@ -5534,6 +5594,15 @@ def cinnamon_wrote(mods, look, now):
     return False
 
 
+def hiding_lost(look, now):
+    """Whether the hiding of the look's bars never came: the look has two, and the account's list names one of them or
+    none ("1:false" under the macOS look of 1.6.0.1, whose Dock then never hid). Cài đặt keeps an entry for every bar,
+    so a list like that is nobody's choice."""
+    bars, listed = ({entry.split(":")[0] for entry in layout["panels-autohide"]} for layout in (look, now))
+    return (now["panels-enabled"] == look["panels-enabled"] and now["panels-height"] == look["panels-height"]
+            and len(bars) > 1 and listed < bars)
+
+
 def heights_again():
     """Before Cinnamon starts, once per account: the look's own heights and hiding for its bars, where Cinnamon wrote
     its own over them (cinnamon_wrote()). The macOS look's Dock stood a third below the edge of the screen and never
@@ -5548,7 +5617,8 @@ def heights_again():
         dump = subprocess.run(["dconf", "dump", "/"], capture_output=True, text=True, check=True).stdout
         own = apply.dconf_values(dump)
         keys = ("panels-height", "panels-autohide", "panels-enabled", "enabled-applets")
-        if cinnamon_wrote(mods, look, {key: strv(own.get(("org/cinnamon", key))) for key in keys}):
+        now = {key: strv(own.get(("org/cinnamon", key))) for key in keys}
+        if cinnamon_wrote(mods, look, now) or hiding_lost(look, now):
             text = "[org/cinnamon]\n" + "".join(f"{key}={look[key]}\n" for key in keys[:2])
             subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)
@@ -5619,6 +5689,8 @@ def refresh():
         return
     if xfce_beside():
         mend_beside()
+        return
+    if cinnamon_beside():
         return
     if desktop() == "xfce":
         import xfce

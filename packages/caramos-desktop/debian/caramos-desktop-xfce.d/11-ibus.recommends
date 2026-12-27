@@ -1,0 +1,4 @@
+# IBus's parts for GTK 3 and GTK 4, about 150 KB, for a person who takes IBus instead of Lotus: from Ubuntu 26.04 on ibus-unikey
+# does not bring them along, and then every letter stays plain. The Cinnamon edition has them from Mint.
+ibus-gtk3
+ibus-gtk4

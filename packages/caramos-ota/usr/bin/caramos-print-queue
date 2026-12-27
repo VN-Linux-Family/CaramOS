@@ -68,6 +68,9 @@ def main() -> int:
     viewer = jobviewer.JobViewer(None, None, my_jobs=False, specific_dests=None)
     # Named as in the menu and on the panel; system-config-printer calls it Document Print Status (all jobs).
     viewer.JobsWindow.set_title(_("Print Queue"))
+    # Its button has GTK's own word, which is in Ubuntu's language pack as well. "Refresh" and "Show completed jobs" come
+    # through C from its .ui file: po/system-config-printer.
+    viewer.job_ui_manager.get_action("/close").set_label(_("Close"))
     viewer.connect("finished", Gtk.main_quit)
     Gdk.threads_enter()
     try:

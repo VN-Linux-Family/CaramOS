@@ -100,6 +100,30 @@ class StartTests(unittest.TestCase):
         self.assertEqual(self.run_in("quiet splash", "caramos-khe", cover_script="exit 7\n"), (0, False))
 
 
+class LockedScreenTests(unittest.TestCase):
+    def xset(self, sessions: str, code: int = 0) -> list[str]:
+        """What the script asks of the X server that LightDM started, by the sessions that logind names on the seat."""
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("loginctl", f'echo "$*" >>{folder}/asked; echo "{sessions}"'),
+                               ("xset", f'echo "$*" >>{folder}/set; exit {code}')):
+                (Path(folder) / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
+                (Path(folder) / name).chmod(0o755)
+            text = START.read_text(encoding="utf-8").replace("/proc/cmdline", "/dev/null")  # no boot animation here
+            done = subprocess.run(["sh", "-c", text], check=False, timeout=20, env={"PATH": f"{folder}:/usr/bin:/bin"})
+            self.assertEqual(done.returncode, 0)
+            self.assertEqual((Path(folder) / "asked").read_text(encoding="utf-8"),
+                             "show-seat seat0 -p Sessions --value\n")
+            written = Path(folder) / "set"
+            return written.read_text(encoding="utf-8").splitlines() if written.exists() else []
+
+    def test_the_login_screen_of_a_locked_computer_goes_dark(self):
+        self.assertEqual(self.xset("c4 2"), ["+dpms dpms 60 60 60"])
+        self.assertEqual(self.xset("c4 2", code=1), ["+dpms dpms 60 60 60"])  # an X server without DPMS
+
+    def test_not_at_the_start_of_the_computer(self):
+        self.assertEqual(self.xset(""), [])
+
+
 class PackageTests(unittest.TestCase):
     def test_the_package_has_every_file(self):
         install = (ROOT / "debian/install").read_text(encoding="utf-8")

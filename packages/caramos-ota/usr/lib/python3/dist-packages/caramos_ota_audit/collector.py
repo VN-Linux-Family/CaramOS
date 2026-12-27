@@ -80,7 +80,8 @@ def _read_file(path: Path, max_bytes: int, max_lines: int) -> tuple[str, bool]:
     total_lines = 0
     truncated = False
     with path.open("r", encoding="utf-8", errors="replace") as handle:
-        for line in handle:
+        # Never a whole line at once: the hole that session-log-limit leaves in a log is one line of its full length.
+        while line := handle.readline(max_bytes - total_bytes + 1):
             encoded = line.encode("utf-8", errors="replace")
             if total_bytes + len(encoded) > max_bytes:
                 remaining = max(0, max_bytes - total_bytes)

@@ -1,15 +1,11 @@
-# Put a released CaramOS ISO on Cloudflare R2 (bucket caramos-iso, served at download.caramos.vietnamlinuxfamily.net),
-# where the landing page's download buttons point. SourceForge stays as the backup link. Downloading from SourceForge
-# in Vietnam ran at 10-60 KB/s (a day for one ISO); Cloudflare serves the same file at several MB/s.
+# Put the two trial ISOs of CaramOS 2.0 on Cloudflare R2 (bucket caramos-iso, served at
+# download.caramos.vietnamlinuxfamily.net). Trial ISOs can also be built outside GitHub Actions; then they come here as
+# parts, because a release takes no file of 2 GB or more: attached to a draft release that is never published, named
+# cinnamon.part00, cinnamon.part01, ... and xfce.part00, ...
 #
-# Run by hand for a release that is already out (Actions > ISO to R2 > Run workflow, tag v1.5.1, and the run ID of
-# the tag's "Build CaramOS ISO" run while its ISO artifacts are kept, 7 days): the runner takes the ISOs from that
-# run's artifacts, or else from SourceForge (slow: 45 KB/s from GitHub's network too on 2026-11-25), checks them against
-# the release's SHA256SUMS files, uploads them with those files, then deletes the ISOs of the same edition that R2 no
-# longer needs. tools/release/r2_keep.py says which: the one just uploaded, those of the last two releases and the one
-# that the site's download button leads to stay. When the site does not answer, nothing is deleted and the run is red,
-# although the ISO is up.
-# build.yml does the same right after building, for each new tag.
+# Run by hand, on this branch. `dry` is on by default: the parts are fetched, joined and checked, the bucket is listed,
+# and nothing is written. Only names of 2.0.0 trials are taken. Nothing on R2 is ever deleted here, a file that is
+# already there is not replaced (unless `overwrite` is on), and the releases' SHA256SUMS files are left alone.
 #
 # Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on
 # caramos-iso only).
@@ -18,113 +14,237 @@ name: ISO to R2
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Release tag, e.g. v1.5.1"
+      draft_release:
+        description: "ID of the draft release with the parts"
         required: true
-      build_run:
-        description: "Run ID of the tag's build, whose ISO artifacts are kept 7 days (empty: SourceForge)"
-        required: false
-        default: ""
+      cinnamon_iso:
+        description: "Name on R2, e.g. CaramOS-2.0.0-test1-cinnamon-amd64.iso"
+        required: true
+      cinnamon_sha256:
+        description: "sha256 of the Cinnamon ISO"
+        required: true
+      cinnamon_bytes:
+        description: "Size of the Cinnamon ISO in bytes"
+        required: true
+      xfce_iso:
+        description: "Name on R2, e.g. CaramOS-2.0.0-test1-xfce-amd64.iso"
+        required: true
+      xfce_sha256:
+        description: "sha256 of the Xfce ISO"
+        required: true
+      xfce_bytes:
+        description: "Size of the Xfce ISO in bytes"
+        required: true
+      sums:
+        description: "Name of the sum file on R2, e.g. CaramOS-2.0.0-test1.sha256"
+        required: true
+      dry:
+        description: "Check everything, write nothing on R2"
+        type: boolean
+        default: true
+      overwrite:
+        description: "Replace files of the same name on R2"
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
-  actions: read
+permissions: {}
 
 env:
   BUCKET: caramos-iso
+  DRY: ${{ inputs.dry }}
+  OVERWRITE: ${{ inputs.overwrite }}
+  CINNAMON_ISO: ${{ inputs.cinnamon_iso }}
+  CINNAMON_SHA256: ${{ inputs.cinnamon_sha256 }}
+  XFCE_ISO: ${{ inputs.xfce_iso }}
+  XFCE_SHA256: ${{ inputs.xfce_sha256 }}
+  SUMS: ${{ inputs.sums }}
   # The AWS CLI's newer default checksums are not all supported by R2.
   AWS_REQUEST_CHECKSUM_CALCULATION: when_required
   AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
   AWS_DEFAULT_REGION: auto
 
 jobs:
-  upload:
+  check:
+    name: Names, and what is on R2
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 10
+    steps:
+      - name: The names are those of one 2.0.0 trial
+        env:
+          DRAFT: ${{ inputs.draft_release }}
+          CINNAMON_BYTES: ${{ inputs.cinnamon_bytes }}
+          XFCE_BYTES: ${{ inputs.xfce_bytes }}
+        run: |
+          set -euo pipefail
+          wrong() { echo "::error::$1"; exit 1; }
+          [[ "${SUMS}" =~ ^CaramOS-(2\.0\.0-test[1-9][0-9]*)\.sha256$ ]] || wrong "not the sum file of a 2.0.0 trial"
+          trial="${BASH_REMATCH[1]}"
+          [ "${CINNAMON_ISO}" = "CaramOS-${trial}-cinnamon-amd64.iso" ] || wrong "not the Cinnamon ISO of ${trial}"
+          [ "${XFCE_ISO}" = "CaramOS-${trial}-xfce-amd64.iso" ] || wrong "not the Xfce ISO of ${trial}"
+          [[ "${DRAFT}" =~ ^[0-9]+$ ]] || wrong "draft_release is a number"
+          for sum in "${CINNAMON_SHA256}" "${XFCE_SHA256}"; do
+            [[ "${sum}" =~ ^[0-9a-f]{64}$ ]] || wrong "not a sha256: ${sum}"
+          done
+          [ "${CINNAMON_SHA256}" != "${XFCE_SHA256}" ] || wrong "both ISOs have the same sha256"
+          for bytes in "${CINNAMON_BYTES}" "${XFCE_BYTES}"; do
+            [[ "${bytes}" =~ ^[1-9][0-9]{9}$ ]] || wrong "not the size of an ISO: ${bytes}"
+          done
+          [[ "${DRY}" =~ ^(true|false)$ && "${OVERWRITE}" =~ ^(true|false)$ ]] || wrong "dry, overwrite: true or false"
+          echo "${trial}: good, dry=${DRY}, overwrite=${OVERWRITE}"
+
+      - name: List the bucket
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" --output json \
+            > "${RUNNER_TEMP}/on-r2.json"
+          jq -r '.Contents // [] | .[] | select(.Key | test("^(CaramOS-|SHA256SUMS)")) | "\(.Size)\t\(.Key)"' \
+            "${RUNNER_TEMP}/on-r2.json" | tee "${RUNNER_TEMP}/known.tsv"
+          jq -r '"\(.Contents // [] | length) files in all"' "${RUNNER_TEMP}/on-r2.json"
+          # The upload jobs ask for the size like this.
+          IFS=$'\t' read -r size name < "${RUNNER_TEMP}/known.tsv"
+          head="$(aws s3api head-object --bucket "${BUCKET}" --key "${name}" --endpoint-url "${endpoint}" \
+            --query ContentLength --output text)"
+          [ "${head}" = "${size}" ] || { echo "::error::${name}: ${head} bytes, listed with ${size}"; exit 1; }
+          for name in "${CINNAMON_ISO}" "${XFCE_ISO}" "${SUMS}"; do
+            if jq -e --arg name "${name}" '.Contents // [] | any(.Key == $name)' "${RUNNER_TEMP}/on-r2.json" > /dev/null
+            then
+              [ "${OVERWRITE}" = true ] || { echo "::error::${name} is already on R2"; exit 1; }
+              echo "::warning::${name} is already on R2 and is replaced"
+            fi
+          done
+
+  image:
+    name: ISO (${{ matrix.edition }})
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    # GitHub shows a draft release only to those who can write to the repository: with `contents: read` the token gets
+    # "not found". Nothing is written to it.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - edition: cinnamon
-            checksums: SHA256SUMS
+            iso: ${{ inputs.cinnamon_iso }}
+            sha256: ${{ inputs.cinnamon_sha256 }}
+            bytes: ${{ inputs.cinnamon_bytes }}
           - edition: xfce
-            checksums: SHA256SUMS-xfce
+            iso: ${{ inputs.xfce_iso }}
+            sha256: ${{ inputs.xfce_sha256 }}
+            bytes: ${{ inputs.xfce_bytes }}
+    env:
+      ISO: ${{ matrix.iso }}
+      SHA256: ${{ matrix.sha256 }}
+      BYTES: ${{ matrix.bytes }}
     steps:
-      # First: a checkout empties the folder.
-      - name: Take r2_keep.py from the repository
-        uses: actions/checkout@v7
-        with:
-          sparse-checkout: tools/release
-          persist-credentials: false
-
-      - name: Take the ISO from the tag's build
-        if: inputs.build_run != ''
-        uses: actions/download-artifact@v5
-        with:
-          name: CaramOS-ISO-${{ matrix.edition }}
-          run-id: ${{ inputs.build_run }}
-          github-token: ${{ github.token }}
-          path: artifact
-
-      - name: Fetch and check the ISO
+      # A part is deleted as soon as it is joined, so the disk holds one ISO and one part at most.
+      - name: Fetch, join and check the ISO
         env:
-          TAG: ${{ inputs.tag }}
-          CHECKSUMS: ${{ matrix.checksums }}
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ inputs.draft_release }}
           EDITION: ${{ matrix.edition }}
         run: |
           set -euo pipefail
-          case "${TAG}" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::not a release tag: ${TAG}"; exit 1 ;; esac
-          version="${TAG#v}"
-          iso="CaramOS-${version}-${EDITION}-amd64.iso"
-          curl -fsSL --retry 5 -o "${CHECKSUMS}" \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${CHECKSUMS}"
-          grep -q "  ${iso}$" "${CHECKSUMS}" || { echo "::error::${CHECKSUMS} has no line for ${iso}"; exit 1; }
-          if [ -f "artifact/${iso}" ]; then
-            mv "artifact/${iso}" "${iso}"
-          else
-            # SourceForge closes slow transfers: resume until the file is whole.
-            for attempt in 1 2 3 4 5 6 7 8 9 10; do
-              curl -fL --retry 5 --retry-all-errors --retry-delay 30 -C - -o "${iso}" \
-                "https://downloads.sourceforge.net/project/caramos/${TAG}/${iso}" && break
-              echo "attempt ${attempt} stopped; resuming"
+          releases="repos/${GITHUB_REPOSITORY}/releases"
+          [ "$(gh api "${releases}/${DRAFT}" --jq .draft)" = true ] || { echo "::error::not a draft release"; exit 1; }
+          part="${RUNNER_TEMP}/part"
+          gh api --paginate "${releases}/${DRAFT}/assets?per_page=100" \
+            --jq '.[] | select(.state == "uploaded") | [.name, .id, .size, .digest] | @tsv' |
+            { grep "^${EDITION}\.part[0-9][0-9]"$'\t' || true; } | LC_ALL=C sort > "${RUNNER_TEMP}/parts.tsv"
+          [ -s "${RUNNER_TEMP}/parts.tsv" ] || { echo "::error::the draft has no parts of ${EDITION}"; exit 1; }
+          : > "${ISO}"
+          while IFS=$'\t' read -r name id size digest <&3; do
+            for attempt in 1 2 3 4 5; do
+              gh api -H "Accept: application/octet-stream" "${releases}/assets/${id}" > "${part}" < /dev/null || true
+              ! sha256sum --check --status <<< "${digest#sha256:}  ${part}" || break
+              [ "${attempt}" != 5 ] || { echo "::error::${name} does not arrive whole"; exit 1; }
+              sleep $((attempt * 15))
             done
-          fi
-          grep "  ${iso}$" "${CHECKSUMS}" | sha256sum -c -
-          echo "ISO=${iso}" >> "${GITHUB_ENV}"
+            cat "${part}" >> "${ISO}"
+            rm "${part}"
+            echo "${name}: ${size} bytes, good"
+          done 3< "${RUNNER_TEMP}/parts.tsv"
+          size="$(stat -c %s "${ISO}")"
+          [ "${size}" = "${BYTES}" ] || { echo "::error::${size} bytes instead of ${BYTES}"; exit 1; }
+          sha256sum --check - <<< "${SHA256}  ${ISO}"
 
-      - name: Upload to R2
+      - name: It is not on R2 yet
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          CHECKSUMS: ${{ matrix.checksums }}
+        run: |
+          set -euo pipefail
+          # Slurped: for an empty list the AWS CLI may print nothing at all.
+          there="$(aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${ISO}" --output json \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" |
+            jq -s '[.[] | .Contents // [] | .[]] | length')"
+          echo "${ISO} on R2: ${there}"
+          [ "${there}" = 0 ] || [ "${OVERWRITE}" = true ] || { echo "::error::it is already there"; exit 1; }
+
+      # As build.yml does it for a release.
+      - name: Upload to R2
+        if: env.DRY == 'false'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
           aws s3 cp "${ISO}" "s3://${BUCKET}/${ISO}" --endpoint-url "${endpoint}" --only-show-errors \
             --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO}"
-          aws s3 cp "${CHECKSUMS}" "s3://${BUCKET}/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
-            --content-type "text/plain; charset=utf-8"
-          size="$(stat -c %s "${ISO}")"
-          echo "### ${ISO} on R2" >> "${GITHUB_STEP_SUMMARY}"
-          echo "https://download.caramos.vietnamlinuxfamily.net/${ISO} (${size} bytes)" >> "${GITHUB_STEP_SUMMARY}"
+          size="$(aws s3api head-object --bucket "${BUCKET}" --key "${ISO}" --endpoint-url "${endpoint}" \
+            --query ContentLength --output text)"
+          [ "${size}" = "${BYTES}" ] || { echo "::error::${size} bytes on R2 instead of ${BYTES}"; exit 1; }
+          echo "${ISO} is on R2: ${size} bytes" | tee -a "${GITHUB_STEP_SUMMARY}"
 
-      - name: Delete the ISOs that R2 no longer needs
+  # One file for both ISOs, under the trial's own name.
+  sums:
+    name: Sum file
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Write the sum file
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "${CINNAMON_SHA256}" "${CINNAMON_ISO}" "${XFCE_SHA256}" "${XFCE_ISO}" | tee "${SUMS}"
+          [ "${DRY}" = false ] || echo "Dry run: nothing was written on R2" | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: It is not on R2 yet
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          # Slurped: for an empty list the AWS CLI may print nothing at all.
+          there="$(aws s3api list-objects-v2 --bucket "${BUCKET}" --prefix "${SUMS}" --output json \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" |
+            jq -s '[.[] | .Contents // [] | .[]] | length')"
+          echo "${SUMS} on R2: ${there}"
+          [ "${there}" = 0 ] || [ "${OVERWRITE}" = true ] || { echo "::error::it is already there"; exit 1; }
+
+      - name: Upload to R2
+        if: env.DRY == 'false'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          offered="$(curl -sI --retry 3 --max-time 20 -o /dev/null -w '%{redirect_url}' \
-            "https://caramos.vietnamlinuxfamily.net/tai/${EDITION}")" || offered=""
-          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" \
-            --query 'Contents[].Key' --output text | tr '\t' '\n' > "${RUNNER_TEMP}/on-r2.txt"
-          python3 -I tools/release/r2_keep.py "${EDITION}" "${ISO}" --offered "${offered}" \
-            < "${RUNNER_TEMP}/on-r2.txt" > "${RUNNER_TEMP}/old.txt"
-          while read -r old; do
-            echo "Deleting ${old}"
-            aws s3 rm "s3://${BUCKET}/${old}" --endpoint-url "${endpoint}" --only-show-errors
-          done < "${RUNNER_TEMP}/old.txt"
+          aws s3 cp "${SUMS}" "s3://${BUCKET}/${SUMS}" --endpoint-url "${endpoint}" --only-show-errors \
+            --content-type "text/plain; charset=utf-8"
+          size="$(aws s3api head-object --bucket "${BUCKET}" --key "${SUMS}" --endpoint-url "${endpoint}" \
+            --query ContentLength --output text)"
+          [ "${size}" = "$(stat -c %s "${SUMS}")" ] || { echo "::error::${SUMS} on R2 has ${size} bytes"; exit 1; }
+          echo "${SUMS} is on R2: ${size} bytes" | tee -a "${GITHUB_STEP_SUMMARY}"

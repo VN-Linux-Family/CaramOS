@@ -79,12 +79,13 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
         return
     found.simulation = view.plan(names)
     if found.simulation.error:
-        # A package that is held or half there is the reason, and is named already.
-        if apart and not found.has("held"):
+        # While a release of CaramOS 2 comes out its caramos-ota is the last to come: that ends by itself in some hours.
+        short = view.not_out_yet()
+        # A package that is held or half there is the reason, and is named already. An app of the person's own source that is
+        # held is one only when nothing has to be waited for.
+        if apart and not short and not found.has("held"):
             found.add("held", " ".join(apart))
         if not found.has("held", "dpkg-broken"):
-            # While a release of CaramOS 2 comes out its caramos-ota is the last to come: that ends by itself in some hours.
-            short = view.not_out_yet()
             found.add(*(("missing", " ".join(short)) if short else ("solver", found.simulation.error)))
         return
     if not found.simulation.upgrades:

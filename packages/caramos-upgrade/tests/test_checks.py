@@ -469,6 +469,9 @@ class SourceTests(CheckCase):
         self.assertFalse(self.examine().stops)
         with mock.patch.object(checks.UpgradeView, "plan", return_value=checks.Simulation(error="no way")):
             self.assertEqual(self.found(), [("held", "tool")])
+            # The hold is not the reason while a release comes out: that ends by itself.
+            with mock.patch.object(checks.UpgradeView, "not_out_yet", return_value=["caramos-ota"]):
+                self.assertEqual(self.found(), [("missing", "caramos-ota")])
 
     def test_broadcom_under_another_name(self) -> None:
         """Ubuntu 26.04 has Broadcom's driver in another package. With it the computer goes up, without a reason to stop. In a

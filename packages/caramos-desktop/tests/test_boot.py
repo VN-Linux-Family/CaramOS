@@ -259,6 +259,12 @@ class DebTests(DebCase):
             with self.subTest(own=own):
                 root.write(GRUB, f'GRUB_RECORDFAIL_TIMEOUT="{own}"\n')
                 self.assertEqual(self.settings(root, "GRUB_RECORDFAIL_TIMEOUT"), own)
+        # A menu that a person gave more time, as beside Windows, is not cut to 10 seconds after such a start.
+        for menu, wait in (("0", "10"), ("5", "10"), ("10", "10"), ("30", "30"), ("120", "120"), ("-1", "-1"),
+                           ("", "10"), ("abc", "10")):
+            with self.subTest(menu=menu):
+                root.write(GRUB, f'GRUB_TIMEOUT="{menu}"\n')
+                self.assertEqual(self.settings(root, "GRUB_RECORDFAIL_TIMEOUT"), wait)
 
     def test_a_name_of_the_persons_own(self) -> None:
         # The advice in 60_caramos.cfg: the name is changed there. In a file of its own it would be a second one, and

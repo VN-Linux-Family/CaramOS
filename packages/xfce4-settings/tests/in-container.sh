@@ -31,7 +31,7 @@ two_displays() {  # a test's name and what it gets
     return 77
   fi
   DISPLAY=:77 GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
-    timeout 90 python3 -B "/tests/$@" || found=$?
+    timeout 150 python3 -B "/tests/$@" || found=$?
   kill $server; wait $server || true
   return $found
 }

@@ -4,6 +4,7 @@ Description: the first display goes back to its own size when a projector is unp
  login. xfsettingsd now keeps how the displays ran before a new one was plugged in ("BeforeNewOutput" in the channel
  "displays", which the display settings do not list). When no profile is for exactly the displays that are there, that
  one is used, on unplugging and at the login. What the user then chooses for these displays counts more, and removes it.
+ So does a size, scale or rotation that the settings window sets while more displays are on, each in a place of its own.
  "Default" stays: with the same projector the mirror comes back by itself, as before.
  A profile that is applied on unplugging also lets go of the CRTC of the display that is gone.
 Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
@@ -45,15 +46,79 @@ diff --color -ruN a/common/display-profiles.h b/common/display-profiles.h
 diff --color -ruN a/xfsettingsd/displays.c b/xfsettingsd/displays.c
 --- a/xfsettingsd/displays.c
 +++ b/xfsettingsd/displays.c
-@@ -96,6 +96,15 @@
+@@ -45,6 +45,8 @@
+ 
+ #include <libxfce4ui/libxfce4ui.h>
+ 
++#include <string.h>
++
+ 
+ #define get_instance_private(instance) \
+     ((XfceDisplaysHelperPrivate *) xfce_displays_helper_get_instance_private (XFCE_DISPLAYS_HELPER (instance)))
+@@ -88,6 +90,51 @@
+ 
+ 
+ 
++/* CaramOS: whether every display of a scheme is on and in a place of its own. Then its size, scale and rotation were chosen
++ * for that display, and are not those of a projector that shows the same. */
++static gboolean
++scheme_has_a_place_for_each (XfconfChannel *channel,
++                             const gchar *scheme)
++{
++    gchar *base = g_strdup_printf ("/%s", scheme);
++    GHashTable *props = xfconf_channel_get_properties (channel, base);
++    GHashTable *places = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
++    GHashTableIter iter;
++    gpointer key;
++    gboolean own_places = props != NULL;
++
++    if (props != NULL)
++    {
++        g_hash_table_iter_init (&iter, props);
++        while (own_places && g_hash_table_iter_next (&iter, &key, NULL))
++        {
++            const gchar *output = (const gchar *) key + strlen (base);
++            gchar *active, *x, *y;
++
++            /* "/Scheme/Output" and nothing below it */
++            if (output[0] != '/' || strchr (output + 1, '/') != NULL)
++                continue;
++
++            active = g_strdup_printf ("%s/Active", (const gchar *) key);
++            x = g_strdup_printf ("%s/Position/X", (const gchar *) key);
++            y = g_strdup_printf ("%s/Position/Y", (const gchar *) key);
++            own_places = xfconf_channel_get_bool (channel, active, FALSE)
++                         && g_hash_table_add (places, g_strdup_printf ("%d,%d", xfconf_channel_get_int (channel, x, 0),
++                                                                       xfconf_channel_get_int (channel, y, 0)));
++            g_free (active);
++            g_free (x);
++            g_free (y);
++        }
++        g_hash_table_destroy (props);
++    }
++    g_hash_table_destroy (places);
++    g_free (base);
++
++    return own_places;
++}
++
++
++
+ static void
+ xfce_displays_helper_channel_property_changed (XfconfChannel *channel,
+                                                const gchar *property_name,
+@@ -96,6 +143,18 @@
  {
      if (G_UNLIKELY (G_VALUE_HOLDS_STRING (value) && g_strcmp0 (property_name, APPLY_SCHEME_PROP) == 0))
      {
-+        /* CaramOS: the user chose something for just these displays, which counts more than how they ran before */
++        /* CaramOS: the user chose something for just these displays, which counts more than how they ran before. So does
++         * what the settings window ("Temp") sets for each of several displays: only a mirror, or a display that is off,
++         * says nothing about how it is to run alone. */
 +        gchar **display_infos = XFCE_DISPLAYS_HELPER_GET_CLASS (helper)->get_display_infos (helper);
 +        if (display_infos != NULL)
 +        {
-+            if (display_settings_profile_matches (BEFORE_NEW_OUTPUT_SCHEME_NAME, display_infos, channel))
++            if (display_settings_profile_matches (BEFORE_NEW_OUTPUT_SCHEME_NAME, display_infos, channel)
++                || (g_strcmp0 (g_value_get_string (value), "Temp") == 0 && scheme_has_a_place_for_each (channel, "Temp")))
 +                xfconf_channel_reset_property (channel, "/" BEFORE_NEW_OUTPUT_SCHEME_NAME, TRUE);
 +            g_strfreev (display_infos);
 +        }
@@ -61,7 +126,7 @@ diff --color -ruN a/xfsettingsd/displays.c b/xfsettingsd/displays.c
          /* apply */
          XFCE_DISPLAYS_HELPER_GET_CLASS (helper)->channel_apply (helper, g_value_get_string (value));
          /* remove the apply property */
-@@ -207,6 +216,12 @@
+@@ -207,6 +266,12 @@
              /* if user profile matching failed, use Default if possible */
              profiles = g_list_prepend (profiles, g_strdup ("Default"));
          }
@@ -87,7 +152,7 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
  
      /* finally the list of saved outputs from xfconf */
      g_snprintf (property, sizeof (property), "/%s", scheme);
-@@ -528,6 +529,67 @@
+@@ -528,6 +529,89 @@
      helper->outputs = xfce_displays_helper_x11_list_outputs (helper);
  }
  
@@ -100,9 +165,21 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
 +    XfconfChannel *channel = xfce_displays_helper_get_channel (XFCE_DISPLAYS_HELPER (helper));
 +    gboolean active = FALSE;
 +
-+    for (guint n = 0; n < old_outputs->len; ++n)
-+        active |= ((XfceRROutput *) g_ptr_array_index (old_outputs, n))->active;
-+    if (!active || helper->randr == NULL)
++    if (helper->randr == NULL)
++        return;
++
++    /* As they run now: with the lid just closed, or after a night with the displays asleep, old_outputs is out of date,
++     * and what would be kept then is a computer without a display. */
++    for (guint m = 0; m < helper->randr->noutput; ++m)
++    {
++        for (guint n = 0; n < old_outputs->len; ++n)
++        {
++            XfceRROutput *output = g_ptr_array_index (old_outputs, n);
++            if (g_strcmp0 (output->info->name, xfce_randr_get_output_info_name (helper->randr, m)) == 0)
++                active |= helper->randr->mode[m] != None;
++        }
++    }
++    if (!active)
 +        return;
 +
 +    xfconf_channel_reset_property (channel, "/" BEFORE_NEW_OUTPUT_SCHEME_NAME, TRUE);
@@ -121,10 +198,25 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
 +    }
 +}
 +
++static gboolean
++xfce_displays_helper_x11_has_output (GPtrArray *outputs,
++                                     RROutput id)
++{
++    for (guint n = 0; n < outputs->len; ++n)
++    {
++        if (((XfceRROutput *) g_ptr_array_index (outputs, n))->id == id)
++            return TRUE;
++    }
++
++    return FALSE;
++}
++
 +/* CaramOS: a display that was unplugged leaves its CRTC, and a CRTC without a display goes off. Else its place still
-+ * counts for the size of the screen. */
++ * counts for the size of the screen. Only those that were there before: a display that the server is not sure of
++ * (RR_UnknownConnection, an old VGA one) is in neither list and stays on. */
 +static void
-+xfce_displays_helper_x11_drop_removed_outputs (XfceDisplaysHelperX11 *helper)
++xfce_displays_helper_x11_drop_removed_outputs (XfceDisplaysHelperX11 *helper,
++                                               GPtrArray *old_outputs)
 +{
 +    for (guint n = 0; n < helper->crtcs->len; ++n)
 +    {
@@ -133,14 +225,9 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
 +
 +        for (gint m = 0; m < crtc->noutput; ++m)
 +        {
-+            for (guint l = 0; l < helper->outputs->len; ++l)
-+            {
-+                if (((XfceRROutput *) g_ptr_array_index (helper->outputs, l))->id == crtc->outputs[m])
-+                {
-+                    crtc->outputs[left++] = crtc->outputs[m];
-+                    break;
-+                }
-+            }
++            if (!xfce_displays_helper_x11_has_output (old_outputs, crtc->outputs[m])
++                || xfce_displays_helper_x11_has_output (helper->outputs, crtc->outputs[m]))
++                crtc->outputs[left++] = crtc->outputs[m];
 +        }
 +        if (left == crtc->noutput)
 +            continue;
@@ -155,7 +242,7 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
  static gboolean
  screen_on_event (gpointer data)
  {
-@@ -568,6 +630,9 @@
+@@ -568,6 +652,9 @@
      xfsettings_dbg (XFSD_DEBUG_DISPLAYS, DEBUG_MESSAGE_DIFF_N_OUTPUTS,
                      old_outputs->len, helper->outputs->len);
  
@@ -165,11 +252,11 @@ diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
      /* Check if we have different amount of outputs and a matching profile and
         apply it if there's only one */
      if (helper->outputs->len != old_outputs->len)
-@@ -580,6 +645,7 @@
+@@ -580,6 +667,7 @@
              gchar *matching_profile = xfce_displays_helper_get_matching_profile (XFCE_DISPLAYS_HELPER (helper));
              if (matching_profile != NULL)
              {
-+                xfce_displays_helper_x11_drop_removed_outputs (helper);
++                xfce_displays_helper_x11_drop_removed_outputs (helper, old_outputs);
                  xfce_displays_helper_x11_channel_apply (XFCE_DISPLAYS_HELPER (helper), matching_profile);
                  g_free (matching_profile);
                  return FALSE;

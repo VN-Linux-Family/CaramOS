@@ -4,7 +4,8 @@ xfce4-settings (4.20.1-1ubuntu2+caramos3) resolute; urgency=medium
     unplugged. After a mirror with a projector of 1024x768 it stayed at
     1024x768, also after the next login, because "Default" is the only
     profile and the mirror writes it. With the same projector the mirror
-    still comes back by itself.
+    still comes back by itself. A size, scale or rotation that was chosen in
+    the settings window with both displays side by side stays.
     (debian/patches/caramos-size-before-a-new-display.patch)
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 20:30:00 +0700

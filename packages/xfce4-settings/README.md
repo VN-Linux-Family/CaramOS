@@ -30,7 +30,7 @@ có gì xảy ra. Giờ bấm là hai màn hình có cùng một cỡ. `make tes
 `debian/patches/caramos-size-before-a-new-display.patch` (`xfsettingsd/`, `common/`): chiếu giống nhau với máy chiếu
 1024x768 rồi rút dây, màn hình của máy vẫn ở 1024x768, đăng nhập lại cũng vậy, vì Xfce chỉ có một hồ sơ "Default" và đã ghi
 cỡ của máy chiếu vào đó. Giờ xfsettingsd nhớ màn hình đang chạy thế nào trước khi cắm thêm, và trở lại như thế khi rút dây hay
-ở lần đăng nhập sau. Người dùng tự đổi cỡ sau đó thì cỡ mới được giữ. Cắm lại đúng máy chiếu ấy thì vẫn tự chiếu giống nhau.
+ở lần đăng nhập sau. Người dùng tự đổi cỡ sau đó thì cỡ mới được giữ, kể cả khi đổi lúc hai màn hình đang đặt cạnh nhau. Cắm lại đúng máy chiếu ấy thì vẫn tự chiếu giống nhau.
 
 `debian/patches/caramos-vietnamese-entries.patch` (`po/vi.po`): tên, mô tả và từ tìm kiếm tiếng Việt cho các mục trong menu
 (Màn hình, Giao diện, Ứng dụng mặc định...). Mục menu lấy chữ lúc dựng gói nên phải nằm ở đây; chữ trong các cửa sổ

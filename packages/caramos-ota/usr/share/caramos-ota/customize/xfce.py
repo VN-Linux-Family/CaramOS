@@ -1373,20 +1373,24 @@ def over_bars(read=None):
 
 def middle_docks(windows):
     """Of xfce4-panel's windows, [(window id, x, y, width, height)], {the one that lies over a wider one (over_bars):
-    that bar}. Told by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12).
+    the bars that it is over, mostly one}. Told by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12).
     A panel along the side of the screen only touches the bar's end: half its height is not in the bar."""
-    return {i: bar for i, x, y, w, h in windows for bar, bx, by, bw, bh in windows
-            if w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh}
+    over = {i: [bar for bar, bx, by, bw, bh in windows
+                if w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh] for i, x, y, w, h in windows}
+    return {i: bars for i, bars in over.items() if bars}
 
 
 def belong_to(display, window, bar):
     """xfwm4 raises a window that belongs to another one (WM_TRANSIENT_FOR) together with it. In front once, for a bar
-    that was clicked before."""
+    that was clicked before. A window that goes away in that instant, as at a restart of the panel, is an error of X,
+    which without the trap ends this program."""
     from gi.repository import GdkX11
+    display.error_trap_push()
     window, bar = (GdkX11.X11Window.foreign_new_for_display(display, xid) for xid in (window, bar))
     if window and bar:  # not gone in the meantime
         window.set_transient_for(bar)
         window.raise_()
+    display.error_trap_pop_ignored()
 
 
 def keep_middle_above(count=None, wait=ABOVE_WAIT):
@@ -1425,10 +1429,10 @@ def keep_middle_above(count=None, wait=ABOVE_WAIT):
                  and (w.get_class_instance_name() or w.get_class_group_name() or "").lower() == PANEL}
         middle = middle_docks([(i, *w.get_geometry()) for i, w in docks.items()])
         done = True
-        for i, bar in middle.items():
+        for i, bars in middle.items():
             owner = docks[i].get_transient()
-            if owner is None or owner.get_xid() != bar:
-                belong_to(display, i, bar)
+            if owner is None or owner.get_xid() not in bars:
+                belong_to(display, i, bars[0])
                 done = False
             if docks[i].is_above():
                 docks[i].unmake_above()

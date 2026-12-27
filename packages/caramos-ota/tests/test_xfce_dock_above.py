@@ -329,6 +329,7 @@ class Window:
         self.asked, self.deaf = 0, 0  # asked: times it was given an owner; deaf: how many of them are lost
         self.raised = 0
         self.above = False  # _NET_WM_STATE_ABOVE, over full-screen windows too
+        self.gone = False  # closed since its number was read
 
     def get_xid(self) -> int:
         return self.number
@@ -355,13 +356,28 @@ class Window:
         self.above = False
 
 
+class Display:
+    """X11's display as Gdk has it: an error of X ends the program unless it is trapped."""
+
+    def __init__(self) -> None:
+        self.traps = 0
+
+    def error_trap_push(self) -> None:
+        self.traps += 1
+
+    def error_trap_pop_ignored(self) -> None:
+        self.traps -= 1
+
+
 class Foreign:
     """The same window as Gdk has it."""
 
-    def __init__(self, window: Window) -> None:
-        self.window = window
+    def __init__(self, window: Window, display: Display) -> None:
+        self.window, self.display = window, display
 
     def set_transient_for(self, bar: Foreign) -> None:
+        if self.window.gone and not self.display.traps:
+            raise SystemExit("BadWindow (invalid Window parameter)")
         self.window.asked += 1
         if self.window.asked > self.window.deaf:
             self.window.owner = bar.window
@@ -386,6 +402,7 @@ class KeepMiddleAboveTests(unittest.TestCase):
         self.now += seconds
 
     def wait(self, count: int | None, display: object | None = "a display", **options) -> int:
+        display = Display() if display == "a display" else display
         def there() -> list[Window]:
             return [window for since, window in self.windows if since <= self.now]
         screen = types.SimpleNamespace(force_update=lambda: None, get_windows=there)
@@ -394,7 +411,7 @@ class KeepMiddleAboveTests(unittest.TestCase):
         gi.require_version = asked.__setitem__
         repository = types.ModuleType("gi.repository")
         repository.Gdk = types.SimpleNamespace(Display=types.SimpleNamespace(get_default=lambda: display))
-        found = {window.get_xid(): Foreign(window) for _since, window in self.windows}
+        found = {window.get_xid(): Foreign(window, display) for _since, window in self.windows}
         repository.GdkX11 = types.SimpleNamespace(X11Window=types.SimpleNamespace(
             foreign_new_for_display=lambda _display, xid: found.get(xid)))
         repository.Gtk = types.SimpleNamespace(events_pending=lambda: False, main_iteration=lambda: None)
@@ -490,6 +507,25 @@ class KeepMiddleAboveTests(unittest.TestCase):
         below, apps = self.bar(since=3)
         self.assertEqual(2, self.wait(2))
         self.assertEqual((above, below), (clock.owner, apps.owner))
+
+    def test_a_window_that_closes_in_that_instant(self) -> None:
+        """The panel started again between the look at its windows and the change: X's error ended the program."""
+        whole, middle = self.bar()
+        middle.gone = True
+        display = Display()
+        self.assertEqual(1, self.wait(1, display))
+        self.assertEqual(0, display.traps)
+
+    def test_two_bars_at_one_place(self) -> None:
+        """The first one, as the Control Center in the panel does (cc-order.c); what that one has chosen stays."""
+        whole, middle = self.bar()
+        second = Window(90, whole.geometry)
+        self.windows.append((0.0, second))
+        self.assertEqual(1, self.wait(1))
+        self.assertIs(whole, middle.owner)
+        middle.owner, middle.asked = second, 0
+        self.assertEqual(1, self.wait(1))
+        self.assertEqual((second, 0), (middle.owner, middle.asked))
 
     def test_a_window_manager_that_was_not_there_yet(self) -> None:
         whole, middle = self.bar()

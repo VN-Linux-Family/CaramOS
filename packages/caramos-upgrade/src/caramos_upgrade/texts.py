@@ -31,15 +31,17 @@ WORDS = {
         "download": "Cần tải {download}. Nâng xong, hệ thống chiếm thêm {growth}.",
         "no-growth": "Cần tải {download}. Nâng xong, hệ thống không chiếm thêm chỗ.",
         "removes": "Các gói sẽ gỡ: {names}.",
+        "line-of": "{file}, dòng {number}",
         "way-back": "Đường quay về: máy tự cất một bản sao hệ thống trước khi nâng.",
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
         "notes": "Bạn nên biết:",
+        "more-saved": "và {count} file khác",
         "details": "Máy báo:",
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
         "unchanged": "Đây mới là xem thử, máy chưa đổi gì.",
-        "stage-look": "Đang xem máy này…",
+        "stage-look": "Đang xem máy này… Máy đời cũ có thể mất khoảng mười phút.",
         "stage-fetch": "Đang tải phần mềm của bản mới…",
         "stage-rehearse": "Đang chạy thử việc nâng cấp trên một bản sao của máy. Bạn cứ dùng máy như thường…",
         "stopped": "Đã dừng. Máy chưa đổi gì, phần đã tải được giữ lại cho lần sau.",
@@ -88,15 +90,17 @@ WORDS = {
         "download": "Download: {download}. The system takes {growth} more afterwards.",
         "no-growth": "Download: {download}. The system takes no more room afterwards.",
         "removes": "To be removed: {names}.",
+        "line-of": "{file}, line {number}",
         "way-back": "The way back: a copy of the system is put aside before the upgrade.",
         "way-back-timeshift": "The way back: a Timeshift snapshot is made before the upgrade.",
         "problems": "To fix before the upgrade:",
         "notes": "Good to know:",
+        "more-saved": "and {count} more",
         "details": "In the words of the program:",
         "can": "This computer can go to CaramOS 2.",
         "cannot": "This computer cannot go to CaramOS 2 yet.",
         "unchanged": "This was only a look; nothing has been changed.",
-        "stage-look": "Looking at this computer…",
+        "stage-look": "Looking at this computer… An old one can take about ten minutes.",
         "stage-fetch": "Downloading the software of the new release…",
         "stage-rehearse": "Trying the upgrade out on a copy of this computer. You can go on working…",
         "stopped": "Stopped. Nothing has been changed, and what was downloaded is kept for the next time.",
@@ -205,7 +209,7 @@ PROBLEMS = {
                 "dành cho Ubuntu 26.04, rồi {again}.",
         "dkms-kernel": "CaramOS 2 dùng nhân Linux mới mà các driver này chưa chạy được: {names}. Nếu đó là driver Wi-Fi hay "
                        "màn hình bạn đang cần, bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029. "
-                       "Không dùng tới nữa thì bạn gỡ đi rồi {again}.",
+                       "Không dùng tới nữa thì bạn chạy dòng lệnh dưới đây để gỡ, rồi {again}.",
         "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa, nên chưa xem được cài đặt trong đó. Dữ liệu vẫn "
                           "để nguyên. Muốn xem trước cho chắc thì người đó đăng nhập, rồi bạn {again}.",
@@ -230,6 +234,17 @@ PROBLEMS = {
                  "{names}. Bạn không phải làm gì trước khi nâng. Nâng xong mà không mở được thì bạn cài lại.",
         "dropped": "CaramOS 2 không còn phần mềm này: {names}. Bản đang có vẫn ở lại máy nhưng không được cập nhật nữa. Không "
                    "dùng tới thì bạn nên gỡ đi.",
+        "mysql": "Nâng xong, MySQL trên máy là bản 8.4. Bản này đổi dữ liệu sang kiểu mới, MySQL 8.0 không đọc lại được. Bạn chạy "
+                 "dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn. Tài khoản MySQL còn đăng nhập "
+                 "kiểu cũ (mysql_native_password, hay gặp ở trang web PHP lâu năm) sẽ không vào được nữa, nên bạn đổi kiểu đăng nhập "
+                 "cho các tài khoản đó trước.",
+        "mysql-setting": "MySQL 8.4 không còn những cài đặt dưới đây. Chỉ cần sót một dòng là MySQL không khởi động được, và "
+                         "máy không nâng xong:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
+        "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
+                   "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
+        "postgresql": "Dữ liệu PostgreSQL {version} trên máy (cụm {cluster}) vẫn nằm yên và vẫn dùng được sau khi nâng, nhưng PostgreSQL "
+                      "{version} không được cập nhật nữa. Bạn đừng gỡ nó khi chưa chuyển dữ liệu. Nâng xong, bạn chạy dòng lệnh dưới đây "
+                      "để chuyển dữ liệu sang PostgreSQL 18.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
         "local-pkg": "Phần mềm này không có trong kho nào, thường là do bạn tự cài từ file: {names}. Nâng xong, máy vẫn giữ bản "
@@ -291,7 +306,7 @@ PROBLEMS = {
                 "versions for Ubuntu 26.04, then {again}.",
         "dkms-kernel": "These drivers do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi or your "
                        "screen needs one of them, please stay on CaramOS 1.7; it gets updates until April 2029. If nothing "
-                       "needs them any more, remove them, then {again}.",
+                       "needs them any more, remove them with the command below, then {again}.",
         "home": "Some accounts have trouble with their home folder:",
         "encrypted-home": "The home folders of {names} are encrypted and closed now, so nobody could look at the settings in "
                           "them. The data stays as it is. To have them looked at first, let the owner log in, then {again}.",
@@ -318,6 +333,16 @@ PROBLEMS = {
                  "What does not open afterwards has to be installed again.",
         "dropped": "CaramOS 2 no longer has this software: {names}. It stays on the computer and gets no more updates. If you do "
                    "not use it, please remove it.",
+        "mysql": "The upgrade brings MySQL 8.4, which rewrites your databases in a form that MySQL 8.0 cannot read. Save a copy in "
+                 "your own folder first, with the line below. MySQL accounts that still log in the old way (mysql_native_password, "
+                 "common with older PHP sites) will be locked out, so change those before you upgrade.",
+        "mysql-setting": "MySQL 8.4 no longer has the settings below. It does not start while one of them is there, and the "
+                         "upgrade would not finish:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
+        "mariadb": "The upgrade brings MariaDB 11.8, which rewrites your databases in a form that MariaDB 10.11 cannot read. Save a "
+                   "copy in your own folder first, with the line below.",
+        "postgresql": "Your databases in PostgreSQL {version} (cluster {cluster}) stay as they are and go on working after the "
+                      "upgrade, but PostgreSQL {version} gets no more updates. Keep it until the data is moved: after the upgrade, "
+                      "the line below moves it to PostgreSQL 18.",
         "foreign-pkg": "This software from {place} does not exist for CaramOS 2 yet: {names}. Remove it, or wait for "
                        "the repository, then {again}.",
         "local-pkg": "No repository has this software, which was probably installed from a file: {names}. It keeps its old "
@@ -373,6 +398,8 @@ FOUND = {
     "vi": {
         "package": "Có phần mềm không cài được bản mới: {names}. {help}",
         "apt": "Việc cài phần mềm của bản mới dừng giữa chừng. {help}",
+        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. File và "
+                 "cài đặt riêng của bạn vẫn còn nguyên.",
         "dpkg": "Cài xong nhưng còn phần mềm chưa ổn. {help}",
         "depends": "Cài xong nhưng có phần mềm thiếu phần nó cần. {help}",
         "removed": "Nâng xong thì mất {names}, dù lúc xem máy chưa thấy. Còn cần phần mềm này thì bạn chưa nên nâng. {help}",
@@ -403,10 +430,14 @@ FOUND = {
                      "sang thư mục khác rồi {again}.",
         "kept": "Vài file cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
                 "gì. Phần nào chạy lạ sau khi nâng thì so với bản mới nằm ngay cạnh, tên có đuôi .dpkg-dist hoặc .ucf-dist.",
+        "saved": "Vài file hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
+                 "vào thư mục /var/backups/caramos-1.7. File nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
     },
     "en": {
         "package": "The new version of some software does not install: {names}. {help}",
         "apt": "The new software stopped installing halfway. {help}",
+        "clash": "{names} cannot go up to CaramOS 2 together with the system. Remove it, {again}, and install it once more on "
+                 "CaramOS 2. Your own files and settings stay.",
         "dpkg": "Everything was installed, and some software is still not in order. {help}",
         "depends": "Everything was installed, and some software lacks something that it needs. {help}",
         "removed": "The upgrade takes {names} away, which the first look did not say. If you need this software, do not upgrade "
@@ -439,6 +470,8 @@ FOUND = {
         "kept": "Some settings files of the system were changed on this computer, so they stay as they are. There is nothing to "
                 "do. If something behaves oddly after the upgrade, compare them with the new versions beside them, whose names "
                 "end in .dpkg-dist or .ucf-dist.",
+        "saved": "Some system files on this computer will be replaced. There is nothing to do: the ones of today are put into "
+                 "/var/backups/caramos-1.7 before the upgrade. If you changed one of them yourself, look there afterwards.",
     },
 }
 
@@ -447,7 +480,7 @@ for _lang, _found in FOUND.items():
     _found["untried"] = PROBLEMS[_lang]["untried"]
 
 # The names in these are for the sentence.
-NAMED = ("package", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried")
+NAMED = ("package", "clash", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried")
 # These have nothing below their sentence.
 ALONE = ("room", "changed")
 
@@ -493,7 +526,14 @@ VARIANTS = {
 COMMANDS = {
     "dpkg-broken": "sudo dpkg --configure -a && sudo apt --fix-broken install",
     "held": "sudo apt-mark unhold {detail}",
+    "dkms-kernel": "sudo apt remove {detail}",
+    "mysql": "sudo mysqldump --all-databases --routines --events --single-transaction > ~/mysql.sql",
+    "mariadb": "sudo mariadb-dump --all-databases --routines --events --single-transaction > ~/mariadb.sql",
+    "postgresql": "sudo pg_upgradecluster {detail}",
 }
+# Drivers that no menu shows, as people speak of them.
+BROADCOM = {"vi": "driver Wi-Fi Broadcom ({name})", "en": "Broadcom's Wi-Fi driver ({name})"}
+DRIVERS = {"broadcom-sta-dkms": BROADCOM, "bcmwl-kernel-source": BROADCOM}
 # What rehearse.py says of an account whose settings are others afterwards. Everything else is a program's own words.
 OTHER_SETTINGS = re.compile(r"(\d+) settings are not what they were")
 PPA = re.compile(r"ppa\.launchpad(?:content)?\.net")
@@ -561,6 +601,13 @@ def problem(lang: str, code: str, detail: str, *, names: Names | None = None, wi
         values |= {"folder": word(lang, "system") if words[0] == "/" else words[0], "needed": plain_size(lang, needed), "free": plain_size(lang, free)}
     elif code in ("encrypted-home", "unseen-home"):
         values["names"] = joined(lang, words)
+    elif code == "dkms-kernel":
+        values["names"] = ", ".join(DRIVERS[one][lang].format(name=one) if one in DRIVERS else named(lang, one, names) for one in words)
+    elif code == "postgresql":
+        values |= {"version": words[0], "cluster": words[1]}
+    elif code == "mysql-setting":
+        lines = re.findall(r"(?m)^(.+):(\d+) (\S+)$", detail)
+        values["lines"] = "\n".join(f"• {word(lang, 'line-of', file=printable(file), number=number)}: {one}" for file, number, one in lines)
     elif code == "dkms":
         # card/1.0
         values["names"] = ", ".join(re.sub("/(.+)", r" (\1)", one) for one in words)
@@ -575,6 +622,10 @@ def end(lang: str, code: str, *, window: bool = False) -> str:
     return sentence if window or code != "fetch-metered" else f"{sentence} {word(lang, 'even-metered')}"
 
 
+# So many of the files that are put aside stand in the list. There can be hundreds (aside.MOST_FILES), and all are in the folder.
+MOST_SAVED = 20
+
+
 def found(lang: str, code: str, items: Sequence[Finding], *, names: Names | None = None, window: bool = False) -> tuple[str, list[str]]:
     """All findings of one kind: what they mean and what to do, and the lines that belong below it."""
     words = [one.words for one in items if one.words]
@@ -587,6 +638,8 @@ def found(lang: str, code: str, items: Sequence[Finding], *, names: Names | None
         return sentence, [_kept_badly(lang, one) for one in items]
     if code == "place":
         return sentence, [f"{printable(one.account)}: {one.words}" for one in items]
+    if code == "saved" and len(words) > MOST_SAVED:
+        words = [*words[:MOST_SAVED], word(lang, "more-saved", count=len(words) - MOST_SAVED)]
     return sentence, [] if code in (*NAMED, *ALONE) else words
 
 

@@ -205,11 +205,25 @@ class ArmTests(unittest.TestCase):
         self.computer.installed("linux-generic-hwe-24.04", "6.17")
         looked = stages.run(self.computer.view(), "cinnamon", until=stages.LOOK)
         self.assertEqual(looked.removals, ["linux-generic-hwe-24.04"])
-        for other in ({"removals": []}, {"removals": ["linux-generic-hwe-24.04", "game"]}, {"off": ["https://x.example.org"]},
-                      {"moved": {"https://a": "https://b"}}, {"way": {**looked.way, "kind": "timeshift"}}):
+        for other in ({"removals": []}, {"way": {**looked.way, "kind": "timeshift"}}):
             with self.subTest(other=other):
                 self.refused("other-offer", agreed=dataclasses.replace(looked, **other))
+        # It is said before anything comes, and not after half an hour.
+        self.assertEqual((self.trials, list(self.computer.view().archives.glob("*.deb"))), (0, []))
         self.assertEqual(self.upgrade(agreed=looked).end, [])
+
+    def test_less_goes_than_was_agreed(self) -> None:
+        """The computer's own autoremove has run since. Whoever agreed to more is not asked again."""
+        looked = stages.run(self.computer.view(), "cinnamon", until=stages.LOOK)
+        agreed = dataclasses.replace(looked, removals=[*looked.removals, "game"], off=[*looked.off, "https://x.example.org"],
+                                     moved={"https://a": "https://b"})
+        self.assertEqual(self.upgrade(agreed=agreed).end, [])
+
+    def test_what_is_new_in_an_offer(self) -> None:
+        old = stages.Report(removals=["a"], off=["https://x"], moved={"https://m": "https://n"}, way={"kind": "copy"})
+        new = stages.Report(removals=["a", "c", "b"], off=["https://y"], moved={"https://m": "https://o"}, way={"kind": "timeshift"})
+        self.assertEqual(new.beyond(old), {"removals": ["b", "c"], "off": ["https://y"], "moved": ["https://m"], "way": "timeshift"})
+        self.assertEqual(new.beyond(new), {})
 
     def test_a_source_that_the_offer_did_not_name(self) -> None:
         """One that came up between the offer and the click would go off as well."""

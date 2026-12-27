@@ -28,6 +28,9 @@ CACHE = Path("var/cache/caramos-convert")
 MARK = Path("run/caramos-convert/converted")
 # caramos-ota runs `dconf update` at a start that finds it. Never here: that ends the session of a running Cinnamon.
 FLAG = Path("var/lib/caramos-ota/dconf-update-pending")
+# Has the next check of caramos-ota install the App Center from its signed release (caramos_ota/app_center.py). Not installed
+# here: without a network, or after a cut, that check simply tries again, and this computer is CaramOS already.
+APP_CENTER = Path("var/lib/caramos-ota/app-center-wanted")
 WAY_BACK = STATE / sources.ASIDE / "CACH-QUAY-LAI.txt"
 RELEASE, LEDGER = LEFTOVERS
 # What a login on a terminal shows (pam_motd), until the restart that it asks for has emptied /run.
@@ -206,11 +209,12 @@ def _system(root: Path) -> str:
 
 # -- what stays, and the lists -----------------------------------------------------------------------------------------
 def _leave_behind(journal: Journal, root: Path) -> str:
-    """The flag for dconf, the text about the way back, which is also returned and names the apps that are missing, and the
-    mark."""
+    """The flag for dconf, the wish for the App Center, the text about the way back, which is also returned and names the
+    apps that are missing, and the mark."""
     if not os.path.lexists(root / FLAG):
         cut.point("flag", root)
         (root / FLAG).touch()
+    (root / APP_CENTER).touch()
     own = [(f"/{STATE / move.to}", move.source) for move in journal.moves
            if move.kind == OWN and os.path.lexists(sources.place(root, move))]
     text = way_back.text(own)

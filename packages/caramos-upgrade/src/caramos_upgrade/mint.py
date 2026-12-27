@@ -16,9 +16,14 @@ def table() -> dict:
     return json.loads(TABLE.read_text(encoding="utf-8"))
 
 
+# sysstat writes figures of the computer to the disk every ten minutes, and no program of the desktop reads them: the
+# images of CaramOS 2.x leave it out too (scripts/packages.sh). A computer that has it already keeps it.
+LEFT_OUT = ("sysstat",)
+
+
 def additions(edition: str) -> list[str]:
     """What comes with Mint's upgrade besides the new versions of what is there."""
-    return [*table()["additions"]["all"], *table()["additions"][edition]]
+    return [name for name in (*table()["additions"]["all"], *table()["additions"][edition]) if name not in LEFT_OUT]
 
 
 def removals(edition: str) -> list[str]:

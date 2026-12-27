@@ -153,7 +153,7 @@ def command() -> list[str]:
 def _listen(spec: dict, root: Path, say: Callable[[int, int], None], order: Callable[[], list[str]] | None = None,
             folder: Path = trial.FOLDER) -> list[str]:
     """Start it, and follow it to its end. `order` and `folder`: caramos-upgrade has a program and a place of its own."""
-    done, last = 0, time.monotonic()
+    done, last, more = 0, time.monotonic(), {}
     with tempfile.TemporaryFile() as words:
         process = subprocess.Popen((order or command)(), env=trial.ENVIRONMENT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=words)
         try:
@@ -173,7 +173,9 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None], order: Call
                 if "found" in message:
                     return [str(line) for line in message["found"]]
                 done = max(done, message.get("done", 0))
-                say(done, 100)
+                if "packages" in message:   # only that of caramos-upgrade counts them
+                    more = {"packages": message["packages"]} if message["packages"] else {}
+                say(done, 100, **more)
                 cut.point("rehearsal", root)
         finally:
             # The first process of the namespace goes with it, and everything in there.

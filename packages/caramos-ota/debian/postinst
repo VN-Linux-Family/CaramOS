@@ -25,6 +25,15 @@ case "$1" in
             systemctl --no-block start caramos-ota-system-update.timer || true
         fi
 
+        # A Linux Mint that caramos-convert made into CaramOS before 1.7.0.4 never got the App Center, which no repository
+        # has: the next check installs it (caramos_ota/app_center.py). The text about the way back is there only after such
+        # a conversion. Once, and not where dpkg's log knows the App Center: its owner has it, or has removed it.
+        if [ -n "$2" ] && dpkg --compare-versions "$2" lt 1.7.0.4-0caramos1 \
+                && [ -f "$DPKG_ROOT/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt" ] \
+                && ! grep -qs ' caramos-app-center:' "$DPKG_ROOT/var/log/dpkg.log" "$DPKG_ROOT/var/log/dpkg.log.1"; then
+            touch "$DPKG_ROOT/var/lib/caramos-ota/app-center-wanted" || true
+        fi
+
         # Files (Nemo): right-click > "Mới" > "Thư mục" from the next login (see the script).
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu || true
 

@@ -150,7 +150,7 @@ class CliTests(unittest.TestCase):
     def test_go_on(self) -> None:
         """After three starts it does nothing by itself, until the person says so."""
         root = self.machine.root
-        with mock.patch.object(cli.subprocess, "run") as run:
+        with mock.patch.object(cli.subprocess, "run") as run, mock.patch.object(cli.UpgradeView, "still_to_come", return_value=[]):
             self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=io.StringIO(), euid=0), cli.CANNOT)
             run.assert_not_called()
             for stage, then in ((journal.OFFLINE, journal.OFFLINE), (journal.FINISH, journal.FINISH), (journal.BACK, journal.OFFLINE)):
@@ -162,6 +162,56 @@ class CliTests(unittest.TestCase):
                 made = journal.read(root)
                 self.assertEqual((made.stage, made.starts, flag.exists()), (then, 0, False))
                 self.assertEqual(run.call_args.args[0], ["systemctl", "--no-block", "reboot"])
+
+    def test_going_on_brings_what_is_gone(self) -> None:
+        """The start has no network, so a file that the upgrade still needs has to come before it."""
+        task = self.machine.task()
+        view, root = self.machine.view(), self.machine.root
+        files = {name: [file.size, file.kind, file.digest] for name, file in view.files(task.names).items()}
+        lost = next(name for name in files if name.startswith("caramos-ota_"))
+        for code, starts in ((cli.NOT_DOWNLOADED, 3), (cli.CAN, 0)):
+            journal.write(root, journal.Journal(journal.OFFLINE, "cinnamon", task.names, [], {}, files=files, starts=3))
+            (view.archives / lost).unlink(missing_ok=True)
+            out = io.StringIO()
+            with self.subTest(code), mock.patch.object(cli.subprocess, "run", wraps=cli.subprocess.run) as run, \
+                    mock.patch.object(cli.UpgradeView, "bring_again", autospec=True,
+                                      side_effect=(lambda _view, _files, wrong: (wrong, "E: Failed to fetch https://x/a.deb  Could not resolve 'x'")) if code else cli.UpgradeView.bring_again):
+                run.side_effect = lambda command, **more: None if command[0] == "systemctl" else mock.DEFAULT
+                self.assertEqual(cli.main(["--go-on"], root=root, env={}, stdout=out, euid=0), code)
+                restarts = [call for call in run.call_args_list if call.args[0][0] == "systemctl"]
+            self.assertEqual((journal.read(root).starts, len(restarts)), (starts, 0 if code else 1))
+            self.assertEqual((view.archives / lost).exists(), not code)
+            self.assertEqual("network went away" in out.getvalue(), bool(code))
+
+    def test_going_on_without_a_file_that_nobody_has_any_more(self) -> None:
+        """The repository has a newer version since. Another try never brings the old one, so nobody is sent to look at the network."""
+        task, root = self.machine.task(), self.machine.root
+        view = self.machine.view()
+        files = {name: [file.size, file.kind, file.digest] for name, file in view.files(task.names).items()}
+        lost = next(name for name in files if name.startswith("caramos-ota_"))
+        (view.archives / lost).unlink()
+        for published in root.parent.rglob(lost.replace("%3a", ":")):
+            published.unlink()
+        for published in root.parent.rglob("caramos-ota_*.deb"):
+            if published.parent != view.archives:
+                published.unlink()
+        journal.write(root, journal.Journal(journal.OFFLINE, "cinnamon", task.names, [], {}, files=files, starts=3))
+        for lang, way, words in (("vi_VN.UTF-8", object(), "sudo caramos-upgrade --go-back"), ("vi_VN.UTF-8", None, "nhắn cho bọn mình"),
+                                 ("en_US.UTF-8", object(), "sudo caramos-upgrade --go-back")):
+            out = io.StringIO()
+            with self.subTest(lang=lang, way=way), mock.patch.object(cli.arm.wayback, "exists", return_value=way):
+                self.assertEqual(cli.main(["--go-on"], root=root, env={"LANG": lang}, stdout=out, euid=0), cli.NOT_DOWNLOADED)
+                self.assertIn(words, out.getvalue())
+                self.assertNotRegex(out.getvalue(), "Mất mạng|network went away")
+        self.assertEqual(journal.read(root).starts, 3)
+
+    def test_the_words_of_apt_for_a_file_that_is_gone(self) -> None:
+        for words, gone in (("E: Failed to fetch https://x/a.deb  404  Not Found [IP: 1.2.3.4 443]", True),
+                            ("E: Failed to fetch file:/x/a.deb  File not found - /x/a.deb (2: No such file or directory)", True),
+                            ("E: Version '1' for 'a' was not found", True), ("E: Can't find a source to download version '1' of 'a:amd64'", True),
+                            ("E: Failed to fetch https://x/a.deb  503  Service Unavailable", False),
+                            ("E: Failed to fetch https://x/a.deb  Could not resolve 'x'", False)):
+            self.assertEqual(bool(cli.fetch.GONE.search(words)), gone, words)
 
     def test_running_already(self) -> None:
         lock = self.machine.root / only_one.LOCK

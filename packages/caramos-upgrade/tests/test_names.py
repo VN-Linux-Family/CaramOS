@@ -45,6 +45,15 @@ class NameTests(unittest.TestCase):
         self.assertEqual(self.known("gnome-calendar")["gnome-calendar"]["vi"], "Lịch")
         self.assertEqual(self.known("org.gnome.Calendar.desktop")["org.gnome.Calendar.desktop"]["vi"], "Lịch")
 
+    def test_a_name_that_the_catalogues_do_not_have(self) -> None:
+        """Seen on two computers: "System Monitor" in the middle of a Vietnamese list, and "Thiết bị cuối" for the terminal."""
+        self.package("gnome-system-monitor", {"org.gnome.SystemMonitor": "Name=System Monitor"})
+        self.package("gnome-terminal", {"org.gnome.Terminal": "Name=Terminal\nName[vi]=Thiết bị cuối"})
+        self.package("other-terminal", {"other": "Name=Terminal\nName[vi]=Trình dòng lệnh"})
+        found = self.known("gnome-system-monitor", "gnome-terminal", "other-terminal")
+        self.assertEqual([one["vi"] for one in found.values()], ["Theo dõi hệ thống", "Cửa sổ dòng lệnh", "Trình dòng lệnh"])
+        self.assertEqual(found["gnome-terminal"]["en"], "Terminal")
+
     def test_no_translation(self) -> None:
         self.package("a", {"a": "Name=Alpha\nX-Ubuntu-Gettext-Domain=../../../etc/a"})
         self.assertEqual(self.known("a")["a"]["vi"], "Alpha")

@@ -173,6 +173,7 @@ class OurTableTests(unittest.TestCase):
             self.assertIn(comes, mint.additions(edition))
             self.assertIn(goes, mint.removals(edition))
             self.assertIn("tree", mint.additions(edition))
+            self.assertNotIn("sysstat", mint.additions(edition))  # Mint adds it, CaramOS does not
             self.assertIn("aptdaemon", mint.removals(edition))
         self.assertNotIn("labwc", mint.additions("cinnamon"))
 

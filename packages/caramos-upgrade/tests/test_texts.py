@@ -13,7 +13,7 @@ from caramos_upgrade.finding import Finding
 SOURCE = Path(texts.__file__).parent
 DETAILS = {"disk": "/ 2000000000 1000000000", "boot": "400000000 100000000", "foreign-pkg": "https://a.example.org x y",
            "no-way": "drive 0 0", "file-system": "/var zfs", "battery": "20", "nvidia470": "470", "encrypted-home": "lan minh",
-           "efi": "20971520 1000000",
+           "efi": "20971520 1000000", "postgresql": "16 main", "mysql-setting": "/etc/mysql/conf.d/a.cnf:4 expire_logs_days",
            "home": "lan:foreign-owner:/home/lan/ minh:locked:/home/minh/.config/dconf/user"}
 VIETNAMESE = re.compile("[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵấầẩẫậắằẳẵặếềểễệốồổỗộớờởỡợứừửữự]")
 
@@ -39,6 +39,13 @@ class TextTests(unittest.TestCase):
         code = (SOURCE / "support.py").read_text(encoding="utf-8")
         for name in texts.REFUSALS["vi"]:
             self.assertIn(f'"{name}"', code)
+
+    def test_where_a_driver_is_taken_away(self) -> None:
+        """A person knows neither the package nor the place: the page has the command."""
+        for lang, known in (("vi", "driver Wi-Fi Broadcom (bcmwl-kernel-source), evdi-dkms"), ("en", "Broadcom's Wi-Fi driver (bcmwl-kernel-source), evdi-dkms")):
+            sentence, command, _ = texts.problem(lang, "dkms-kernel", "bcmwl-kernel-source evdi-dkms", window=True)
+            self.assertIn(known, sentence)
+            self.assertEqual(command, "sudo apt remove bcmwl-kernel-source evdi-dkms")
 
     def test_every_problem_can_be_said(self) -> None:
         for lang in ("vi", "en"):
@@ -97,7 +104,7 @@ class TextTests(unittest.TestCase):
         self.assertEqual(lines, ["lan: 5 cài đặt sẽ khác đi.", "minh: chưa đọc được cài đặt (dconf: the database is damaged)."])
 
     def test_a_file_stands_below_its_sentence(self) -> None:
-        for code in ("kept", "rewritten", "system"):
+        for code in ("kept", "rewritten", "saved", "system"):
             sentence, lines = texts.found("vi", code, [Finding(code, "/etc/a"), Finding(code, "/etc/b")])
             self.assertNotIn("/etc", sentence)
             self.assertEqual(lines, ["/etc/a", "/etc/b"])
@@ -117,6 +124,21 @@ class TextTests(unittest.TestCase):
         self.assertRegex(said[1], "^Terminal .*ghim lại")
         self.assertRegex(said[-1], "App Center")
         self.assertEqual(len(texts.losses("vi", lost[:1], names)), 1)
+
+    def test_a_setting_of_mysql(self) -> None:
+        detail = "/etc/mysql/conf.d/my logs.cnf:2 expire-logs-days\n/etc/mysql/my.cnf:11 default_authentication_plugin"
+        for lang, lines in (("vi", ["• /etc/mysql/conf.d/my logs.cnf, dòng 2: expire-logs-days", "• /etc/mysql/my.cnf, dòng 11: default_authentication_plugin"]),
+                            ("en", ["• /etc/mysql/conf.d/my logs.cnf, line 2: expire-logs-days", "• /etc/mysql/my.cnf, line 11: default_authentication_plugin"])):
+            sentence, command, words = texts.problem(lang, "mysql-setting", detail, window=True)
+            self.assertEqual(sentence.split("\n")[1:-1], lines)
+            self.assertEqual((command, words), ("", ""))
+
+    def test_a_postgresql_that_stays(self) -> None:
+        for lang in ("vi", "en"):
+            sentence, command, _ = texts.problem(lang, "postgresql", "16 truong", window=True)
+            self.assertIn("PostgreSQL 16", sentence)
+            self.assertIn("truong", sentence)
+            self.assertEqual(command, "sudo pg_upgradecluster 16 truong")
 
     def test_drivers(self) -> None:
         self.assertIn(": v4l2loopback (0.12.7), card.", texts.problem("en", "dkms", "v4l2loopback/0.12.7 card")[0])

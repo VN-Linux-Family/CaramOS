@@ -43,8 +43,7 @@ class WholeTests(unittest.TestCase):
 
     def test_what_a_package_can_do(self) -> None:
         said = self.rehearse("rm -f /usr/share/applications/firefox.desktop /srv/family/photos.txt /home/lan/Documents/thesis.odt")
-        self.assertEqual(["lost-app lan firefox.desktop", "place lan /home/lan/Documents/thesis.odt", "system /srv/family/photos.txt",
-                          "system /usr/share/applications/firefox.desktop"], sorted(said["lines"]), "\n".join(said["log"]))
+        self.assertEqual(["lost-app lan firefox.desktop", "place lan /home/lan/Documents/thesis.odt", "system /srv/family/photos.txt"], sorted(said["lines"]), "\n".join(said["log"]))
 
     def test_a_package_that_fails(self) -> None:
         said = self.rehearse("echo it says no >&2; exit 3")

@@ -38,11 +38,16 @@ ENDS = ("fetch-metered", "fetch-offline", "fetch-room", "fetch-renewed", "fetch-
 # The seconds before another try. They are counted anew whenever something has come: a line that drops every few minutes
 # still gets there. apt itself has asked for each file three times by then.
 WAITS = (5, 15, 30, 60, 120)
+# The seconds in which not one byte comes. apt does not try an address again that has not answered it once: when the network is
+# back, the same apt goes on through all the other files and brings none (tried with 181 files). A new one brings them.
+STILL = 90
 # The person's programs write on the same disk meanwhile.
 LEAST_FREE = 500 * MIB
 NETWORK = re.compile(r"Could not (?:resolve|connect)|Temporary failure|Connection (?:failed|timed out|refused|reset)|timed out"
                      r"|Cannot initiate the connection|Network is unreachable|No route to host|Failed to fetch .* 5\d\d "
                      r"|Error reading from server|Connection closed|Unable to connect|TLS connection|Undetermined Error")
+# Of a file asked for by its version: no later try brings it.
+GONE = re.compile(r" 404 |File not found|^E: Version .* was not found|^E: Can't find a source to download", re.MULTILINE)
 RENEWED = re.compile(r" 404 |Hash Sum mismatch|File has unexpected size|Unable to fetch some archives, maybe run apt-get update")
 
 
@@ -56,6 +61,10 @@ class _Full(Exception):
     pass
 
 
+class _Still(Exception):
+    pass
+
+
 def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, metered: bool, say: Callable[[int, int], None]) -> End:
     """Have every file of `files` in the cache. `metered`: the person has said that this network may be used even when it
     costs. `say` gets the bytes that are here and those of the whole; an exception from it ends the download."""
@@ -64,8 +73,14 @@ def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, mete
     missing = view.not_here(files, drop=True)
     whole = sum(file.size for file in files.values())
     waits, again = list(WAITS), False
+    last = (-1, 0.0)    # the bytes, and since when there are so many
 
     def show(done: int, total: int) -> None:
+        nonlocal last
+        if done != last[0]:
+            last = (done, time.monotonic())
+        elif time.monotonic() - last[1] >= STILL:
+            raise _Still
         if shutil.disk_usage(view.archives).free < LEAST_FREE:
             raise _Full
         say(whole - total + done, whole)
@@ -75,13 +90,15 @@ def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, mete
             return End("fetch-metered")
         rest = sum(files[name].size for name in missing)
         before = _bytes(view)
-        words = ""
+        words, last = "", (-1, 0.0)
         cuts.point("fetch", view.root)
         try:
             show(0, rest)
             view.bring(names, rest, show)
         except _Full:
             return End("fetch-room")
+        except _Still:
+            words = "Connection timed out: nothing has come for a while"
         except ViewError as error:
             words = str(error)
         there = {name for name in missing if (view.archives / name).is_file()}

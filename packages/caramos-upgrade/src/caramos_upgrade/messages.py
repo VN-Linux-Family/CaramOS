@@ -95,7 +95,7 @@ def understood(message: Mapping, root: Path = Path("/")) -> dict:
         # No word about a way back is no word that there is one, nor that there is none: the program looks for one before it
         # changes anything, and stops without it. So the page says that, and promises no days.
         way = message.get("way") or {"kind": "unknown", "days": DAYS}
-        return {**made, "way": way, "code": message.get("code", "")}
+        return {**made, "way": way, "code": message.get("code", ""), "different": message.get("different") or {}}
     if message.get("type") == "result" and isinstance(message.get("report"), Mapping):
         given = _report(message["report"])
         more = {"names": known(root, given), "lines": given.lines, "problems": _problems(given)}

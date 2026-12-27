@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_upgrade import finding, messages, pages, rehearse, texts
-from window_messages import ARMED, COPY, NAMES, NO_WAY, NOTES, OFFER, PAGES, TOLD, UPGRADED, report
+from window_messages import ARMED, COPY, NAMES, NO_WAY, NOTES, OFFER, OTHER, PAGES, TOLD, UPGRADED, report
 
 SRC = Path(messages.__file__).resolve().parents[1]
 VI, EN = {"LANG": "vi_VN.UTF-8", "HOME": "/nonexistent"}, {"LANG": "en_US.UTF-8", "HOME": "/nonexistent"}
@@ -101,10 +101,21 @@ class PageTextTests(unittest.TestCase):
 
     def test_every_end_of_the_engine_has_a_page(self) -> None:
         """The codes of endings.py. An unknown one is an error of the program."""
-        for code in ("armed", "disarmed", "half", "changed", "damaged", "weak", "interrupted", "other-update", "closed", "no-way-back",
+        for code in ("armed", "disarmed", "half", "lost-files", "changed", "damaged", "weak", "interrupted", "other-update", "closed", "no-way-back",
                      "snapshot-failed", "problems", "stopped", "busy", "upgraded", *pages.REFUSALS, *texts.ENDS["vi"]):
             for lang in ("vi", "en"):
                 self.assertNotEqual(pages.result(lang, messages.result(code)).title, pages.word(lang, "internal-title"), code)
+
+    def test_what_holds_a_cut_upgrade_up(self) -> None:
+        for lang, words in (("vi", "vlc và mpv được cài sau"), ("en", "because of vlc and mpv")):
+            found = pages.result(lang, messages.result("half", by_itself=False, way={"kind": "copy"}, blocked=["vlc", "mpv"])).found
+            self.assertIn(words, found[0][0])
+            self.assertEqual(found[0][1], "sudo dpkg --remove vlc mpv")
+            self.assertEqual(pages.result(lang, messages.result("half", by_itself=False, blocked=[])).found, [])
+            for way, actions in (({"kind": "copy"}, ("back", "close")), ({"kind": "none"}, ("close",))):
+                page = pages.result(lang, messages.result("lost-files", way=way))
+                self.assertEqual(page.actions, actions)
+                self.assertNotRegex(page.body, "Mất mạng|network")
 
     def test_until_when(self) -> None:
         self.assertEqual(UPGRADED["way"]["until"], COPY.made + 30 * 86400)
@@ -126,6 +137,12 @@ class PageTextTests(unittest.TestCase):
             self.assertIn("/var/lib/caramos-upgrade/after-2.0", said[0][0])
             self.assertIn(until, said[0][0])
         self.assertEqual(pages.result("vi", {"type": "result", "ok": True, "code": "returned", "notes": []}).notes, [])
+
+    def test_the_files_that_were_put_aside(self) -> None:
+        notes = [f"saved /etc/{name}" for name in "abcdef"]
+        [(said, _, _)] = pages.result("vi", {**TOLD, "off": [], "replaced": [], "notes": notes}).notes
+        self.assertIn("/etc/a, /etc/b, /etc/c, /etc/d và 2 file khác", said)
+        self.assertIn("/var/backups/caramos-1.7", said)
 
     def test_notes_of_the_first_start(self) -> None:
         said = [line for line, _, _ in pages.result("vi", {**TOLD, "off": [], "replaced": [], "notes": ["grub-disk", "waiting 12", "ota x",
@@ -217,6 +234,39 @@ class WindowTests(unittest.TestCase):
         one.window.close()
         shared.pump()
         self.assertEqual(self.sent[-1], {"answer": "later"})
+
+    def test_what_is_different_is_said(self) -> None:
+        shown = self.shown(self.make(OFFER, OTHER, press="start"))
+        self.assertIn("Giờ sẽ gỡ thêm: VLC và 1 gói khác. Giờ sẽ tắt thêm kho: download.docker.com.", shown)
+        self.assertNotIn("vừa khác đi", shown)
+        many = pages.different("vi", {"removals": ["a", "b", "c", "d", "e", "f", "libx"]})
+        self.assertEqual(many, ["Giờ sẽ gỡ thêm: a, b, c, d và 3 gói khác."])
+
+    def test_how_many_packages_the_trial_has_done(self) -> None:
+        def step(done: int, packages: tuple[int, ...] = ()) -> dict:
+            return {**messages.progress("rehearse", done, 100), **({"packages": list(packages)} if packages else {})}
+
+        one = self.make(OFFER, step(36), press="start")
+        self.assertNotIn("giải nén", self.shown(one))
+        one.handle(step(37, (12, 3, 741)))
+        self.assertIn("Đã giải nén 12 và cài xong 3 trong số 741 gói.", self.shown(one))
+        one.handle(step(37, (13, 3, 741)))
+        self.assertIn("Đã giải nén 13 ", self.shown(one))
+        self.assertEqual(self.shown(one).count("giải nén"), 1)
+        one.handle(step(60))
+        self.assertFalse(one.count.get_visible())
+
+    def test_a_long_wait_is_explained(self) -> None:
+        """Nine minutes of "Đang xem máy này…" on an old hard disk, without another word."""
+        with mock.patch.object(window, "LONG_SECONDS", 0.2):
+            for given in ([messages.looking()], [OFFER, messages.progress("rehearse", 35, 100)]):
+                one = self.make(*given, press="start" if len(given) > 1 else "")
+                self.assertFalse(one.long.get_visible())
+                shared.pump(0.4)
+                self.assertTrue(one.long.get_visible())
+                self.assertIn("khoảng mười phút", one.long.get_text())
+            one.handle({**messages.progress("rehearse", 36, 100), "packages": [1, 0, 741]})
+            self.assertFalse(one.long.get_visible())
 
     def test_no_trial_no_word_about_one(self) -> None:
         for code in ("problems", "dpkg-broken"):
@@ -355,6 +405,27 @@ class WindowTests(unittest.TestCase):
             one.press("back-go")
         watch.call_args.args[-1](Process.pid, 0)
         self.assertTrue(one.closed)
+
+    def test_the_stop_was_heard(self) -> None:
+        one = self.make({"type": "progress", "stage": "rehearse", "done": 60, "total": 100})
+        one.press("stop")
+        self.assertEqual(one.buttons["stop"].get_label(), "Đang dừng…")
+        one.handle({"type": "progress", "stage": "rehearse", "done": 61, "total": 100})
+        self.assertEqual((one.buttons["stop"].get_label(), one.buttons["stop"].get_sensitive()), ("Đang dừng…", False))
+        one.lang_buttons["en"].set_active(True)
+        self.assertEqual(one.buttons["stop"].get_label(), "Stopping…")
+
+    def test_the_way_back_from_the_middle(self) -> None:
+        """The computer has never reached CaramOS 2, so no word says that it has."""
+        one = self.make(messages.result("half", by_itself=False, way={"kind": "copy"}), press="back")
+        for lang, stay, failed in (("vi", "Để sau", "vẫn đang nâng dở"), ("en", "Not now", "still unfinished")):
+            one.lang_buttons[lang].set_active(True)
+            self.assertEqual(one.buttons["back-stay"].get_label(), stay)
+            one._go_back_ended(127 << 8)
+            self.assertIn(failed, self.shown(one))
+            one.note = ""
+        one.press("back-stay")
+        self.assertEqual(one.page, "half")
 
     def test_the_question_alone(self) -> None:
         """From the Update Center: no other page is behind it."""

@@ -77,6 +77,24 @@ class EngineTests(test_arm.ArmTests):
         self.assertTrue(arm.is_armed(self.root))
         self.assertEqual(self.computer.calls("systemctl"), ["systemctl --no-block reboot"])
 
+    def told(self) -> dict | None:
+        path = self.root / endings.RESULT
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def test_what_the_next_login_says(self) -> None:
+        """While it prepares, that it was not finished; ready, how long it takes; and nothing when all was said here."""
+        during = []
+
+        def trial(*_: object, **__: object) -> rehearse.Result:
+            during.append(self.told()["code"])
+            return rehearse.Result(["room"], {})
+
+        with mock.patch.object(rehearse, "run", trial):
+            self.window(offer=["start"], result_rehearsal=["close"])
+        self.assertEqual((during, self.told()), (["gone"], None))
+        self.window(offer=["start"], result_armed=["close"])
+        self.assertEqual((self.told()["code"], self.told()["minutes"]), ("armed", 15))
+
     def test_later_and_a_closed_window(self) -> None:
         for answer in ("later", "close"):
             self.assertEqual(self.window(offer=[answer]), cli.CAN)
@@ -144,19 +162,21 @@ class EngineTests(test_arm.ArmTests):
 
     def test_another_offer(self) -> None:
         """What goes is not what the person has read, and they read it again."""
-        run, seen = stages.run, []
+        examine, looks = stages.checks.examine, []
 
-        def later(*args: object, **how: object) -> stages.Report:
-            report = run(*args, **how)
-            if how.get("until") != stages.LOOK and not seen:
-                seen.append(report)
-                report.removals = [*report.removals, "game"]
-            return report
+        def later(*args: object) -> object:
+            found = examine(*args)
+            looks.append(1)
+            if len(looks) > 1:
+                found.off = [*found.off, "https://x.example.org"]
+            return found
 
-        with mock.patch.object(stages, "run", later):
+        with mock.patch.object(stages.checks, "examine", later):
             self.window(offer=["start", "later"])
         offers = [one for one in self.came() if one["type"] == "offer"]
         self.assertEqual([one["code"] for one in offers], ["", "other-offer"])
+        self.assertEqual([one["different"] for one in offers], [{}, {"off": ["https://x.example.org"]}])
+        self.assertEqual(self.trials, 0)
         self.assertIsNone(journal.read(self.root))
 
     def test_a_computer_that_cannot_go(self) -> None:
@@ -186,6 +206,23 @@ class EngineTests(test_arm.ArmTests):
         [half] = [one for one in self.came() if one.get("code") == "half"]
         self.assertEqual((half["by_itself"], half["way"]["kind"]), (False, "copy"))
         self.assertEqual((journal.read(self.root).starts, self.computer.calls("systemctl")), (0, ["systemctl --no-block reboot"]))
+
+    def test_once_more_without_a_network(self) -> None:
+        """A file is gone from the disk. The page says what is the matter, and then the question is there again."""
+        journal.write(self.root, journal.Journal(journal.OFFLINE, "cinnamon", ["x"], [], {}, starts=3, files={"x_1_all.deb": [1, "sha256", "0"]}))
+        self.assertEqual(self.window(result_half=["retry", "close"], result_fetch_offline=["retry"]), cli.RUNNING)
+        self.assertEqual([one.get("code") or one["type"] for one in self.came()], ["half", "looking", "fetch-offline", "half"])
+        self.assertEqual((journal.read(self.root).starts, self.computer.calls("systemctl")), (3, []))
+
+    def test_a_file_that_nobody_has_any_more(self) -> None:
+        """The page does not send anybody to look at the network, and has the way back."""
+        journal.write(self.root, journal.Journal(journal.OFFLINE, "cinnamon", ["x"], [], {}, starts=3, files={"x_1_all.deb": [1, "sha256", "0"]}))
+        (self.root / wayback_standin.FOLDER).mkdir(parents=True)
+        words = "E: Failed to fetch https://x/x_1_all.deb  404  Not Found [IP: 1.2.3.4 443]"
+        with mock.patch.object(cli.UpgradeView, "bring_again", lambda _view, _files, wrong: (wrong, words)):
+            self.assertEqual(self.window(result_half=["retry"], result_lost_files=["close"]), cli.RUNNING)
+        last = self.came()[-1]
+        self.assertEqual((last["code"], last["way"]["kind"], journal.read(self.root).starts), ("lost-files", "copy", 3))
 
     def test_a_closed_window_comes_back(self) -> None:
         """Whoever starts the program again while it works gets its window, and no second program."""

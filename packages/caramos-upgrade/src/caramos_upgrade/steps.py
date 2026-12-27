@@ -24,10 +24,10 @@ from caramos_convert import install, locks
 from caramos_convert import view as convert_view
 from caramos_convert.journal import sync_folder
 from caramos_convert.texts import FULL
-from caramos_convert.view import without_credentials
+from caramos_convert.view import ViewError, without_credentials
 
 from . import again, cuts, sources
-from .view import OUR_FILES, SHARE, UpgradeView
+from .view import CLASHES, OUR_FILES, OVERWRITE, SHARE, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -40,6 +40,13 @@ LOADER_PLACES = ("grub-pc/install_devices", "grub-efi/install_devices")
 NO_PARTITION = "grub-efi/install_devices_empty"
 # Of the words of apt, what the report has room for.
 LAST_LINES = 40
+# Before the names, when the plan would cost more than the person has read about.
+TAKES = "it would take away "
+# What dpkg says when a new package has a file of another one that is still there and does not say Replaces:
+#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
+# Of a package for all architectures it says `libold 1`. As a warning it has not stopped dpkg (view.CLASHES), and is no reason for anything.
+CLASH = re.compile(r"\s*trying to overwrite '(?P<path>.*)', which is also in package (?P<name>[^\s:]+)(?::(?P<architecture>\S+))?(?: |$)")
+WARNING = "dpkg: warning: "
 
 
 @dataclass(frozen=True)
@@ -105,6 +112,7 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
              repair: bool = False, added: Collection[str] = ()) -> Outcome:
     environment = {**view.environment(), **locks.UNATTENDED}
     words, shown = "", 0
+    heard: list[str] = []
 
     def share(low: int, high: int) -> Callable[[int], None]:
         """A part of the bar, which never goes back. A repair can take as long as all the rest: somebody who sees the same
@@ -118,43 +126,106 @@ def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str],
     hit = again.note(view) if repair else []
     for number in range(TRIES):
         half = 50 if number or repair else 0
+        there = view.states()
+        if not number:
+            # After a cut as well: what is there says whether the old package can still be in the way.
+            here = {name.partition(":")[0] for name, (_, state) in there.items() if state not in ("config-files", "not-installed")}
+            view.overwrite = any(old in here and new in {*here, *added} for old, new in CLASHES)
         if half:
             log.warning("the packages did not come through; repair number %s", number)
             cuts.point("before-repair", view.root)
             if number:
                 _without_the_loader(view)
-            locks.dpkg(view.root, ["--configure", "-a"], bar=share(0, half // 2), packages=len(install.unclean(view.states())))
+            _whole_again(view, [OVERWRITE] if view.overwrite else [])
+            locks.dpkg(view.root, ["--configure", "-a"], bar=share(0, half // 2), packages=len(install.unclean(there)))
+            files = _the_files(view, anew=False)
             # Only what the person has read about may go. Without the repair the next try says what is wrong.
-            if more := sorted(set(view.repair_takes()) - set(removals)):
+            if more := sorted(set(view.takes(view.repair_command())) - set(removals)):
                 log.error("no repair by apt: it would take away %s", ", ".join(more))
             else:
-                locks.run(view.repair_command(), environment, share(half // 2, half), together=True)
+                heard += locks.run(view.repair_command(), environment, share(half // 2, half), together=True).stdout.splitlines()
+            command = view.rest_command(_rest(names, removals, added, files, view.states()))
+            if more := sorted(set(view.takes(command)) - set(removals)):
+                log.error("no upgrade by apt: it would take away %s", ", ".join(more))
+                words = f"{TAKES}{', '.join(more)}"
+                continue
+        else:
+            _the_files(view, anew=True)
+            # What had to go (`name-`) can have gone before a cut. When the new release has no such package, apt would do nothing at all.
+            command = view.upgrade_command([name for name in names if not name.endswith("-") or name[:-1] in there])
         cuts.point("before-apt", view.root)
-        # What had to go (`name-`) can have gone before a cut. When the new release has no such package, apt would do nothing at all.
-        there = view.states()
-        order = [name for name in names if not name.endswith("-") or name[:-1] in there]
-        done = locks.run(view.upgrade_command(order), environment, share(half, 90 if hit else 100), together=True)
+        done = locks.run(command, environment, share(half, 90 if hit else 100), together=True)
+        heard += done.stdout.splitlines()
         if done.returncode == 0:
+            if view.overwrite and (unknown := _of_others(view, heard)):
+                log.error("a new package took a file of one that nobody knows of: %s", "\n".join(unknown))
+                # The trial run has to say so. After a cut in the upgrade itself everything is in its place, and stopping helps nobody.
+                if not repair:
+                    return Outcome("apt", "\n".join(unknown))
             if half:
-                lost(view, added, environment)
+                _nobody_asked(view, names, added, environment)
             if hit:
                 again.run(view, _in(view.root), environment, share(90, 100))
             return Outcome()
         words = done.stdout
         if any(map(FULL.search, words.splitlines())):
             return Outcome("room")
-    return Outcome("apt", "\n".join(without_credentials(words).splitlines()[-LAST_LINES:]))
+    said = without_credentials(words).splitlines()
+    # dpkg goes on with the other packages after a file that two of them have, and its words can be far above the end.
+    clashes = [line for line in said[:-LAST_LINES] if CLASH.match(line)]
+    return Outcome("apt", "\n".join([*clashes, *said[-LAST_LINES:]]))
 
 
-def lost(view: UpgradeView, added: Collection[str], environment: Mapping[str, str]) -> None:
-    """apt brings what a package recommends only along with a new version of that package. After a cut the new version can be
-    there already and the other one not, and then nobody asks for it again: systemd-cryptsetup, without which the second
-    disk of a computer stays locked, was lost like that. What does not come is a fault that finish.look() names."""
-    states = view.states()
-    if names := sorted(name for name in added if states.get(name, ("", ""))[1] != "installed"):
-        log.warning("not there after the repair, though it was in the plan: %s", ", ".join(names))
-        if locks.run(view.add_command(names), environment, together=True).returncode == 0:
-            locks.run(view.auto_command(names), environment, together=True)
+def _of_others(view: UpgradeView, lines: Collection[str]) -> list[str]:
+    """What dpkg said of the files that a package has taken of another one, where the two are not in CLASHES. A file that belongs
+    to nobody else as far as dpkg tells (it cuts a long path off, and reads `[` as a pattern) is one that nobody knows, too."""
+    found = []
+    for line in dict.fromkeys(line.removeprefix(WARNING) for line in lines if line.startswith(WARNING)):
+        if match := CLASH.match(line):
+            new = view.owners(match["path"]) - {match["name"]}
+            if not any((match["name"], name) in CLASHES for name in new):
+                found.append(line)
+    return found
+
+
+def _whole_again(view: UpgradeView, force: Sequence[str] = ()) -> None:
+    """Twice, because one of them can wait for another one to be configured (python3-minimal for python3.14-minimal)."""
+    for _ in range(2):
+        if not (torn := view.torn()):
+            return
+        log.warning("unpacked once more: %s", ", ".join(Path(file).name for file in torn))
+        locks.dpkg(view.root, [*force, "--unpack", *torn])
+        locks.dpkg(view.root, ["--configure", "-a"])
+
+
+def _the_files(view: UpgradeView, *, anew: bool) -> set[str]:
+    """The names of the packages that were downloaded, when apt can be told to see nothing else. Without that the sources of the
+    new release have to do, as for the first try."""
+    try:
+        return (set() if anew else view.in_the_files()) or view.only_the_files()
+    except (OSError, ViewError) as error:
+        log.warning("apt cannot be kept to the files of the download: %s", error)
+        return set()
+
+
+def _rest(names: Sequence[str], removals: Collection[str], added: Collection[str], files: Collection[str],
+          states: Mapping[str, tuple[str, str]]) -> list[str]:
+    """All of the plan by name, so that apt has nothing to find out from a state that nobody has planned: what comes, and
+    what goes. What is there already apt brings to its new version by itself."""
+    there = {name for name, (_, state) in states.items() if state not in ("config-files", "not-installed")}
+    known = {*there, *files}
+    comes = [name for name in names if not name.endswith("-") and (not files or name.partition("=")[0] in known)]
+    asked = {name.partition("=")[0] for name in comes}
+    goes = {*removals, *(name[:-1] for name in names if name.endswith("-"))} - set(added)
+    return [*comes, *sorted(name for name in set(added) - asked if not files or name in known), *sorted(f"{name}-" for name in goes & there)]
+
+
+def _nobody_asked(view: UpgradeView, names: Sequence[str], added: Collection[str], environment: Mapping[str, str]) -> None:
+    """What the plan brings along with other packages may go with them later, as if nothing had been cut. Not what has taken the
+    place of a package that somebody asked for: apt has seen to that itself."""
+    asked, states = {name.partition("=")[0] for name in names} | view.heirs(), view.states()
+    if along := sorted(name for name in set(added) - asked if states.get(name, ("", ""))[1] == "installed"):
+        locks.run(view.auto_command(along), environment, together=True)
 
 
 def switch_sources(root: Path, off: Collection[str], moved: Mapping[str, str] = sources.NOWHERE) -> None:

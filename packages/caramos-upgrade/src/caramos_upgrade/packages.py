@@ -11,7 +11,7 @@ from pathlib import Path
 from caramos_convert import checks as convert_checks
 from caramos_convert.view import Simulation, _read, _source_files, whose
 
-from . import dkms, drivers, kernel, mint, sources
+from . import dkms, drivers, kernel, mint, mysql, sources
 from .finding import Found
 from .view import Known, UpgradeView
 
@@ -19,6 +19,9 @@ from .view import Known, UpgradeView
 OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
 # No source has it: caramos-ota brings it from its own releases, the same for both CaramOS, and goes on doing so.
 APP_CENTER = "caramos-app-center"
+# Made on the computer by the App Center, which goes on having them: LINE, Waydroid, and the menu entry of Tailscale. No
+# source has them either, and what they need is in Ubuntu or in a source of their own.
+OF_THE_APP_CENTER = ("caramos-line", "caramos-tailscale", "caramos-waydroid")
 # These two are for the way itself: no CaramOS 2 has them.
 FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What was on the computer when it was installed, as dpkg's status then.
@@ -89,20 +92,46 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
             or BOOT.fullmatch(name) or name in left or name in used)]
     if lost:
         found.add("removes", " ".join(lost))
+    _databases(view.root, found)
+    keep = _old_clusters(view.root, here, then, found)
     # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
     # version from a source that is gone.
     stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
             and name not in found.simulation.upgrades and name not in found.simulation.removals]
     old = [name for name in stay if then[name].left_behind()
-           or OURS.fullmatch(name) and name != APP_CENTER and not then[name].addresses]
+           or OURS.fullmatch(name) and name not in (APP_CENTER, *OF_THE_APP_CENTER) and not then[name].addresses]
     behind = [name for name in old if OURS.fullmatch(name) or name in important]
     behind += [name for name in here if name in then and name not in behind and name not in held and then[name].passed_over()]
     if behind:
         found.add("behind", " ".join(behind))
     if stays := [name for name in old if name not in behind]:
         found.add("stays", " ".join(stays))
-    if gone := [name for name in dropped if name in stay]:
+    if gone := [name for name in dropped if name in stay and name not in keep]:
         found.add("dropped", " ".join(gone))
+
+
+def _databases(root: Path, found: Found) -> None:
+    """The servers whose new version rewrites the data at its first start, so that the old one cannot read it any more (seen with
+    the packages of 24.04 and 26.04). The person has to save a copy before, as nothing but the way back brings it again."""
+    comes = {*found.simulation.installs, *found.simulation.upgrades}
+    if "mysql-server" in comes and "mysql-server-8.0" in found.simulation.removals:
+        found.add("mysql")
+        if lines := mysql.refused(root):
+            found.add("mysql-setting", "\n".join(lines))
+    if "mariadb-server" in found.simulation.upgrades:
+        found.add("mariadb")
+
+
+def _old_clusters(root: Path, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:
+    """PostgreSQL keeps each version in packages of its own. The one that the new release has not got stays, runs on with its
+    data and gets no updates, until the person moves the data: a line for each cluster. Gives the packages these need."""
+    need = set()
+    for name in here:
+        if (match := re.fullmatch(r"postgresql-(\d+)", name)) and name in then and not then[name].addresses:
+            for cluster in sorted(root.glob(f"etc/postgresql/{match[1]}/*/postgresql.conf")):
+                found.add("postgresql", f"{match[1]} {cluster.parent.name}")
+                need |= {name, f"postgresql-client-{match[1]}"}
+    return need
 
 
 def _new_already(root: Path) -> list[str]:
@@ -201,7 +230,8 @@ def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
     # Also when it is built for no kernel here: the package itself would not install.
     offered = {name: one.get("Version", "") for name, one in view.candidates([one for one in dkms.TOO_OLD if one in then or one in brought]).items()}
     if waits := dkms.too_old(offered, version):
-        found.add("dkms-kernel", " ".join(sorted(waits)))
+        # By the name that is on this computer: that is what a person can take away.
+        found.add("dkms-kernel", " ".join(sorted(name if name in then else others[name] for name in waits)))
     if alone:
         found.add("dkms", " ".join(f"{module.name}/{module.version}".rstrip("/") for module in alone))
 

@@ -17,7 +17,7 @@ The exit status is what at-start does next: RESTART, or LOGIN to let the start o
 from __future__ import annotations
 
 import contextlib
-import json
+import errno
 import logging
 import os
 import select
@@ -33,9 +33,9 @@ from caramos_convert import checks as convert_checks
 from caramos_convert import locks, stopping
 from caramos_convert.boot_guard import BootGuard
 from caramos_convert.engine import GRUB_ENVIRONMENT, READING_SECONDS, _boot_screen, _language, _quietly, inhibitor
-from caramos_convert.view import Simulation
+from caramos_convert.view import Simulation, ViewError
 
-from . import after, arm, cuts, endings, finish, journal, room, stages, steps
+from . import after, arm, aside, cuts, endings, finish, journal, room, stages, steps
 from .finding import Finding
 from .journal import ARM, BACK, FINISH, OFFLINE, Journal
 from .steps import Outcome
@@ -67,6 +67,10 @@ def serious(found: list[str]) -> list[str]:
     return [line for line in found if Finding.read(line).code in STOPS]
 
 
+# What systemd-fsckd leaves on the screen when a disk was checked at this start. In English, and there is nothing to cancel.
+CHECK = "Press Ctrl+C to cancel all filesystem checks in progress"
+
+
 class Screen:
     """The one line under the start-up animation, or on the console where there is none."""
 
@@ -80,6 +84,9 @@ class Screen:
         # Plymouth keeps the messages of before, and some of its themes write the new one over the old one.
         if self.text:
             _quietly("plymouth", "hide-message", f"--text={self.text}")
+        else:
+            for text_before in (CHECK, f"fsckd-cancel-msg:{CHECK}"):
+                _quietly("plymouth", "hide-message", f"--text={text_before}")
         self.text = text
         _boot_screen(self.root, text)
 
@@ -128,6 +135,8 @@ class Start:
         self.root, self.offline = root, offline
         self.screen = Screen(root)
         self.view = UpgradeView(root, root / WORK.relative_to("/"))
+        # What the text consoles say when it is not finished (endings.BOOT).
+        self.issue = "issue"
 
     def run(self) -> int:
         made = journal.read(self.root)
@@ -142,6 +151,15 @@ class Start:
         self.screen.show("looking")
         if why := self._speaks_against(made):
             self._do_not_begin(*why)
+            self._restart("unchanged")
+            return RESTART
+        try:
+            aside.keep(self.root, made.saved)
+        except OSError as error:
+            log.exception("the person's files cannot be put aside")
+            # /var can be a small file system of its own, which the look above asks nothing of any more.
+            full = error.errno in (errno.ENOSPC, errno.EDQUOT)
+            self._do_not_begin(*(("room", "") if full else ("internal", str(error))))
             self._restart("unchanged")
             return RESTART
         made.stage = OFFLINE
@@ -193,7 +211,7 @@ class Start:
                 self._restart("done")
                 return RESTART
             log.error("the upgrade did not come to its end: %s\n%s", outcome.code, outcome.detail)
-            self._tell(f"{outcome.code}\n{outcome.detail}".strip(), by_itself=made.starts < STARTS)
+            self._tell(f"{outcome.code}\n{outcome.detail}".strip(), by_itself=made.starts < STARTS, blocked=self._in_the_way(made, outcome))
             if made.starts < STARTS:
                 self._restart("again")
                 return RESTART
@@ -208,14 +226,15 @@ class Start:
 
     def _upgrade(self, made: Journal, repair: bool) -> Outcome:
         before = finish.Before(**made.before)
-        self.screen.percent(0)
+        first = self._done(made) if repair else 0
+        self.screen.percent(first)
         guard = BootGuard(log.warning, own_unit=OFFLINE_UNIT if self.offline else RESUME_UNIT)
         guard.watch()
         try:
             with no_service(self.root), locks.ota(self.root, LOCK_SECONDS), \
-                    inhibitor(endings.BOOT[self.screen.lang]["working"].format(percent=0)):
+                    inhibitor(endings.BOOT[self.screen.lang]["working"].format(percent=first)):
                 outcome = steps.run(self.view, made.names, made.off, before.removals,
-                                    lambda percent: self.screen.percent(min(percent, 99)), repair=repair, moved=made.moved, added=before.added)
+                                    lambda percent: self.screen.percent(min(first + percent * (100 - first) // 100, 99)), repair=repair, moved=made.moved, added=before.added)
                 if not outcome.code:
                     self.screen.percent(99)
                     if bad := serious(finish.look(self.view, before)):
@@ -225,11 +244,19 @@ class Start:
             os.sync()
         return outcome
 
+    def _done(self, made: Journal) -> int:
+        """How much of the packages a try before this one has brought, in percent: from 0 again it would look as if all were lost."""
+        try:
+            return min(90, 100 - 100 * len(self.view.not_there(made.files)) // len(made.files)) if made.files else 0
+        except ViewError:
+            log.exception("how far it was")
+            return 0
+
     # -- the end of a start
     def _ask(self, made: Journal) -> int | None:
         """What to do after too many starts. None: go on once more."""
         way = arm.wayback.exists(self.root)
-        keys = ("1" if made.edition else "") + ("2" if way else "")
+        keys = ("1" if made.edition and self._has_the_files(made) else "") + ("2" if way else "")
         if keys:
             self.screen.show({"12": "ask", "1": "ask-again", "2": "ask-back"}[keys])
             answer = self.screen.key(keys)
@@ -246,23 +273,45 @@ class Start:
                 return RESTART
         return self._leave()
 
+    def _has_the_files(self, made: Journal) -> bool:
+        """There is no network yet at this point of the start. Without a file that is still needed no try can end well, and the
+        question would come back for ever. After the login the window can have it brought (cli.go_on)."""
+        self.screen.show("looking")
+        try:
+            lacks = self.view.still_to_come({name: File(*words) for name, words in made.files.items()})
+        except ViewError:
+            log.exception("whether every file is here")
+            return True
+        if lacks:
+            log.error("it cannot go on without these files: %s", " ".join(lacks))
+            self.issue = "issue-files"
+        return not lacks
+
     def _leave(self) -> int:
         """The login comes, whatever state it is in, and the text consoles say what is the matter."""
         self._tell(None, by_itself=False)
         with contextlib.suppress(OSError):
             (self.root / ISSUE).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / ISSUE).write_text(f"\n{endings.BOOT[self.screen.lang]['issue']}\n\n", encoding="utf-8")
-        print(endings.BOOT[self.screen.lang]["issue"], flush=True)
+            (self.root / ISSUE).write_text(f"\n{endings.BOOT[self.screen.lang][self.issue]}\n\n", encoding="utf-8")
+        print(endings.BOOT[self.screen.lang][self.issue], flush=True)
         return LOGIN
 
-    def _tell(self, detail: str | None, *, by_itself: bool) -> None:
+    @staticmethod
+    def _in_the_way(made: Journal, outcome: Outcome) -> list[str]:
+        """The programs that somebody installed after a cut, when nothing but them holds the rest up: the person can take them
+        away again. Never a package that was there before or that the upgrade brings."""
+        line = outcome.detail.strip()
+        names = line.removeprefix(steps.TAKES).split(", ") if line.startswith(steps.TAKES) else []
+        before = finish.Before(**made.before)
+        return [] if {*before.packages, *before.added} & set(names) else names
+
+    def _tell(self, detail: str | None, *, by_itself: bool, blocked: list[str] | None = None) -> None:
         """For the next login: it is not finished. With None the words of the last try stay. `by_itself`: a restart goes on."""
         try:
             if detail is None:
-                with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
-                    told = json.loads((self.root / endings.RESULT).read_text(encoding="utf-8"))
-                    detail = told["detail"] if told.get("code") == "half" else None
-            endings.keep(self.root, endings.result("half", detail or "", by_itself=by_itself,
+                told = endings.last(self.root)
+                detail, blocked = (str(told.get("detail", "")), endings.blocked(self.root)) if told.get("code") == "half" else ("", [])
+            endings.keep(self.root, endings.result("half", detail, by_itself=by_itself, blocked=blocked or [],
                                                    way=endings.way(arm.wayback.exists(self.root))))
         except OSError:
             log.exception("the result")

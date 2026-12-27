@@ -11,7 +11,7 @@ POINTS = ("fetch-tidy", "fetch", "fetch-sync", "order", "report",
           # arm.py and journal.py; wayback.py has its own
           "journal", "link", "way-back", "journal-removed",
           # steps.py and offline.py
-          "services", "before-apt", "before-repair", "sources", "initrd", "grub", "restart",
+          "aside", "services", "before-apt", "before-repair", "sources", "initrd", "grub", "restart",
           # after.py
           "sessions", "result", "to-do", "downloads", "to-do-removed")
 cut.POINTS += tuple(name for name in POINTS if name not in cut.POINTS)

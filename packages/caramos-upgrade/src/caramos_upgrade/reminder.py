@@ -15,6 +15,7 @@ from pathlib import Path
 
 from . import arm, endings, journal
 from .messages import DAYS
+from .only_one import UNIT
 from .wayback import FOLDER
 
 PROGRAM = "/usr/bin/caramos-upgrade"
@@ -24,13 +25,13 @@ SEEN = Path(".local/state/caramos-upgrade/seen")
 
 def needed(root: Path, home: Path, now: float | None = None) -> tuple[dict, str] | None:
     """The page, and the key of a result that is shown once."""
-    if arm.is_armed(root):
-        return endings.result("armed") | {"later": True}, ""
     told = _told(root)
+    if arm.is_armed(root):
+        return endings.result("armed", minutes=told.get("minutes", 0) if told.get("code") == "armed" else 0) | {"later": True}, ""
     if (root / journal.JOURNAL).exists():
         page = told if told.get("code") == "half" else endings.result("half", by_itself=False)
         return _with_the_way(root, page, now), ""
-    if not told or told["code"] == "half":
+    if not told or told["code"] in ("half", "armed") or told["code"] == "gone" and _is_at_work():
         return None
     now = time.time() if now is None else now
     # An account that is made a year later has nothing to do with it.
@@ -43,6 +44,14 @@ def needed(root: Path, home: Path, now: float | None = None) -> tuple[dict, str]
     except (OSError, UnicodeDecodeError):
         seen = []
     return None if key in seen else (_with_the_way(root, told, now), key)
+
+
+def _is_at_work() -> bool:
+    """Somebody has logged out and in again, or another account has, while the download goes on."""
+    try:
+        return subprocess.run(["systemctl", "--quiet", "is-active", UNIT], check=False).returncode == 0
+    except OSError:
+        return False
 
 
 def _told(root: Path) -> dict:

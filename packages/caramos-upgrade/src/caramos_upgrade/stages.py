@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import hashlib
 import json
 import logging
@@ -28,6 +29,7 @@ from caramos_convert.timeshift import READY
 from caramos_convert.view import ViewError
 
 from . import arm, checks, fetch, finish, journal, rehearse, room
+from .finding import Finding
 from .view import EXTRA, File, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
@@ -47,7 +49,8 @@ OFFER, OFFER_SECONDS = ("caramos-ota", "--upgrade-offer", "ask"), 60
 # What decides beside the packages and the sources which version apt takes.
 APT = ("etc/apt/preferences", "etc/apt/preferences.d/*", "etc/apt/apt.conf", "etc/apt/apt.conf.d/*", f"{EXTRA}/*")
 
-Say = Callable[[str, int, int], None]
+# The stage, how much is done and of how much. The trial run has `packages` besides: unpacked, set up, and of how many.
+Say = Callable[..., None]
 
 
 @dataclass
@@ -84,11 +87,18 @@ class Report:
         """The name of the edition when nobody may upgrade it yet, whatever else was found."""
         return next((detail for code, detail, _ in self.problems if code == "untried"), "")
 
+    def beyond(self, agreed: Report) -> dict:
+        """What this look has that a yes to `agreed` was no yes to; empty when that yes still holds. It holds when less goes, as after
+        the computer's own `apt-get autoremove`: somebody who has agreed to more need not be asked again."""
+        more = {"removals": sorted(set(self.removals) - set(agreed.removals)), "off": sorted(set(self.off) - set(agreed.off)),
+                "moved": sorted(address for address, new in self.moved.items() if agreed.moved.get(address) != new and address not in agreed.off),
+                "way": self.way.get("kind", "") if self.way.get("kind", "") != agreed.way.get("kind", "") else ""}
+        return {name: what for name, what in more.items() if what}
+
     @property
-    def agreed_to(self) -> tuple:
-        """What a yes to this report is a yes to: what goes, what is switched off or gets another address, and which way back
-        there is. A file of the person's that would be overwritten stops the way (rehearse.STOPS), so no yes covers one."""
-        return sorted(self.removals), sorted(self.off), sorted(self.moved.items()), self.way.get("kind", "")
+    def saved(self) -> list[str]:
+        """The person's files that the upgrade would overwrite, as the trial run has found."""
+        return [one.words for one in map(Finding.read, self.lines) if one.code == "saved"]
 
     @property
     def failed(self) -> list[str]:
@@ -109,9 +119,11 @@ class Order:
     moved: dict[str, str] = field(default_factory=dict)
 
 
-def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool = False, say: Say = lambda *_: None) -> Report:
+def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool = False, say: Say = lambda *_: None,
+        agreed: Report | None = None) -> Report:
     """`metered`: the person has said that this network may be used even when it costs. `say` gets the stage, how much is
-    done and of how much; an exception from it ends all of it, and what has come stays for the next time."""
+    done and of how much; an exception from it ends all of it, and what has come stays for the next time. `agreed`: the look
+    that the person has said yes to. When there is more to agree to now, it ends right after the look (`other-offer`)."""
     # What an earlier one has left takes room, and the look would tell the person that there is too little.
     if not rehearse.clean(view.root):
         return Report(stage=REHEARSE, edition=edition, time=round(time.time()), lines=["copy an earlier one still stands"])
@@ -119,13 +131,13 @@ def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool
     for number in range(ROUNDS):
         if number:
             log.warning("something has changed meanwhile: once more from the look")
-        report = _round(view, edition, until, metered, say)
+        report = _round(view, edition, until, metered, say, agreed)
         if report.end[:1] != ["fetch-renewed"] and report.lines != ["changed"]:
             break
     return report
 
 
-def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say) -> Report:
+def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say, agreed: Report | None) -> Report:
     # A look alone says nothing about a rehearsal. All that goes further makes a report of its own (keep_report), and the
     # order has to be the one of that report.
     if until != LOOK or not is_the_same(view):
@@ -145,7 +157,10 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
     if way.kind == "none":
         report.problems.append(["no-way", f"{way.why or '-'} {way.needs_bytes} {way.free_bytes}", True])
         return report
-    if until == LOOK:
+    if agreed is not None and report.beyond(agreed):
+        # Not after the download and the trial run: the person would come back after an hour, to a question.
+        report.end = ["other-offer", ""]
+    if until == LOOK or report.end:
         return report
     state = _state(view)
     names, _ = view.wanted(edition)
@@ -166,11 +181,14 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
         return report
     report.stage = REHEARSE
 
-    def go_on(done: int, whole: int) -> None:
+    # While the copy stands, no package may come at all, not even the same one once more: its files lie below the copy.
+    below = convert_rehearse.state(view.root)
+
+    def go_on(done: int, whole: int, **more: object) -> None:
         """With another computer below it, neither a good end nor a bad one says anything, and a rehearsal is long."""
-        if _state(view) != state:
+        if convert_rehearse.state(view.root) != below or _state(view) != state:
             raise _Changed
-        say(REHEARSE, done, whole)
+        say(REHEARSE, done, whole, **more)
 
     try:
         go_on(0, 100)
@@ -213,25 +231,24 @@ def upgrade(view: UpgradeView, edition: str, *, metered: bool = False, say: Say 
     What was rehearsed already, on a computer that is still the same, is not rehearsed again."""
     report = Report()
     for _ in range(ROUNDS):
-        fresh = False
         order, report = rehearsed(view), last_report(view) or Report()
         if order is None or report.stage != REHEARSE or report.end or report.failed:
             try:
-                report = run(view, edition, metered=metered, say=say)
+                report = run(view, edition, metered=metered, say=say, agreed=agreed)
             except TimeoutError as error:
                 return Report(edition=edition, end=["busy", str(error)])
+            if report.end[:1] == ["other-offer"]:
+                return report
             keep_report(view, report)
             if not report.looked_well or report.end or report.failed:
                 return report
-            order, fresh = rehearsed(view), True
+            order = rehearsed(view)
         if order is None:
             report.end = ["changed", ""]
             continue
-        if agreed is not None and report.agreed_to != agreed.agreed_to:
-            report.end = ["other-offer", ""]
-            if fresh:
-                return report
+        if agreed is not None and report.beyond(agreed):
             # A trial run of an earlier day, and the sources have changed since: the next one is that of the new look.
+            report.end = ["other-offer", ""]
             _forget(view, ORDER)
             continue
         try:
@@ -300,7 +317,7 @@ def _arm(view: UpgradeView, order: Order, report: Report, told: dict, say: Say) 
                 report.problems = [["disk", f"{folder} {needed} {free}", True] for folder, needed, free in too_full]
                 end = ["problems", ""]
             else:
-                end = _last_look(view, order, told, found.simulation.disk_bytes)
+                end = _last_look(view, order, told, found.simulation.disk_bytes, report.saved)
     except BaseException:
         # Stopped, or an error: the computer is as it was.
         if not arm.disarm(root):
@@ -323,14 +340,14 @@ def _is_the_plan(view: UpgradeView, order: Order, found: checks.Found) -> bool:
             and {name: list(dataclasses.astuple(file)) for name, file in view.files(order.names).items()} == order.files)
 
 
-def _last_look(view: UpgradeView, order: Order, told: dict, growth: int) -> list[str]:
+def _last_look(view: UpgradeView, order: Order, told: dict, growth: int, saved: list[str]) -> list[str]:
     """The way back can have taken an hour. The computer and the files are still those of the rehearsal, and stay so until
     the journal is there."""
     with locks.frontend(view.root, LOCK_SECONDS):
         if not is_the_same(view) or view.not_here({name: File(*words) for name, words in order.files.items()}):
             return ["changed", ""]
         arm.arm(view.root, journal.Journal(journal.ARM, order.edition, order.names, order.off, order.before, order.state,
-                                           order.files, arm.sessions(view.root), told, growth, moved=order.moved))
+                                           order.files, arm.sessions(view.root), told, growth, moved=order.moved, saved=saved))
     return []
 
 
@@ -364,7 +381,19 @@ def _state(view: UpgradeView) -> str:
     for path in sorted(path for name in APT for path in view.root.glob(name)):
         with contextlib.suppress(OSError):
             settings[str(path.relative_to(view.root))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return json.dumps([convert_rehearse.state(view.root), settings], sort_keys=True)
+    # Not when dpkg wrote its list: it does so also when it had nothing to do (`dpkg --configure -a`, which `caramos-ota
+    # --repair` calls), and a computer that is ready for the upgrade would have to go through the trial run again.
+    *_, texts = convert_rehearse.state(view.root)
+    status = view.root / "var/lib/dpkg/status"
+    found = status.stat()
+    return json.dumps([_packages(status, found.st_mtime_ns, found.st_ino, found.st_size), texts, settings], sort_keys=True)
+
+
+@functools.lru_cache(maxsize=8)
+def _packages(status: Path, *_: int) -> str:
+    """What dpkg says of the packages, in whatever order. The trial run asks twice a second, and the file has megabytes: it is
+    read again only when it is another one."""
+    return hashlib.sha256(b"\n\n".join(sorted(one.strip(b"\n") for one in status.read_bytes().split(b"\n\n")))).hexdigest()
 
 
 # -- the files ---------------------------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Pick any accent colour for the CaramOS Control Center with GTK's colour chooser.
 
 The Control Center's accent list ends with "Other colour…", which starts this. The chooser opens on the colour

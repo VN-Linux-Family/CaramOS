@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Print Screen: the whole screen goes to the clipboard, with a short notification, as on Windows 10 (tickets H-1188
 and H-1193). Ctrl+V then pastes it into Zalo, Messenger, Word, a web page... Super+Shift+S still opens Flameshot to
 pick a part of the screen, edit it or save it.

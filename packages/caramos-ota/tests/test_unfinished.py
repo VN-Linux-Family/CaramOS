@@ -115,7 +115,7 @@ class Machine(unittest.TestCase):
                 (unfinished, "install_packages", self.install),
                 (unfinished, "log_info", lambda text: self.logged.append(("info", text))),
                 (unfinished, "log_warn", lambda text: self.logged.append(("warn", text))),
-                (auto_update, "apt_busy", lambda: self.busy()),
+                (auto_update, "apt_busy", lambda *_locks: self.busy()),
                 (own_apps, "simulate", self.simulate),
                 (own_apps, "ppa_package_names", lambda: set(PPA)),
                 (own_apps, "ppa_candidates", lambda names: {name: self.offered[name] for name in names

@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 import realfiles
-from realfiles import FORMS, MINT, PATCHES, PRISTINE, MintFile, apply_patch, form_bytes, run_patch
+from realfiles import FORMS, MINT, MINT_27, PATCHES, PRISTINE, PRISTINE_27, MintFile, apply_patch, form_bytes, run_patch
 
 PATCHED = [item for item in PRISTINE if item.patch is not None]
 APPLETS = "/usr/share/cinnamon/applets"
@@ -74,6 +74,25 @@ class MintFilesTest(unittest.TestCase):
         self.assertEqual(on_disk, {item.file for item in PRISTINE} | {MINT / "index.tsv"})
 
 
+class Cinnamon68Test(unittest.TestCase):
+    """The patches for Mint 27's Cinnamon, which the packages of 1.x carry."""
+
+    def test_each_fits_mints_new_file(self) -> None:
+        self.assertEqual({item.file for item in PRISTINE_27}, {path for path in MINT_27.rglob("*") if path.is_file()})
+        for item in PRISTINE_27:
+            with self.subTest(path=item.path):
+                self.assertEqual(item.patch_file.parent.name, "6.8")
+                self.assertEqual(md5(item.file.read_bytes()), item.md5)
+                self.assertEqual(sha256(patched(item)), item.patched_sha256)
+
+    def test_a_name_has_one_only_where_that_of_6_6_does_not_fit(self) -> None:
+        fits: dict[str, bool] = {}
+        for item in PRISTINE_27:
+            old = PATCHES / item.patch / "6.6" / item.patch_file.name
+            fits[item.patch] = fits.get(item.patch, True) and apply_patch(old, item.file.read_bytes()) is not None
+        self.assertEqual(fits, {"lunar": False, "running-dot": False, "taskbar-room": False})
+
+
 class PatchFilesTest(unittest.TestCase):
     def test_each_patch_gives_the_known_result(self) -> None:
         self.assertEqual(len(PATCHED), 12)
@@ -109,7 +128,7 @@ class PatchFilesTest(unittest.TestCase):
 
     def test_every_patch_file_is_in_an_index(self) -> None:
         """A file under a name of the index that neither index lists would ship without a test."""
-        known = {item.patch_file for item in PATCHED} | {form.diff for form in FORMS}
+        known = {item.patch_file for item in (*PATCHED, *PRISTINE_27)} | {form.diff for form in FORMS}
         on_disk = {path for item in PATCHED for path in (PATCHES / item.patch).rglob("*") if path.is_file()}
         self.assertEqual(on_disk, known)
 

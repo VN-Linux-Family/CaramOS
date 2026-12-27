@@ -13,7 +13,7 @@ When it waits (skip_reason, exit code 0)
     happens then, and the timer tries again the next day.
 
 Phases
-    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits", "kernel_since"}. A run does "security" when the last
+    STATE_FILE keeps {"last_phase", "last_run", "failures", "last_cleanup", "waits", "kernel_since", "no_room", "upgrade_since"}. A run does "security" when the last
     one did "rest" or there was none, else "rest": a computer with 500 packages waiting gets the security ones first and
     the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
 
@@ -42,7 +42,9 @@ The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
     kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). When the system
     disk lacks room without the kernel too, the small packages for which there is room go in (what_fits) and the others
-    are not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    are not begun at all: dpkg would stay broken. Before anything waits for room, the downloads of what is installed long
+    since go (drop_used_archives), as they do after each install. Why something waits is in STATE_FILE ("waits"), for the
+    Update Center.
     When it has waited for a driver for some months, the session's notifier says so once ("kernel_since" in STATE_FILE).
     A new version of a driver's own package waits in the same way, with what brings it, while DKMS cannot build it for
     the kernels that are here; and it never goes in together with a new kernel, which was tried with the old version.
@@ -56,10 +58,14 @@ Busy
     CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
     (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
     that lock: it takes up to two hours, and the Update Center would be shut for as long.
+    The same while the upgrade to the next CaramOS is being prepared, whose trial run begins anew when a package changes.
+    Its window holds that lock for as long as it is open, so this waits for UPGRADE_DAYS at most ("upgrade_since" in
+    STATE_FILE).
 """
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import shutil
@@ -75,7 +81,7 @@ from . import auto_update, diskspace, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
-from .release import between_two_bases, moved_by_mint
+from .release import UPGRADE_LOCK, between_two_bases, moved_by_mint, waits_for_the_upgrade
 from .system_update_apt import (APT_GET, auto_installed, build_packages, builds_drivers, candidate_kernel_release,
                                 command, needs, restore_auto_command,
                                 sources_by_size, without)
@@ -91,6 +97,7 @@ POWER_SUPPLY = Path("/sys/class/power_supply")
 EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
+UPGRADE_DAYS = 3   # a window of the upgrade that is left open keeps the fixes away for no longer
 DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cannot be read
 # Room kept on / without a new kernel. diskspace's own margin (1 GiB) is for a driver or a kernel: it would keep a security
 # fix of 5 MB away from a computer with 900 MB free.
@@ -296,9 +303,14 @@ def metered() -> bool:
     return any("yes" in states.get(device, "") for device in _default_devices(routes))
 
 
+UPGRADE_WAITS = "this computer is about to be upgraded to the next CaramOS"
+
+
 def skip_reason() -> str | None:
     """Why this run does nothing (for the log); None when it can go on."""
 
+    if waits_for_the_upgrade():
+        return UPGRADE_WAITS
     if not is_enabled():
         return f"system updates are off ({auto_update.SETTINGS_FILE})"
     if not on_ac_power():
@@ -360,25 +372,117 @@ def shortage(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
     if need is None:
         return []
     try:
-        import apt_pkg
-
-        archives = apt_pkg.config.find_dir("Dir::Cache::Archives") or "/var/cache/apt/archives"
+        archives = str(archives_folder())
         try:
             initramfs = os.stat(f"/boot/initrd.img-{os.uname().release}").st_size
         except OSError:
             initramfs = DEFAULT_INITRAMFS
-        margin = max(diskspace.ROOT_MARGIN if need.kernels else MARGIN, need.twice + UNPACK_MARGIN)
-        if not need.kernels:
+        # A new version of a driver that DKMS builds takes the room of a kernel: the build and the linked modules, which
+        # are in no Installed-Size (about 200 MB for NVIDIA 580).
+        large = need.kernels or need.drivers
+        margin = max(diskspace.ROOT_MARGIN if large else MARGIN, need.twice + UNPACK_MARGIN)
+        if not large:
             # A small fix can make the start image of the running kernel again: the old one stays until the new one is
             # whole, and its files lie in /var/tmp meanwhile, 1.4 times as much. That comes after the unpacking, in the
             # room of the margin, so only what the margin lacks is asked for on top (diskspace adds it to /boot, which
-            # counts here when it is on the same disk as /). The whole image on top kept every fix away below 367 MB.
-            initramfs = min(initramfs, max(0, initramfs * 5 // 2 + UNPACK_MARGIN - margin))
+            # counts here when it is on the same disk as /). The whole image on top kept every fix away below 367 MB. Not
+            # less than that for a large image either: above some 195 MB that ran out of room in the middle.
+            initramfs = max(0, initramfs * 5 // 2 + UNPACK_MARGIN - margin)
         return [one for one in diskspace.shortages(need, archives, initramfs, margin=margin, archives_margin=VAR_MARGIN)
                 if need.kernels or one.path != "/boot"]
     except Exception as exc:  # noqa: BLE001
         log_warn(f"System update: could not look at the free space ({type(exc).__name__}: {exc})")
         return []
+
+
+def archives_folder() -> Path:
+    import apt_pkg
+
+    return Path(apt_pkg.config.find_dir("Dir::Cache::Archives") or "/var/cache/apt/archives")
+
+
+def drop_used_archives(folder: Path | None = None) -> int:
+    """Delete the downloads in apt's folder whose very version is installed, and return their bytes. apt-get keeps what
+    it has installed, so on a nearly full computer the fixes themselves used up the room for the next ones. Not
+    `apt-get clean`: what a handover has downloaded for the next start lies there too, and it is not installed yet. Nor
+    is what a cut left half installed, which the repair needs. And nothing that a prepared handover counts on, also when
+    it is installed by now: it installs some packages again, and does not begin with one file less. apt's own lock is held meanwhile; when another program
+    has it, nothing goes. Never raises."""
+
+    freed = 0
+    try:
+        folder = folder or archives_folder()
+        code, output = run_command(["dpkg-query", "-W", "-f=${db:Status-Status}\t${Package}_${Version}_${Architecture}\n"])
+        if code != 0:
+            return 0
+        done = {name.replace(":", "%3a") + ".deb" for status, _tab, name in
+                (line.partition("\t") for line in output.splitlines()) if status == "installed"}
+        from . import handover_download   # only here, as in handover_prepared()
+
+        done -= handover_download.prepared_files()
+        with open(folder / "lock", "a", encoding="utf-8") as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            for path in sorted(folder.glob("*.deb")):
+                if path.name in done and path.is_file() and not path.is_symlink():
+                    size = path.stat().st_size
+                    path.unlink()
+                    freed += size
+    except Exception as exc:  # noqa: BLE001 - without it the run goes on as before
+        log_warn(f"System update: the downloads of installed packages stay ({type(exc).__name__}: {exc})")
+    if freed:
+        log_info(f"System update: {freed // diskspace.MIB} MiB of downloads that are installed already removed")
+    return freed
+
+
+def lacking_room(names: list[str], need: diskspace.Needs | None) -> list[diskspace.Shortage]:
+    """shortage(), asked again when the downloads of installed packages could go, and once more when apt's whole cache
+    could be emptied after that (empty_apt_cache). `need` is reckon(names); it leaves out what apt had fetched already,
+    so it is reckoned anew once that is gone and has to be fetched again."""
+
+    lacking = shortage(need)
+    if lacking and drop_used_archives():
+        lacking = shortage(need)
+    if lacking and empty_apt_cache():
+        lacking = shortage(reckon(names))
+    return lacking
+
+
+def empty_apt_cache() -> bool:
+    """apt-get clean, before a run says that there is no room: apt-get keeps every file it fetched, and each run left
+    some for good. True when there was something to empty and it went. Not while the handover to
+    the CaramOS packages has begun, nor on a computer that Mint's own tool is moving: those fetch their packages first
+    and install them later. Nor while a handover is downloaded and not begun
+    (handover_prepared): its packages wait in the same folder for the next start."""
+
+    if auto_update.handover_begun() or handover_prepared() or moved_by_mint() or between_two_bases():
+        return False
+    try:
+        archives = archives_folder()
+        if not any(archives.glob("*.deb")):
+            return False
+        code, output = _step([*APT_GET, "clean"], "apt-get clean")
+    except AptBusy:
+        return False
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"System update: could not look at apt's cache ({type(exc).__name__}: {exc})")
+        return False
+    if code != 0:
+        log_warn(f"System update: apt-get clean failed (exit code {code}): {_tail(output)}")
+        return False
+    log_info("System update: apt's cache emptied, as there was not room enough")
+    return True
+
+
+def handover_prepared() -> bool:
+    """The handover to the CaramOS packages is downloaded for the next start (handover_download.STATE is there). True
+    when that cannot be told, so that its downloads stay."""
+
+    try:
+        from . import handover_download
+
+        return handover_download.STATE.exists()
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def what_fits(names: list[str]) -> list[str]:
@@ -443,7 +547,7 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
     if not kernel:
         return ""
     need = reckon(kernel)
-    if lacking := shortage(need):   # before the trial, which needs room itself
+    if lacking := lacking_room(kernel, need):   # before the trial, which needs room itself
         return f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
     # The kernels that really come: a computer on Ubuntu's first list (6.8) does not get the one of the HWE list.
     releases = need.kernels if need else tuple(filter(None, [snapshot.kernel_release]))
@@ -739,6 +843,23 @@ def cleanup(state: dict[str, Any]) -> None:
 # The run -----------------------------------------------------------------------------------------
 
 
+def _upgrade_at_work() -> bool:
+    """The upgrade is being prepared or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
+
+    if not auto_update.ota_busy(UPGRADE_LOCK):
+        return False
+    state = load_state()
+    age = _age(state.get("upgrade_since"))
+    if age is None:
+        state["upgrade_since"] = _stamp()
+        try:
+            save_state(state)
+        except OSError as exc:
+            log_warn(f"System update: cannot write {STATE_FILE} ({exc})")
+        return True
+    return timedelta(0) <= age < timedelta(days=UPGRADE_DAYS)
+
+
 def _finish(state: dict[str, Any], failed: bool) -> int:
     state["last_run"] = _stamp()
     state["failures"] = int(state.get("failures") or 0) + 1 if failed else 0
@@ -770,13 +891,37 @@ def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
         state.pop("kernel_since", None)
 
 
+def _room_waits(state: dict[str, Any], phase: str, why: str = "") -> None:
+    """state["no_room"]: {phase: "no-room: / 740"}, the kinds of fixes that wait for room, so that a run of the other kind
+    that fits does not take the reason away: up to 1.7.0.3 the Update Center told of a waiting security fix only every
+    other day. state["waits"] shows one of them, also when the kernel waits for a reason of its own: the words for that
+    one end with "Other fixes still install as usual"."""
+
+    waiting = state.get("no_room") if isinstance(state.get("no_room"), dict) else {}
+    waiting = {key: str(value) for key, value in waiting.items() if key != phase and value}
+    if why:
+        waiting[phase] = why
+    if waiting:
+        state["no_room"] = waiting
+    else:
+        state.pop("no_room", None)
+    if waiting or str(state.get("waits") or "").startswith(f"{NO_ROOM}: "):
+        state["waits"] = why or next(iter(waiting.values()), "")
+
+
 def _update() -> int:
     state = load_state()
+    state.pop("upgrade_since", None)
     _sweep()
     stopped = prepare()
     if stopped is not None:
         _finish(state, stopped != EXIT_OK)
         return stopped
+    if waits_for_the_upgrade():   # somebody clicked while the lists came
+        log_info(f"System update stops: {UPGRADE_WAITS}")
+        return _finish(state, failed=False)
+    if not moved_by_mint():
+        _old_kernel("hold", run_command)    # a kernel finished by hand without the driver of the running one
     _old_kernel("look_again", run_command)
     snapshot = read_cache()
     failed = False
@@ -784,9 +929,12 @@ def _update() -> int:
     _note_waits(state, snapshot)
     if chosen is None:
         log_info("System update: nothing to install")
+        state.pop("no_room", None)
     else:
         phase, result = chosen
-        lacking = shortage(reckon(result.install))
+        if phase != (PHASE_REST if state.get("last_phase") == PHASE_SECURITY else PHASE_SECURITY):
+            _room_waits(state, PHASE_REST if phase == PHASE_SECURITY else PHASE_SECURITY)   # it had nothing to install
+        lacking = lacking_room(result.install, reckon(result.install))
         if lacking and any(is_kernel_package(name) for name in result.install):
             # The kernel is the largest part of it: without it the security fixes may fit.
             state["waits"] = f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
@@ -795,15 +943,18 @@ def _update() -> int:
             result = _drivers_wait(result)
             _log_plan(phase, result, snapshot.packages)
             lacking = shortage(reckon(result.install)) if result.install else []
+        _room_waits(state, phase, f"{NO_ROOM}: {diskspace.detail(lacking)}" if lacking else "")
         if lacking:
-            state["waits"] = f"{NO_ROOM}: {diskspace.detail(lacking)}"
             some = what_fits(result.install)
             log_error(f"System update: no room for {len(result.install)} package(s) ({diskspace.detail(lacking)} MiB "
                       f"missing); {len(some) or 'nothing'} of them {'go in' if some else 'is installed'}")
             if not some:
                 state["last_phase"] = phase   # the next run looks at the other one: its small fixes may fit
                 if cleanup_due(state):
-                    cleanup(state)
+                    try:
+                        cleanup(state)
+                    except AptBusy:     # the turn above is written down all the same
+                        log_info("System update: APT is busy, the cleanup waits for the next run")
                 return _finish(state, failed=True)
             result.install = some
             result.reboot_needed_if_installed = False
@@ -812,6 +963,8 @@ def _update() -> int:
             failed = bool(install_all(result.install, installed))
         finally:
             restore_auto_marks(installed, snapshot.auto)
+        if installed:
+            drop_used_archives()   # apt-get keeps them: more than 1 GB after one large run
         if any(is_kernel_package(name) for name in installed):
             _old_kernel("look_again", run_command)     # the restart that the notice asks for starts this kernel then
             _note_waits(state, snapshot)
@@ -837,6 +990,9 @@ def run() -> int:
         return EXIT_OK
     if auto_update.ota_busy():
         log_info("System update waits: another program holds the CaramOS update lock; trying again in 15 minutes")
+        return EXIT_RETRY
+    if _upgrade_at_work():
+        log_info("System update waits: the upgrade to the next CaramOS is being prepared; trying again in 15 minutes")
         return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
     # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.

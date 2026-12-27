@@ -121,7 +121,7 @@ class OtaLockTests(LocksCase):
                 pass
         finally:
             os.umask(previous)
-        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (self.lock.parent, self.lock)], ["0o755", "0o644"])
+        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (self.lock.parent, self.lock)], ["0o755", "0o600"])
 
     def test_nobody_inherits_it(self) -> None:
         """A server that a package starts would keep the Update Center shut until the computer goes off."""
@@ -203,6 +203,17 @@ exit 3
         # install.py knows by these words that it need not wait for the lock again.
         self.assertRegex(result.stderr, locks.HELD)
         self.assertFalse(self.record.exists())
+
+    def test_the_bar_of_dpkg(self) -> None:
+        """apt has no part in it, so dpkg itself says which package is done. One can come twice."""
+        self.program("""\
+for word in "a: half-configured" "a: installed" "b:amd64: installed" "b:amd64: triggers-pending" "b:amd64: installed" "c: installed"; do
+    echo "status: $word" >&"${1#--status-fd=}"
+done
+""")
+        shown: list[int] = []
+        locks.dpkg(self.root, ["--configure", "-a"], bar=shown.append, packages=4)
+        self.assertEqual(shown, [0, 25, 50, 50, 50, 75, 100])
 
     def test_lock_is_held_while_dpkg_runs(self) -> None:
         self.program(f"""\

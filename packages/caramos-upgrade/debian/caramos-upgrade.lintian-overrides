@@ -1,0 +1,2 @@
+# The package is there for one upgrade. `caramos-upgrade --help` says what the program can do.
+no-manual-page [usr/bin/caramos-upgrade]

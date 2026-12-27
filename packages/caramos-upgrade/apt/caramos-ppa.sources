@@ -1,0 +1,6 @@
+Types: deb
+URIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
+Suites: resolute
+Components: main
+Signed-By: /usr/share/keyrings/caramos-archive-keyring.gpg
+Enabled: yes

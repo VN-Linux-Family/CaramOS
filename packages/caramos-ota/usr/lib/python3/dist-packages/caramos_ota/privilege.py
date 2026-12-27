@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fcntl
 import os
+from pathlib import Path
 from typing import TextIO
 
 from .constants import EXIT_LOCK, EXIT_NOT_ROOT, LOCK_FILE, STATE_DIR, TOOL_NAME
@@ -21,13 +22,22 @@ def require_root() -> None:
         raise SystemExit(EXIT_NOT_ROOT)
 
 
+def open_lock(path: Path) -> TextIO:
+    """The lock file of a program of root, for root alone, also one that an older version made: whoever can open it can
+    hold the lock."""
+
+    handle = open(path, "w", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, 0o600))
+    os.fchmod(handle.fileno(), 0o600)
+    return handle
+
+
 def acquire_lock(inherited_fd: int | None = None) -> int:
     """Acquire the global OTA lock or reuse a lock inherited from the parent."""
 
     global _lock_handle
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     if inherited_fd is None:
-        handle = LOCK_FILE.open("w", encoding="utf-8")
+        handle = open_lock(LOCK_FILE)
     else:
         try:
             lock_stat = LOCK_FILE.stat()

@@ -407,7 +407,7 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
 
 **Riêng 1.7.0** tới mọi máy đang dùng trong khoảng một ngày. Số 0% không tới được các máy này, vì caramos-ota cũ hơn 1.7.0 không có cổng phát dần. Muốn dừng thì gỡ caramos-ota 1.7.0 khỏi PPA, khi anh đồng ý (4.10): máy chưa cập nhật ở lại 1.6.x và vẫn chạy bình thường, máy đã cập nhật thì cần 1.7.0.1. Khi 1.7.0 còn trên PPA thì bản sửa 1.6.x không tới được máy nào, nên nhánh `caramos-1.6` chỉ giữ tới khi 1.7.0 đã ở đó được hai ngày.
 
-**ISO trên R2:** giữ hai bản phát hành gần nhất và bản mà trang đang cho tải. Nhờ vậy nút tải trên trang không bao giờ dẫn tới file đã xóa, kể cả khi 1.7.0 lỗi và 1.7.0.1 ra lúc nút còn trỏ tới 1.6.x. Muốn quay lại ISO cũ thì chỉ cần đổi số bản trên trang. Số này luôn đổi sau cùng (23/12/2026).
+**ISO trên R2:** giữ hai bản phát hành gần nhất, bản cao nhất của mỗi dòng lớn (1.x, 2.x) và bản mà trang đang cho tải. Máy nào phải ở lại 1.x thì vẫn cài lại được từ ISO cuối cùng của 1.x, dù 2.x đã ra thêm nhiều bản (26/12/2026). Nhờ vậy nút tải trên trang không bao giờ dẫn tới file đã xóa, kể cả khi 1.7.0 lỗi và 1.7.0.1 ra lúc nút còn trỏ tới 1.6.x. Muốn quay lại ISO cũ thì chỉ cần đổi số bản trên trang. Số này luôn đổi sau cùng (23/12/2026).
 
 **Vì sao cần PPA thử** (anh quyết, 20/12): PPA chính không phải chỗ để thử. Bản caramos-ota nào lên đó cũng tới mọi máy trong vòng một ngày, và bản mới của bất kỳ gói nào máy đã có cũng vậy. Trên PPA thử thì thử được bản dựng thật của Launchpad, thứ tự đưa gói lên và mã chờ `not-published`, mà không tới máy của ai. Chỉ các VM thử mới thêm PPA thử làm nguồn thứ hai; máy người dùng thì không bao giờ.
 

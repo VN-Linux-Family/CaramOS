@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import contextlib
+import os
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -10,6 +12,17 @@ from pathlib import Path
 from .constants import LOG_DIR
 
 _log_file: Path | None = None
+ADMINISTRATORS = "adm"   # the group that reads the logs of the system
+
+
+def for_administrators(fd: int) -> None:
+    """The open file of root is read by root and by the administrators' accounts, as those of the journal: apt names the
+    software and the sources of the computer in it."""
+
+    os.fchmod(fd, 0o640)
+    if os.geteuid() == 0:
+        with contextlib.suppress(OSError, LookupError):   # without that group it is root's alone
+            shutil.chown(fd, group=ADMINISTRATORS)
 
 
 def now_iso() -> str:
@@ -27,7 +40,11 @@ def init_log() -> None:
     path = LOG_DIR / f"{datetime.now().strftime('%Y-%m-%d')}.log"
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
-        path.open("a", encoding="utf-8").close()
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o640)
+        try:
+            for_administrators(fd)
+        finally:
+            os.close(fd)
         _log_file = path
     except OSError as error:
         log_warn(f"No log: {path} cannot be written ({error.strerror})")

@@ -11,10 +11,9 @@ that old icon; a link is not followed, a folder that is a link, outside the home
 from __future__ import annotations
 
 import importlib
-import os
-import tempfile
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Give old Desktop launchers of the App Center its own icon"
@@ -36,7 +35,7 @@ def _icon_line(text: str) -> str | None:
     return next((line for line in text.splitlines() if line.startswith("Icon=")), None)
 
 
-def _refresh(context: MigrationContext, target: Path, icon: str, owner: tuple[int, int] | None) -> bool:
+def _refresh(context: MigrationContext, target: Path, icon: str, owner: tuple[int, int] | None, home: Path) -> bool:
     if target.is_symlink() or not target.is_file():
         return False
     text = target.read_text(encoding="utf-8", errors="replace")
@@ -47,18 +46,11 @@ def _refresh(context: MigrationContext, target: Path, icon: str, owner: tuple[in
     if context.dry_run:
         return True
     new = "\n".join(icon if line == OLD_ICON else line for line in lines) + ("\n" if text.endswith("\n") else "")
-    # As 20261009120000: a new file in the same folder renamed over the name, never a write through a link.
-    fd, staging = tempfile.mkstemp(prefix=f".{LAUNCHER_NAME}.", dir=target.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(new)
-            os.fchmod(handle.fileno(), 0o755)
-            if owner is not None:
-                os.fchown(handle.fileno(), *owner)
-        os.replace(staging, target)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(home, target.relative_to(home), new, 0o755, owner)
+    except home_files.NotUsable as exc:
+        context.log(f"skip {target}: {exc}")
+        return False
     return True
 
 
@@ -71,7 +63,7 @@ def run(context: MigrationContext) -> None:
         context.log("the system's launcher has no other icon; nothing to do")
         return
     if SKEL_DESKTOP.is_dir() and not SKEL_DESKTOP.is_symlink():
-        _refresh(context, SKEL_DESKTOP / LAUNCHER_NAME, icon, None)
+        _refresh(context, SKEL_DESKTOP / LAUNCHER_NAME, icon, None, SKEL_DESKTOP.parent)
     for info in _desktop_users():
         home = Path(info.pw_dir)
         directory = _LAUNCHER.desktop_dir(home)
@@ -81,4 +73,4 @@ def run(context: MigrationContext) -> None:
         if target.is_file() and not target.is_symlink() and target.stat().st_uid != info.pw_uid:
             context.log(f"skip {target}: not {info.pw_name}'s")
             continue
-        _refresh(context, target, icon, (info.pw_uid, info.pw_gid))
+        _refresh(context, target, icon, (info.pw_uid, info.pw_gid), home)

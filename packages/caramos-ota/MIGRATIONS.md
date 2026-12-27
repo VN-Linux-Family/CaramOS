@@ -69,6 +69,8 @@ Quy tắc:
   lần nâng Veyon của Phòng máy (`["libveyon-core"]`). Máy không có gói nào trong đó không coi nó là bản cập nhật, và
   Trung tâm cập nhật không liệt kê tên, ghi chú hay dung lượng của nó. Runner vẫn chạy nó cùng bản cập nhật kế tiếp,
   nên `migration.py` phải tự kiểm tra và không làm gì khi thiếu gói.
+- `codename`: dòng Ubuntu mà migration viết cho, luôn là `noble`. Máy CaramOS 2.x (`resolute`) không được mời migration
+  nào: gói đã mang sẵn mọi thay đổi. Sổ của máy lên từ 1.x giữ nguyên các dòng cũ (`caramos_ota/series.py`).
 - `superseded_by_package` (tên một gói của `caramos-desktop`, hoặc `null`): gói nào đã làm cùng thay đổi này, để máy
   chạy bằng gói không chạy migration nữa. Migration mới phải có trường này; cách chọn nằm ở mục
   [Hệ thống dựng từ gói](#hệ-thống-dựng-từ-gói-systems-built-from-packages).
@@ -244,6 +246,12 @@ Hai trường hợp riêng, hiện chỉ bước bàn giao sang gói (`caramos_o
 Dấu báo CaramOS Looks chép lại các applet của hệ thống (`look-sources-changed`) chỉ được đặt khi có ít nhất một
 migration chạy xong. Một lần chạy mà bước nào cũng chờ hoặc bị từ chối thì không đặt, vì việc chép lại làm lần đăng nhập
 sau chậm tới 30 giây.
+
+## Ghi tệp trong thư mục nhà
+
+Bước nào chạy bằng root mà ghi tệp trong thư mục nhà của người dùng thì ghi qua `caramos_ota_update.home_files`
+(`file_in`, `write`): tệp và thư mục mới thuộc về đúng người đó. Trong nhà có một thư mục là liên kết dẫn ra ngoài thì
+`home_files` báo `NotUsable`: ghi lý do vào log, bỏ qua nhà đó và làm tiếp những nhà khác.
 
 ## Kiểu người dùng chọn trong CaramOS Looks
 

@@ -439,7 +439,7 @@ The ISO build becomes:
 
 **1.7.0 itself** reaches every machine in use within about a day. The 0% does not reach these machines, because caramos-ota below 1.7.0 has no gate. What stops it is taking caramos-ota 1.7.0 off the PPA, on the owner's word (4.10): machines that have not updated yet stay on 1.6.x and are well; those that have it need 1.7.0.1. While 1.7.0 is on the PPA a 1.6.x hotfix reaches nobody, so the branch `caramos-1.6` lives only until 1.7.0 has stood there for two days.
 
-**ISOs on R2:** the last two releases and the one the site offers stay, so the site's button never leads to a deleted file, also when 1.7.0 is bad and 1.7.0.1 comes while the button is still on 1.6.x. Going back to the old ISO is only a change of the site's release number, which changes last (23/12/2026).
+**ISOs on R2:** the last two releases, the last release of every major line (1.x, 2.x) and the one the site offers stay, so the site's button never leads to a deleted file, also when 1.7.0 is bad and 1.7.0.1 comes while the button is still on 1.6.x. Going back to the old ISO is only a change of the site's release number, which changes last (23/12/2026). A computer that has to stay on 1.x can be installed again from the last ISO of 1.x, however many releases of 2.x came after it (26/12/2026).
 
 No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTORY sync beyond the changelog (generated in phase 2, owner decision 21/12).
 

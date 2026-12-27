@@ -120,7 +120,7 @@ BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says wh
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
-NO_CARAMOS_XFCE = 10  # exit code: an Xfce session without CaramOS's own Xfce, nothing changed (xfce_beside())
+NO_CARAMOS_XFCE = 10  # exit code: a session without CaramOS's own parts of that desktop, nothing changed (beside())
 BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
@@ -932,6 +932,10 @@ def compose(mods, sel, variant, build=True, labels=None):
         zones = []
         if "blocks" in m:
             env.update(blocks_env(sel[slot], lay, palette, by_variant(m.get("vars", {}), variant), variant))
+            # The circle round a Start button alone at the bar's end: 44 px, wider round a bigger picture.
+            start = sel["start-button"]
+            drawn = sel[slot]["start_icon"] if start.get("icon") == "caramos" else start_size(mods, sel)
+            env["START_BOX"] = max(44, int(drawn) + START_AIR)
             zones = blocks_zones(sel[slot], lay, env, variant)
             # Xfce's bars are the nearest style before the blocks (legacy_sel): their drawings too, for its CSS.
             old = legacy_sel(mods, sel, variant)[slot]
@@ -1241,14 +1245,17 @@ def xfce_strip_css(mods, sel, variant, panels, strip_marks=True):
     return "/* ===== The strip under the plugins in a window of their own ===== */\n" + "\n".join(parts) if parts else ""
 
 
-def compose_xfce(mods, sel, variant, labels=None, pins=None):
+def compose_xfce(mods, sel, variant, labels=None, pins=None, fit=True):
     """The CSS the modules make for Xfce (the template named by their "xfce": {"css"}, GTK 3 CSS for the panel and its
     plugins), for the theme layer of xfce.py, and the desktop's labels for the wallpaper (labels: 'light' or 'dark',
-    as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@)."""
+    as compose()). Run compose() first: the templates use the drawings it builds (@ASSETS@). fit: a dock between two
+    corners as small as this screen needs; not where sel has the size it was given then (bar_as_it_stands())."""
     given, sel = sel, legacy_sel(mods, sel, variant)  # Xfce draws the taskbar in blocks as the nearest style before them
     theme = mods["windows"][sel["windows"]["use"]]
     palette, tset = theme["palette"][variant], theme["set"][variant]
-    panels = xfce_fitted(xfce_layout(mods, sel, pins, xfce_trays(mods, given)), sel, pins)
+    panels = xfce_layout(mods, sel, pins, xfce_trays(mods, given))
+    if fit:
+        panels = xfce_fitted(panels, sel, pins)
     strips = xfce_strips(mods, sel, variant, panels)
     parts = [XFCE_DESKTOP_LABELS.format(**XFCE_LABEL_COLOURS[labels or variant]), XFCE_NO_ICON_GLOW]
     # Cinnamon's bar (blocks_env), for what Xfce draws as it: the tiles behind the apps (and the Start button beside
@@ -1300,7 +1307,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
         has["START_ICON"] = next((p["icon"] for p in panels if XFCE_ITEMS["start"] in p["plugins"]), 0)
         # START_SIZE: the size Cinnamon draws it at; Xfce draws it bigger (start-button/khe/xfce.css) in a place as big as
         # START_ICON, and the patch round it is that much wider on Cinnamon.
-        has["START_SIZE"] = start_size(mods, given)
+        has["START_SIZE"] = xfce_start_size(mods, given)
         # TRAY_ICON: the tray's icon size on the panel that holds it (xfce.write_panels puts it in the systray's
         # icon-size), for its buttons to be as wide as Cinnamon's patch round them.
         has["TRAY_ICON"] = next((p.get("tray", 16) for p in panels if XFCE_ITEMS["tray"] in p["plugins"]), 16)
@@ -1334,7 +1341,7 @@ def compose_xfce(mods, sel, variant, labels=None, pins=None):
                **has, **palette, **by_variant(m.get("vars", {}), variant), **derived(m, xfce_options(m, sel[slot], variant))}
         env.pop("use", None)
         if slot == "start-button":
-            env["size"] = start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
+            env["size"] = xfce_start_size(mods, given)  # as Cinnamon draws it (build_look): the top bar's, the apps' size
         css = render((m["dir"] / m["xfce"]["css"]).read_text(encoding="utf-8"), env, f"{slot}/{m['id']}/xfce")
         if css.strip():  # nothing for the options picked (the clock without seconds): no heading either
             parts.append(f"/* ===== {slot}: {m['id']} ===== */\n{css}")
@@ -2021,6 +2028,10 @@ def legacy_sel(mods, sel, variant="light"):
                if x["key"] == "mark_color" else None} - {None}
         if x.get("auto") and cleaned[x["key"]] in own:
             cleaned[x["key"]] = AUTO
+    if isinstance(old.get("icon"), int):
+        # The size picked, not the biggest that style had (32 px the shelf, 40 the islands, 48 the bar): past it "Cỡ biểu
+        # tượng" changed nothing on Xfce.
+        cleaned["icon"] = old["icon"]
     return {**sel, "taskbar": {"use": old["use"], **cleaned}}
 
 
@@ -2095,6 +2106,36 @@ def layout(mods, sel):
                 applets.append(f"panel{n}:{z}:{order}:{uuid}:{inst}")
     return {"panels-enabled": enabled, "enabled-applets": applets, "panels-height": heights,
             "panels-autohide": hide, "zones": zones}
+
+
+KEYBOARD = ("keyboard@cinnamon.org", 26)
+
+
+def types_with_ibus():
+    """Whether this account chose IBus (its engines are among Cinnamon's input sources) in place of Lotus. Lotus shows
+    its V in the tray itself; for IBus the bars had nothing that says which engine is on."""
+    import apply
+    try:
+        own = (HOME / ".config/caramos/input-method").read_text(encoding="utf-8").strip() == "own"
+    except (OSError, ValueError):
+        own = False
+    try:
+        own = own or re.search(r"(?m)^\s*run_im\s+ibus\b", (HOME / ".xinputrc").read_text(encoding="utf-8")) is not None
+    except (OSError, ValueError):
+        pass
+    return own and "('ibus', " in apply.run("gsettings", "get", "org.cinnamon.desktop.input-sources", "sources")
+
+
+def with_keyboard(applets):
+    """enabled-applets with Cinnamon's own sign of the input method right after the tray. For an account with IBus alone:
+    beside Lotus the applet would tell Cinnamon's tray that it stands for the input method."""
+    out, order = [], {}
+    for applet in applets:
+        panel, zone, _, uuid, inst = applet.split(":")
+        for item in [(uuid, inst)] + ([KEYBOARD] if uuid == ITEMS["tray"][0] else []):
+            n = order[panel, zone] = order.get((panel, zone), -1) + 1
+            out.append(f"{panel}:{zone}:{n}:{item[0]}:{item[1]}")
+    return out
 
 
 def luminance(hexcolor):
@@ -2350,8 +2391,10 @@ def xfce_description(m):
 
 def xfce_option(o):
     """An option as Xfce shows it: without its choices marked "xfce": false (a Thanh trên in "Một thanh nổi" is only
-    Cinnamon's). The same option when it has none."""
+    Cinnamon's), its slider only up to "xfce_max". The same option when it has neither."""
     have = plugin_features()
+    if "xfce_max" in o:
+        o = {**o, "max": o["xfce_max"]}
     if not any(xfce_off(c, have) for c in o.get("choices", [])):
         return o
     return {**o, "choices": [c for c in o["choices"] if not xfce_off(c, have)]}
@@ -3682,10 +3725,36 @@ def start_size(mods, sel):
     """The size Cinnamon draws the Start button's picture at (build_look): on the top bar as big as the bar's icons
     (top_start_size); among the apps as big as theirs (owner 17/12, "lệch size ở giữa": Windows, Unity); else its own
     "Cỡ". sel: the look's modules, the taskbar in blocks (not legacy_sel's)."""
+    return top_start_size(mods, sel) or int(
+        sel["taskbar"]["apps_icon"] if start_with_apps(sel) else sel["start-button"]["size"])
+
+
+def start_with_apps(sel):
+    """Whether the taskbar in blocks has the Start button among the apps: one of them, as big as they are."""
     tb = sel["taskbar"]
-    return top_start_size(mods, sel) or (
-        int(tb["apps_icon"]) if "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
-        else int(sel["start-button"]["size"]))
+    return "apps_icon" in tb and tb.get("start_place") == tb.get("apps_place")
+
+
+START_AIR = 8  # px: the bar leaves half of it over and under the Start button's picture, and its circle is that much wider
+
+
+def start_room(tb, size, own):
+    """The "start_icon" of the taskbar in blocks for a Start button of this size, by which the bar's height counts it
+    (panel_size): the look's own while the other icons' bar holds it (36 px on the CaramOS look's 56 px bar), else what
+    makes the bar high enough."""
+    air = 2 * int(tb["pad"])
+    if int(size) + START_AIR <= max(int(tb["apps_icon"]), int(tb["tray_icon"]), int(own)) + air:
+        return own
+    return int(size) + START_AIR - air
+
+
+XFCE_START_MAX = 40  # xfce4-panel's button is as big as the bar's icons: a bigger picture is cut off (khe/xfce.css)
+
+
+def xfce_start_size(mods, sel):
+    """start_size() on Xfce, where a Start button apart from the apps has no room of its own."""
+    size = start_size(mods, sel)
+    return size if start_with_apps(sel) else min(size, XFCE_START_MAX)
 
 
 def top_start_size(mods, sel):
@@ -3704,6 +3773,8 @@ def build_look(mods, sel, variant, orig, pins):
     import apply
     theme = mods["windows"][sel["windows"]["use"]]["set"][variant]
     look = layout(mods, sel)
+    if types_with_ibus():
+        look["enabled-applets"] = with_keyboard(look["enabled-applets"])
     look.update(theme=theme["theme"],
                 icons=mods["icons"][sel["icons"]["use"]]["set"][variant],
                 cursor=apply.own_cursor(mods["cursor"][sel["cursor"]["use"]]["set"]),
@@ -4105,7 +4176,7 @@ def first_run_wanted():
     """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (CaramOS Looks opened
     before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
     first-login windows wait while the mark is there and the chooser is not up yet."""
-    if not FIRST_RUN.exists() or xfce_beside():  # there the mark waits for the first Cinnamon login
+    if not FIRST_RUN.exists() or beside():  # there the mark waits for the first login of CaramOS's own desktop
         return False
     if SYSTEM_LOOK.exists():
         FIRST_RUN.unlink(missing_ok=True)
@@ -4164,11 +4235,30 @@ def xfce_beside():
     return not xfce.parts_here()
 
 
+def cinnamon_beside():
+    """The other way round: a Cinnamon session on CaramOS Xfce (`apt install cinnamon`), without CaramOS's Start menu,
+    which only caramos-settings-cinnamon has. A look's bar had no Start button there. Only where the session says that
+    it is Cinnamon: root's commands (pkexec) name no desktop."""
+    if "X-Cinnamon" not in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") or any((d / ESSENTIAL[0]).is_dir() for d in applet_dirs()):
+        return False
+    import xfce
+    return xfce.parts_here()
+
+
+def beside():
+    """Whether this session is of a desktop installed beside CaramOS's own: nothing of it is changed."""
+    return xfce_beside() or cinnamon_beside()
+
+
 def beside_words():
     """What the person is told there, in CaramOS Looks's window (customize.Beside): the line on top, also on stderr with
-    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has Cinnamon."""
+    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has that desktop."""
+    if desktop() == "cinnamon":
+        return (tr("CaramOS Looks chưa dùng được trong Cinnamon"),
+                tr("Máy chưa cài các gói của CaramOS bản Cinnamon, nên thanh tác vụ và giao diện Cinnamon vẫn giữ nguyên."),
+                tr("Muốn đổi giao diện, bạn đăng nhập vào Xfce rồi mở CaramOS Looks."))
     return (tr("CaramOS Looks chưa dùng được trong Xfce"),
-            tr("Máy chưa cài các gói của CaramOS bản Xfce, nên thanh tác vụ và giao diện Xfce vẫn giữ nguyên."),
+            tr("Thanh tác vụ và màn hình nền ở đây là của Xfce, không phải của CaramOS, nên vẫn giữ nguyên."),
             tr("Muốn đổi giao diện, bạn đăng nhập vào Cinnamon rồi mở CaramOS Looks."))
 
 
@@ -4178,8 +4268,8 @@ ANYWHERE = {"-h", "--help", "list", "css", "export", "refresh"}
 
 
 def not_here(argv):
-    """Whether this command would change the desktop in a session where it must not (xfce_beside())."""
-    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and xfce_beside()
+    """Whether this command would change the desktop in a session where it must not (beside())."""
+    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and beside()
 
 
 def own_align():
@@ -4936,9 +5026,10 @@ def remember(new, own_wallpaper=False):
     HISTORY.mkdir(parents=True, exist_ok=True)
     have = history()
     n = int(have[-1].stem) + 1 if have and have[-1].stem.isdigit() else 1
-    (HISTORY / f"{n:06d}.json").write_text(json.dumps(
+    import apply
+    apply.write_whole(HISTORY / f"{n:06d}.json", json.dumps(
         {**{k: cur[k] for k in LOOK_KEYS if k in cur}, **({"own-wallpaper": True} if own_wallpaper else {})},
-        ensure_ascii=False, indent=1), encoding="utf-8")
+        ensure_ascii=False, indent=1))
     for old in history()[:-HISTORY_KEEP]:
         old.unlink()
 
@@ -4979,11 +5070,19 @@ def undo(pending=False, quiet=False):
 def back(pending, quiet=False):
     if pending and not PENDING.exists():  # CaramOS Looks answered while this waited for the lock
         return
-    entries = history()
-    if not entries:
-        PENDING.unlink(missing_ok=True)
-        sys.exit(NOTHING_TO_UNDO)
-    a = json.loads(entries[-1].read_text(encoding="utf-8"))
+    a = None
+    while a is None:
+        entries = history()
+        if not entries:
+            PENDING.unlink(missing_ok=True)
+            sys.exit(NOTHING_TO_UNDO)
+        try:
+            a = json.loads(entries[-1].read_text(encoding="utf-8"))
+        except ValueError:
+            pass
+        if not isinstance(a, dict):  # cut off by a full disk or a crash: Hoàn tác goes to the look before it
+            a = None
+            entries[-1].unlink()
     try:
         run(a.get("modules", {}), a.get("variant", "light"), a.get("pins"), a.get("restore", False),
             preset_id=a.get("preset"), keep=False, partial=True,
@@ -5534,6 +5633,15 @@ def cinnamon_wrote(mods, look, now):
     return False
 
 
+def hiding_lost(look, now):
+    """Whether the hiding of the look's bars never came: the look has two, and the account's list names one of them or
+    none ("1:false" under the macOS look of 1.6.0.1, whose Dock then never hid). Cài đặt keeps an entry for every bar,
+    so a list like that is nobody's choice."""
+    bars, listed = ({entry.split(":")[0] for entry in layout["panels-autohide"]} for layout in (look, now))
+    return (now["panels-enabled"] == look["panels-enabled"] and now["panels-height"] == look["panels-height"]
+            and len(bars) > 1 and listed < bars)
+
+
 def heights_again():
     """Before Cinnamon starts, once per account: the look's own heights and hiding for its bars, where Cinnamon wrote
     its own over them (cinnamon_wrote()). The macOS look's Dock stood a third below the edge of the screen and never
@@ -5548,7 +5656,8 @@ def heights_again():
         dump = subprocess.run(["dconf", "dump", "/"], capture_output=True, text=True, check=True).stdout
         own = apply.dconf_values(dump)
         keys = ("panels-height", "panels-autohide", "panels-enabled", "enabled-applets")
-        if cinnamon_wrote(mods, look, {key: strv(own.get(("org/cinnamon", key))) for key in keys}):
+        now = {key: strv(own.get(("org/cinnamon", key))) for key in keys}
+        if cinnamon_wrote(mods, look, now) or hiding_lost(look, now):
             text = "[org/cinnamon]\n" + "".join(f"{key}={look[key]}\n" for key in keys[:2])
             subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
     apply.STATE.mkdir(parents=True, exist_ok=True)
@@ -5620,6 +5729,8 @@ def refresh():
     if xfce_beside():
         mend_beside()
         return
+    if cinnamon_beside():
+        return
     if desktop() == "xfce":
         import xfce
         try:
@@ -5657,12 +5768,13 @@ def refresh():
                 lost.append(f"stylesheet ({e!r})")
             else:
                 write_css(css)
+                if desktop() == "xfce":
+                    gtk = refresh_layer(mods, sel, a) or gtk
                 if apply.USER_GTK.exists() and apply.USER_GTK.read_text().startswith(apply.MARK):
                     # Xfce's line for a bar's strip stays while the look has one (xfce_user_gtk)
                     plain = XFCE_WRAPPER_PLAIN if XFCE_WRAPPER_PLAIN in apply.USER_GTK.read_text() else ""
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
-                    refresh_layer(mods, sel, a)
                     apply.sleep_icon()  # the moon of "Ngủ" (caramos-launcher): before, only a change of look wrote it
                 else:
                     apply.launcher_options(launcher_js_options(sel))  # launcher.js takes "power" from here
@@ -5687,17 +5799,48 @@ def refresh_glass(sel, a):
     menu_glass(sel, [pic, own_wallpaper_in(pic, False), own_wallpaper_in(pic, True), *had])
 
 
+def bar_as_it_stands(mods, sel, a):
+    """Xfce, before the desktop starts: (sel, whether compose_xfce() has to fit the dock to the screen) for a stylesheet
+    that belongs to the bar on the screen. A login writes no setting of the panel, so the bar keeps the size that the
+    last change of look gave it. That is not always the one picked: up to CaramOS 1.7.0.3 the apps grew no further than
+    their style's limit (32 px in the CaramOS look), and a dock between two corners is as small as its screen needed.
+    A stylesheet for the size picked shrank the Start button and the pills of such a bar. What was picked stays in
+    active.json, and the next change of look gives the bar and the stylesheet that size together. docklike's own size
+    counts only where more of the panels fit it than the size picked: alone, it may be a person's change."""
+    import xfce
+    tb = sel.get("taskbar", {})
+    size = xfce.read_rc(xfce.DOCKLIKE).get("iconSize", "")
+    if "apps_icon" not in tb or not re.fullmatch(r"[0-9]{1,3}", size):
+        return sel, True
+    if int(size) == int(tb["apps_icon"]):
+        return sel, False
+    values = xfce.xml_channel(xfce.PANEL)
+
+    def fits(one):
+        """How many sizes of the bars in the panel's file are those of this look."""
+        near = legacy_sel(mods, one, a["variant"])
+        return sum(values.get(f"/panels/panel-{n}/{key}") == str(p[at])
+                   for n, p in enumerate(xfce_layout(mods, near, a.get("pins"), xfce_trays(mods, one)), start=1)
+                   for key, at in (("size", "size"), ("icon-size", "icon")) if p["slot"] == "taskbar")
+    drawn = {**sel, "taskbar": {**tb, "apps_icon": int(size)}}
+    return (drawn, False) if fits(drawn) > fits(sel) else (sel, True)
+
+
 def refresh_layer(mods, sel, a):
-    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet). From
-    xfconf's files, never xfconfd: an xfconfd started this early would lack the session's XDG_CONFIG_DIRS, with
-    CaramOS's panel defaults in it, and the panel starting next would drop every plugin it found without a type."""
+    """Xfce: the theme layer of the look in use again, under its own name (the session has not read it yet), for the bar
+    as it stands (bar_as_it_stands()). From xfconf's files, never xfconfd: an xfconfd started this early would lack the
+    session's XDG_CONFIG_DIRS, with CaramOS's panel defaults in it, and the panel starting next would drop every plugin
+    it found without a type. -> gtk.css for that bar (compose()), None when it is the one of sel."""
     import xfce
     current = xfce.xml_channel("xsettings").get("/Net/ThemeName")
     if current not in xfce.LAYERS:
-        return
-    look = xfce_look(mods, sel, a["variant"], {},
-                     compose_xfce(mods, sel, a["variant"], a.get("labels"), a.get("pins")), a.get("pins"))
+        return None
+    shown, fit = bar_as_it_stands(mods, sel, a)
+    gtk = None if shown is sel else compose(mods, shown, a["variant"], labels=a.get("labels"))[1]
+    look = xfce_look(mods, shown, a["variant"], {},
+                     compose_xfce(mods, shown, a["variant"], a.get("labels"), a.get("pins"), fit=fit), a.get("pins"))
     xfce.write_layer(look["theme"], look["css"], current, look.get("islands"), same=True)
+    return gtk
 
 
 def parse_changes(args, chosen):

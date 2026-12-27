@@ -6,5 +6,7 @@ ConditionUser=!@system
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/caramos-ota/session-log-limit
+# It only speaks when a log was cut; the Feedback app reads the journal from warnings up.
+SyslogLevel=warning
 Nice=10
 IOSchedulingClass=idle

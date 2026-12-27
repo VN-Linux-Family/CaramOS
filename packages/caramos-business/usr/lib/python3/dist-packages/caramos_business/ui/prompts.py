@@ -191,7 +191,7 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
     content.append(body)
     view.set_content(content)
     window.set_content(view)
-    state = {"answered": False, "timer": 0}
+    state: dict[str, Any] = {"answered": False, "timer": 0, "focus": None}
 
     def answer(value: str) -> None:
         if state["answered"]:
@@ -232,9 +232,9 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         if options["admin"]:
             body.append(common.secondary(_("From %s") % options["admin"]))
         if options["ack"]:
-            add_button(_("I have read it"), "read", "suggested-action").grab_focus()
+            add_button(_("I have read it"), "read", "suggested-action")
         else:
-            add_button(_("Close"), "closed", "suggested-action").grab_focus()
+            add_button(_("Close"), "closed", "suggested-action")
     elif kind == "countdown":
         action = options["action"]
         window.set_deletable(False)
@@ -244,6 +244,8 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                      "suspend": _("Sleep now")}[action]
         body.append(common.label(heading, "title-3"))
         clock = common.label(remaining_text(options["seconds"]), "prompt-time")
+        body.set_focusable(True)
+        state["focus"] = body  # without a Postpone the only button is "… now": Enter must not press it
         body.append(clock)
         body.append(common.label(_("Save your work now."), "paragraph"))
         left, minutes = options["postpones_left"], options["postpone_minutes"]
@@ -252,8 +254,8 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                                   "You can postpone it %d more times.", left) % left))
         add_button(now_label, "now")
         if left > 0 and minutes > 0:
-            add_button(ngettext("Postpone %d minute", "Postpone %d minutes", minutes) % minutes, "postpone",
-                       "suggested-action").grab_focus()
+            state["focus"] = add_button(ngettext("Postpone %d minute", "Postpone %d minutes", minutes) % minutes,
+                                        "postpone", "suggested-action")
         deadline = time.monotonic() + options["seconds"]
 
         def tick() -> bool:
@@ -339,16 +341,20 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                       max_content_height=420)
         scroller.set_child(lists)
         body.append(scroller)
-        add_button(_("I understand"), "ok", "suggested-action").grab_focus()
+        add_button(_("I understand"), "ok", "suggested-action")
         window.connect("map", lambda _window: mark_shown())
     elif kind == "frozen":
         window.set_title(_("Your machine is frozen"))
         body.append(common.label(_("Your machine is frozen"), "title-2"))
         body.append(common.label(_("Your machine undoes every change when it restarts. Save your files on the shared "
                                    "drive or on a USB drive."), "paragraph"))
-        add_button(_("I understand"), "ok", "suggested-action").grab_focus()
+        add_button(_("I understand"), "ok", "suggested-action")
     if kind != "banner":
         body.append(buttons)
+    if state["focus"] is not None:
+        # Only now is it in the window. Asked for earlier, GTK drops the wish and takes the first button: Enter, from somebody
+        # who was typing when the question came, said "Shut down now" and lost what was not saved.
+        state["focus"].grab_focus()
     fit_window(window, view, window.get_default_size()[0])
     window.present()
     return window

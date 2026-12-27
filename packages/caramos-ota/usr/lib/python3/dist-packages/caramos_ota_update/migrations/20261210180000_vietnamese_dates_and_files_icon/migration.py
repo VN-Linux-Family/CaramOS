@@ -22,10 +22,9 @@ from __future__ import annotations
 import hashlib
 import os
 import pwd
-import tempfile
 from pathlib import Path
 
-from caramos_ota_update import deferred
+from caramos_ota_update import deferred, home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Give the Files icon on the desktop its Vietnamese name"
@@ -84,8 +83,8 @@ def _safe_user_dir(directory: Path, home: Path, uid: int) -> bool:
     return home.resolve() in resolved.parents and resolved.stat().st_uid == uid
 
 
-def name_files(context, path: Path, uid: int | None) -> bool:
-    """Add the Vietnamese lines to path when it is CaramOS's launcher as shipped (owned by uid when given); context
+def name_files(context, path: Path, uid: int | None, home: Path) -> bool:
+    """Add the Vietnamese lines to path, which is in home (or /etc/skel), when it is CaramOS's launcher as shipped (owned by uid when given); context
     is a MigrationContext, or the deferred.Session of a login."""
 
     try:
@@ -103,23 +102,17 @@ def name_files(context, path: Path, uid: int | None) -> bool:
     context.log(f"Files icon in Vietnamese: {path}")
     if getattr(context, "dry_run", False):
         return True
-    # A new file renamed over the old one: nothing the user put in their folder can redirect this write.
-    fd, staging = tempfile.mkstemp(prefix=f".{NAME}.", dir=path.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(with_vietnamese(data.decode("utf-8")))
-            os.fchmod(handle.fileno(), info.st_mode & 0o7777)
-            if os.geteuid() == 0:
-                os.fchown(handle.fileno(), info.st_uid, info.st_gid)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(home, path.relative_to(home), with_vietnamese(data.decode("utf-8")), info.st_mode & 0o7777,
+                         (info.st_uid, info.st_gid))
+    except home_files.NotUsable as exc:
+        context.log(f"skip {path}: {exc}")
+        return False
     return True
 
 
 def run(context: MigrationContext) -> None:
-    name_files(context, SKEL_DESKTOP / NAME, None)
+    name_files(context, SKEL_DESKTOP / NAME, None, SKEL_DESKTOP.parent)
     for info in _desktop_users():
         if deferred.logged_in(info.pw_uid):
             deferred.queue_for_login(context, MIGRATION, LOGIN_STEP, info.pw_name, info.pw_uid)
@@ -129,7 +122,7 @@ def run(context: MigrationContext) -> None:
         if not _safe_user_dir(directory, home, info.pw_uid):
             context.log(f"skip {info.pw_name}: no usable Desktop folder at {directory}")
             continue
-        name_files(context, directory / NAME, info.pw_uid)
+        name_files(context, directory / NAME, info.pw_uid, home)
 
 
 # The next login ---------------------------------------------------------------------------------------------------
@@ -139,7 +132,7 @@ def name_files_at_login(session: deferred.Session) -> None:
     if not _safe_user_dir(directory, session.home, session.uid):
         session.log(f"no usable Desktop folder at {directory}")
         return
-    name_files(session, directory / NAME, session.uid)
+    name_files(session, directory / NAME, session.uid, session.home)
 
 
 LOGIN_ACTIONS = {LOGIN_STEP: name_files_at_login}

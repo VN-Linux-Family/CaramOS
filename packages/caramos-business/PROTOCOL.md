@@ -1873,11 +1873,12 @@ does in the users' sessions; the fourth adds keys that the agent sends and an ol
   wayland, `CLASS` user, `STATE` active or online, any seat) and starts a session part for each login whose user has
   none (no live `session.pid`) and that is older than 30 s (younger ones are autostart's):
   `systemd-run --user --machine=<user>@.host --quiet --collect --unit=caramos-business-session-<login>-<unix>
-  --setenv=<NAME>=<value>… /usr/lib/caramos-business/caramos-business-agent session`. The environment is that of a
+  --setenv=<NAME>… /usr/lib/caramos-business/caramos-business-agent session`. The environment is that of a
   program of the login (`/proc/<pid>/environ` holding the login's `XDG_SESSION_ID` and a display; best one that the
   session manager started, as autostart starts the session part: cinnamon-session's own environment lacks
-  `XDG_CURRENT_DESKTOP`, which then comes from the session file's `DESKTOP`), without the service manager's variables
-  (`INVOCATION_ID`, `JOURNAL_STREAM`, …). The part runs as the user under the user's systemd: a restart of the service
+  `XDG_CURRENT_DESKTOP`, which then comes from the session file's `DESKTOP`), and of it only what a session part uses: the
+  screen, the desktop, the language, the typing and the scale (`PASSED` in logins.rs). The command line has the names;
+  the values are in the environment of systemd-run. The part runs as the user under the user's systemd: a restart of the service
   does not stop it, and it ends with the login as an autostarted one does (`XDG_SESSION_ID`). Verified on caram1.5.0b:
   `systemd-run --user --machine=caram@.host` from root runs as caram, child of `systemd --user`.
 - **The notice comes before the first measures** (Law 91/2025/QH15, article 25). The session part keeps the notice in

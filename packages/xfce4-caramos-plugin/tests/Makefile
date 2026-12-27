@@ -8,9 +8,9 @@
 # src/workspaces/ (its entry point is src/caramos-workspaces.c), test-feedback with src/feedback/ (its entry point is
 # src/caramos-feedback.c), test-hotcorner with src/hotcorner/ (its program is src/caramos-hot-corner.c).
 # test-show-in-files runs the built program src/caramos-show-in-files.
-C_TESTS := lunar text look status copied-files widgets tooltips backends-dbus backends-system backends-media backends-hardware plugin \
+C_TESTS := lunar text look status copied-files widgets tooltips order backends-dbus backends-system backends-media backends-hardware plugin \
   plugin-xfconf
-LN_TESTS := model settings window follow pad appcenter winstart files spin
+LN_TESTS := model settings window follow pad appcenter winstart files spin zoom
 AN_TESTS := appname workspaces feedback hotcorner show-in-files
 # Python tests (they need nothing built).
 PY_TESTS := test-css-scope.py test-launcher.py test-launcher-dirs.py test-launcher-use.py

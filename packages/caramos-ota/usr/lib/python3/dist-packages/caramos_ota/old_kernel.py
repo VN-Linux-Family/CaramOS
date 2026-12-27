@@ -154,12 +154,7 @@ def free(run: Run, *, running: str | None = None) -> bool:
                 log_warn(f"{what} is not finished because of {', '.join(used)}, and the boot "
                          f"menu cannot be told to go on with {running}: left as it is")
                 return False
-            _write(DEFAULT, f"{OURS}the newest kernel has no working driver yet for a device of this computer.\n"
-                            f"# The system update deletes this file when it has.\n# kernel: {running}\n"
-                            f"# drivers: {', '.join(used)}\n"
-                            "# What somebody chose to start stands, also when they choose it later.\n"
-                            f"GRUB_TOP_LEVEL='/boot/vmlinuz-{running}'\n"
-                            f"[ \"${{GRUB_DEFAULT:-0}}\" != 0 ] || GRUB_DEFAULT='{entry}'\n")
+            _write(DEFAULT, _default_text(running, used, entry))
             if only_the_driver:     # else the script of the kernel does it
                 code, output = _write_menu(run)
                 if code != 0:
@@ -173,6 +168,56 @@ def free(run: Run, *, running: str | None = None) -> bool:
         return False
     log_warn(f"{what} is finished without {', '.join(sorted(drivers))}"
              + (f"; this computer goes on starting {kept()}" if kept() else ""))
+    return True
+
+
+def _default_text(running: str, used: list[str], entry: str) -> str:
+    return (f"{OURS}the newest kernel has no working driver yet for a device of this computer.\n"
+            f"# The system update deletes this file when it has.\n# kernel: {running}\n"
+            f"# drivers: {', '.join(used)}\n"
+            "# What somebody chose to start stands, also when they choose it later.\n"
+            f"GRUB_TOP_LEVEL='/boot/vmlinuz-{running}'\n"
+            f"[ \"${{GRUB_DEFAULT:-0}}\" != 0 ] || GRUB_DEFAULT='{entry}'\n")
+
+
+def _only_for_some_kernels(module: str) -> bool:
+    """The driver's own dkms.conf rules out kernels (BUILD_EXCLUSIVE_*): that it is not built for one is then no fault,
+    and a newer kernel may bring the driver itself."""
+
+    return bool(re.search(r"^\s*BUILD_EXCLUSIVE_", _read(f"var/lib/dkms/{module}/source/dkms.conf"), re.MULTILINE))
+
+
+def hold(run: Run, *, running: str | None = None) -> bool:
+    """With a whole dpkg: the newest kernel is installed, but a driver that the running kernel uses is not built for it.
+    So it is after `RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a` by hand, which finishes the kernel without the
+    driver. The computer goes on starting the running kernel, as free() has it, until look_again()
+    sees the driver built. Only before the computer was started with the newest kernel: then the driver is not there
+    already, and this does not choose another kernel for the person. True when the boot menu was written so."""
+
+    running = running or os.uname().release
+    newest = _newest()
+    if kept() or not newest or newest == running or not (ROOT / f"boot/initrd.img-{newest}").exists():
+        return False
+    used = sorted(name for name, uses in dkms_trial.to_build(newest, running, ROOT / "var/lib/dkms").items()
+                  if uses and not _only_for_some_kernels(name))
+    if not used:
+        return False
+    own, entry = _own_default(), menu_entry(running)
+    if not entry or own and not _kernel_can_go_first(own):
+        log_warn(f"Kernel {newest} has no {', '.join(used)}, and the boot menu cannot be told to go on with {running}: "
+                 "left as it is")
+        return False
+    try:
+        _write(DEFAULT, _default_text(running, used, entry))
+    except OSError as error:
+        log_warn(f"Kernel {newest} has no {', '.join(used)}; the boot menu stays as it is: {error}")
+        return False
+    code, output = _write_menu(run)
+    if code != 0:
+        (ROOT / DEFAULT).unlink(missing_ok=True)
+        log_warn(f"Kernel {newest} has no {', '.join(used)}, and update-grub failed (exit code {code}): {output[-300:]}")
+        return False
+    log_warn(f"Kernel {newest} was finished without {', '.join(used)}; this computer goes on starting {running}")
     return True
 
 
@@ -213,10 +258,12 @@ def _write_menu(run: Run) -> tuple[int, str]:
         new.with_name(f"{new.name}.new").unlink(missing_ok=True)
 
 
-def look_again(run: Run) -> None:
+def look_again(run: Run, *, running: str | None = None) -> None:
     """At each system update, with a whole dpkg: the files of free() go when no driver needs them any more. DEFAULT goes
-    when each driver that the kept kernel uses is built for the newest one, or its package is gone. Files of the same
-    name that somebody else wrote stay."""
+    when each driver that the kept kernel uses is built for the newest one, or its package is gone, and also when the
+    person started the newest kernel by hand (under "Advanced options"): that choice stands from then on, as hold()
+    never chooses another kernel for a computer that runs the newest. Files of the same name that somebody else wrote
+    stay."""
 
     if (ROOT / GOING).exists() and not (ROOT / DEFAULT).exists():
         os.replace(ROOT / GOING, ROOT / DEFAULT)     # cut before the menu was written: it still has the old default
@@ -228,7 +275,8 @@ def look_again(run: Run) -> None:
     if release and newest and not (ROOT / f"boot/initrd.img-{newest}").exists():
         log_warn(f"The boot menu keeps kernel {release}: {newest} has no initrd")   # it would not find its own disk
         return
-    if release and not any(missing.values()):
+    chosen = bool(release) and newest != release and newest == (running or os.uname().release)
+    if release and (not any(missing.values()) or chosen):
         os.replace(ROOT / DEFAULT, ROOT / GOING)
         code, output = _write_menu(run)
         if code != 0:
@@ -236,6 +284,10 @@ def look_again(run: Run) -> None:
             log_warn(f"The boot menu keeps kernel {release}: update-grub failed (exit code {code}): {output[-300:]}")
             return
         (ROOT / GOING).unlink(missing_ok=True)
-        log_info(f"Every driver works with kernel {newest}: the computer starts it from now on, not {release}")
+        if any(missing.values()):
+            log_info(f"Kernel {newest} was started by hand without {', '.join(sorted(missing))}: the computer starts it "
+                     f"from now on, not {release}")
+        else:
+            log_info(f"Every driver works with kernel {newest}: the computer starts it from now on, not {release}")
     if skips and not missing:
         (ROOT / SKIP).unlink()

@@ -26,13 +26,14 @@ import logging
 import os
 import select
 import shutil
+import stat
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import (checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
+from . import (again, checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
                texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
@@ -61,6 +62,8 @@ INHIBITOR_SECONDS = 10
 # So often the download and the rehearsal are done, when something newer has come out or somebody has changed the computer
 # meanwhile. After that nothing begins.
 ROUNDS = 5
+# Problems of an offer that only say that a source does not answer now (checks.py): after a yes they end the download.
+UNREADABLE = ("source", "offline")
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
@@ -135,6 +138,17 @@ def examine(view: View, say: Callable[[Mapping], None]) -> Found | dict:
 def _message(offer: Offer) -> dict:
     """As it comes out of a file or a pipe."""
     return json.loads(json.dumps({"type": "offer", **dataclasses.asdict(offer)}))
+
+
+def _only_unreadable(found: Found | dict) -> str:
+    """When the only problems that stop this offer are sources that cannot be read now (no network, a server away): their
+    lines, as _difference() writes them. "" otherwise."""
+    if not isinstance(found, Found):
+        return ""
+    stopping = [problem for problem in found.offer["problems"] if problem["stops"]]
+    if not stopping or any(problem["code"] not in UNREADABLE for problem in stopping):
+        return ""
+    return "\n".join(f"{problem['code']}: {problem['detail']}".rstrip(": ") for problem in stopping)
 
 
 def _difference(old: Mapping, new: Mapping) -> str:
@@ -232,7 +246,7 @@ class Engine:
         """Nothing was changed, and nothing stays but the package."""
         log.info("not now")
         shutil.rmtree(self.view.work, ignore_errors=True)
-        (self.root / cli.STATUS).unlink(missing_ok=True)
+        cli.remove_status(self.root)
         return cli.NOT_FINISHED
 
     def _show(self, outcome: dict) -> bool:
@@ -303,6 +317,11 @@ class Engine:
             with contextlib.ExitStack() as held:
                 self._lock(held)
                 again = self._look(quiet=True)
+                if unreadable := _only_unreadable(again):
+                    # A server that does not answer now is no change of the offer: asked again, the person could only
+                    # say yes to the same thing once more, as often as the server is away. "Thử lại" of the result.
+                    log.warning("the sources cannot be read now, so the download ends here: %s", unreadable)
+                    return result("fetch-failed", unreadable)
                 if not isinstance(again, Found) or not again.fits(yes):
                     return again
                 # A newer version of something has come out since the download began: nobody has tried that one.
@@ -387,6 +406,8 @@ class Engine:
         made = journal.read(self.root)
         if made is None:
             return cli.CONVERTED
+        # Each start after a cut comes by here, also when only the window goes on with the work later.
+        again.note(self.view)
         if made.starts >= STARTS:
             log.warning("%s starts were not enough: the reminder after the login offers another try", made.starts)
             return cli.NOT_FINISHED
@@ -430,6 +451,8 @@ class Engine:
                 if code == "converted":
                     code, made.stage = "", FINISH_STAGE
                     journal.write(self.root, made)
+            if code in ("", "undone", "upgraded-only"):
+                again.run(self.view)
             if not code:
                 self._progress("finish", 98)
                 code = finish.run(made, self.root, boot=self.boot, host=Around(self, held))
@@ -574,10 +597,10 @@ class Around(finish.Host):
 
 
 @contextlib.contextmanager
-def inhibitor(why: str) -> Iterator[None]:
+def inhibitor(why: str, what: str = "shutdown:sleep:handle-lid-switch") -> Iterator[None]:
     """Hold back a shutdown, sleep and what a closed lid does: without the last one a laptop still goes to sleep. Without
     logind the work goes on all the same: a cut is what the journal is for."""
-    command = ["systemd-inhibit", "--what=shutdown:sleep:handle-lid-switch", "--who=CaramOS", f"--why={why}", "--mode=block",
+    command = ["systemd-inhibit", f"--what={what}", "--who=CaramOS", f"--why={why}", "--mode=block",
                "sh", "-c", "echo; exec cat"]
     try:
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -675,6 +698,7 @@ def start_log(root: Path) -> None:
     handlers: list[logging.Handler] = [logging.StreamHandler(), Memory()]
     try:
         (root / LOG).parent.mkdir(parents=True, exist_ok=True)
+        _for_administrators(root / LOG)
         handlers.append(logging.FileHandler(root / LOG, encoding="utf-8"))
     except OSError as error:
         print(f"{LOG}: {error}", file=sys.stderr)
@@ -683,6 +707,19 @@ def start_log(root: Path) -> None:
         log.addHandler(handler)
     log.setLevel(logging.INFO)
     log.propagate = False
+
+
+def _for_administrators(path: Path) -> None:
+    """apt names the software and the sources of the person: not for every account."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o640)
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            os.fchmod(fd, 0o640)
+            shutil.chown(fd, group="adm")
+    except (OSError, LookupError):
+        pass   # no such group, or not root: then it is root's alone
+    finally:
+        os.close(fd)
 
 
 class Memory(logging.Handler):

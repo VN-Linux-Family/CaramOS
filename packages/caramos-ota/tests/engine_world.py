@@ -573,8 +573,10 @@ class World:
         yield os, "execv", self._execv
         yield rollout, "time", SimpleNamespace(time=lambda: self.now)
         today, place, on_packages = stats.today, stats.place, seed.runs_on_packages
+        upgrade = stats.about_the_upgrade
         yield stats, "today", lambda now=None: today(now or datetime.fromtimestamp(self.now, timezone.utc))
         yield stats, "place", lambda root=None: place(root or self.root)
+        yield stats, "about_the_upgrade", lambda _root, now=None, look=None: upgrade(self.root, now, look)
         edition = handover.edition   # the daily check asks it whose packages to mark
         yield handover, "edition", lambda root=None: edition(self._here(root))
         yield seed, "runs_on_packages", lambda ledger=None, root=None: on_packages(ledger, self._here(root))
@@ -661,6 +663,7 @@ class World:
 
         os.environ[rollout.URL_ENV] = self.landing.rollout_url if answers else f"{NOWHERE}/api/rollout"
         os.environ["CARAMOS_OTA_STATS_URL"] = self.landing.stats_url if answers else f"{NOWHERE}/api/active"
+        os.environ["CARAMOS_OTA_OFFER_URL"] = self.landing.offer_url if answers else f"{NOWHERE}/api/upgrade-offer"
 
     def not_connected(self) -> None:
         """caramos-ota as it is before it is connected to the CaramOS site: no address to ask. The daily count goes to

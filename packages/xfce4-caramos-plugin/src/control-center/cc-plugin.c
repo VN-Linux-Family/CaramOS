@@ -24,6 +24,7 @@
 
 #include "cc-clockitem.h"
 #include "cc-control-center.h"
+#include "cc-order.h"
 #include "cc-today.h"
 
 #define CLOCK_PLUGIN "caramos-clock"
@@ -83,6 +84,7 @@ construct (XfcePanelPlugin *plugin)
   GtkWidget *box;
 
   stay_loaded ();
+  cc_order_install ();
   if (g_strcmp0 (xfce_panel_plugin_get_name (plugin), CLOCK_PLUGIN) == 0)
     {
       box = cc_clock_item_new ();

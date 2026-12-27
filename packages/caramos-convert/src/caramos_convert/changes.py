@@ -258,12 +258,23 @@ def owners(lower: Path, copy: Path, came: Iterable[str]) -> Owners:
             if listed.stem.partition(":")[0] in names:
                 states.update(line for line in lines if re.fullmatch(r"/var/lib/[^/]+", line))
         # The other name of a file that is diverted: every second line of three.
-        files.update(merged(line) for line in _lines(folder / "diversions")[1::3])
+        diverted = _lines(folder / "diversions")
+        files.update(merged(line) for line in diverted[1::3])
+        # What stands in its place is of a package as well when it is a link to a file of one (`*.replace` of caramos-desktop).
+        files.update(merged(line) for line in diverted[::3] if _target(root, line) in files)
         for link in (folder / "alternatives").glob("*"):
             files.update(_links(link))
         # A configuration file that its package keeps by itself.
         files.update(merged(line.partition(" ")[2]) for line in _lines(root / "var/lib/ucf/registry"))
     return Owners(frozenset(files), tuple(sorted(states - {"/var/lib/dpkg"})))
+
+
+def _target(root: Path, path: str) -> str:
+    """Where this link points to, as a path of that computer; "" when it is none."""
+    try:
+        return merged(os.path.normpath(os.path.join(os.path.dirname(path), os.readlink(root / path.lstrip("/")))))
+    except OSError:
+        return ""
 
 
 def _links(alternative: Path) -> list[str]:
@@ -290,9 +301,11 @@ def merged(path: str) -> str:
     return MERGED.sub(lambda match: f"/usr{match[0]}", path)
 
 
-def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str]) -> tuple[list[Path], collections.Counter[str]]:
+def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str],
+                  written: Iterable[re.Pattern[str]] = WRITTEN_BY_PROGRAMS) -> tuple[list[Path], collections.Counter[str]]:
     """The paths that a conversion may not touch, and how many there are of each kind. `moved`: what the journal of the
-    copy has moved aside."""
+    copy has moved aside. `written`: where programs write, so that a change there is nobody's loss."""
+    written = tuple(written)
     ours = {merged(str(path)) for path in (*moved, *MINT_LISTS, *OUR_FILES, *LEFTOVERS)}
     found: list[Path] = []
     counted: collections.Counter[str] = collections.Counter()
@@ -306,6 +319,6 @@ def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str]
             counted[change.kind] += 1
         elif change.is_one():
             counted[change.kind] += 1
-            if not any(pattern.match(path) for pattern in WRITTEN_BY_PROGRAMS):
+            if not any(pattern.match(path) for pattern in written):
                 found.append(change.path)
     return found, counted

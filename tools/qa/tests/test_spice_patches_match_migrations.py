@@ -84,7 +84,7 @@ class SpicePatchesMatchMigrationsTest(unittest.TestCase):
                 *(path.read_text(encoding="utf-8") for path in files)
             )
             self.assertIsNotNone(expected)
-            (patch,) = patches[6:]
+            patch = patches[6]   # later ones are the package's own
             before = {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
             spices.apply_patch(patch, folder)
             after = {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}

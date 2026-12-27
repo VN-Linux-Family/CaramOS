@@ -3,7 +3,8 @@
 A system built from the CaramOS 1.7 packages has neither a migration ledger nor /etc/caramos-release, and caramos-ota
 refuses to run without both. caramos-settings-common's postinst therefore runs `caramos-package-helper seed`, which:
 - writes the ledger with every timestamp migration marked "superseded by package" (what they did, the packages do)
-  and a "seeded" record, which the handover (design 4.5) reads to know the system was built from packages;
+  and a "seeded" record, which the handover (design 4.5) reads to know the system was built from packages; the same on
+  CaramOS 2.0, where no migration is offered anyway (registry.for_this_series);
 - then writes /etc/caramos-release.
 The ledger comes first: a seed cut between the two writes leaves a seeded ledger without a release file, and the next
 run of the postinst (`dpkg --configure -a`) writes the missing file. So "a release file and no ledger" can only be a
@@ -17,6 +18,8 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+
+from caramos_ota import series
 
 from .ledger import MigrationLedgerError, load_ledger, replace_file, save_ledger
 from .registry import MigrationDescriptor
@@ -47,7 +50,13 @@ def runs_on_packages(ledger: dict[str, Any] | None = None, root: Path = Path("/"
 
     Without `ledger`, the one under `root` is read, and one that cannot be read counts as not seeded. Having the
     packages installed is not the test: a handover cut before its marker has them, and still has steps to run.
+
+    Always, on a series that never had migrations (CaramOS 2.0), whatever the ledger says or if it is lost: nothing of
+    the handover starts there.
     """
+
+    if not series.here(root).migrations:
+        return True
 
     if ledger is None:
         try:
@@ -93,14 +102,14 @@ def seed_ledger(
             # The version of the caramos-ota that runs now, not seeded["version"]: if caramos-ota was upgraded between
             # the cut and this run, the release file must not claim the older one. resolve_plan does not look at the
             # version for timestamp migrations, so no migration decision changes.
-            _write_release_file(release_path, caramos_release_content(product_version))
+            _write_release_file(release_path, caramos_release_content(product_version, series.here(root)))
             return RESUMED
         return LEDGER_EXISTS
     if os.path.lexists(release_path):
         return RELEASE_FILE_EXISTS
 
     # Checked before the ledger is written, so an invalid version leaves nothing behind.
-    content = caramos_release_content(product_version)
+    content = caramos_release_content(product_version, series.here(root))
     ledger = {
         "schema": 1,
         "applied_migrations": [

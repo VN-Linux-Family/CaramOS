@@ -632,6 +632,7 @@ def configure_once() -> None:
 
 
 DPKG_UPDATES = Path("/var/lib/dpkg/updates")
+DPKG_LOCKS = (Path("/var/lib/dpkg/lock-frontend"), Path("/var/lib/dpkg/lock"))
 
 
 def dpkg_interrupted(updates: Path | None = None) -> bool:
@@ -648,11 +649,16 @@ def dpkg_interrupted(updates: Path | None = None) -> bool:
 
 def finish_interrupted_dpkg() -> bool:
     """dpkg --configure -a when dpkg was interrupted, asking nothing, as every dpkg run of the OTA; whether dpkg is
-    usable afterwards. While another dpkg runs, its journal is there too, but it holds dpkg's lock: this run then fails
-    at once and changes nothing."""
+    usable afterwards. While another dpkg runs, its journal is there too, but it holds dpkg's lock, and
+    dpkg --configure -a would fail at once: nothing was interrupted then, and nothing is done."""
+
+    from . import auto_update
 
     if not dpkg_interrupted():
         return True
+    if auto_update.apt_busy(DPKG_LOCKS):
+        log_info("Another program is installing software at this moment; dpkg has nothing to finish")
+        return False
     log_warn("dpkg was interrupted (the computer was turned off or shut down while it installed): "
              "finishing its work first with dpkg --configure -a")
     print("Finishing an install that was interrupted (dpkg --configure -a)...")

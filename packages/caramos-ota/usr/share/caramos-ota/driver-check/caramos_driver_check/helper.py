@@ -50,6 +50,8 @@ from caramos_ota.apt import UNFINISHED_STATES
 from caramos_ota.diskspace import (  # noqa: F401
     BOOT_MARGIN, KERNEL_FILES, MIB, ROOT_MARGIN, Needs, Shortage, mount_point, shortages)
 
+from caramos_ota.privilege import open_lock
+
 from . import canon_capt
 from .drivers import NVIDIA_DRIVER, ON_INSTALL_MEDIA, one_click
 from .events import emit
@@ -359,10 +361,10 @@ def _dpkg_states() -> str:
 
 
 def _packages_here() -> dict[str, str]:
-    """{package: state} of what is installed, wholly or in part."""
+    """{package: state} of what is installed, wholly or in part, or removed with its configuration kept."""
 
     rows = (line.split() for line in _dpkg_states().splitlines())
-    return {row[0]: row[1] for row in rows if len(row) > 1 and row[1][1:2] not in ("n", "c")}
+    return {row[0]: row[1] for row in rows if len(row) > 1 and row[1][1:2] != "n"}
 
 
 def _would_go(names: list[str]) -> set[str]:
@@ -399,11 +401,12 @@ def take_back(before: dict[str, str], useless: bool = False, planned: frozenset[
 
     A driver that DKMS builds on this computer may not build for its kernel. dpkg then keeps the package half
     configured and fails at every later install, and what came with it may keep the open driver from loading: no Wi-Fi,
-    no graphics card. The packages that were here before stay, also a broken one.
+    no graphics card. The packages that were here before stay, also a broken one. One that had been removed and had
+    left its configuration ("rc") is only removed again: that configuration was here before.
     """
 
     new = {name: state for name, state in _packages_here().items()
-           if name not in before and name.split(":")[0] in planned}
+           if state[1:2] != "c" and before.get(name, "un")[1:2] in ("n", "c") and name.split(":")[0] in planned}
     if not new or not (useless or any(state[1:2] in UNFINISHED_STATES for state in new.values())):
         return
     names = sorted(new)
@@ -411,7 +414,11 @@ def take_back(before: dict[str, str], useless: bool = False, planned: frozenset[
     others = {name.split(":")[0] for name in _would_go(names)} - {name.split(":")[0] for name in names}
     if others:
         emit("log", line=f"It stays: {' '.join(sorted(others))} would go too")
-    elif run_apt(["purge", "-y", "--", *names], 95, 95) != 0:
+        return
+    # apt purges all that it removes or nothing, so the ones whose configuration stays go first, with the others.
+    unknown = [name for name in names if name not in before]
+    steps = [["purge", unknown]] if unknown == names else [["remove", names], ["purge", unknown]]
+    if any(run_apt([verb, "-y", "--", *some], 95, 95) != 0 for verb, some in steps if some):
         emit("log", line="What came with the driver could not be removed again")
 
 
@@ -482,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
     if os.geteuid() != 0:
         print("caramos-driver-check-helper must run as root (through pkexec)", file=sys.stderr)
         return EXIT_USAGE
-    with LOCK_FILE.open("w") as lock:
+    with open_lock(LOCK_FILE) as lock:
         try:
             # A printer plugged in during an install or a removal is set up once that is over.
             fcntl.flock(lock, fcntl.LOCK_EX if command == "setup" else fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any
 
+from caramos_ota import series
 from caramos_ota.constants import RELEASE_FILE
 from caramos_ota.i18n import _, localized, prefers_vietnamese
 from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
@@ -109,10 +110,11 @@ def version_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
-    """(title, description) of each change the update brings, in this session's language.
+    """(title, description) of each change the update brings, in this session's language, the newest first: who comes
+    over several versions at once reads first what the newest one brings.
 
-    A change named by its migration ID (old state files) shows its description alone. The hotfixes the update brings
-    follow the migrations, a row each with their own title and notes; without them, the daily check's entry for an
+    A change named by its migration ID (old state files) shows its description alone. The versions the update brings
+    come before the migrations, a row each with their own title and notes; without them, the daily check's entry for an
     update that only changes the version number says so in words.
     """
 
@@ -133,7 +135,7 @@ def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:
             description = ""
         if title:
             rows.append((title, description))
-    rows += hotfixes
+    rows = hotfixes + rows[::-1]   # the plan has the migrations in the order in which they run
     return rows or [(_("CaramOS update"), "")]
 
 
@@ -165,7 +167,7 @@ def _read_release_info() -> ReleaseInfo | None:
     return ReleaseInfo(
         name="CaramOS",
         version=format_value(values.get("VERSION")),
-        codename=format_value(values.get("UBUNTU_CODENAME"), "noble"),
+        codename=format_value(values.get("UBUNTU_CODENAME"), series.here().ubuntu),
         channel=format_value(values.get("CHANNEL"), "stable"),
     )
 

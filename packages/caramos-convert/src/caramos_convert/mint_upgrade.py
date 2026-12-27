@@ -290,7 +290,7 @@ def run(upgrade: MintUpgrade, view: View, journal: Journal, root: Path, progress
         sources.move(root, journal, {sources.MINT})
         cut.point("before-upgrade", root)
         replace_file(_place(root, MINT_LISTS[0]), upgrade.sources, folder=None)
-        there = _bring(upgrade.names, view, root, lambda percent: progress(percent * 9 // 10, 100))
+        there = _bring(upgrade.names, view, root, lambda percent, whole: progress(percent * 9 // 10, whole))
         if there:
             _bring_again(upgrade.names, view, root)
         if there and _is_target(view, root):
@@ -311,14 +311,15 @@ def run(upgrade: MintUpgrade, view: View, journal: Journal, root: Path, progress
     raise MintUpgradeError(_end(upgrade, view, journal, root, there))
 
 
-def _bring(names: list[str], view: View, root: Path, bar: Callable[[int], None]) -> bool:
+def _bring(names: list[str], view: View, root: Path, progress: Callable[[int, int], None]) -> bool:
     """Twice at most, with a repair after each. Whether every package is there in its new version."""
-    for _ in range(2):
+    for again in (0, 1):
+        bar, repair_bar = install.halves(progress, again)
         cut.point("before-upgrade", root)
         done = install.apt(view, names, bar=bar)
         cut.point("after-upgrade", root)
         # apt also fails when a program of the person does after the install.
-        if done or install.repair(view, root) and _nothing_left(view, names):
+        if done or install.repair(view, root, repair_bar) and _nothing_left(view, names):
             return True
     return False
 

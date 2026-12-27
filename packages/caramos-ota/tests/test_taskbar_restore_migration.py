@@ -15,6 +15,7 @@ from unittest import mock
 from caramos_ota_update import cinnamon_patches
 from caramos_ota_update.context import MigrationContext
 
+from computer_1x import on_noble as setUpModule  # noqa: F401
 import iso_1x
 
 ROOT = Path(__file__).parents[1]

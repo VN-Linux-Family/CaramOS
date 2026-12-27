@@ -57,6 +57,35 @@ class CoverTests(unittest.TestCase):
     def test_a_key_or_a_click_ends_it(self):
         self.assertIn("in (2, 4):  # KeyPress, ButtonPress", COVER.read_text(encoding="utf-8"))
 
+    def test_the_frames_take_a_small_share_of_the_x_server(self):
+        """cover-20: on 26.04 without a graphics card, 30 frames a second kept the login screen 4.7 s away."""
+        self.assertEqual(cover.pace([]), 1 / cover.FPS)
+        self.assertEqual(cover.pace([0.0005, 0.0005]), 1 / cover.FPS)  # a quick computer: 30 a second
+        self.assertAlmostEqual(cover.pace([0.004, 0.006]), 0.006 / cover.SHARE)  # a slow one: fewer
+        self.assertLessEqual(cover.SHARE, 0.1)
+
+    def test_the_share_holds_on_a_very_slow_computer_and_one_slow_frame_does_not_count(self):
+        """With a floor of a frame a second, a frame of 2 s came right after the one before (all the
+        server's time), and one frame of 2 s among quick ones kept the logo at one frame a second for five frames."""
+        for cost in (0.1, 0.5, 2.0):
+            self.assertGreaterEqual(cover.pace([cost] * 5) * cover.SHARE, cost - 1e-9)
+        self.assertAlmostEqual(cover.pace([0.004, 0.004, 2.0, 0.004, 0.004]), 0.004 / cover.SHARE)
+        for first in ([0.3], [0.3, 0.004]):  # a slow first frame does not stop the logo for 6 s
+            self.assertLessEqual(cover.pace(first), 1.0)
+        self.assertAlmostEqual(cover.pace([0.3, 0.004, 0.004]), 0.004 / cover.SHARE)
+
+    def test_it_waits_for_the_server_after_a_frame_and_raises_only_when_covered(self):
+        run = COVER.read_text(encoding="utf-8").split("    def run(self):")[1].split("\ndef main")[0]
+        self.assertEqual(run.count("XRaiseWindow"), 1)
+        self.assertLess(run.index("if above and now - raised >= RAISE:"), run.index("XRaiseWindow"))
+        self.assertLessEqual(cover.RAISE, 0.2)  # never later than the old raise five times a second
+        # events that a round trip read already wake no select: look at Xlib's queue first
+        self.assertLess(run.index("if x.XPending(self.d):  # read already"), run.index("select.select"))
+        self.assertIn("kind in (19, 22, 26) and event[5] not in (self.w, self.root)", run)  # Map-, Configure-, CirculateNotify
+        draw = run.index("self.draw(int(")
+        self.assertLess(draw, run.index("XSync", draw))
+        self.assertIn("(1 << 17) | (1 << 19)", COVER.read_text(encoding="utf-8"))  # SubstructureNotify on the root
+
 
 class StartTests(unittest.TestCase):
     """LightDM gives the screen up when its script fails: whatever is missing, the script succeeds."""
@@ -98,6 +127,42 @@ class StartTests(unittest.TestCase):
     def test_it_succeeds_whatever_fails(self):
         self.assertEqual(self.run_in("quiet splash", "caramos-khe", frames=False), (0, False))
         self.assertEqual(self.run_in("quiet splash", "caramos-khe", cover_script="exit 7\n"), (0, False))
+
+
+class LockedScreenTests(unittest.TestCase):
+    def xset(self, sessions: str, code: int = 0) -> list[str]:
+        """What the script asks of the X server that LightDM started, by the sessions that logind names on the seat:
+        "c4:user:active" is session c4 of class user in state active."""
+        with tempfile.TemporaryDirectory() as folder:
+            answers = "".join(f'"show-session {name} -p Class --value") echo {kind} ;; '
+                              f'"show-session {name} -p State --value") echo {state} ;; '
+                              for name, kind, state in (word.split(":") for word in sessions.split()))
+            ids = " ".join(word.split(":")[0] for word in sessions.split())
+            seat = f'"show-seat seat0 -p Sessions --value") echo "{ids}" ;; '
+            for name, text in (("loginctl", f'echo "$*" >>{folder}/asked; case "$*" in {seat}{answers}esac'),
+                               ("xset", f'echo "$*" >>{folder}/set; exit {code}')):
+                (Path(folder) / name).write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
+                (Path(folder) / name).chmod(0o755)
+            text = START.read_text(encoding="utf-8").replace("/proc/cmdline", "/dev/null")  # no boot animation here
+            done = subprocess.run(["sh", "-c", text], check=False, timeout=20, env={"PATH": f"{folder}:/usr/bin:/bin"})
+            self.assertEqual(done.returncode, 0)
+            self.assertEqual((Path(folder) / "asked").read_text(encoding="utf-8").splitlines()[0],
+                             "show-seat seat0 -p Sessions --value")
+            written = Path(folder) / "set"
+            return written.read_text(encoding="utf-8").splitlines() if written.exists() else []
+
+    def test_the_login_screen_of_a_locked_computer_goes_dark(self):
+        for sessions in ("c4:user:active", "c3:user:closing c4:user:online"):
+            self.assertEqual(self.xset(sessions), ["+dpms dpms 60 60 60"])
+        self.assertEqual(self.xset("c4:user:active", code=1), ["+dpms dpms 60 60 60"])  # an X server without DPMS
+
+    def test_not_at_the_start_of_the_computer(self):
+        self.assertEqual(self.xset(""), [])
+
+    def test_not_after_a_logout_that_left_programs_behind(self):
+        """After a logout that leaves processes behind, logind lists the session that is closing for a while; nobody is logged in."""
+        self.assertEqual(self.xset("c4:user:closing"), [])
+        self.assertEqual(self.xset("c5:greeter:online c4:user:closing"), [])
 
 
 class PackageTests(unittest.TestCase):

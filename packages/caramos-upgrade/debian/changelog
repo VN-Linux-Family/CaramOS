@@ -1,0 +1,42 @@
+caramos-upgrade (0.1.0) noble; urgency=medium
+
+  * First version: `caramos-upgrade --check` says whether a CaramOS 1.7
+    computer can go to CaramOS 2, from the package sources of the new release
+    and without a change to the computer.
+  * `--download` has all that the upgrade needs on the disk, and goes on after
+    a lost network or a power cut. `--rehearse` tries the whole upgrade out on
+    a copy of the computer, looks at the copy as at an upgraded computer, and
+    names what each account would lose. `--report` says it once more.
+  * `--upgrade`, or the window, goes on from there: a way back, and then the
+    upgrade at the next start of the computer, before the login. It goes on
+    after a power cut, and after three starts it asks whether to go back.
+    `--disarm` calls it off before the restart.
+  * After a power cut it goes on with the files that were downloaded and with
+    nothing else, so that it needs no network. A file that is gone is brought
+    again after the login, and until then only the way back is offered. When
+    no source has it any more, that is said, and so is which program that was
+    installed in between holds the rest up.
+  * The trial run says nothing about files that the scripts of packages write
+    anew by themselves with the same settings, such as the ones of the console.
+  * A file of nobody that the upgrade would overwrite does not stop it any
+    more. It is put into /var/backups/caramos-1.7 before the upgrade, and the
+    first login names it. Computers with Ubuntu's Wine were refused over a
+    file that Wine's own script had made. One in whose place a new package
+    has a file is kept as well: dpkg writes over it without a word.
+  * When the disk is full as these files are put aside, the upgrade does not
+    begin, says so, and leaves no half copy on that disk.
+  * When more would go than the person has agreed to, that is said before the
+    download and the trial run, with names. When less goes, nobody is asked.
+  * The trial run says how many packages are unpacked and set up, and after a
+    minute without a sign the window says that an old computer takes longer.
+  * A repair that changes no package does not call off an upgrade that waits
+    for the restart.
+  * Computers with Octave, ParaView or Kdenlive can go: known pairs of
+    packages with the same files no longer stop the trial run. Any other pair
+    still does.
+  * The window says to save the databases of MySQL and MariaDB first, and
+    names the settings that the new MySQL refuses, with their lines.
+  * What it finds on the computer is shown in the window and in `--report`,
+    and its state file is root's.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

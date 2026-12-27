@@ -43,6 +43,9 @@ class AppCenterUpdateTests(unittest.TestCase):
         cls._tmp.cleanup()
 
     def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.wanted = Path(folder.name) / "app-center-wanted"
         self.installed = "0.1.0"
         self.apt_calls: list[list[str]] = []
         self.fetched: list[str] = []
@@ -51,6 +54,7 @@ class AppCenterUpdateTests(unittest.TestCase):
         patches = [
             patch.object(app_center, "installed_version", lambda _package: self.installed),
             patch.object(app_center, "run_command", self.fake_run),
+            patch.object(app_center, "WANTED", self.wanted),
         ]
         for patcher in patches:
             patcher.start()
@@ -135,11 +139,52 @@ class AppCenterUpdateTests(unittest.TestCase):
         self.assertEqual([], self.fetched)
         self.assertEqual("installed", self.update(install_missing=True))
 
+    def test_the_daily_check_installs_it_once_where_a_conversion_asks_for_it(self) -> None:
+        self.installed = ""
+        daily = patch.object(app_center.update_app_center, "__kwdefaults__",
+                             app_center.update_app_center.__kwdefaults__ | {"keyring": self.keys["release"][1],
+                                                                            "fetch": self.fetch})
+        with daily, patch.object(app_center, "log_error"):
+            app_center.update_installed_app_center()
+            self.assertEqual(self.apt_calls, [])
+            self.wanted.touch()
+            manifest, self.manifest = self.manifest, b"{}"  # What was fetched does not verify: asked for again next time.
+            app_center.update_installed_app_center()
+            self.assertEqual((self.apt_calls, self.wanted.exists()), ([], True))
+            self.manifest = manifest
+            app_center.update_installed_app_center()
+            self.assertEqual([call[:2] for call in self.apt_calls], [["apt-get", "install"]])
+            self.assertFalse(self.wanted.exists())
+            app_center.update_installed_app_center()  # Removed by its owner since: it stays away.
+        self.assertEqual(len(self.apt_calls), 1)
+
+    def test_a_computer_that_was_converted_before_gets_the_mark_once(self) -> None:
+        """The postinst, on an upgrade from before 1.7.0.4. Not without a conversion, not later, and not where the App Center
+        has been: its owner may have removed it."""
+        postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
+        begin = postinst.index("        # A Linux Mint that caramos-convert made")
+        part = postinst[begin:postinst.index("        # Files (Nemo)", begin)]
+        removed = "2026-12-26 10:00:00 remove caramos-app-center:all 1.4.6 <none>\n"
+        for old, converted, log, marked in (
+                ("1.7.0.3-0caramos1", True, "", True), ("1.7.0.4~test1-0caramos1", True, "", True),
+                ("1.7.0.3-0caramos1", False, "", False), ("1.7.0.4-0caramos1", True, "", False),
+                ("", True, "", False), ("1.7.0.3-0caramos1", True, removed, False)):
+            with self.subTest(old=old, converted=converted, log=log), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                for folder in ("var/lib/caramos-ota", "var/lib/caramos/before-caramos", "var/log"):
+                    (root / folder).mkdir(parents=True)
+                if converted:
+                    (root / "var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt").touch()
+                (root / "var/log/dpkg.log").write_text(log, encoding="utf-8")
+                subprocess.run(["sh", "-euc", part, "postinst", "configure", old], check=True,
+                               env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "DPKG_ROOT": name})
+                self.assertEqual((root / "var/lib/caramos-ota/app-center-wanted").exists(), marked)
+
     def test_daily_check_logs_failures_instead_of_raising(self) -> None:
         def offline(url, _target, _limit):
             raise app_center.AppCenterUpdateError(f"cannot download {url}")
 
-        with patch.object(app_center, "update_app_center", lambda: offline("x", None, 0)), \
+        with patch.object(app_center, "update_app_center", lambda **_: offline("x", None, 0)), \
                 patch.object(app_center, "log_error") as log_error:
             app_center.update_installed_app_center()
         log_error.assert_called_once()

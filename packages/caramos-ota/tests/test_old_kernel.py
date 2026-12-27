@@ -115,6 +115,72 @@ class OldKernelTests(unittest.TestCase):
         self.assertTrue(self.free(NEW))
         self.assertFalse(self.there(old_kernel.DEFAULT))
 
+    def hold(self, running: str = OLD) -> bool:
+        self.listed = "bash ii \n"
+        return old_kernel.hold(self.run_, running=running)
+
+    def test_a_kernel_finished_by_hand_without_the_driver_is_not_started_next(self) -> None:
+        """RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a finished the kernel without evdi."""
+
+        with patch.object(old_kernel, "_newest", return_value=NEW):
+            self.assertTrue(self.hold())
+            self.assertIn(f" || GRUB_DEFAULT='{ENTRY}'\n", (self.root / old_kernel.DEFAULT).read_text())
+            self.assertEqual((OLD, ["evdi/1.14"]), (old_kernel.kept(), old_kernel.waiting_for()))
+            self.assertIn("update-grub", self.commands)
+            self.assertFalse(self.there(old_kernel.SKIP), "dpkg is whole: DKMS's switch is not needed")
+            self.assertFalse(self.hold(), "once is enough")
+            old_kernel.look_again(self.run_)
+            self.assertEqual(OLD, old_kernel.kept())
+            self.known("evdi/1.14", OLD, NEW)
+            old_kernel.look_again(self.run_)
+            self.assertEqual("", old_kernel.kept())
+
+    def test_the_newest_kernel_started_by_hand_stands(self) -> None:
+        """The driver does not build (its headers are missing), and the person picked the newest kernel
+        under "Advanced options" once. The old kernel went on starting at every later start; now the choice stands, and
+        DKMS's switch stays while the driver does not build."""
+
+        with patch.object(old_kernel, "_newest", return_value=NEW):
+            for keep in ("hold", "free"):
+                with self.subTest(keep):
+                    self.listed = STUCK
+                    self.assertTrue(self.hold() if keep == "hold" else self.free())
+                    old_kernel.look_again(self.run_, running=OLD)
+                    self.assertEqual(OLD, old_kernel.kept(), "started as the menu says: nothing changes")
+                    self.commands.clear()
+                    old_kernel.look_again(self.run_, running=NEW)
+                    self.assertEqual("", old_kernel.kept())
+                    self.assertFalse(self.there(old_kernel.GOING))
+                    self.assertEqual(["update-grub"], self.commands)
+                    self.assertEqual(keep == "free", self.there(old_kernel.SKIP))
+                    self.assertIn(f"Kernel {NEW} was started by hand without evdi/1.14", self.logs[-1])
+                    self.assertFalse(self.hold(NEW), "and it is not taken back")
+
+    def test_hold_leaves_every_other_computer_as_it_is(self) -> None:
+        with patch.object(old_kernel, "_newest", return_value=NEW):
+            with self.subTest("started with the newest kernel already: no other kernel is chosen for the person"):
+                self.assertFalse(self.hold(NEW))
+            with self.subTest("the driver is built for the newest kernel"):
+                self.known("evdi/1.14", OLD, NEW)
+                self.assertFalse(self.hold())
+            self.known("evdi/1.14", OLD)
+            with self.subTest("the driver rules some kernels out by itself"):
+                self.file("var/lib/dkms/evdi/1.14/source/dkms.conf", 'AUTOINSTALL="yes"\nBUILD_EXCLUSIVE_KERNEL="^6"\n')
+                self.assertFalse(self.hold())
+            self.known("evdi/1.14", OLD)
+            with self.subTest("the newest kernel has no initrd"):
+                (self.root / f"boot/initrd.img-{NEW}").unlink()
+                self.assertFalse(self.hold())
+                self.file(f"boot/initrd.img-{NEW}", "")
+            with self.subTest("update-grub fails"):
+                self.grub = 1
+                self.assertFalse(self.hold())
+                self.grub = 0
+            with self.subTest("the boot menu has no entry of the running kernel"):
+                self.file("boot/grub/grub.cfg", "")
+                self.assertFalse(self.hold())
+        self.assertFalse(self.there(old_kernel.DEFAULT) or self.there(old_kernel.SKIP))
+
     def test_the_files_stay_while_the_driver_does_not_build(self) -> None:
         self.free()
         old_kernel.look_again(self.run_)

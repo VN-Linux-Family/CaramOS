@@ -70,6 +70,9 @@ WITH_THIS_RELEASE = [
 
 # Never in a list, never on the PPA: phase 3 gives this package to people as a file (no chain, no `make upload`).
 NOT_ON_THE_PPA = {"caramos-convert"}
+# On the PPA, never in a list: caramos-upgrade is installed only by a click on the invitation to the next CaramOS, which
+# takes the PPA's newest (caramos_ota.upgrade_offer.get_program), and no update brings it or moves it on.
+ONLY_BY_A_CLICK = {"caramos-upgrade"}
 # Package folders that are released in their own way: caramos-ota is the list's own package, caramos-desktop follows
 # caramos-ota (with_this_release). Submodules (.gitmodules; App Center) have their own releases.
 OWN_RELEASE = {"caramos-ota", "caramos-desktop"}
@@ -374,7 +377,7 @@ def _versions(folders: list[Folder], sources: Mapping[str, str]) -> dict[str, st
             names.update(binary for binary, source in sources.items() if source == folder.source)
         else:
             names.update(folder.binaries)
-    excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE) | NOT_ON_THE_PPA
+    excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE) | NOT_ON_THE_PPA | ONLY_BY_A_CLICK
     return {binary: newest[source] for source, names in binaries.items() for binary in sorted(names)
             if binary not in excluded}
 
@@ -405,7 +408,7 @@ def build(release: str, index: Index, overrides: dict[str, str], list_file: Path
     may_remove: dict[str, str] = {}
     if list_file.exists():
         may_remove = dict(rp.load(list_file).may_remove)
-    excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE)
+    excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE) | ONLY_BY_A_CLICK
     for name in overrides:
         if name in excluded:
             raise ToolError(f"--set {name}: it is never in the list of single packages")

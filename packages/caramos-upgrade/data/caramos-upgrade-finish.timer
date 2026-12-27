@@ -1,0 +1,8 @@
+# On a computer that was not upgraded, or is done with it, the timer is not even there.
+[Unit]
+Description=Last steps after the upgrade of this computer to CaramOS 2
+ConditionPathExists=/var/lib/caramos/after-upgrade
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=30min

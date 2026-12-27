@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.version_metadata import MINT_BASE_CODENAME, MINT_BASE_NAME, version_metadata_files
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 MIGRATION_PATH = (
     Path(__file__).parents[1]

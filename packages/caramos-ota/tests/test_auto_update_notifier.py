@@ -3,7 +3,6 @@ update went (caramos_ota_notifier.auto_update, ui, app)."""
 
 from __future__ import annotations
 
-import inspect
 import json
 import os
 import subprocess
@@ -518,7 +517,7 @@ class RestartTests(unittest.TestCase):
                          app.restart_command(installed("xfce4-session-logout", "systemctl")))
         self.assertEqual(("systemctl", "reboot"), app.restart_command(installed("systemctl")))
         self.assertIsNone(app.restart_command(installed()))
-        # cinnamon-session-quit --reboot shows Cinnamon's Restart dialog, even with --no-prompt.
+        # Cinnamon's session manager is asked over D-Bus (test_session_restart.py).
         self.assertNotIn("cinnamon-session-quit", [command[0] for command in app.RESTART_COMMANDS])
 
     def test_cinnamon_s_session_manager_first(self) -> None:
@@ -533,13 +532,6 @@ class RestartTests(unittest.TestCase):
             self.assertFalse(app.restart_computer(popen, ask=lambda: False))
         with mock.patch.object(app, "restart_command", return_value=("systemctl", "reboot")):
             self.assertFalse(app.restart_computer(mock.Mock(side_effect=OSError("gone")), ask=lambda: False))
-
-    def test_the_session_manager_is_asked_without_its_dialog(self) -> None:
-        self.assertEqual(("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager"),
-                         app.SESSION_MANAGER)
-        source = inspect.getsource(app.ask_session_manager)
-        self.assertIn('"RequestReboot"', source)   # Reboot shows the dialog
-        self.assertIn("NO_AUTO_START", source)
 
 
 class Page(str):
@@ -577,6 +569,8 @@ class ControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_result_page", return_value="result"),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "system_enabled", return_value=True),
+            # "No updates" asks the site for the offer of CaramOS 2: never the real one from a test.
+            mock.patch.object(app.UpdateWindowController, "_ask_for_offer"),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -1230,10 +1224,10 @@ class WaitingForYouTests(unittest.TestCase):
             "mình hỗ trợ nhé.",
             "Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được bản mới.",
             "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài được. Muốn "
-            "mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             "sudo apt-mark unhold xfce4-whiskermenu-plugin",
             "Phiên bản của dconf-cli, xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài "
-            "được. Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "được. Muốn mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             ["CaramOS 1.7.0 chưa cài được", "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên "
              "bản cập nhật chưa cài được.", "Xem cách làm"],
             "Nhờ giúp đỡ",

@@ -68,6 +68,7 @@ struct _CcPopup
   GtkWidget *inline_anchor; /* the row the inline card stands under */
   GPtrArray *aside; /* of GtkWidget (not owned): rows that make room for the inline card (make_room) */
   const char *confirming; /* a static action name, "" when not asking */
+  gint64 asked_at; /* when that question could be seen first (confirmed) */
 
   GtkWidget *header, *pill;
   GtkWidget *drives, *drive_rows;
@@ -132,10 +133,23 @@ command_argv (const char *name)
   return NULL;
 }
 
+/* The screenshot button does what Super+Shift+S does: caramos-screenshot-area (caramos-settings-common) also knows the
+ * Flameshot from Flathub, which has no command flameshot. */
+#define SCREENSHOT_AREA "caramos-screenshot-area"
+
 static gboolean
 spawn_named (const char *name)
 {
   const char *const *argv = command_argv (name);
+
+  if (strcmp (name, "screenshot") == 0)
+    {
+      g_autofree char *area = g_find_program_in_path (SCREENSHOT_AREA);
+      const char *mine[] = { area, NULL };
+
+      if (area != NULL)
+        return cc_spawn (mine);
+    }
 
   return argv != NULL && cc_spawn (argv);
 }
@@ -296,6 +310,7 @@ static void
 rows_back (CcPopup *popup)
 {
   gtk_widget_set_size_request (GTK_WIDGET (popup), -1, -1);
+  cc_inline_card_set_room (popup->inline_card, -1);
   if (popup->aside->len == 0)
     return;
   for (guint i = 0; i < popup->aside->len; i++)
@@ -304,6 +319,8 @@ rows_back (CcPopup *popup)
   apply_visibility (popup);
   tahoe_show (popup);
 }
+
+#define INLINE_ROW 40 /* about the height of a row of a part (a network, a sound output) */
 
 /* On a low screen (1280x800, 1366x768) the card fits, but not with a part open: its last rows lay below the screen. The
  * rows nearest its end now stand aside until the part closes, and the card keeps the height it had, so the button
@@ -332,6 +349,15 @@ make_room (CcPopup *popup)
       total = window_height (popup);
     }
   g_list_free (children);
+  /* No row is left to stand aside, and the list of the part is still too long (Wi-Fi at 1366x768): it scrolls, with
+   * room for two rows at least. */
+  if (total > room)
+    {
+      int body = cc_inline_card_body_height (popup->inline_card);
+
+      cc_inline_card_set_room (popup->inline_card, MAX (MIN (body, 2 * INLINE_ROW), body - (total - room)));
+      total = window_height (popup);
+    }
   /* Tahoe draws no card and has its buttons at the end: nothing to keep in place. */
   if (total < plain && popup->quick != LAYOUT_TAHOE)
     gtk_widget_set_size_request (GTK_WIDGET (popup), -1, plain);
@@ -1589,6 +1615,7 @@ on_session (GtkWidget *widget, gpointer data)
     {
       popup->confirming = action;
       refill (popup, "power");
+      popup->asked_at = g_get_monotonic_time ();
       return;
     }
   hide_popup (popup);
@@ -1609,7 +1636,12 @@ confirmed (GtkWidget *widget, gpointer data)
 {
   CcPopup *popup = data;
   const char *action = popup->confirming;
+  int twice = 400;
 
+  /* As the launcher's on_menu_yes: the second click of a double click on "Restart…", or Enter held down, is no answer. */
+  g_object_get (gtk_widget_get_settings (widget), "gtk-double-click-time", &twice, NULL);
+  if (g_get_monotonic_time () - popup->asked_at < (gint64) MAX (twice, 400) * 1000)
+    return;
   hide_popup (popup);
   cc_session_run (action);
 }
@@ -1823,6 +1855,12 @@ popup_key_press (CcCardPopup *card_popup, GdkEventKey *event)
 {
   CcPopup *popup = CC_POPUP (card_popup);
 
+  /* Escape at "Tắt máy?" is its Cancel: back to the power menu, not the whole card. */
+  if (event->keyval == GDK_KEY_Escape && *popup->confirming != '\0')
+    {
+      cancel_confirm (NULL, popup);
+      return TRUE;
+    }
   if (event->keyval == GDK_KEY_Escape && gtk_widget_get_parent (popup->inline_card) != NULL)
     {
       close_inline (popup);

@@ -266,6 +266,11 @@ class EndTests(FinishCase):
         self.finish(computer)
         self.assertEqual(computer.read(FLAG), "dconf update\n")
 
+    def test_the_app_center_is_asked_for(self) -> None:
+        computer = self.computer()
+        self.assertEqual(self.finish(computer)[0], "converted")
+        self.assertTrue((computer.root / finish.APP_CENTER).is_file())
+
     def test_no_dconf_update(self) -> None:
         """It ends the session of Cinnamon that is running. Nor does any text of ours have the words."""
         for boot in (False, True):

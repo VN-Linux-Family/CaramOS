@@ -23,6 +23,7 @@ from unittest import mock
 import fake_landing
 from caramos_ota import auto_update, rollout
 from caramos_ota.constants import EXIT_APT, EXIT_OK
+from computer_1x import on_noble as setUpModule  # noqa: F401
 from engine_world import DESKTOP, ENGINE, LIBRARY, Installed, Offer, World, deb
 
 R1, R2, R3, R4 = "1.7.0.1", "1.7.0.2", "1.7.0.3", "1.7.0.4"

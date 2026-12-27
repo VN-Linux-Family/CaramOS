@@ -448,3 +448,17 @@ packages for Cinnamon, 574 for Xfce). It looks in both directions, and at names 
 stands against anything; exit 1: one line for each relation that does; exit 2: a list could not be read, or a metapackage
 is not in it. The output names every `Conflicts` and `Breaks` of ours, so an answer about nothing can be told apart.
 Run it again for each new test upload, and when a package gets a `Conflicts` or a `Breaks`.
+
+# mint-upgrade-data: the daily look at Mint's upgrade tool, for CaramOS 2
+
+`caramos-upgrade`, on `caramos-2.0`, follows a table of what Mint's own upgrade tool (`mintupgrade`) brings, takes away
+or does on the way to Linux Mint 27: `packages/caramos-upgrade/data/mint-27.json`, compared by
+`packages/caramos-upgrade/tools/mint_data.py check` (exit 0 the same, 1 a difference on each line, 2 Mint could not be
+read). GitHub runs a schedule only from the default branch, so `.github/workflows/mint-upgrade-data.yml` on `main` runs
+it once a day (08:10 in Vietnam): it checks out `caramos-2.0` with a read-only token and runs that branch's own tool. No
+branch or no tool: a notice, green. A difference or a read failure: the run is red; nobody gets an issue. Who sees it:
+the Actions tab, and the account that brought the file to `main` gets GitHub's notice of a failed scheduled run.
+
+`caramos-2.0` has a file of the same name that runs its own tree. When `caramos-2.0` takes `main` in, keep its own file;
+`tests/test_mint_upgrade_data.py` checks both sides (main's copy with `ref: caramos-2.0`, caramos-2.0's without) and is
+red when a merge keeps the wrong one. Once `caramos-2.0` is `main`, its file is the only one.

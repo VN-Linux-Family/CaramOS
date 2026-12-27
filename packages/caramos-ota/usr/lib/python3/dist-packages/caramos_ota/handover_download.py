@@ -575,6 +575,13 @@ def ready_files(step: Any) -> Prepared | None:
     return dataclasses.replace(prepared, reinstall=reinstall, files=files)
 
 
+def prepared_files() -> set[str]:
+    """The names of the files in apt's folder that the prepared handover counts on; ready_files() wants every one of them."""
+
+    state = _read_state()
+    return {name for name, _size in state.prepared.files} if state else set()
+
+
 def _is_installed(spec: str) -> bool:
     """That version of the package is installed ("i" of any desired state: a hold keeps the same version), or was cut in
     its reinstall: then its file is needed all the more, and nothing else fetches it again."""

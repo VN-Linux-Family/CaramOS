@@ -24,13 +24,14 @@ KERNEL_FILES = 64 * MIB
 
 @dataclass(frozen=True)
 class Needs:
-    """What an install takes, as APT resolves it: bytes to download, bytes unpacked, the kernels it adds, and the most
-    that one package has on the disk twice while dpkg unpacks it."""
+    """What an install takes, as APT resolves it: bytes to download, bytes unpacked, the kernels it adds, the most that
+    one package has on the disk twice while dpkg unpacks it, and whether it brings a driver that DKMS builds."""
 
     download: int
     installed: int
     kernels: tuple[str, ...] = ()
     twice: int = 0
+    drivers: bool = False
 
 
 @dataclass(frozen=True)

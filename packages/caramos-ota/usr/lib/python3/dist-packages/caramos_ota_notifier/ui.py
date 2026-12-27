@@ -555,8 +555,18 @@ def moved_texts() -> tuple[str, str]:
                   "not update here for now. To go back, open Timeshift and restore a snapshot from before the "
                   "upgrade. If there is none, write to us in Feedback & Help."))
     return (_("This computer was upgraded to Linux Mint 27"),
-            _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
-              "until then, CaramOS does not update here."))
+            _("CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here any more. Your own files are "
+              "still there. To get CaramOS back, open Timeshift and restore a snapshot from before the upgrade. If "
+              "there is none, write to us in Feedback & Help."))
+
+
+def upgrading_texts() -> tuple[str, str]:
+    """Title and sentence while caramos-upgrade takes the computer to CaramOS 2 (caramos_ota.release.upgrading); the
+    sentence is that of the command line."""
+
+    return (_("The upgrade to CaramOS 2 is under way"),
+            _("This computer is about to be upgraded to CaramOS 2, so other updates are paused. They resume once the "
+              "upgrade is finished or called off."))
 
 
 def no_update_text(status: dict[str, str] | None) -> str:
@@ -1175,13 +1185,38 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
     return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 
+def _upgrade_row(Gtk, Adw, on_upgrade, lab: bool):
+    """The invitation to CaramOS 2 (upgrade_offer.py): a row like the others, whose button leads to the upgrade."""
+
+    title = _("CaramOS 2 is here")
+    words = (_("Computers on CaramOS 2 and on 1.7 work together in the lab, so the students' computers can follow one by "
+               "one, or stay on 1.7. Have a look first: nothing changes until you agree.") if lab else
+             _("Updates until April 2031. Have a look first: nothing changes until you agree."))
+    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(words), subtitle_lines=0)
+    button = _button(Gtk, _("View"), on_upgrade)
+    button.set_valign(Gtk.Align.CENTER)
+    button.update_property([Gtk.AccessibleProperty.DESCRIPTION], [title])
+    row.add_suffix(button)
+    row.set_activatable_widget(button)
+    group = Adw.PreferencesGroup()
+    group.add(row)
+    return group
+
+
 def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None,
-                         held: str = ""):
+                         held: str = "", on_upgrade=None, lab: bool = False):
     """Build the page shown after a manual check finds no update, with the Automatic updates switch. held: the newer
-    release that waits because caramos-ota is locked here; the page then says that, and how to unlock it."""
+    release that waits because caramos-ota is locked here; the page then says that, and how to unlock it. on_upgrade: this
+    computer is invited to CaramOS 2 (lab: with its whole lab); None shows nothing of it."""
 
     Gtk, Adw, _glib = import_gtk()
     extra = _auto_update_list(Gtk, Adw, auto_update) if auto_update is not None else None
+    if on_upgrade is not None:
+        both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        both.append(_upgrade_row(Gtk, Adw, on_upgrade, lab))
+        if extra is not None:
+            both.append(extra)
+        extra = both
     close = _button(Gtk, _("Close"), on_close, pill=True)
     if held:
         title, text = held_texts(held)
@@ -1196,11 +1231,48 @@ def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: A
                         extra=extra)
 
 
-def build_moved_page(on_close):
+def build_moved_page(on_close, on_help=None):
     """Build the only page of a computer that Linux Mint's own tool moved to Mint 27: nothing here updates it."""
 
     Gtk, Adw, _glib = import_gtk()
-    return _status_page(Gtk, Adw, STATUS_ICONS[FAILED], *moved_texts(), [_button(Gtk, _("Close"), on_close, pill=True)])
+    buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
+    if on_help is not None:
+        buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
+    # No icon: with it, the sentences push the buttons out of the smallest window (as on the page of a hold).
+    return _status_page(Gtk, Adw, None, *moved_texts(), buttons)
+
+
+def build_upgrading_page(on_close, on_upgrade):
+    """Build the only page while the computer is on its way to CaramOS 2; on_upgrade opens the upgrade's own window."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, None, *upgrading_texts(), [   # no icon: as build_moved_page
+        _button(Gtk, _("Close"), on_close, pill=True), _button(Gtk, _("Open the upgrade"), on_upgrade, suggested=True, pill=True)])
+
+
+def build_getting_upgrade_page(on_close):
+    """Build the page shown while the button of the invitation fetches caramos-upgrade."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Getting the upgrade ready…"),
+                        _("The program that upgrades this computer is being downloaded. It then looks at the computer and "
+                          "tells you what would change."), [_button(Gtk, _("Close"), on_close, pill=True)])
+
+
+def build_upgrade_failed_page(outcome: str, detail: str, on_close, on_retry):
+    """Build the page shown when caramos-upgrade could not be fetched or opened: nothing has changed."""
+
+    Gtk, Adw, _glib = import_gtk()
+    text = {CANCELLED: _("It needs an administrator's password. Nothing on this computer has changed."),
+            BUSY: _("CaramOS is already checking or updating. Try again in a few minutes."),
+            APT_BUSY: _("Another program is installing software. When it has finished, click Try again."),
+            PENDING: _("The upgrade is not open for this computer right now. Nothing has changed."),
+            }.get(outcome, _("Nothing on this computer has changed. Check the internet connection, then click Try again."))
+    buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
+    if outcome != PENDING:    # another try would only ask for the password again
+        buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
+    return _status_page(Gtk, Adw, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), _("Could not open the upgrade to CaramOS 2"),
+                        text, buttons, detail=detail)
 
 
 def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None,

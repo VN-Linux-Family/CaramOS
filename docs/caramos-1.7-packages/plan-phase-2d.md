@@ -614,6 +614,7 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`; 
 /usr/share/nemo/actions/change-background.nemo_action	patch	same path	3
 /usr/share/cinnamon/applications	2c	/usr/share/cinnamon/applications	2c
 /usr/share/cinnamon2d/**	2c	/usr/share/cinnamon2d/applications	2c
+/usr/share/glib-2.0/schemas/zz_caramos_cinnamon.gschema.override	ship	/usr/share/glib-2.0/schemas/zz_caramos_cinnamon.gschema.override	6+
 /usr/share/gvfs/remote-volume-monitors/goa.monitor	hide	/usr/share/gvfs/remote-volume-monitors/goa.monitor	8
 /usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib	hide	/usr/share/gvfs/remote-volume-monitors/goa.monitor	8
 /usr/share/xfce4/applications/xfce-settings-manager.desktop	ship	same path	7+

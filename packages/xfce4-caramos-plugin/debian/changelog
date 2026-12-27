@@ -1,3 +1,33 @@
+xfce4-caramos-plugin (2.24.1) noble; urgency=medium
+
+  * Launcher: with Vietnamese typing on, "term" (it comes as "tẻm") puts
+    Trình dòng lệnh first again. As typed it is "tem", which many apps have
+    inside "system"; an app where a word begins with what was meant now comes
+    before those.
+  * Control Center: Escape at "Tắt máy?" goes back to the power menu, as
+    "Hủy" does, instead of closing the whole card.
+  * Control Center: the screenshot button runs what Super+Shift+S runs, so
+    it also works with the Flameshot from Flathub.
+  * Control Center: a part with a long list, such as the Wi-Fi networks, no
+    longer makes the card taller than a low screen (1366x768), over the
+    taskbar and past the edge: when no other row can stand aside, the list
+    scrolls.
+  * Control Center: a double click on "Restart…", "Shut down…" or "Log
+    out…" no longer answers the question that follows.
+  * Launcher, Windows Start and Launchpad: Ctrl and the wheel make the icons
+    bigger or smaller, a tenth a notch, from 24 to 128 px; Ctrl with +, -
+    and 0 do the same, 0 gives the usual size back. The rows take as many
+    icons as fit; the icons of lists and search results follow (16 to 64 px).
+    One size for all of them, kept per account in
+    ~/.config/caramos/menu-icon-size, as in the menus of Cinnamon.
+  * The apps in the middle of the taskbar no longer lie over a film, a
+    browser or any other window in full screen. Their panel was kept above
+    every window; now it belongs to the bar under it, stays in front of that
+    bar after a click there, and lies below a window in full screen, also
+    after the taskbar was started again.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
+
 xfce4-caramos-plugin (2.24.0) noble; urgency=medium
 
   * Control Center: on a low screen (1280x800) a second click on the power

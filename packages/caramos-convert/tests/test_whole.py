@@ -170,11 +170,14 @@ class EditionTests(WholeCase):
                 self.assertIn("window result:converted", computer.story())
                 # As a CaramOS computer that got the same packages without a conversion: apart from what the conversion
                 # leaves for the way back and for the runner, and caramos-ota's lock file, which the conversion held and
-                # which caramos-ota opens anew, empty, at its first check (caramos_ota/privilege.py).
+                # which caramos-ota opens anew, empty, at its first check (caramos_ota/privilege.py). The wish for the App
+                # Center is the conversion's alone: the ISO has it already, and that check takes the wish away.
                 converted, made = computer.end_state(), self.fresh(edition).end_state()
                 for state in (converted, made):
                     state["files"] = {name: entry for name, entry in state["files"].items()
                                       if not name.startswith((ASIDE, ACCOUNTS, "var/lib/caramos-ota/lock"))}
+                self.assertIn(str(finish.APP_CENTER), converted["files"])
+                del converted["files"][str(finish.APP_CENTER)]
                 self.assertEqual(differences(converted, made), [])
                 self.assertEqual(computer.manual(), self.fresh_manual)
 
@@ -228,7 +231,9 @@ class SourcesTests(WholeCase):
                 log = computer.read("/var/log/dpkg.log") + computer.output()
                 self.assertNotIn("Configuration file", log)
                 entries = self.entries(computer)
-                self.assertEqual((entries.count(PPA), entries.count(LOTUS)), (1, 1), entries)
+                # Lotus's address ends with the series that the packages of this run were built for.
+                lotus = [entry for entry in entries if entry.startswith(LOTUS.removesuffix("noble"))]
+                self.assertEqual((entries.count(PPA), len(lotus)), (1, 1), entries)
                 aside = computer.root / ASIDE
                 for path, content in persons.items():
                     self.assertFalse((computer.root / path.lstrip("/")).exists() and path not in FOUR, path)

@@ -700,9 +700,26 @@ def write_whole(path, text):
         raise
 
 
+def read_orig():
+    """orig.json; None without one, or when it is no whole record. Up to 1.7.0 a full disk or a crash could cut it off,
+    and every change of look stopped at it from then on. Such a file is set aside (orig.json.broken)."""
+    try:
+        orig = json.loads(ORIG.read_text(encoding="utf-8"))
+        if all(isinstance(orig[part], dict) for part in ("gs", "menu", "calendar")) and "pins" in orig:
+            return orig
+    except FileNotFoundError:
+        return None
+    except (ValueError, KeyError, TypeError):
+        pass
+    print("orig.json is not whole: set aside, the settings before the first look are the defaults now", file=sys.stderr)
+    os.replace(ORIG, ORIG.with_name(ORIG.name + ".broken"))
+    return None
+
+
 def save_orig():
-    if ORIG.exists():
-        orig = json.loads(ORIG.read_text())
+    lost = ORIG.exists()  # with no whole record in it: what the settings are now is a look's
+    orig = read_orig()
+    if orig is not None:
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
         missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
@@ -721,11 +738,12 @@ def save_orig():
             orig["calendar"].update(missing_cal)
             write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
+    defaults = {"env": {**os.environ, "GSETTINGS_BACKEND": "memory"}} if lost else {}
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
         "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
-        "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
+        "gs": {f"{s} {k}": run("gsettings", "get", s, k, **defaults) for s, k in GS},
         **({"shadows": get_shadows()} if LIVE else {}),
         "lotus-icons": lotus_icons(),
         "gwl": gwl_labels(),
@@ -750,7 +768,7 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
-# CaramOS's line of the stock taskbar, as caramos-settings-cinnamon writes it now, and as 1.x, 1.7.0 and 1.7.0.1 did (its
+# CaramOS's line of the stock taskbar, as caramos-settings-cinnamon writes it since 1.7.0.1, and as 1.x and 1.7.0 did (its
 # icons were cut off at 200 %).
 GWL_FIXED = ("this.iconSize = this.state.isHorizontal ? 32 : iconSize;",
              "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;")
@@ -1018,6 +1036,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
         # the small menu of a right click on an app: its keys, and its entries but for launcher.js, which has its own
         copy_in(HERE / "appmenu.js", d / "appmenu.js")
+        # Ctrl and the mouse wheel: bigger and smaller icons
+        copy_in(HERE / "iconsize.js", d / "iconsize.js")
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

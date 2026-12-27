@@ -7,10 +7,12 @@ importing this module costs nothing and tests need no apt.
 from __future__ import annotations
 
 import re
+import sys
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
+from . import series
 from .constants import PPA_PATTERN
 from .diskspace import Needs
 from .system_update_plan import Pkg, Plan
@@ -26,8 +28,8 @@ APT_GET = ("apt-get",
            "-o", "Dpkg::Options::=--force-confold",
            "-o", f"DPkg::Lock::Timeout={LOCK_TIMEOUT_SECONDS}")
 
-# The kernel the HWE meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
-KERNEL_META = "linux-image-generic-hwe-24.04"
+# The kernel the meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
+KERNEL_META = f"linux-image-{series.here().kernel}"
 KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-[a-z][a-z0-9]*)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"
@@ -75,9 +77,20 @@ def needs(cache: Any, names: Iterable[str]) -> Needs:
         # required_space, the difference of the two, does not know it.
         twice = max((min(pkg.candidate.installed_size, pkg.installed.installed_size) for pkg in cache.get_changes()
                      if pkg.installed is not None and not pkg.marked_delete), default=0)
-        return Needs(int(cache.required_download), int(cache.required_space), kernels, twice)
+        return Needs(int(cache.required_download), int(cache.required_space), kernels, twice,
+                     any(_builds_driver(pkg) for pkg in cache.get_changes() if not pkg.marked_delete))
     finally:
         cache.clear()
+
+
+def _builds_driver(pkg: Any) -> bool:
+    """The package depends on dkms: DKMS builds its module while it is installed (as builds_drivers)."""
+
+    try:
+        return any(version.package.name == "dkms" for dependency in pkg.candidate.get_dependencies(*NEEDS)
+                   for version in dependency.target_versions)
+    except AttributeError:
+        return False
 
 
 def _brings_others(cache: Any, group: list[str]) -> bool:
@@ -102,9 +115,12 @@ def sources_by_size(cache: Any, names: Iterable[str]) -> list[list[str]]:
         members[new.source_name].append(name)
         size[new.source_name] += new.size + new.installed_size
     for source, group in members.items():
-        if _brings_others(cache, group):   # only then: needs() takes a third of a second and there can be 200 sources
-            need = needs(cache, group)
-            size[source] = max(size[source], need.download + need.installed)
+        try:
+            if _brings_others(cache, group):   # only then: needs() takes a third of a second and there can be 200 sources
+                need = needs(cache, group)
+                size[source] = max(size[source], need.download + need.installed)
+        except Exception:  # noqa: BLE001 - apt cannot resolve it alone: it comes last, and the others still go in
+            size[source] = sys.maxsize
     return [members[source] for source in sorted(members, key=lambda source: (size[source], source))]
 
 

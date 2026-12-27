@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -IB
+"""What the units of caramos-upgrade run: `run engine` (engine.py), `run after` (after.py), `run offline` and `run resume`
+(offline.py, through at-start). Every module is loaded before anything begins: during the upgrade their files are
+replaced, and those of Python too."""
+
+import sys
+
+sys.path.insert(0, "/usr/lib/caramos-upgrade")
+
+from caramos_upgrade import after, engine, offline  # noqa: E402
+
+sys.exit({"engine": engine, "after": after}.get(sys.argv[1], offline).main(sys.argv[1:]))

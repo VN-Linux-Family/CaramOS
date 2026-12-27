@@ -50,14 +50,14 @@ class ChangeRowTests(unittest.TestCase):
     def test_each_change_shows_its_title_and_description(self) -> None:
         info = {"packages": [{"name": "Phím tắt quen thuộc như trên Windows", "description": "Super+L khóa máy."},
                              {"name": "Các menu bo tròn góc", "description": "Các menu bo tròn góc"}]}
-        self.assertEqual([("Phím tắt quen thuộc như trên Windows", "Super+L khóa máy."),
-                          ("Các menu bo tròn góc", "")], change_rows(info))
+        self.assertEqual([("Các menu bo tròn góc", ""),
+                          ("Phím tắt quen thuộc như trên Windows", "Super+L khóa máy.")], change_rows(info))
 
     def test_a_migration_id_is_not_shown(self) -> None:
         info = {"packages": [{"name": "20260805111120_update_taskbar_pins_cleanup_desktop",
                               "description": "Ghim ứng dụng cần thiết vào taskbar và dọn Desktop."},
                              {"name": "v1_0_12", "description": ""}, "Zalo"]}
-        self.assertEqual([("Ghim ứng dụng cần thiết vào taskbar và dọn Desktop.", ""), ("Zalo", "")],
+        self.assertEqual([("Zalo", ""), ("Ghim ứng dụng cần thiết vào taskbar và dọn Desktop.", "")],
                          change_rows(info))
         self.assertEqual([("CaramOS update", "")], change_rows({"packages": [{"name": "v1_0_9"}]}))
 
@@ -103,15 +103,22 @@ class HotfixRowTests(unittest.TestCase):
         self.assertEqual([("The Update Center shows notes", "Note 1.5.2.5"),
                           ("Digital signatures", "Note A\nNote B")], self.rows(info, "en"))
 
-    def test_the_hotfixes_follow_the_migrations(self) -> None:
+    def test_the_newest_is_on_top(self) -> None:
+        # From 1.6.0 to 1.7.0.1 the oldest change stood first, and the news of 1.7.0.1 at the very end.
+        info = {"release": "1.5.2.5", "current_version": "1.5.1", "version_entries": self.ENTRIES,
+                "packages": [{"name": "Thay đổi cũ", "description": ""}, {"name": "Thay đổi mới", "description": ""}]}
+        self.assertEqual(["Trung tâm cập nhật hiện ghi chú", "Chữ ký số trong App Center", "Thay đổi mới",
+                          "Thay đổi cũ"], [title for title, _notes in self.rows(info, "vi")])
+
+    def test_the_hotfixes_come_before_the_migrations(self) -> None:
         info = {"release": "1.5.2.5", "current_version": "1.5.2",
                 "packages": [{"name": "Phòng máy: Veyon 4.11.5", "description": "Veyon được nâng lên 4.11.5.",
                               "name_en": "Computer lab: Veyon 4.11.5", "description_en": "Veyon is upgraded."}],
                 "version_entries": self.ENTRIES[:1]}
-        self.assertEqual([("Phòng máy: Veyon 4.11.5", "Veyon được nâng lên 4.11.5."),
-                          ("Trung tâm cập nhật hiện ghi chú", "Ghi chú 1.5.2.5")], self.rows(info, "vi"))
-        self.assertEqual([("Computer lab: Veyon 4.11.5", "Veyon is upgraded."),
-                          ("The Update Center shows notes", "Note 1.5.2.5")], self.rows(info, "en"))
+        self.assertEqual([("Trung tâm cập nhật hiện ghi chú", "Ghi chú 1.5.2.5"),
+                          ("Phòng máy: Veyon 4.11.5", "Veyon được nâng lên 4.11.5.")], self.rows(info, "vi"))
+        self.assertEqual([("The Update Center shows notes", "Note 1.5.2.5"),
+                          ("Computer lab: Veyon 4.11.5", "Veyon is upgraded.")], self.rows(info, "en"))
 
     def test_without_entries_or_from_an_older_state_file_nothing_changes(self) -> None:
         base = {"release": "1.4.1", "current_version": "1.4.0",

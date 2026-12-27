@@ -8,6 +8,10 @@ In a test:
         landing.rows["1.7.0.2"] = 25
         landing.mode = "error"
 
+The offer of CaramOS 2 (CARAMOS_OTA_OFFER_URL=landing.offer_url) is closed until a test sets `landing.offer`, such as
+{"look": True, "volunteers": False, "percent": 5}. The modes hold for it too, and "unavailable" (503) and "broken" (half
+of the JSON) besides; on a test VM it is "offer" in rows.json.
+
 The upload command of a handover release makes the 5% row with a POST (tools/release/rollout_row.py, the contract of
 plan-phase-4a-release.md Task 5): set `landing.token`; `landing.created` lists the releases whose row it made, and
 `landing.lag` is how many GETs after that still miss the new row. The mode holds for the POST as for the GET.
@@ -35,6 +39,8 @@ from urllib.parse import parse_qs, urlsplit
 
 ROLLOUT = "/api/rollout"
 ACTIVE = "/api/active"
+OFFER = "/api/upgrade-offer"
+NO_OFFER = {"look": False, "volunteers": False, "percent": 0}     # the site without a row, or with a closed one
 MOVED = "/moved"             # where the mode "redirect" sends: a client that follows it gets a good answer there
 RELEASE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}(~test[0-9]{1,4})?")
 ERROR_PAGE = b"<!DOCTYPE html>\n<html><body><h1>Something went wrong</h1></body></html>\n"
@@ -53,6 +59,8 @@ MODES = (
     "big",              # 5 MB
     "slow",             # a byte every 2 seconds
     "silent",           # takes the request and never answers
+    "unavailable",      # 503: the site without its database
+    "broken",           # half of the JSON
 )
 UPLOAD_PERCENT = 5    # the only row a POST may make
 BIG_BYTES = 5 * 1000 * 1000
@@ -102,14 +110,18 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:    # noqa: N802 - http.server's name
         self._note()
         address = urlsplit(self.path)
-        if address.path not in (ROLLOUT, MOVED):
+        if address.path not in (ROLLOUT, MOVED, OFFER):
             return self._send(404, ERROR_PAGE, "text/html")
         release = parse_qs(address.query).get("release", [""])[0]
+        to = parse_qs(address.query).get("to", [""])[0]
         mode, rows = self.server.landing.now()
+        offer = address.path == OFFER or address.path == MOVED and to
         if address.path == MOVED:
             mode = "ok"
         percent = rows.get(release, 100)
         good = {"schema": 1, "release": release, "percent": percent}
+        if offer:
+            good = {"schema": 1, "to": to, **NO_OFFER, **self.server.landing.offer}
         if mode == "silent":
             self.server.closing.wait()
         elif mode == "not-found":
@@ -120,14 +132,19 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(302, b"", location=f"{MOVED}?{address.query}")
         elif mode not in MODES or mode == "error":
             self._send(500, ERROR_PAGE, "text/html")
-        elif not RELEASE.fullmatch(release):
+        elif mode == "unavailable":
+            self._send(503, ERROR_PAGE, "text/html")
+        elif mode == "broken":
+            self._send(200, json.dumps(good).encode("utf-8")[:20])
+        elif offer and to != "2" or not offer and not RELEASE.fullmatch(release):
             self._send(400, b'{"error": "release"}')
         elif mode == "missing":
-            self._json({"schema": 1, "release": release})
+            self._json({name: value for name, value in good.items() if name != "percent"})
         elif mode == "wrong-type":
-            self._json({**good, "percent": str(percent)})
+            self._json({**good, "percent": str(good["percent"])})
         elif mode == "other-release":
-            self._json({**good, "release": "1.0.1" if release != "1.0.1" else "1.0.2"})
+            self._json({**good, "to": "3"} if offer else
+                       {**good, "release": "1.0.1" if release != "1.0.1" else "1.0.2"})
         elif mode == "big":
             self._json({**good, "note": "x" * BIG_BYTES})
         else:
@@ -200,6 +217,7 @@ class FakeLanding:
     def __init__(self, rows: dict[str, int] | None = None, mode: str = "ok") -> None:
         self.rows = dict(rows or {})
         self.mode = mode
+        self.offer: dict[str, Any] = {}
         self.requests: list[Request] = []
         self.reports: list[Any] = []
         self.token: str | None = None      # the one POST /api/rollout takes; None: every POST is 401
@@ -257,6 +275,7 @@ class FakeLanding:
         self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
         self.rollout_url = self.url + ROLLOUT
         self.stats_url = self.url + ACTIVE
+        self.offer_url = self.url + OFFER
         self._thread = threading.Thread(target=self._server.serve_forever, args=(0.02,), daemon=True)
         self._thread.start()
         return self
@@ -277,6 +296,14 @@ class LandingOfFiles:
         self.rows_file = rows_file
         self.log_file = log_file
 
+    @property
+    def offer(self) -> dict[str, Any]:
+        try:
+            offer = json.loads(self.rows_file.read_text(encoding="utf-8")).get("offer", {})
+        except (OSError, ValueError, AttributeError):
+            return {}
+        return offer if isinstance(offer, dict) else {}
+
     def now(self) -> tuple[str, dict[str, int]]:
         try:
             data = json.loads(self.rows_file.read_text(encoding="utf-8"))
@@ -296,7 +323,7 @@ class LandingOfFiles:
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="A made-up CaramOS site for a test VM, on 127.0.0.1 only.")
     parser.add_argument("--port", type=int, required=True)
-    parser.add_argument("--rows", type=Path, required=True, metavar="FILE", help='{"mode": "ok", "rows": {...}}')
+    parser.add_argument("--rows", type=Path, required=True, metavar="FILE", help='{"mode": "ok", "rows": {...}, "offer": {...}}')
     parser.add_argument("--log", type=Path, required=True, metavar="FILE", help="each report is added as one line")
     options = parser.parse_args(arguments)
     server = _Server(options.port, LandingOfFiles(options.rows, options.log))

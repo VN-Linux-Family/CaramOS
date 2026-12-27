@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+	remove | purge)
+		# What a cut has left: with it no service of a later update would start.
+		if grep -qs '^# caramos-upgrade: no service starts' "$DPKG_ROOT/usr/sbin/policy-rc.d"; then
+			rm -f "$DPKG_ROOT/usr/sbin/policy-rc.d"
+		fi
+		if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ]; then
+			systemctl daemon-reload || true
+		fi
+		;;
+esac
+if [ "$1" = purge ]; then
+	# The lists, the downloads and the last report. A rehearsal can still be at work: its copy goes away below it, and it
+	# ends with an error. The copy is all that it has in there; the computer itself is not touched.
+	rm -rf /var/cache/caramos-upgrade
+	# The copy of the system from before the upgrade, and what starts the way back to it. Without this package nobody would
+	# take them away after 30 days. The entry goes first: it must never start a copy that is half gone.
+	if [ -e /etc/grub.d/42_caramos_before ] || [ -e /boot/caramos-before ]; then
+		rm -f /etc/grub.d/42_caramos_before
+		rm -rf /boot/caramos-before
+		if command -v update-grub > /dev/null; then update-grub || true; fi
+	fi
+	# On btrfs the copy is a volume of its own, and rm stops in front of it.
+	for copy in /var/lib/caramos-upgrade/before-2.0*/root; do
+		if [ -d "$copy" ] && command -v btrfs > /dev/null; then btrfs subvolume delete "$copy" > /dev/null 2>&1 || true; fi
+	done
+	rm -rf --one-file-system /var/lib/caramos-upgrade || true
+	rm -f /var/lib/caramos/upgraded.json /var/lib/caramos/after-upgrade /var/log/caramos-upgrade.log
+fi
+
+#DEBHELPER#

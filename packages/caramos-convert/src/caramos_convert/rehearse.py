@@ -122,7 +122,8 @@ def room(view: View, simulation: Simulation) -> int:
     if not names:
         return 0
     known = view.candidates(names)
-    kib = sum(int(size) for name in names if (size := known.get(name, {}).get("Installed-Size", "")).isdigit())
+    # apt names a package of another architecture `wine32:i386`, and its fields are under the name alone.
+    kib = sum(int(size) for name in names if (size := known.get(name.partition(":")[0], {}).get("Installed-Size", "")).isdigit())
     initrds = sum(path.stat().st_size for path in (view.root / "boot").glob("initrd.img-*") if not path.is_symlink())
     return kib * 1024 + initrds + STATE_BYTES
 
@@ -149,11 +150,12 @@ def command() -> list[str]:
     return [*trial.APART, *PYTHON, PROGRAM, str(SRC), "supervise"]
 
 
-def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str]:
-    """Start it, and follow it to its end."""
-    done, last = 0, time.monotonic()
+def _listen(spec: dict, root: Path, say: Callable[[int, int], None], order: Callable[[], list[str]] | None = None,
+            folder: Path = trial.FOLDER) -> list[str]:
+    """Start it, and follow it to its end. `order` and `folder`: caramos-upgrade has a program and a place of its own."""
+    done, last, more = 0, time.monotonic(), {}
     with tempfile.TemporaryFile() as words:
-        process = subprocess.Popen(command(), env=trial.ENVIRONMENT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=words)
+        process = subprocess.Popen((order or command)(), env=trial.ENVIRONMENT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=words)
         try:
             with contextlib.suppress(BrokenPipeError):
                 process.stdin.write(json.dumps(spec).encode() + b"\n")
@@ -163,7 +165,7 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str
                     last = time.monotonic()
                 elif time.monotonic() - last > SILENT_SECONDS:
                     return [f"step nothing has happened for {SILENT_SECONDS // 60} minutes"]
-                if _free(root) < LEAST_FREE:
+                if _free(root / folder) < LEAST_FREE:
                     log.error("the copy fills the disk: less than %s MiB are free", LEAST_FREE >> 20)
                     return ["room"]
                 if "log" in message:
@@ -171,7 +173,9 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str
                 if "found" in message:
                     return [str(line) for line in message["found"]]
                 done = max(done, message.get("done", 0))
-                say(done, 100)
+                if "packages" in message:   # only that of caramos-upgrade counts them
+                    more = {"packages": message["packages"]} if message["packages"] else {}
+                say(done, 100, **more)
                 cut.point("rehearsal", root)
         finally:
             # The first process of the namespace goes with it, and everything in there.
@@ -186,9 +190,9 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str
     return [f"copy {said[-1] if said else process.returncode}"]
 
 
-def _free(root: Path) -> int:
-    """The bytes that everybody has left where the copy lies."""
-    return shutil.disk_usage((root / trial.FOLDER).parent).free
+def _free(folder: Path) -> int:
+    """The bytes that everybody has left where the folder of the copy lies."""
+    return shutil.disk_usage(folder.parent).free
 
 
 def _messages(pipe: IO[bytes]) -> Iterator[dict]:
@@ -347,9 +351,10 @@ def _of_the_home(copy: Copy, person: Person, places: list[str]) -> tuple[list[st
     return [f"place {person.name} {texts.printable(str(path))}" for path in changes.of_a_home(touched, places)[:LINES]], touched
 
 
-def _packages(copy: Copy, spec: dict, tell: Tell) -> dict:
-    """The stages of the engine, in the copy. What it says, with a bar of its own, goes on to the engine."""
-    order = copy.command(*PYTHON, PROGRAM, str(SRC), "packages")
+def _packages(copy: Copy, spec: dict, tell: Tell, program: str = PROGRAM) -> dict:
+    """The stages of the engine, in the copy. What it says, with a bar of its own, goes on to the engine. `program`: of
+    caramos-upgrade, which has other stages."""
+    order = copy.command(*PYTHON, program, str(SRC), "packages")
     with subprocess.Popen(order, env=copy.environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         with contextlib.suppress(BrokenPipeError):
             process.stdin.write(json.dumps(spec | {"root": str(copy.inside)}).encode() + b"\n")

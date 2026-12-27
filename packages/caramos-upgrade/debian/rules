@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# The modules of caramos-convert have to be files here. A checkout has a link in their place, or a small text file where git
+# makes no links, and a package built from that would be green and never start: `make tree` makes the right source.
+.PHONY: with-the-modules
+with-the-modules:
+	@test -d src/caramos_convert && test ! -L src/caramos_convert \
+	  && test -f src/caramos_convert/__init__.py && test ! -L src/caramos_convert/__init__.py \
+	  && test -z "$$(find src -type l)" \
+	  || { echo 'src/caramos_convert has to be a folder of files: build from the tree that "make tree" makes' >&2; exit 1; }
+
+override_dh_auto_clean override_dh_auto_configure: with-the-modules
+
+# Every test needs the packages beside this one, which this source tree does not have: `make test` runs them in a
+# checkout, against the built package.
+override_dh_auto_test:
+
+# No snippets: they would stop the unit of the upgrade, when the package itself changes in the middle of it. There is nothing
+# to enable, for the links are part of the package.
+override_dh_installsystemd:
+
+UNITS := usr/lib/systemd/system
+override_dh_link:
+	dh_link $(UNITS)/caramos-upgrade-offline.service $(UNITS)/system-update.target.wants/caramos-upgrade-offline.service \
+	  $(UNITS)/caramos-upgrade-resume.service $(UNITS)/multi-user.target.wants/caramos-upgrade-resume.service \
+	  $(UNITS)/caramos-upgrade-finish.timer $(UNITS)/timers.target.wants/caramos-upgrade-finish.timer \
+	  $(UNITS)/caramos-upgrade-tidy.timer $(UNITS)/timers.target.wants/caramos-upgrade-tidy.timer

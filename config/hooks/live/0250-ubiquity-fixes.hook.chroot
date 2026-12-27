@@ -331,7 +331,7 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
 # Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
-# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, và lời giải thích về Secure Boot.
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, lời giải thích về Secure Boot, và hai nút của hộp "Các tính năng nâng cao".
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -377,6 +377,9 @@ new = f'''    {marker} has two answers that mean two things.
             'recovery_mismatch': 'Hai khóa không giống nhau',
             'disable_secureboot': 'Thiết lập Secure Boot',
             'secureboot_more_label': '<u>Xem thêm</u>',
+            # The box "Các tính năng nâng cao": its buttons have no template, so they stayed "Cancel" and "OK".
+            'advanced_features_cancelbutton': '_Hủy',
+            'advanced_features_okbutton': '_Đồng ý',
         }}
         word = words.get(name.removeprefix('ubiquity/text/'))
         if word is not None:
@@ -501,6 +504,29 @@ else:
 PY
 python3 -m py_compile "$PARTMAN"
 
+# Lỗi ở bước cuối (thường gặp: ổ đĩa đầu tiên còn trống trơn nên không ghi được bộ nạp khởi động vào đó): ubiquity báo lỗi, rồi quay về trang
+# chia ổ đĩa và tháo /target trong khi bước cài còn chờ câu trả lời. Hộp "Không thể cài đặt bộ nạp khởi động" hiện ra, chọn ổ khác rồi bấm OK thì
+# không có gì xảy ra nữa. Ubiquity có sẵn biến installing_no_return để chặn việc quay về này nhưng không chỗ nào bật nó lên. Sửa: bật lên khi
+# bắt đầu chép hệ thống vào ổ đĩa. Không thấy đoạn này thì bỏ qua.
+GTK_UI=/usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: no way back to the partitions from here"
+old = "        # Start the actual install\n        dbfilter = install.Install(self, db=self.parallel_db)\n"
+if marker in source:
+    print("[OK] gtk_ui.py đã được sửa từ trước")
+elif source.count(old) == 1 and "not self.installing_no_return:" in source:
+    path.write_text(source.replace(old, f"        {marker}\n        self.installing_no_return = True\n{old}"), encoding="utf-8")
+    print("[OK] gtk_ui.py: lỗi ở bước cuối thì chọn lại được ổ đĩa cho bộ nạp khởi động")
+else:
+    print("[BỎ QUA] gtk_ui.py không có đoạn bắt đầu chép hệ thống")
+PY
+[ ! -e "$GTK_UI" ] || python3 -m py_compile "$GTK_UI"
+
 # Có mạng thì ubiquity tải và cài adcli, realmd, sssd (hơn 20 gói, để đăng nhập bằng tài khoản công ty) rồi gỡ ngay vì không ai chọn: trang
 # người dùng của Mint không có ô chọn đó. Mỗi lần cài mất thêm vài phút. Sửa: không cài nữa.
 INSTALL=/usr/share/ubiquity/install.py
@@ -554,10 +580,12 @@ WORDS = {
     # Hộp hỏi lần cuối trước khi ghi ổ đĩa
     "Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.":
         "Bấm Tiếp tục thì các thay đổi dưới đây được ghi vào ổ đĩa. Còn muốn sửa thì bấm Quay lại.",
-    # Trang tự chia ổ đĩa
+    # Trang tự chia ổ đĩa. Hộp giữ một phân vùng không định dạng có tiêu đề "Bạn có muốn quay lại trình phân vùng đĩa?" (hộp "phân
+    # vùng quá nhỏ" cũng dùng tiêu đề đó, nên tiêu đề giữ nguyên), nên câu giải thích nói luôn khi nào thì quay lại.
     "Phân vùng ${PARTITION} dùng để làm ${MOUNTPOINT} chưa được đánh dấu để format. Những thư mục đã tồn tại có tên như /etc, /lib, /usr, /var, ... "
     "sẽ bị xóa trong quá trình cài đặt.": "Phân vùng ${PARTITION} (${MOUNTPOINT}) sẽ không bị định dạng. Các thư mục hệ thống cũ trong đó như /etc, "
-                                          "/lib, /usr, /var bị xóa để cài mới, còn tài liệu trong /home vẫn giữ nguyên.",
+                                          "/lib, /usr, /var bị xóa để cài mới, còn tài liệu trong /home vẫn giữ nguyên. Muốn định dạng "
+                                          "phân vùng này thì bạn quay lại trình phân vùng.",
     "Tiếp tục lại cài đặt chứ ?": "Cài tiếp chứ?",
     "Chưa định thay đổi bảng phân vùng hoặc tạo hệ thống tập tin.": "Các phân vùng được giữ nguyên, không phân vùng nào bị định dạng.",
     "Nếu bạn định sử dụng hệ thống tập tin đã được tạo, hãy ghi chú rằng tập tin tồn tại có thể ngăn cản sự cài đặt hệ thống cơ bản thành công.":
@@ -1195,3 +1223,27 @@ else:
     sys.exit("[LỖI] 30parted khác bản đã biết, không sửa được: không thấy chỗ tìm USB cài đặt")
 PY
 sh -n /usr/lib/partman/init.d/30parted
+
+# Đánh dấu "Mã hóa thư mục chính của tôi" thì máy đứng mãi ở "Đang tạo tài khoản người dùng": user-setup-apply gỡ /dev khỏi hệ thống mới ngay trước khi
+# tạo tài khoản, ecryptfs không có /dev/random để tạo khóa nên hỏi khóa ở chỗ không ai thấy rồi chờ. Sửa: tạo xong tài khoản mới gỡ /dev.
+# Đánh dấu "private" để /dev/shm gắn trong đó không che /dev/shm của phiên đang chạy.
+python3 - /usr/lib/ubiquity/user-setup/user-setup-apply <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: /dev stays until the account is made"
+bind = "\t\t\tmount --bind /dev $ROOT/dev\n"
+early = "\t\tif $umountdev; then\n\t\t\tumount $ROOT/dev\n\t\tfi\n"
+after = '\tif [ "$HOME_EXISTED" ]; then\n'
+if marker in source:
+    print("[OK] user-setup-apply đã được sửa từ trước")
+elif all(source.count(part) == 1 for part in (bind, early, after)) and source.index(early) < source.index(after):
+    source = source.replace(bind, bind + "\t\t\tmount --make-private $ROOT/dev\n").replace(early, "")
+    late = f'\t{marker}\n\tif [ "${{umountdev:-false}}" = : ]; then\n\t\tumount $ROOT/dev\n\tfi\n\n'
+    path.write_text(source.replace(after, late + after), encoding="utf-8")
+    print("[OK] user-setup-apply: mã hóa thư mục chính không làm việc cài đặt đứng lại")
+else:
+    print("[BỎ QUA] user-setup-apply khác bản đã biết")
+PY

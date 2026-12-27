@@ -4,6 +4,7 @@ translations, dependencies)."""
 from __future__ import annotations
 
 import configparser
+import contextlib
 import datetime
 import json
 import os
@@ -325,6 +326,38 @@ class HelperTests(HelperFixture):
         for pictures in ({"new:1": "relative.jpg"}, {"new:1": str(self.root / "missing.jpg")}, {}, "nope"):
             with self.subTest(pictures=pictures), self.assertRaises(helper.HelperError):
                 helper.with_pictures({"settings": {"wallpaper": {"default": "new:1"}}}, pictures)
+
+    def test_a_picture_is_read_as_the_user_of_the_window(self) -> None:
+        picture, asked = self.picture(), []
+
+        @contextlib.contextmanager
+        def as_invoker():
+            asked.append("in")
+            yield
+            asked.append("out")
+
+        with mock.patch.object(helper, "as_invoker", as_invoker), \
+                mock.patch.object(helper.os, "open", side_effect=lambda *a: asked.append("open") or os.dup(source.fileno())), \
+                picture.open("rb") as source:
+            self.assertEqual(JPEG, helper.read_picture(str(picture)))
+        self.assertEqual(["in", "open", "out"], asked)
+        os.mkfifo(self.root / "pipe")
+        for path in (self.root / "pipe", self.root, self.root / "missing.jpg"):
+            with self.subTest(path=path.name), self.assertRaises(helper.HelperError):
+                helper.read_picture(str(path))
+        with mock.patch.object(helper.protocol, "MAX_FILE", 5), self.assertRaisesRegex(protocol.ProtocolError, "20 MB"):
+            admin.add_image(helper.read_picture(str(picture)), self.state)
+
+    @unittest.skipUnless(os.geteuid() == 0, "needs root")
+    def test_a_picture_that_user_cannot_read(self) -> None:
+        picture = self.picture()
+        self.root.chmod(0o755)
+        picture.chmod(0o600)
+        with mock.patch.dict(os.environ, {"PKEXEC_UID": "65534"}):
+            with self.assertRaises(helper.HelperError):
+                helper.read_picture(str(picture))
+            picture.chmod(0o644)
+            self.assertEqual(JPEG, helper.read_picture(str(picture)))
 
     def test_remote_help(self) -> None:
         self.become_admin()
@@ -1083,6 +1116,76 @@ class KeepPlaceTests(unittest.TestCase):
         before, after = eval(result.stdout.strip().splitlines()[-1])[0]  # noqa: S307 - our own printed list
         self.assertEqual(124, before, "the steps were on the screen, 124 px from its top")
         self.assertLessEqual(abs(before - after), 1, (before, after))
+
+
+class PromptFocusTests(unittest.TestCase):
+    """What Enter presses when a question comes up while somebody types: never what loses their work. The focus was asked for
+    before the button was in the window, and GTK gave it to the first one, "Shut down now" (seen on 27 December 2026)."""
+
+    CHECK = """if True:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib, Gtk
+        from caramos_business.ui import prompts
+
+        cases = [("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
+                                                 "--postpone-minutes", "15"]),
+                 ("countdown", ["--action", "restart", "--seconds", "600", "--postpones-left", "0",
+                                "--postpone-minutes", "0"])]
+        found = []
+
+        def activate(app):
+            app.hold()
+
+            def run(index):
+                if index == len(cases):
+                    app.quit()
+                    return False
+                kind, options = cases[index]
+                window = prompts.build(kind, prompts.parse(kind, options), app, found.append)
+                GLib.timeout_add(300, press, index, window)
+                return False
+
+            def press(index, window):
+                focus = window.get_focus()
+                if isinstance(focus, Gtk.Button):
+                    focus.emit("clicked")
+                else:
+                    found.append("nothing")
+                window.destroy()
+                run(index + 1)
+                return False
+
+            run(0)
+
+        application = Adw.Application(application_id="net.vietnamlinuxfamily.CaramOSBusinessTest")
+        application.connect("activate", activate)
+        application.run([])
+        print(found)
+    """
+
+    def test_enter_never_loses_work(self) -> None:
+        broadwayd = shutil.which("gtk4-broadwayd")
+        if broadwayd is None:
+            self.skipTest("gtk4-broadwayd is not installed")
+        display = f":{230 + os.getpid() % 100}"
+        with tempfile.TemporaryDirectory() as runtime:
+            server = subprocess.Popen([broadwayd, display], env=dict(os.environ, XDG_RUNTIME_DIR=runtime),
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.addCleanup(server.wait, 10)
+            self.addCleanup(server.terminate)
+            socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
+            for _ in range(300):
+                if socket.exists():
+                    break
+                time.sleep(0.1)
+            result = subprocess.run([sys.executable, "-c", self.CHECK], capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, GDK_BACKEND="broadway", BROADWAY_DISPLAY=display,
+                                             XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
+                                             PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
+        self.assertEqual(0, result.returncode, result.stderr[-2000:])
+        self.assertEqual("['postpone', 'nothing']", result.stdout.strip().splitlines()[-1])
 
 
 class FormDialogTests(unittest.TestCase):

@@ -69,8 +69,9 @@ At the next start (boot_run)
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within
     NETWORK_WAIT_SECONDS or nothing; no migration starts later than BOOT_MINUTES after the start began
     (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the
-    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait
-    count at the start too (a metered connection, the battery, ...), except open desktops.
+    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP) for GAVE_UP_DAYS days; then
+    one start tries it once more, and so on, each time after as many days: where only pupils log in, or the Wi-Fi comes
+    up after the login, nobody presses Update. The other reasons to wait count at the start too (a metered connection, the battery, ...), except open desktops.
 
     The handover's step needs no network: its packages were downloaded in the daytime. So when it is all that is left,
     a start installs it alone from those files (`--offline`), or says nothing when they are gone. When its installation
@@ -114,7 +115,7 @@ from typing import Any
 from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, EXIT_REPO,
                         LOCK_FILE, STATE_DIR, TOOL_VERSION)
 from .diskspace import MIB, Needs, Shortage, detail as diskspace_detail, shortages
-from .logging_utils import log_error, log_info, log_warn, now_iso
+from .logging_utils import for_administrators, log_error, log_info, log_warn, now_iso
 
 SETTINGS_FILE = Path("/etc/caramos-ota/auto-update.conf")
 SETTING = "AUTO_UPDATE"
@@ -131,6 +132,7 @@ SYSTEM_UPDATES_TEXT = """\
 {key}={value}
 """
 RESULT_FILE = STATE_DIR / "auto-update.json"
+OUTPUT_NAME = "auto-update-output.txt"   # beside it: what the update said, for the administrators
 STATUS_KEY = "auto_update"   # the last automatic try, in state.json
 UNIT = "caramos-ota-auto-update.service"
 OTA_COMMAND = "/usr/bin/caramos-ota"
@@ -163,8 +165,6 @@ UNATTENDED_ENV = {
     "UCF_FORCE_CONFFOLD": "1",
     "NEEDRESTART_SUSPEND": "1",
     "APT_CONFIG": APT_CONFIG,
-    # caramos-ota writes to a pipe here: unbuffered, its lines stay in order with the warnings it sends to stderr.
-    "PYTHONUNBUFFERED": "1",
 }
 
 # Why an automatic update waited; the Update Center words each one.
@@ -218,11 +218,13 @@ INHIBIT_WHY = {
 INHIBIT_SECONDS = 4 * 3600   # longer than the unit lets an update run
 
 # The update at the next start (boot_run, BOOT_UNIT). BOOT_FLAG holds {"update": update_key, "tries": starts that
-# began installing it}; BOOT_GAVE_UP {"update": update_key} keeps starts from trying that update again.
+# began installing it}; BOOT_GAVE_UP {"update": update_key, "at": when} keeps starts from trying that update again for
+# GAVE_UP_DAYS.
 BOOT_UNIT = "caramos-ota-boot-update.service"
 BOOT_FLAG = STATE_DIR / "boot-update-pending"
 BOOT_GAVE_UP = STATE_DIR / "boot-update-gave-up"
 BOOT_TRIES = 3
+GAVE_UP_DAYS = 7
 # While first_repair() repairs: {"engine": this caramos-ota, "at": ...}. Still there at the next start: that repair
 # never ended.
 BOOT_REPAIR = STATE_DIR / "boot-repair-begun"
@@ -442,10 +444,13 @@ def battery_low(root: Path | None = None, minimum: int = MIN_BATTERY) -> bool:
 
 
 def _locked(path: Path) -> bool:
-    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing)."""
+    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing). The
+    files are root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
 
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path, kind="POSIX")
     except OSError:
         return False
     try:
@@ -465,11 +470,27 @@ def apt_busy(locks: tuple[Path, ...] | None = None) -> bool:
     return any(_locked(lock) for lock in (APT_LOCKS if locks is None else locks))
 
 
-def ota_busy(lock: Path | None = None) -> bool:
-    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check."""
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks"), *, kind: str = "FLOCK") -> bool:
+    """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 08:02:1048 0 EOF`. By the inode alone: on btrfs the
+    device there is not the one of stat()."""
 
     try:
-        fd = os.open(lock or LOCK_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        inode = str(os.stat(path, follow_symlinks=False).st_ino)
+        lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
+    except OSError:
+        return False
+    return any(len(words) > 5 and words[1] == kind and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+
+
+def ota_busy(lock: Path | None = None) -> bool:
+    """Another caramos-ota run holds the OTA lock: an update the person started in the Update Center, or a check. The
+    file is root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
+
+    path = lock or LOCK_FILE
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path)
     except OSError:
         return False
     try:
@@ -860,11 +881,27 @@ def _is_for(noted: dict[str, Any] | None, update: dict[str, Any], begun: bool) -
     return known == key or (begun and known.partition(":")[0] == key.partition(":")[0])
 
 
+def _given_up(update: dict[str, Any], begun: bool) -> bool:
+    """Starts leave this update alone now: some gave it up less than GAVE_UP_DAYS ago, or at a time that cannot be read
+    or lies ahead (a clock that was set back)."""
+
+    noted = _read_json(BOOT_GAVE_UP)
+    if not _is_for(noted, update, begun):
+        return False
+    try:
+        return (datetime.now().astimezone() - datetime.fromisoformat(str((noted or {}).get("at")))).days < GAVE_UP_DAYS
+    except (ValueError, TypeError):
+        return True
+
+
 def _tries(update: dict[str, Any], begun: bool) -> int:
-    """How many starts began installing this update."""
+    """How many starts began installing this update. One that starts gave up, and whose GAVE_UP_DAYS are over, has a
+    single try left."""
 
     flag = read_boot_flag()
-    return int((flag or {}).get("tries") or 0) if _is_for(flag, update, begun) else 0
+    if _is_for(flag, update, begun):
+        return int((flag or {}).get("tries") or 0)
+    return BOOT_TRIES - 1 if _is_for(_read_json(BOOT_GAVE_UP), update, begun) else 0
 
 
 def _keep_count_or_clear() -> None:
@@ -878,9 +915,9 @@ def _keep_count_or_clear() -> None:
 
 def leave_for_start(update: dict[str, Any], *, begun: bool = False) -> bool:
     """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
-    update up before (BOOT_GAVE_UP). begun: it is a handover whose installation has begun (_is_for)."""
+    update up a few days ago (_given_up). begun: it is a handover whose installation has begun (_is_for)."""
 
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         return False
     tries = _tries(update, begun)
     try:
@@ -956,22 +993,52 @@ def boot_progress(ids: list[str], language: str) -> Callable[[], None]:
 
 
 def write_result(result: dict[str, Any], path: Path | None = None) -> None:
-    """The result for the users' notifiers, renamed into place (their path units see the new file). Without room for it
-    on the drive nobody is told, and the update ends as it would have."""
+    """The result for the users' notifiers, renamed into place (their path units see the new file). Its output, which
+    names the software and the sources of the computer, goes beside it into OUTPUT_NAME, for the administrators. Without
+    room on the drive nobody is told, and the update ends as it would have."""
 
     path = path or RESULT_FILE
+    told = {key: value for key, value in result.items() if key != "output"}
     try:
-        _write_json(path, result, indent=2)
+        _write_output(path.with_name(OUTPUT_NAME), str(result.get("id", "")), str(result.get("output") or ""))
+    except OSError as exc:
+        log_warn(f"Automatic update: its output is not kept ({exc})")
+    try:
+        _write_json(path, told, indent=2)
     except OSError as exc:
         log_warn(f"Automatic update: {path} cannot be written ({exc}); the users are not told")
 
 
-def read_result(path: Path | None = None) -> dict[str, Any] | None:
+def _write_output(path: Path, identifier: str, output: str) -> None:
+    """Under the id of its result, so that nobody takes it for the output of another one."""
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
-        result = json.loads((path or RESULT_FILE).read_text(encoding="utf-8"))
+        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as handle:
+            for_administrators(handle.fileno())
+            handle.write(f"{identifier}\n{output}")
+        os.replace(staging, path)
+    except BaseException:
+        Path(staging).unlink(missing_ok=True)
+        raise
+
+
+def read_result(path: Path | None = None) -> dict[str, Any] | None:
+    """write_result()'s, with "output" where this account may read it."""
+
+    path = path or RESULT_FILE
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeDecodeError):
         return None
-    return result if isinstance(result, dict) and result.get("outcome") in (DONE, FAILED) else None
+    if not isinstance(result, dict) or result.get("outcome") not in (DONE, FAILED):
+        return None
+    try:
+        identifier, _, output = path.with_name(OUTPUT_NAME).read_text(encoding="utf-8").partition("\n")
+    except (OSError, UnicodeDecodeError):
+        return result
+    return {**result, "output": output} if identifier == result.get("id") else result
 
 
 def _waiting_update(at_start: bool):
@@ -1666,7 +1733,7 @@ def boot_run() -> int:
         return EXIT_OK
     state, update, release_info, plan = waiting
     step, begun = _handover_step(plan)
-    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+    if _given_up(update, begun):
         # The unit still starts for the handover's record. What the last check recorded stays.
         clear_boot_flag()
         log_info(f"Update at start-up: earlier starts gave CaramOS {update.get('release')} up; the daily check goes on")

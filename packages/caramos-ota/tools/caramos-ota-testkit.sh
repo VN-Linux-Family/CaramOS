@@ -166,7 +166,9 @@ PY
 
 run_tests() {
   cd "${PKG_DIR}"
-  PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
+  # Nothing listens there: a test that forgets its stand-in must not ask the real site for the offer of CaramOS 2.
+  CARAMOS_OTA_OFFER_URL=http://127.0.0.1:9/api/upgrade-offer \
+    PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
 }
 
 build_deb() {
@@ -264,7 +266,7 @@ dry_run_target() {
     caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
   else
     cd "${PKG_DIR}"
-    PYTHONPATH=usr/lib/python3/dist-packages ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
+    PYTHONPATH=usr/lib/python3/dist-packages python3 ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
   fi
 }
 
@@ -274,7 +276,7 @@ run_target() {
     caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
   else
     cd "${PKG_DIR}"
-    PYTHONPATH=usr/lib/python3/dist-packages ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
+    PYTHONPATH=usr/lib/python3/dist-packages python3 ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
   fi
 }
 

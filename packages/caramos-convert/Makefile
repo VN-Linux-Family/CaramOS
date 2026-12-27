@@ -63,8 +63,15 @@ tree:
 test-deb: tree
 	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary
 
+# GTK of Ubuntu 26.04 reads each picture inside bwrap, and a window without its pictures ends the program. Where bwrap is
+# there but refused, as in a container, the stand-in of the Xfce plugins' tests takes its place (its bwrap says how).
+NO_SANDBOX := $(abspath $(CURDIR)/../xfce4-caramos-plugin/tests/no-sandbox)
+SANDBOX = if command -v bwrap >/dev/null && ! bwrap --unshare-all --ro-bind / / true 2>/dev/null; then \
+    export PATH='$(NO_SANDBOX)'":$$PATH"; \
+  fi
+
 test: test-deb
-	$(WHOLE_DEBS); python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT)
+	$(SANDBOX); $(WHOLE_DEBS); python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT)
 
 # Not run for every pull request: .github/workflows/convert-cuts.yml.
 test-cuts: test-deb

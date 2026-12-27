@@ -30,6 +30,10 @@ khác: xfdesktop 4.18 để "Create Folder..." ngay trên menu, còn các loại
   có "Trash", "File System" trên màn hình nền, "Copy", "Paste", "Move to Trash" trong menu chuột phải, và gần hết cửa sổ
   cài đặt màn hình nền là tiếng Anh. Bản vá thêm đủ chữ tiếng Việt cho những gì người dùng nhìn thấy. Chữ của dòng lệnh
   (`xfdesktop --help`) để nguyên. `make test` báo đỏ khi một chữ mới của xfdesktop chưa có tiếng Việt.
+- `debian/patches/caramos-ctrl-wheel-icon-size.patch` (`src/xfdesktop-application.c`): giữ Ctrl và lăn chuột trên màn
+  hình nền thì biểu tượng to ra hay nhỏ lại, như trong Tệp tin (Nemo). Mỗi nấc đổi khoảng một phần mười, từ 24 tới
+  128 px. Bấm vào màn hình nền rồi thì Ctrl với +, - và 0 cũng vậy; 0 trả về cỡ của hệ thống. Cỡ nằm ở đúng mục mà cửa
+  sổ cài đặt màn hình nền ghi (`/desktop-icons/icon-size`). Lăn chuột không giữ Ctrl vẫn chuyển cho trình quản lý cửa sổ.
 
 ## Dùng
 

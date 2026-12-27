@@ -290,11 +290,23 @@ class FailureTests(InstallCase):
         calls = computer.calls()
         self.assertEqual([call["command"][0] for call in calls],
                          ["apt-get", "dpkg", "apt-get", "apt-get", "apt-get", "apt-mark"])
+        self.assertRegex(calls[1]["command"].pop(1), "^--status-fd=[0-9]+$")   # what moves the bar
         self.assertEqual(calls[1]["command"], ["dpkg", f"--root={computer.root}", "--force-confdef", "--force-confold",
                                                "--configure", "-a"])
         self.assertEqual(calls[2]["command"], [*computer.view.install_command([]), "--no-remove", "--fix-broken"])
         self.assertEqual(calls[3]["command"], [*computer.view.install_command(["vlc"]), "--no-remove", "--reinstall"])
         self.assertEqual(calls[4]["names"], WHOLE)
+
+    def test_the_bar_moves_in_the_repair_and_never_goes_back(self) -> None:
+        """A first try and its repair, a second one and its repair. The first try fails at once after a cut."""
+        shown: list[int] = []
+        for again in (0, 1):
+            install_bar, repair_bar = install.halves(lambda done, _whole: shown.append(done), again)
+            for percent in (0, 100) if again else (0,):
+                install_bar(percent)
+            for percent in (0, 50, 100) if not again else ():
+                repair_bar(percent)
+        self.assertEqual(shown, [0, 0, 25, 50, 50, 100])
 
     def test_program_of_the_person_that_fails_after_the_install(self) -> None:
         """DPkg::Post-Invoke (etckeeper): apt installs everything and ends with an error, each time."""
@@ -561,6 +573,7 @@ class LeftOutTests(InstallCase):
             "dpkg does not wait": (
                 "dpkg: error: dpkg database lock was locked by another process with pid 7\nNote: removing the lock file is "
                 "always wrong\nE: Sub-process /usr/bin/dpkg returned an error code (2)\n"),
+            "dpkg 1.23 does not wait": "dpkg: error: dpkg database lock was locked by /usr/bin/apt-get process with pid 7\n",
             "the postinst, after others": (
                 f"Setting up ca (1) ...\nSetting up vlc (2) ...\ncp: error writing 'x': No space left on device\n{failed}{end}"),
             "a file is not there": "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n",
@@ -1080,11 +1093,12 @@ class RealLeftOutTests(RealCase):
         self.assertEqual(journal.read(self.root), made)
         self.assertEqual(made.names, ["caramos-desktop-cinnamon", "pst-utils"])
         self.assertEqual(list(made.left_out), ["hw-probe", "fastfetch", "copyq"])
-        self.assertIn("hw-probe package post-installation script subprocess returned error exit status 3",
-                      made.left_out["hw-probe"])
-        self.assertIn("fastfetch package pre-installation script subprocess returned error exit status 4",
-                      made.left_out["fastfetch"])
-        self.assertIn("libcopyq package post-installation script", made.left_out["copyq"])
+        # In the words of dpkg 1.22 or of 1.23.
+        self.assertRegex(made.left_out["hw-probe"],
+                         "hw-probe package (post-installation|postinst maintainer) script subprocess .* exit status 3")
+        self.assertRegex(made.left_out["fastfetch"],
+                         "fastfetch package (pre-installation|preinst maintainer) script subprocess .* exit status 4")
+        self.assertRegex(made.left_out["copyq"], "libcopyq package (post-installation|postinst maintainer) script")
         lines = [record.getMessage() for record in log.records if " is left out: " in record.getMessage()]
         self.assertEqual(lines, [f"{name} is left out: {why}" for name, why in made.left_out.items()])
         self.assertNotIn("\n", "".join(lines))
@@ -1119,7 +1133,9 @@ exit 3
             with self.subTest(bar=bar is not None):
                 with self.assertLogs("caramos_convert") as log:
                     why = install.why_not(self.view, ["vlc"], bar=bar)
-                self.assertEqual(why, "installed vlc package post-installation script subprocess returned error exit status 3")
+                # dpkg of Ubuntu 24.04, and of 26.04.
+                self.assertIn(why, ("installed vlc package post-installation script subprocess returned error exit status 3",
+                                    "old vlc package postinst maintainer script subprocess failed with exit status 3"))
                 said = [line.strip() for line in "\n".join(log.output).splitlines()]
                 order = ["Setting up vlc (2) ...",
                          *(f"a line of the script that is fifty letters long, {number}" for number in range(70)),

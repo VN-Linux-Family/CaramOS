@@ -1,0 +1,78 @@
+Description: a second screen shows the wallpaper of the first
+ A screen that is plugged in for the first time has no picture of its own in
+ xfconf, and xfdesktop showed its built-in one: another wallpaper than the
+ account's, on both screens when they show the same. It takes the picture that
+ the account has on another screen now.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+--- a/src/xfdesktop-backdrop-manager.c
++++ b/src/xfdesktop-backdrop-manager.c
+@@ -31,6 +31,7 @@
+ #include <libxfce4util/libxfce4util.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #include "xfdesktop-common.h"
+ #include "xfdesktop-backdrop-cycler.h"
+@@ -867,6 +868,44 @@
+     g_cancellable_cancel(main_cancellable);
+ }
+ 
++/* CaramOS: the picture for a screen that has none of its own, one just plugged in: that of the same workspace on
++ * another screen of this account, by its connector. monitor0 and the like are the system's defaults, not a choice. */
++static gchar *
++caramos_picture_of_another_screen(GHashTable *properties, const gchar *property_prefix) {
++    const gchar *monitor = strstr(property_prefix, "/monitor");
++    const gchar *workspace = g_strrstr(property_prefix, "/workspace");
++    const gchar *chosen = NULL, *picture = NULL;
++    gpointer key, value;
++    GHashTableIter iter;
++
++    if (properties == NULL || monitor == NULL || workspace == NULL || workspace <= monitor) {
++        return NULL;
++    }
++
++    gchar *start = g_strndup(property_prefix, monitor - property_prefix + strlen("/monitor"));
++    gchar *end = g_strconcat(workspace, "/last-image", NULL);
++    g_hash_table_iter_init(&iter, properties);
++    while (g_hash_table_iter_next(&iter, &key, &value)) {
++        const gchar *property = key;
++        if (!g_str_has_prefix(property, start) || !g_str_has_suffix(property, end) || !G_VALUE_HOLDS_STRING(value)) {
++            continue;
++        }
++        const gchar *name = property + strlen(start);
++        const gchar *image = g_value_get_string(value);
++        if (name[strspn(name, "0123456789")] == '/' || image == NULL || *image == '\0') {
++            continue;
++        }
++        // The same one each time, whatever the order of the table.
++        if (chosen == NULL || strcmp(property, chosen) < 0) {
++            chosen = property;
++            picture = image;
++        }
++    }
++    g_free(start);
++    g_free(end);
++    return g_strdup(picture);
++}
++
+ static void
+ create_backdrop(XfdesktopBackdropManager *manager,
+                 GCancellable *cancellable,
+@@ -900,6 +939,13 @@
+     prop_name = g_strconcat(property_prefix, "/last-image", NULL);
+     gchar *image_filename = xfconf_channel_get_string(channel, prop_name, NULL);
+     g_free(prop_name);
++    if (image_filename == NULL) {
++        GHashTable *properties = xfconf_channel_get_properties(channel, "/backdrop");
++        image_filename = caramos_picture_of_another_screen(properties, property_prefix);
++        if (properties != NULL) {
++            g_hash_table_destroy(properties);
++        }
++    }
+     GFile *image_file = image_filename != NULL ? g_file_new_for_path(image_filename) : NULL;
+     g_free(image_filename);
+ 

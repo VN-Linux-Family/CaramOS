@@ -494,16 +494,17 @@ def set_lotus(value, own=False, redraw=False):
 
 def set_wallpaper(picture):
     found = [p for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")]
-    if not live():
-        found += [p for p in first_backdrops() if p not in found]
+    # Live too: a screen plugged in since has nothing of its own in xfconf, and shows another picture.
+    found += first_backdrops(found)
     for p in found or ["/backdrop/screen0/monitor0/workspace0/last-image"]:
         put("xfce4-desktop", p, "string", str(picture))
 
 
-def first_backdrops():
+def first_backdrops(there=()):
     """Before xfdesktop first starts (engine.first_login): the wallpaper properties it will make for each screen
     (output name without spaces) and workspace. It makes them from monitor0's image-path, the system's picture, and
-    the look's own would not show (VM, 16/12). Written with the zoom xfdesktop gives them itself."""
+    the look's own would not show (VM, 16/12). Written with the zoom xfdesktop gives them itself. Those of `there` are
+    left out and keep their zoom."""
     try:
         out = subprocess.run(["xrandr", "--query"], capture_output=True, text=True, timeout=5).stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -517,6 +518,8 @@ def first_backdrops():
     for name in names:
         for n in range(spaces):
             at = f"/backdrop/screen0/monitor{name.replace(' ', '')}/workspace{n}"
+            if f"{at}/last-image" in there:
+                continue
             put("xfce4-desktop", f"{at}/color-style", "int", 0)
             put("xfce4-desktop", f"{at}/image-style", "int", 5)
             paths.append(f"{at}/last-image")

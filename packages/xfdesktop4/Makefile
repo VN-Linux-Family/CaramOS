@@ -95,6 +95,7 @@ deb: tree
 test: tree
 	cd '$(TREE)' && dpkg-source --before-build .
 	python3 -B tests/test_vietnamese.py '$(TREE)'
+	python3 -B tests/test_second_screen.py
 
 endif
 

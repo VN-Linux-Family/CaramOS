@@ -4,3 +4,5 @@ Description=Boot menu: look once after the start whether BitLocker of Windows ha
 
 [Timer]
 OnBootSec=45s
+# The boot menu's message says to wait a minute; systemd's own slack is a minute more.
+AccuracySec=1s

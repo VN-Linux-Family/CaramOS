@@ -159,6 +159,11 @@ class StartTests(Case):
         gone = self.said("gone")
         self.assertFalse(any(word in gone for word in again + list_), gone)
 
+    def test_the_minute_that_the_message_promises_is_enough(self) -> None:
+        timer = (START.parents[2] / "usr/lib/systemd/system/caramos-windows-menu.timer").read_text(encoding="utf-8")
+        self.assertIn("\nOnBootSec=45s\n", timer)
+        self.assertIn("\nAccuracySec=1s\n", timer)  # else systemd may add a whole minute
+
     @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
     def test_a_full_memory_of_the_firmware_is_not_mended_by_waiting(self) -> None:
         self.firmware("0003", entry(WINDOWS))

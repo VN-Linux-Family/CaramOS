@@ -42,8 +42,13 @@ class WhatsNewTests(unittest.TestCase):
             with mock.patch.object(state, "prefers_vietnamese", return_value=vietnamese), \
                     mock.patch.object(state, "localized", lambda entry, key, vi=vietnamese: entry[key if vi else f"{key}_en"]):
                 self.assertEqual([wanted], state.running_version_rows("2.0.0"))
-        for version in ("2.0.2", "1.7.0", "", "Unknown"):
+        for version in ("2.0.2", "1.7.0", "", "Unknown", "2.0 beta"):
             self.assertEqual([], state.running_version_rows(version), version)
+
+    def test_no_dpkg_for_the_button(self) -> None:
+        """The page is built in GTK's thread: 90 times dpkg held the window up on an old computer."""
+        with mock.patch.object(manifest, "version_lt", side_effect=AssertionError("started dpkg")):
+            self.assertEqual(1, len(state.running_version_rows("2.0.0")))
 
     def test_no_button_without_notes(self) -> None:
         self.controller("2.0.2")

@@ -9,7 +9,8 @@ from typing import Any
 from caramos_ota import series
 from caramos_ota.constants import RELEASE_FILE
 from caramos_ota.i18n import _, localized, prefers_vietnamese
-from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
+from caramos_ota.manifest import (manifest_for_plan, own_version_entries, resolve_update_plan, version_entries,
+                                  version_only_update)
 from caramos_ota.models import ReleaseInfo
 from caramos_ota_update.desktop import applies_here
 from caramos_ota_update.registry import version_lt
@@ -113,7 +114,7 @@ def running_version_rows(version: str) -> list[tuple[str, str]]:
     """(title, notes) of the version that this computer runs, as version_rows has them; none for a version without notes
     of its own. A new installation and a computer that was updated in the night are never offered that version."""
 
-    return version_rows({"version_entries": [entry for entry in version_entries("0", version) if entry["version"] == version]})
+    return version_rows({"version_entries": own_version_entries(version)})
 
 
 def change_rows(update_info: dict[str, Any]) -> list[tuple[str, str]]:

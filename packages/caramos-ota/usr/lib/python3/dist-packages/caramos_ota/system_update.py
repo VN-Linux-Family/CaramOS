@@ -58,8 +58,9 @@ Busy
     CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
     (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
     that lock: it takes up to two hours, and the Update Center would be shut for as long.
-    The same while the upgrade to the next CaramOS is being prepared, whose trial run begins anew when a package changes. Its window holds that
-    lock for as long as it is open, so this waits for UPGRADE_DAYS at most ("upgrade_since" in STATE_FILE).
+    The same while the upgrade to the next CaramOS is being prepared, whose trial run begins anew when a package changes.
+    Its window holds that lock for as long as it is open, so this waits for UPGRADE_DAYS at most ("upgrade_since" in
+    STATE_FILE).
 """
 
 from __future__ import annotations
@@ -829,7 +830,7 @@ def cleanup(state: dict[str, Any]) -> None:
 
 
 def _upgrade_at_work() -> bool:
-    """The upgrade to the next CaramOS is at work or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
+    """The upgrade is being prepared or its window is open, and this has not waited for it for UPGRADE_DAYS already."""
 
     if not auto_update.ota_busy(UPGRADE_LOCK):
         return False

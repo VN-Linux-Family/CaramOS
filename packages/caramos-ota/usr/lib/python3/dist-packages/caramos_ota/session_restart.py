@@ -3,14 +3,16 @@
 The desktop's session manager ends the session, so that programs can still say they have unsaved work. Cinnamon's is
 called as its menu's Restart does (Reboot): its question comes, and it names the programs with unsaved work. RequestReboot,
 which shows no question of its own, ends the session just the same, but nobody sees that a program holds it up: the button
-seems dead, and so are the menu's Restart and Shut down from then on. Xfce's is called with xfce4-session-logout, logind's
-reboot elsewhere. None of them asks for a password while only one person is logged in.
+seems dead, and so are the menu's Restart and Shut down from then on. Xfce's is called with xfce4-session-logout, which asks
+nothing: when a program has unsaved work, restart_question.py asks first. logind's reboot elsewhere. None of them asks for a
+password while only one person is logged in.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 
 SESSION_MANAGER = ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager")
@@ -64,6 +66,20 @@ def ask_session_manager() -> bool:
     return True
 
 
+def unsaved_work_on_xfce() -> bool:
+    """Whether a program told Xfce's session manager of something unsaved (Xfce 4.20; 4.18 has no such call: False)."""
+
+    try:
+        from gi.repository import Gio, GLib
+
+        reply = Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
+            "org.xfce.SessionManager", "/org/xfce/SessionManager", "org.xfce.Session.Manager", "IsInhibited",
+            GLib.Variant("(u)", (1,)), None, Gio.DBusCallFlags.NO_AUTO_START, 1000, None)
+        return bool(reply.unpack()[0])
+    except Exception:   # noqa: BLE001 - no bus, no Xfce, no such call
+        return False
+
+
 def restart_computer(popen=subprocess.Popen, ask: Callable[[], bool] = ask_session_manager,
                      find: Callable[[], tuple[str, ...] | None] = restart_command) -> bool:
     """Start restarting the computer without waiting; False when that could not start."""
@@ -73,6 +89,8 @@ def restart_computer(popen=subprocess.Popen, ask: Callable[[], bool] = ask_sessi
     command = find()
     if command is None:
         return False
+    if command[0] == "xfce4-session-logout" and unsaved_work_on_xfce():
+        command = (sys.executable or "/usr/bin/python3", "-m", "caramos_ota.restart_question")
     try:
         popen(list(command), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
               start_new_session=True)

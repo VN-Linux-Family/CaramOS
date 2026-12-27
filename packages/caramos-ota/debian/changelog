@@ -69,7 +69,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     about a new kernel: with unsaved text in a program, Cinnamon's own
     question comes and names the program. The button did nothing then, Start
     could neither restart nor shut down any more, and a second press lost the
-    text. "Đăng xuất" of the Windows Start asks the same way.
+    text. "Đăng xuất" of the Windows Start asks the same way. On Xfce a small
+    question comes first when a program says it has unsaved work.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

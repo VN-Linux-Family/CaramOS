@@ -1,4 +1,4 @@
-"""caramos_ota.session_restart on Cinnamon: the button leads to the session manager's own question.
+"""caramos_ota.session_restart. On Cinnamon the button leads to the session manager's own question.
 
 RequestReboot ends the session without a dialog: with unsaved text in a program nobody was asked, Start's Restart and Shut
 down did nothing from then on, and a second press went past the session manager (systemctl reboot) and lost the text. The
@@ -14,7 +14,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import session_restart
+from caramos_ota import restart_question, session_restart
+from caramos_ota_notifier import reboot_notice
 
 SHARE = Path(__file__).parents[1] / "usr/share/caramos-ota"
 DIALOG = "org.cinnamon.SessionManager.EndSessionDialog"
@@ -115,6 +116,50 @@ class CinnamonTests(unittest.TestCase):
                  for call in re.findall(r"cinnamon-session-quit[^\n]*--logout[^\n]*", path.read_text(encoding="utf-8"))]
         self.assertIn("winstart.js", [name for name, _call in calls])
         self.assertEqual([], [(name, call) for name, call in calls if "--no-prompt" in call])
+
+
+class XfceTests(unittest.TestCase):
+    """xfce4-session-logout --reboot asks nothing. Since 4.20 the session manager says whether a program has unsaved work."""
+
+    def press(self, inhibited: bool | None) -> list[str]:
+        def call_sync(name, _path, _interface, method, *_rest):
+            if name != "org.xfce.SessionManager":
+                raise RemoteError("org.freedesktop.DBus.Error.ServiceUnknown")
+            self.assertEqual("IsInhibited", method)
+            if inhibited is None:   # Xfce 4.18
+                raise RemoteError("org.freedesktop.DBus.Error.UnknownMethod")
+            return mock.Mock(**{"unpack.return_value": (inhibited,)})
+
+        gio = mock.Mock(**{"bus_get_sync.return_value.call_sync": call_sync,
+                           "DBusError.get_remote_error": lambda error: error.name})
+        repository = types.SimpleNamespace(Gio=gio, GLib=mock.Mock())
+        popen = mock.Mock()
+        with mock.patch.dict(sys.modules, {"gi": types.SimpleNamespace(repository=repository), "gi.repository": repository}):
+            self.assertTrue(session_restart.restart_computer(popen, find=lambda: ("xfce4-session-logout", "--reboot")))
+        return popen.call_args.args[0]
+
+    def test_unsaved_work_is_asked_about_first(self) -> None:
+        self.assertEqual(["-m", "caramos_ota.restart_question"], self.press(True)[1:])
+
+    def test_nothing_unsaved_restarts_at_once(self) -> None:
+        for inhibited in (False, None):
+            with self.subTest(inhibited):
+                self.assertEqual(["xfce4-session-logout", "--reboot"], self.press(inhibited))
+
+    def test_only_yes_restarts(self) -> None:
+        for answer in (True, False):
+            with self.subTest(answer), mock.patch.object(restart_question, "ask", return_value=answer), \
+                    mock.patch.object(restart_question.subprocess, "run") as run:
+                run.return_value.returncode = 0
+                self.assertEqual(0, restart_question.main())
+                self.assertEqual([mock.call(("xfce4-session-logout", "--reboot"), check=False)] if answer else [], run.call_args_list)
+
+    def test_the_notice_leaves_time_to_answer(self) -> None:
+        """What the notice started ends with it: after thirty seconds the open question was gone."""
+
+        with mock.patch.object(reboot_notice.subprocess, "run") as run:
+            reboot_notice._run_to_the_end(["question"])
+        self.assertGreaterEqual(run.call_args.kwargs["timeout"], 600)
 
 
 if __name__ == "__main__":

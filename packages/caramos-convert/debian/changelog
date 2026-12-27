@@ -6,6 +6,8 @@ caramos-convert (1.1.0) noble; urgency=medium
     the desktop's session, which asks when a program has unsaved work.
   * The trial run goes on when the package of an app loads a profile of
     AppArmor, as pgAdmin's does.
+  * The English was read through, and the Vietnamese says "tệp" everywhere,
+    no longer "file".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:37:11 +0700
 

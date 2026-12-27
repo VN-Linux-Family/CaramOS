@@ -69,6 +69,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * Cinnamon: Enter pressed twice after "Log Out" no longer loses unsaved
     work. In the question about it "Cancel" is the chosen button now, no
     longer "Ignore and continue".
+  * The question that brings the look of Linux Mint back to an account is in
+    plainer English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 

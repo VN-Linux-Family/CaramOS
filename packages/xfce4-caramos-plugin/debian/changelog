@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.25.5) noble; urgency=medium
+
+  * The English of the Start menus and of the Control Center says "Log out",
+    "Sleep" and "All apps" as the other programs of CaramOS do. In
+    Vietnamese the lock item is spelled "Khóa", and in the list of panel
+    items the Control Center is "Control Center của CaramOS".
+  * A test of the icon size waits until the launcher has drawn, also on a
+    busy computer.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:45:00 +0700
+
 xfce4-caramos-plugin (2.25.4) noble; urgency=medium
 
   * Start menu, Windows Start and Launchpad: an app that has every word as it

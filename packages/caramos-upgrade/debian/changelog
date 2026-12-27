@@ -38,6 +38,8 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     line. Its question also takes the answer in quotation marks.
   * The page "This computer runs CaramOS 2" has the button "What's new in
     this version".
+  * The English was read through, and the Vietnamese says "tệp" everywhere,
+    no longer "file".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:40:00 +0700
 

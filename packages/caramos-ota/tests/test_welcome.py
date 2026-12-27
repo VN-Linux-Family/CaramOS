@@ -219,6 +219,30 @@ sys.exit(welcome.run_window(welcome.plan(), on_ready=ready))
                 self.assertLessEqual(low, 768 - 48 - 40, "with the panel and the title bar, the buttons are cut")
                 self.assertEqual((ran, leaving), (put_on, True))
 
+    def test_the_look_alone(self) -> None:
+        """The chooser of CaramOS Looks without the check of the computer: its buttons stay on a screen of 768 rows, too."""
+        with tempfile.TemporaryDirectory() as temp:
+            out = self.run_there(Path(temp), """
+sys.path.insert(0, welcome.LOOKS)
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, GLib, Gtk
+import firstrun
+firstrun.OPEN_MARK.parent.mkdir(parents=True, exist_ok=True)
+app = Adw.Application(application_id="com.caramos.TestChooser")
+def activate(app):
+    Gtk.Settings.get_default().set_property("gtk-xft-dpi", int(96 * 1.2 * 1024))
+    firstrun.ChooserPage.start = lambda page: None
+    window = firstrun.Chooser(app)
+    print("RESULT", window.get_content().measure(1, window.get_default_size()[0]).minimum, flush=True)
+    window.destroy()
+    app.quit()
+app.connect("activate", activate)
+sys.exit(app.run([]))
+""", first_run="invite")
+            self.assertLessEqual(int(out.split("RESULT ", 1)[1].split()[0]), 768 - 48 - 40)
+
     def run_there(self, root: Path, code: str, *, first_run: str = "") -> str:
         run = root / "run"
         run.mkdir(mode=0o700)

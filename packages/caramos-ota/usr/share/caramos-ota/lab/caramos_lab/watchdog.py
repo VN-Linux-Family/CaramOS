@@ -14,6 +14,9 @@ restarts veyon.service, which starts a server for that session. Switching sessio
 few seconds; that is why it looks again before restarting. Messages below notice level are not logged
 (LogLevelMax=notice in the unit): the journal only gets the restarts.
 
+A room set up by CaramOS up to 1.7.0.4 gets its ports into the firewall when somebody has turned that on since
+(open_ports), once.
+
 On a teacher's computer it also keeps the students' computers findable when the router gives them other addresses
 (follow_students, addresses.py), every two minutes; the journal gets each computer that moved.
 """
@@ -23,6 +26,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Callable
 
 from . import TEACHER, VEYON
@@ -30,6 +34,7 @@ from . import addresses, system
 
 SERVICE = "veyon.service"
 SERVER_PORT = 11100  # Network/VeyonServerPort, single-session mode
+UFW_CONF = Path("/etc/ufw/ufw.conf")
 SETTLE = 9  # seconds a server may be missing while Veyon switches sessions
 CHECK_INTERVAL = 3
 
@@ -103,6 +108,23 @@ def follow_students(state: dict, run: Runner = run_command) -> list[str]:
         return [f"could not look for the students' computers: {error}"]
 
 
+def open_ports(state: dict) -> str:
+    """The setup did not write down the ports of the room, and the firewall is on by now: it closed them. Never stops the
+    check above."""
+
+    if state.get("backend") != VEYON or "ports" in state:
+        return ""
+    try:
+        if not UFW_CONF.is_file() or "ENABLED=yes" not in UFW_CONF.read_text(encoding="utf-8", errors="replace").splitlines():
+            return ""
+        from . import helper    # only here: this program runs every 30 seconds
+
+        helper.open_firewall_late()
+    except Exception as error:  # noqa: BLE001 - a lesson goes on whatever this hits
+        return f"could not open the ports of the lab in the firewall: {error}"
+    return "opened the ports of the lab in the firewall"
+
+
 def main(argv: list[str] | None = None) -> int:
     state = system.read_state()
     message = check(state)
@@ -110,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
     # the students' computers that moved.
     level = "<5>" if message.startswith("restarted") else "<6>"
     print(level + message, flush=True)
+    if message := open_ports(state):
+        print("<5>" + message, flush=True)
     for line in follow_students(state):
         print("<5>" + line, flush=True)
     return 0

@@ -256,6 +256,32 @@ class WindowTests(unittest.TestCase):
         one.handle(step(60))
         self.assertFalse(one.count.get_visible())
 
+    def test_nothing_comes(self) -> None:
+        """The bar stands still in a large file too: only words tell that the network is gone. They go when it is back."""
+        one = self.make(OFFER, messages.progress("fetch", 5, 100), press="start")
+        self.assertNotIn("xem lại mạng", self.shown(one))
+        one.handle({**messages.progress("fetch", 5, 100), "still": True})
+        self.assertIn("có mạng là máy tự tải tiếp", self.shown(one))
+        one.handle(messages.progress("fetch", 6, 100))
+        self.assertFalse(one.count.get_visible())
+
+    def test_all_of_it_once_more(self) -> None:
+        """Another trial run of twenty minutes, and nobody was told why."""
+        one = self.make(OFFER, messages.progress("rehearse", 70, 100), press="start")
+        for stage in ("look", "fetch", "rehearse"):
+            one.handle({**messages.progress(stage, 72, 100), "again": True})
+            self.assertIn("chạy thử lại từ đầu", self.shown(one))
+        one.handle({**messages.progress("rehearse", 72, 100), "again": True, "packages": [12, 3, 741]})
+        shown = self.shown(one)
+        self.assertIn("chạy thử lại từ đầu", shown)
+        self.assertIn("Đã giải nén 12 ", shown)
+
+    def test_nobody_counts_the_tries(self) -> None:
+        """The person saw one cut and one restart, and the page spoke of three tries."""
+        for lang in ("vi", "en"):
+            for way in ({"kind": "copy"}, {"kind": "none"}):
+                self.assertNotRegex(pages.result(lang, {"code": "half", "by_itself": False, "way": way}).body, "(?i)ba lần|three")
+
     def test_a_long_wait_is_explained(self) -> None:
         """Nine minutes of "Đang xem máy này…" on an old hard disk, without another word."""
         with mock.patch.object(window, "LONG_SECONDS", 0.2):

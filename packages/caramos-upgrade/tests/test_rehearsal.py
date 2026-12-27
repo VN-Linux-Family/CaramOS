@@ -214,6 +214,13 @@ class LookTests(unittest.TestCase):
         with mock.patch.object(rehearse.aside, "MOST_FILES", 0):
             self.assertEqual(self.look(), [])
 
+    def test_a_new_package_whose_script_names_its_own_file(self) -> None:
+        """python3.14-minimal has /usr/bin/python3.14, and its scripts name that path. A person's own program there was taken for one that a
+        script had made: written over, and not named."""
+        self.machine.write("/usr/bin/tool3", "of the person")
+        self.scripted("[ -x $DPKG_ROOT/usr/bin/tool3 ] || exit 0", {"/usr/bin/tool3": "of the package"})
+        self.assertEqual(self.look(), ["saved /usr/bin/tool3"])
+
     def test_a_link_that_a_tool_of_a_package_has_made(self) -> None:
         """phpenmod makes one in /etc/php/8.3 for each module, 40 with Apache: more than can be put aside, so every such computer
         was refused. Nobody's work is in a link to a file of a package. One to somebody's own file is named, and so is a link
@@ -227,6 +234,55 @@ class LookTests(unittest.TestCase):
         self.scripted("cd $DPKG_ROOT/etc/app.d; rm *; echo new > other")
         with mock.patch.object(rehearse.aside, "MOST_FILES", 2):
             self.assertEqual(self.look(), ["saved /etc/app.d/mine", "saved /etc/app.d/other"])
+
+    def a_server(self, name: str) -> None:
+        """A database server with one database of a person. Its script makes the folder, as the ones of Ubuntu do."""
+        for path in ("ibdata1", "debian-10.11.flag", "hocsinh/lop.ibd", "performance_schema/accounts_145.sdi"):
+            self.machine.write(f"/var/lib/mysql/{path}", "old")
+        self.machine.write("/etc/mysql/debian.cnf", "old")
+        self.machine.installed(name, "8.0")
+        self.machine.write(f"/var/lib/dpkg/info/{name}.list", "/.\n")
+
+    def test_a_database_server_that_writes_its_data_anew(self) -> None:
+        """MySQL 8.4 writes nearly every file of its folder anew, and MariaDB 11.8 renames one: no computer with a server could go up."""
+        real = rehearse.changes.owners
+        for server in ("mysql-server-8.0", "mariadb-server"):
+            with self.subTest(server=server), mock.patch.object(
+                    rehearse.changes, "owners", lambda lower, copy, came, name=server: real(lower, copy, [*came, name] if came else came)):
+                self.a_server(server)
+                here = "$DPKG_ROOT/var/lib/mysql"
+                self.scripted(f"echo new > {here}/ibdata1; rm {here}/debian-10.11.flag; mv {here}/performance_schema/accounts_145.sdi "
+                              f"{here}/performance_schema/accounts_480.sdi; echo new > $DPKG_ROOT/etc/mysql/debian.cnf")
+                for most in (0, rehearse.aside.MOST_FILES):
+                    with mock.patch.object(rehearse.aside, "MOST_FILES", most):
+                        self.assertEqual(self.look(), [])
+                    shutil.rmtree(self.tmp / "two")
+                self.scripted(f"rm -r {here}/hocsinh")
+                name = "MariaDB" if server == "mariadb-server" else "MySQL"
+                self.assertEqual(self.look(), [f"data {name}"])
+                shutil.rmtree(self.tmp / "two")
+
+    def test_nobody_moves_the_files_of_a_program(self) -> None:
+        """Whoever did as the page said, and moved files out of /var/lib/mysql, would have broken the databases."""
+        for path in ("/var/lib/grafana/grafana.db", "/srv/sql/ibdata1", "/srv/family/photos.txt"):
+            self.machine.write(path, "old")
+        self.scripted("for f in var/lib/grafana/grafana.db srv/sql/ibdata1 srv/family/photos.txt; do echo new > $DPKG_ROOT/$f; done")
+        services = {(self.machine.root / "srv/sql/ibdata1").stat().st_uid: "mysql"}
+        real = rehearse._program
+        with mock.patch.object(rehearse, "_services", lambda _root: services), \
+                mock.patch.object(rehearse, "_program", lambda root, path: "" if "family" in str(path) else real(root, path)):
+            found = self.look()
+        self.assertEqual(found, ["data MySQL", "data grafana", "rewritten /srv/family/photos.txt"])
+        for lang, wrong, right in (("vi", "sang thư mục khác", "đừng chuyển hay xóa"), ("en", "to another folder", "Do not move or delete")):
+            sentence, below = texts.found(lang, "data", [rehearse.Finding.read(line) for line in found[:2]], window=True)
+            self.assertIn("MySQL, grafana", sentence)
+            self.assertIn(right, sentence)
+            self.assertNotIn(wrong, sentence)
+            self.assertEqual(below, [])
+
+    def test_the_accounts_of_services(self) -> None:
+        self.machine.write("/etc/passwd", "root:x:0:0::/root:/bin/bash\nmysql:x:111:115::/nonexistent:/bin/false\nlan:x:1000:1000::/home/lan:/bin/bash\n")
+        self.assertEqual(rehearse._services(self.machine.root), {111: "mysql"})
 
     def test_many_small_files_of_a_script(self) -> None:
         """Mono's script writes 230 certificates anew that no package owns. They are put aside like one, and do not stop."""
@@ -325,12 +381,14 @@ class LookTests(unittest.TestCase):
                   f"printf 'LANG=vi_VN.UTF-8\\nLC_TIME=vi_VN.UTF-8\\n' > $DPKG_ROOT/etc/locale.conf; ln -sf ../locale.conf $DPKG_ROOT{language}")
         self.scripted(script)
         self.assertEqual(self.look(), [])
-        for path, mine in ((keyboard, "XKBLAYOUT=vn\n"), (keyboard, "XKBLAYOUT=us\nsetleds +num\n"), (language, "LANG=en_US.UTF-8\n"), (language, "LC_PAPER=vi_VN\n")):
+        # The programs of the system write the file of the language (changes.WRITTEN_BY_PROGRAMS): another language stops the upgrade.
+        for path, mine, code in ((keyboard, "XKBLAYOUT=vn\n", "saved"), (keyboard, "XKBLAYOUT=us\nsetleds +num\n", "saved"),
+                                 (language, "LANG=en_US.UTF-8\n", "setting")):
             with self.subTest(path=path, mine=mine):
                 shutil.rmtree(self.tmp / "two")
                 before = self.machine.root.joinpath(path[1:]).read_text(encoding="utf-8")
                 self.machine.write(path, mine)
-                self.assertIn(f"saved {path}", self.look())
+                self.assertIn(f"{code} {path}", self.look())
                 self.machine.write(path, before)
 
     def test_the_same_content(self) -> None:
@@ -661,6 +719,13 @@ class StageTests(unittest.TestCase):
         self.meanwhile = lambda: self.machine.installed("other", str(len(self.tasks)))
         self.assertEqual((self.go().lines, len(self.tasks)), (["changed"], stages.ROUNDS))
         self.assertIsNone(stages.rehearsed(self.view))
+
+    def test_beginning_anew_is_told(self) -> None:
+        """The computer's own update came during the trial run, and another one of twenty minutes began without a word."""
+        said = []
+        self.meanwhile = lambda: self.machine.installed("other") if len(self.tasks) == 1 else None
+        self.go(say=lambda stage, *_, **more: said.append((stage, more.get("again", False))))
+        self.assertEqual(list(dict.fromkeys(said)), [(stage, again) for again in (False, True) for stage in ("look", "fetch", "rehearse")])
 
     def test_a_change_is_noticed_at_once(self) -> None:
         """Before the rehearsal begins, and in the middle of it: it takes a quarter of an hour."""

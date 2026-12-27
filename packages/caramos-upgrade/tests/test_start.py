@@ -16,6 +16,7 @@ from fakepkg import make_deb
 from startup import LOGIN, RESTART, Computer
 
 from caramos_upgrade import after, arm, endings, finish, journal, offline
+from caramos_upgrade.view import WORK
 
 
 class StartTests(unittest.TestCase):
@@ -250,6 +251,21 @@ class StartTests(unittest.TestCase):
         self.assertGreater(shown[0], 20)
         self.assertEqual(shown, sorted(shown))
         self.assertLessEqual(shown[-1], 99)
+
+    def test_the_number_never_falls(self) -> None:
+        """45 before the cut and 9 after it, seen on a machine: before it the number counts what is unpacked, after it what is whole."""
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        self.computer.armed()
+        self.computer.boot(cut_at="before-repair")
+        shown = self.computer.root / WORK.relative_to("/") / offline.SHOWN
+        self.assertTrue(shown.exists())
+        for before, first in (("93", 93), ("", None)):
+            with self.subTest(before):
+                shown.write_text(before)
+                calls = len(self.computer.calls("plymouth display-message"))
+                self.computer.boot(cut_at="before-repair")
+                said = [int(match[1]) for line in self.computer.calls("plymouth display-message")[calls:] if (match := re.search(r"\((\d+)%\)", line))]
+                self.assertEqual(said[0], first) if first else self.assertLess(said[0], 93)
 
     def test_the_status_is_written_anew(self) -> None:
         """`dpkg --configure -a` writes the file anew each time, also when it has nothing to do."""

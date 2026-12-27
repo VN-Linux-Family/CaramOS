@@ -156,6 +156,20 @@ def open_console(backend: str, *, config: Path = VEYON_CONFIG, proc: Path = Path
     return ""
 
 
+EPOPTES_CLIENT = "/usr/sbin/epoptes-client"
+
+
+def show_in_epoptes(popen=subprocess.Popen) -> None:
+    """Epoptes' client of this session, which its autostart entry starts at each login. Without it the teacher saw the
+    computer without a name and a picture until the next login."""
+
+    try:
+        popen([EPOPTES_CLIENT], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+              start_new_session=True)
+    except OSError:
+        pass    # it starts at the next login
+
+
 def teacher_line(teacher: pairing.Teacher) -> str:
     """A teacher's computer found on the network, as a sentence."""
 
@@ -1035,6 +1049,8 @@ def build_window(app):
             def work() -> None:
                 # Veyon sees and controls the session on screen: no screensaver, lock or sleep in its way (awake.py).
                 awake.apply()
+                if teacher.backend == EPOPTES:
+                    show_in_epoptes()
                 ip = system.local_ip(teacher.host)
                 mac = system.mac_of(ip) if ip else None
                 try:

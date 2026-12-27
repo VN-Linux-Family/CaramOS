@@ -37,10 +37,13 @@ log = logging.getLogger("caramos_upgrade")
 ENDS = ("fetch-metered", "fetch-offline", "fetch-room", "fetch-renewed", "fetch-damaged", "fetch-failed")
 # The seconds before another try. They are counted anew whenever something has come: a line that drops every few minutes
 # still gets there. apt itself has asked for each file three times by then.
-WAITS = (5, 15, 30, 60, 120)
+# After the first ones it asks each minute for an hour: the person was told that it goes on when the network is back (SILENT).
+WAITS = (5, 15, 30, *(60,) * 60)
 # The seconds in which not one byte comes. apt does not try an address again that has not answered it once: when the network is
 # back, the same apt goes on through all the other files and brings none (tried with 181 files). A new one brings them.
 STILL = 90
+# After so many the person hears of it. They cannot know otherwise: the bar stands still in large files too.
+SILENT = 60
 # The person's programs write on the same disk meanwhile.
 LEAST_FREE = 500 * MIB
 NETWORK = re.compile(r"Could not (?:resolve|connect)|Temporary failure|Connection (?:failed|timed out|refused|reset)|timed out"
@@ -65,25 +68,32 @@ class _Still(Exception):
     pass
 
 
-def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, metered: bool, say: Callable[[int, int], None]) -> End:
+def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, metered: bool, say: Callable[..., None]) -> End:
     """Have every file of `files` in the cache. `metered`: the person has said that this network may be used even when it
-    costs. `say` gets the bytes that are here and those of the whole; an exception from it ends the download."""
+    costs. `say` gets the bytes that are here and those of the whole, and `still=True` besides while nothing has come for
+    SILENT seconds; an exception from it ends the download."""
     cuts.point("fetch-tidy", view.root)
     view.tidy(files)
     missing = view.not_here(files, drop=True)
     whole = sum(file.size for file in files.values())
     waits, again = list(WAITS), False
     last = (-1, 0.0)    # the bytes, and since when there are so many
+    came = time.monotonic()    # the last byte, whichever try has brought it
+
+    def tell(done: int) -> None:
+        say(done, whole, **({"still": True} if time.monotonic() - came >= SILENT else {}))
 
     def show(done: int, total: int) -> None:
-        nonlocal last
+        nonlocal last, came
         if done != last[0]:
+            if done > last[0] >= 0:
+                came = time.monotonic()
             last = (done, time.monotonic())
         elif time.monotonic() - last[1] >= STILL:
             raise _Still
         if shutil.disk_usage(view.archives).free < LEAST_FREE:
             raise _Full
-        say(whole - total + done, whole)
+        tell(whole - total + done)
 
     while missing:
         if not metered and convert_checks.metered(view.root):
@@ -118,7 +128,7 @@ def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, mete
                 waits = list(WAITS)
             if not waits:
                 return End("fetch-offline")
-            _wait(waits.pop(0), lambda: say(whole - sum(files[name].size for name in missing), whole))
+            _wait(waits.pop(0), lambda: tell(whole - sum(files[name].size for name in missing)))
         elif RENEWED.search(words):
             return End("fetch-renewed", words)
         else:

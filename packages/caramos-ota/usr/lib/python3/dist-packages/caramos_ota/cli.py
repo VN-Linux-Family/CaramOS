@@ -42,8 +42,8 @@ from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
 from .look_sets import update_look_sets
 from .own_apps import auto_installed, held_packages, mark_auto, update_installed_own_apps
-from .constants import (EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, TOOL_NAME,
-                        TOOL_VERSION)
+from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING,
+                        TOOL_NAME, TOOL_VERSION)
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
 from .manifest import resolve_update_plan, validate_package_name
@@ -323,6 +323,21 @@ def get_upgrade() -> int:
         return EXIT_APT_BUSY
     print(f"caramos-upgrade was not installed ({ended}).")
     return EXIT_APT
+
+
+def open_upgrade() -> int:
+    """`--get-upgrade --open`: the window of caramos-upgrade, for the person whose password pkexec has just asked for
+    (PKEXEC_UID). It opens from a unit of its own, so this command ends at once."""
+
+    from . import upgrade_offer
+
+    try:
+        opened = subprocess.run([upgrade_offer.PROGRAM, "--window"], stdin=subprocess.DEVNULL, check=False).returncode == 0
+    except OSError:
+        opened = False
+    if not opened:
+        print("The window of caramos-upgrade did not open.")
+    return EXIT_OK if opened else EXIT_ERROR
 
 
 def self_update_waits(candidate: str, reason: str) -> None:
@@ -1149,6 +1164,8 @@ Exit codes:
     )
     # The button of the invitation in the Update Center: caramos-upgrade from the CaramOS PPA.
     parser.add_argument("--get-upgrade", action="store_true", help=argparse.SUPPRESS)
+    # With --get-upgrade: and open its window, so that the person types the password only once.
+    parser.add_argument("--open", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--auto-upgrade",
         action="store_true",
@@ -1274,7 +1291,8 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OK if action == "check" else EXIT_ERROR
 
     if action == "get_upgrade":
-        return get_upgrade()
+        ended = get_upgrade()
+        return open_upgrade() if ended == EXIT_OK and args.open else ended
     if action == "status":
         do_status(release_info, state)
     elif action == "repair":

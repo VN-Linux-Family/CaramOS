@@ -8,7 +8,8 @@ this program is root's. The dialogue is that of caramos-convert (dialogue.py): m
                                           then (Report.beyond). Answers: start (with "metered": true when the
                                           person takes a network that costs), later, check
     {"type": "progress", "stage", "done", "total": 100}   fetch, rehearse, snapshot, arm. Answer: stop. In the trial run `packages`
-                                          says how many are unpacked and set up, and of how many
+                                          says how many are unpacked and set up, and of how many; `still`: no byte has come for a
+                                          while; `again`: something has changed, and all of it is done once more
     {"type": "result", "code": "armed", "report", "way"}   everything is ready. Answers: restart, later (the next start upgrades, whenever it
                                           comes), disarm (not after all)
     {"type": "result", "ok", "code", "detail", "notes", "report"}   nothing has changed. A code of endings.py, of fetch.py, of
@@ -164,7 +165,7 @@ class Engine:
         except TimeoutError as error:
             return endings.result("busy", str(error))
 
-    def _waits(self, stage: str, *_: int) -> None:
+    def _waits(self, stage: str, *_: int, **__: object) -> None:
         """During the look nothing moves but this: another program has begun to install something."""
         message = {"type": "wait" if stage == stages.WAIT else "looking"}
         if message != self.said:
@@ -182,7 +183,8 @@ class Engine:
         code, detail = [*report.end, "", ""][:2] if report.end else ("rehearsal" if report.looked_well else "problems", "")
         return endings.result(code, detail, way=report.way) | {"report": dataclasses.asdict(report)}
 
-    def _progress(self, stage: str, done: int, whole: int, packages: Sequence[int] = ()) -> None:
+    def _progress(self, stage: str, done: int, whole: int, packages: Sequence[int] = (), *, still: bool = False,
+                  again: bool = False) -> None:
         """One bar for the whole that never goes back."""
         if self.talk.stop_asked():
             raise StopAsked
@@ -192,7 +194,8 @@ class Engine:
                 self.said = {}
         first, last = SPANS[stage]
         self.done = max(self.done, first + (last - first) * done // whole if whole else first)
-        message = {"type": "progress", "stage": stage, "done": self.done, "total": 100, **({"packages": list(packages)} if packages else {})}
+        message = {"type": "progress", "stage": stage, "done": self.done, "total": 100, **({"packages": list(packages)} if packages else {}),
+                   **({"still": True} if still else {}), **({"again": True} if again else {})}
         if message != self.said:
             self.said = message
             self.talk.say(stage, message)

@@ -16,11 +16,11 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import cli, own_apps, release, rollout, upgrade_look, upgrade_offer
-from caramos_ota.constants import EXIT_APT, EXIT_ERROR, EXIT_LOCK, EXIT_OK, EXIT_PENDING
+from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LOCK, EXIT_OK, EXIT_PENDING
 from caramos_ota_notifier import app, ui
 from caramos_ota_notifier import upgrade_offer as window
 from computer_1x import caramos_ota_of_1x, on_noble
-from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, PENDING
+from caramos_ota_notifier.constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, OPENED, PENDING
 from fake_landing import MODES, FakeLanding
 from gtk4_alone import gtk4
 
@@ -158,14 +158,14 @@ class WhoTests(Site):
 
 
 class CommandTests(Site):
-    def run_cli(self, *argv: str) -> tuple[int, str]:
+    def run_cli(self, *argv: str, apt_busy: bool = False) -> tuple[int, str]:
         said = io.StringIO()
         with contextlib.ExitStack() as stack:
             for name in ("require_root", "init_log", "acquire_lock", "log_info", "verify_repo", "apt_update"):
                 stack.enter_context(mock.patch.object(cli, name))
             stack.enter_context(mock.patch.object(cli, "load_state", return_value={}))
             stack.enter_context(mock.patch.object(cli, "detect_caramos", return_value=SimpleNamespace(version="1.7.0.3")))
-            stack.enter_context(mock.patch.object(cli.auto_update, "apt_busy", return_value=False))
+            stack.enter_context(mock.patch.object(cli.auto_update, "apt_busy", return_value=apt_busy))
             stack.enter_context(mock.patch.object(upgrade_offer, "lab_role", return_value=""))
             stack.enter_context(contextlib.redirect_stdout(said))
             return cli.main(list(argv)), said.getvalue()
@@ -185,13 +185,13 @@ class CommandTests(Site):
             self.assertEqual(EXIT_OK, self.run_cli("--upgrade-offer", "ask")[0])
 
     def get(self, *, candidate: str | None = "1.0", installs: tuple[str, ...] = ("caramos-upgrade",), removes=frozenset(),
-            works: bool = True) -> tuple[int, list]:
+            works: bool = True, apt_busy: bool = False, more: tuple[str, ...] = ()) -> tuple[int, list]:
         simulation = own_apps.Simulation(True, dict.fromkeys(installs, "1"), frozenset(removes))
         with mock.patch.object(own_apps, "candidate_from_ppa", return_value=candidate), \
                 mock.patch.object(own_apps, "simulate", return_value=simulation), \
                 mock.patch("caramos_ota.apt.package_status", lambda name: ("ii", "1") if name == "firefox" else ("", "")), \
                 mock.patch("caramos_ota.apt.install_packages", return_value=works) as install:
-            code = self.run_cli("--get-upgrade")[0]
+            code = self.run_cli("--get-upgrade", *more, apt_busy=apt_busy)[0]
         return code, [call.args[0] for call in install.call_args_list]
 
     def test_the_program_comes_alone_and_only_for_who_is_invited(self) -> None:
@@ -203,6 +203,31 @@ class CommandTests(Site):
         self.assertEqual((EXIT_APT, []), self.get(removes={"x"}))
         self.assertEqual((EXIT_APT, []), self.get(installs=("caramos-upgrade", "firefox")), "an update nobody asked for")
         self.assertEqual(EXIT_APT, self.get(works=False)[0])
+        self.assertEqual(EXIT_APT_BUSY, self.get(works=False, apt_busy=True)[0], "the page says who is at work")
+
+    def test_one_password_brings_the_program_and_opens_it(self) -> None:
+        """Two password windows came one after the other: for the program, and right after it for its window."""
+
+        self.landing.offer = OPEN
+        real, opened = subprocess.run, []
+
+        def run(command, **options):
+            if command[0] != "/usr/bin/caramos-upgrade":
+                return real(command, **options)
+            opened.append(command)
+            if isinstance(ended, OSError):
+                raise ended
+            return subprocess.CompletedProcess(command, ended)
+
+        with mock.patch.object(cli.subprocess, "run", run):
+            for ended, code in ((0, EXIT_OK), (1, EXIT_ERROR), (FileNotFoundError(), EXIT_ERROR)):
+                with self.subTest(ended=ended):
+                    self.assertEqual(code, self.get(more=("--open",))[0])
+                    self.assertEqual([["/usr/bin/caramos-upgrade", "--window"]], opened)
+                    opened.clear()
+            self.assertEqual(EXIT_OK, self.get()[0])
+            self.assertEqual(EXIT_APT, self.get(works=False, more=("--open",))[0])
+            self.assertEqual([], opened)
 
     def test_nothing_else_names_the_program(self) -> None:
         """No package of CaramOS brings it, no migration and no script starts it: only a click does. On CaramOS 2 the
@@ -259,7 +284,7 @@ class WindowTests(Site):
     def test_a_click_brings_the_program_then_opens_it(self) -> None:
         controller = self.controller()
         self.threads.clear()
-        for got, opens in ((DONE, True), (DONE, False), (CANCELLED, None), (FAILED, None)):
+        for got, opens in ((DONE, True), (DONE, False), (OPENED, None), (CANCELLED, None), (FAILED, None)):
             with self.subTest(got=got, opens=opens), mock.patch.object(window, "get", return_value=(got, "words")), \
                     mock.patch.object(window, "open_window", return_value=opens) as opened, \
                     mock.patch.object(controller, "close") as close:
@@ -268,16 +293,16 @@ class WindowTests(Site):
                 opened.assert_not_called()
                 self.threads.pop()()
                 self.assertEqual(got == DONE, opened.called)
-                self.assertEqual(opens is True, close.called)
-                self.assertEqual(opens is not True, self.pages["build_upgrade_failed_page"].called)
+                self.assertEqual(opens is True or got == OPENED, close.called)
+                self.assertEqual(not close.called, self.pages["build_upgrade_failed_page"].called)
 
     def test_the_password_window(self) -> None:
-        for code, outcome in ((0, DONE), (126, CANCELLED), (127, CANCELLED), (EXIT_LOCK, BUSY), (10, APT_BUSY), (EXIT_PENDING, PENDING),
+        for code, outcome in ((0, OPENED), (126, CANCELLED), (127, CANCELLED), (EXIT_LOCK, BUSY), (10, APT_BUSY), (EXIT_PENDING, PENDING),
                               (5, FAILED)):
             with self.subTest(code), mock.patch.object(window, "PROGRAM", self.root / "none"):
                 run = mock.Mock(return_value=subprocess.CompletedProcess([], code, "said"))
                 self.assertEqual((outcome, "said"), window.get(run))
-                self.assertEqual(["pkexec", "/usr/bin/caramos-ota", "--get-upgrade"], run.call_args.args[0])
+                self.assertEqual(["pkexec", "/usr/bin/caramos-ota", "--get-upgrade", "--open"], run.call_args.args[0])
 
     def test_an_offer_that_closed_after_the_row_was_drawn(self) -> None:
         """The person clicks, types the password, and the site has closed the offer meanwhile: no fault of the network."""

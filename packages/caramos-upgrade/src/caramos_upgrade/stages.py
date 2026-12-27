@@ -49,7 +49,8 @@ OFFER, OFFER_SECONDS = ("caramos-ota", "--upgrade-offer", "ask"), 60
 # What decides beside the packages and the sources which version apt takes.
 APT = ("etc/apt/preferences", "etc/apt/preferences.d/*", "etc/apt/apt.conf", "etc/apt/apt.conf.d/*", f"{EXTRA}/*")
 
-# The stage, how much is done and of how much. The trial run has `packages` besides: unpacked, set up, and of how many.
+# The stage, how much is done and of how much. The trial run has `packages` besides: unpacked, set up, and of how many. The download
+# has `still` while nothing comes, and everything has `again` when it is begun anew because something has changed meanwhile.
 Say = Callable[..., None]
 
 
@@ -119,7 +120,7 @@ class Order:
     moved: dict[str, str] = field(default_factory=dict)
 
 
-def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool = False, say: Say = lambda *_: None,
+def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool = False, say: Say = lambda *_, **__: None,
         agreed: Report | None = None) -> Report:
     """`metered`: the person has said that this network may be used even when it costs. `say` gets the stage, how much is
     done and of how much; an exception from it ends all of it, and what has come stays for the next time. `agreed`: the look
@@ -131,10 +132,15 @@ def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool
     for number in range(ROUNDS):
         if number:
             log.warning("something has changed meanwhile: once more from the look")
+            say = _again(say)
         report = _round(view, edition, until, metered, say, agreed)
         if report.end[:1] != ["fetch-renewed"] and report.lines != ["changed"]:
             break
     return report
+
+
+def _again(say: Say) -> Say:
+    return functools.partial(say, again=True)
 
 
 def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say, agreed: Report | None) -> Report:
@@ -171,7 +177,7 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say,
     except ViewError as error:
         report.end = ["fetch-failed", str(error)]
         return report
-    end = fetch.run(view, names, files, metered=metered, say=lambda done, whole: say(FETCH, done, whole))
+    end = fetch.run(view, names, files, metered=metered, say=lambda done, whole, **more: say(FETCH, done, whole, **more))
     if end.code:
         report.end = [end.code, end.detail]
         return report
@@ -223,14 +229,16 @@ def _examined(view: UpgradeView, edition: str, stage: str, say: Say) -> checks.F
             return found
 
 
-def upgrade(view: UpgradeView, edition: str, *, metered: bool = False, say: Say = lambda *_: None,
+def upgrade(view: UpgradeView, edition: str, *, metered: bool = False, say: Say = lambda *_, **__: None,
             agreed: Report | None = None, told: dict | None = None) -> Report:
     """All that comes before the restart. When the stage of the report is `arm` and it has no end, the next start of the
     computer goes into the upgrade; else nothing has changed. `agreed` is the look that the person has read before they said yes.
     `told` is for the result after the upgrade, such as names that nobody could look up any more by then.
     What was rehearsed already, on a computer that is still the same, is not rehearsed again."""
     report = Report()
-    for _ in range(ROUNDS):
+    for number in range(ROUNDS):
+        if number:
+            say = _again(say)
         order, report = rehearsed(view), last_report(view) or Report()
         if order is None or report.stage != REHEARSE or report.end or report.failed:
             try:

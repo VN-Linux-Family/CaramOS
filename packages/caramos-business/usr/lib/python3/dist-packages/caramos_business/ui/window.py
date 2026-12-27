@@ -20,7 +20,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from .. import ADMIN, AGENT_STATE, EMPLOYEE, HANDED_OVER, backup, client, role, role_transfer, text  # noqa: E402
 from ..i18n import _  # noqa: E402
 from . import common  # noqa: E402
-from .helper import in_thread, run_helper  # noqa: E402
+from .helper import answers_row, in_thread, run_helper  # noqa: E402
 
 
 class Window(Adw.ApplicationWindow):
@@ -191,6 +191,10 @@ class TakeOverDialog(Adw.AlertDialog):
         def done(found: list[dict[str, Any]] | None, error: Exception | None) -> None:
             self.rows.clear()
             handing = [info for info in found or [] if info.get("handover")]
+            if not found and (row := answers_row(self.search, self.window.toast)):
+                self.rows.add(row)
+                self.update()
+                return
             if not handing:
                 self.rows.add(common.row(_("No admin machine is handing over"),
                                          _("On the old admin machine, press Hand over to another machine, then Search "

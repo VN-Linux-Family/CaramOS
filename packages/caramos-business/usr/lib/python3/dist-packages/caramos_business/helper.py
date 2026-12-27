@@ -23,6 +23,7 @@ net.vietnamlinuxfamily.caramos-business.helper).
                                 as a transient unit) and the firewall rule that keeps the LAN off the viewer
     backup FILE                 admin: the passphrase on stdin; FILE is written as the user who ran the window
     restore FILE                a machine without a role: the passphrase on stdin; it becomes the admin
+    let-answers-in              a machine without a role: discovery's answers (UDP 47021) pass the firewall if ufw is on
     pair IP CODE                employee: pair with the admin at IP (SPAKE2), then start the agent
     pair-file PATH              employee: pair with an enrolment file, then start the agent
     prepare-image               employee: {"enroll_file": path or null} on stdin; prepares the disk to be copied
@@ -953,6 +954,9 @@ def leave() -> dict[str, Any]:
 def run(argv: list[str], stdin: str = "") -> dict[str, Any]:
     if argv[:1] == ["role"] and len(argv) == 2:
         return set_role(argv[1])
+    if argv == ["let-answers-in"]:
+        open_firewall(EMPLOYEE)
+        return {}
     if argv[:1] == ["pairing"] and len(argv) == 2:
         return pairing(argv[1])
     if argv == ["options"]:

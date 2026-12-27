@@ -51,6 +51,9 @@ LOG = Path("var/log/caramos-upgrade.log")
 LEAST_CHARGE = 20
 # At a start nobody else installs anything for long.
 LOCK_SECONDS = 60
+# How far the screen has come, below the folder of the view. After a cut the number goes on from there, and never falls. Without
+# the file, or with nothing in it, it is worked out from the packages.
+SHOWN = "shown"
 # So long a question waits on the screen.
 ANSWER_SECONDS = 120
 # Under a program of ours every service of a package would start in the middle of the change, and some of them wait for a
@@ -137,6 +140,7 @@ class Start:
         self.view = UpgradeView(root, root / WORK.relative_to("/"))
         # What the text consoles say when it is not finished (endings.BOOT).
         self.issue = "issue"
+        self.last = -1
 
     def run(self) -> int:
         made = journal.read(self.root)
@@ -162,6 +166,8 @@ class Start:
             self._do_not_begin(*(("room", "") if full else ("internal", str(error))))
             self._restart("unchanged")
             return RESTART
+        with contextlib.suppress(OSError):   # of an upgrade before this one
+            (self.view.work / SHOWN).unlink(missing_ok=True)
         made.stage = OFFLINE
         return self._go_on(made, repair=False)
 
@@ -226,17 +232,17 @@ class Start:
 
     def _upgrade(self, made: Journal, repair: bool) -> Outcome:
         before = finish.Before(**made.before)
-        first = self._done(made) if repair else 0
-        self.screen.percent(first)
+        first = max(self._done(made), self._shown()) if repair else 0
+        self._show(first)
         guard = BootGuard(log.warning, own_unit=OFFLINE_UNIT if self.offline else RESUME_UNIT)
         guard.watch()
         try:
             with no_service(self.root), locks.ota(self.root, LOCK_SECONDS), \
                     inhibitor(endings.BOOT[self.screen.lang]["working"].format(percent=first)):
                 outcome = steps.run(self.view, made.names, made.off, before.removals,
-                                    lambda percent: self.screen.percent(min(first + percent * (100 - first) // 100, 99)), repair=repair, moved=made.moved, added=before.added)
+                                    lambda percent: self._show(min(first + percent * (100 - first) // 100, 99)), repair=repair, moved=made.moved, added=before.added)
                 if not outcome.code:
-                    self.screen.percent(99)
+                    self._show(99)
                     if bad := serious(finish.look(self.view, before)):
                         outcome = Outcome("look", "\n".join(bad))
         finally:
@@ -251,6 +257,23 @@ class Start:
         except ViewError:
             log.exception("how far it was")
             return 0
+
+    def _shown(self) -> int:
+        try:
+            return min(99, max(0, int((self.view.work / SHOWN).read_text(encoding="ascii"))))
+        except (OSError, ValueError):
+            return 0
+
+    def _show(self, percent: int) -> None:
+        self.screen.percent(percent)
+        if percent == self.last:
+            return
+        self.last = percent
+        # It is only for the screen: no sync for it, and no harm without it.
+        new = self.view.work / f"{SHOWN}.new"
+        with contextlib.suppress(OSError):
+            new.write_text(str(percent), encoding="ascii")
+            new.replace(self.view.work / SHOWN)
 
     # -- the end of a start
     def _ask(self, made: Journal) -> int | None:

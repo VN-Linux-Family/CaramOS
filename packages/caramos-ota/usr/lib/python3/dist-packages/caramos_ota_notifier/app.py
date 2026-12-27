@@ -24,6 +24,7 @@ from .constants import (
     CANCELLED,
     NO_AGENT,
     NO_AGENT_MARKERS,
+    OPENED,
     CHECK_HELPER,
     CHECK_TIMEOUT_SECONDS,
     CHECKED,
@@ -400,7 +401,9 @@ class UpdateWindowController:
         self.GLib.idle_add(self.on_upgrade_there, *upgrade_offer.get())
 
     def on_upgrade_there(self, outcome: str, output: str) -> bool:
-        if outcome == DONE:
+        if outcome == OPENED:
+            self.close()
+        elif outcome == DONE:
             self.open_upgrade_window()
         else:
             self._show_page("upgrade-failed", build_upgrade_failed_page(outcome, output, self.close, self.open_upgrade))

@@ -7,6 +7,9 @@ Documentation=https://caramos.vietnamlinuxfamily.net
 ConditionPathExists=/var/lib/caramos/upgrading
 After=local-fs.target dbus.service console-setup.service
 Before=display-manager.service systemd-user-sessions.service caramos-ota-boot-update.service
+# The database servers (wayback.SERVERS) wait. The old one would hold the lock of the databases, and the script of the new package,
+# which may stop nothing here (policy-rc.d), would fail over it at every try.
+Before=mysql.service mariadb.service postgresql.service mongod.service
 
 [Service]
 Type=oneshot

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -161,6 +162,90 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual([], client.discover(0.1))
         self.assertEqual([("0.0.0.0", 47021)], sent)
         self.assertIs(socket.socket, client.socket.socket)
+
+
+SEARCH = """
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from caramos_business import client
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk
+Adw.init()
+from caramos_business.ui import employee, helper, window
+client.UFW_CONF, asked, told = Path(sys.argv[1]), [], []
+answers = [[], [{"name": "quan-ly", "ip": "192.168.1.5", "pairing": True, "handover": True}]]
+def now(work, done):
+    asked.append("search")
+    done(work(), None)
+employee.in_thread = window.in_thread = now
+client.discover = lambda _seconds: answers[0]
+passwords = [False, True]
+def run_helper(arguments, done, stdin=None):
+    asked.append(arguments)
+    answers.pop(0) if passwords[0] else None
+    done(passwords.pop(0), {"error": "no password"})
+helper.run_helper = run_helper
+def widgets(widget):
+    yield widget
+    child = widget.get_first_child()
+    while child is not None:
+        yield from widgets(child)
+        child = child.get_next_sibling()
+page = {"employee": employee.EmployeeView, "takeover": window.TakeOverDialog}[sys.argv[2]](SimpleNamespace(toast=told.append))
+rows = page.found_rows if sys.argv[2] == "employee" else page.rows
+def texts():
+    return [row.get_title() + ": " + row.get_subtitle() for row in rows.items]
+def press():
+    [one for row in rows.items for one in widgets(row) if isinstance(one, Gtk.Button)][0].emit("clicked")
+print(texts())
+if len(sys.argv) > 3:
+    press()
+    press()
+    print(texts())
+print(asked, told)
+"""
+
+
+@unittest.skipUnless(shutil.which("gtk4-broadwayd"), "gtk4-broadwayd is not installed")
+class SearchBehindAFirewallTests(unittest.TestCase):
+    """The firewall dropped the admin machine's answer, and was opened only when the machine had joined: with it on, the
+    search found nothing and spoke of the network."""
+
+    def search(self, page: str, *more: str, on: bool = True) -> list[str]:
+        display = f":{250 + os.getpid() % 100}"
+        with tempfile.TemporaryDirectory() as folder:
+            conf = Path(folder) / "ufw.conf"
+            conf.write_text(f"# Set to yes to start on boot\nENABLED={'yes' if on else 'no'}\nLOGLEVEL=low\n", encoding="utf-8")
+            server = subprocess.Popen(["gtk4-broadwayd", display], env=dict(os.environ, XDG_RUNTIME_DIR=folder),
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                for _ in range(300):
+                    if (Path(folder) / f"broadway{int(display[1:]) + 1}.socket").exists():
+                        break
+                    time.sleep(0.1)
+                done = subprocess.run([sys.executable, "-c", SEARCH, str(conf), page, *more], capture_output=True, text=True, timeout=60,
+                                      env=dict(os.environ, GDK_BACKEND="broadway", BROADWAY_DISPLAY=display, GSK_RENDERER="cairo",
+                                               XDG_RUNTIME_DIR=folder, HOME=folder, LC_ALL="C.UTF-8", LANGUAGE="",
+                                               PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
+            finally:
+                server.terminate()
+                server.wait(10)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return done.stdout.splitlines()
+
+    def test_it_says_so_and_opens_it(self) -> None:
+        for page in ("employee", "takeover"):
+            with self.subTest(page=page):
+                before, after, asked = self.search(page, "press")
+                self.assertIn("firewall is on", before)
+                self.assertIn("quan-ly: 192.168.1.5", after)
+                self.assertEqual("['search', ['let-answers-in'], ['let-answers-in'], 'search'] ['no password']", asked)
+
+    def test_a_firewall_that_is_off(self) -> None:
+        self.assertIn("same network", self.search("employee", on=False)[0])
 
 
 class CloneTests(unittest.TestCase):

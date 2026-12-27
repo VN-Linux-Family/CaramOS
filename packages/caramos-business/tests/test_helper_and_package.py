@@ -105,6 +105,12 @@ class HelperTests(HelperFixture):
             helper.run(["role", "admin"])
         self.assertEqual([mock.call("allow", "47021/udp"), mock.call("allow", "47022/tcp")], ufw.call_args_list)
 
+    def test_the_answers_pass_before_the_machine_has_a_role(self) -> None:
+        with mock.patch.object(helper, "ufw_active", return_value=True), mock.patch.object(helper, "ufw") as ufw:
+            self.assertEqual({}, helper.run(["let-answers-in"]))
+        self.assertEqual([mock.call("allow", "47021/udp")], ufw.call_args_list)
+        self.assertFalse(self.role_file.exists(), "joining is another step")
+
     def test_pairing_and_its_audit_lines(self) -> None:
         self.become_admin()
         first = helper.run(["pairing", "open"])

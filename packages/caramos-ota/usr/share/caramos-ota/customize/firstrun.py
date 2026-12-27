@@ -385,7 +385,8 @@ class Chooser(Adw.ApplicationWindow):
         bottom.append(self.later)
         bottom.append(self.done)
         self.page = ChooserPage(on_change=self._changed, pic_size=(pic_width, pic_height))
-        view = Adw.ToolbarView(content=self.page)
+        # With a bigger text the cards are taller than a small screen: they scroll, the buttons below stay in sight.
+        view = Adw.ToolbarView(content=Gtk.ScrolledWindow(child=self.page, hscrollbar_policy=Gtk.PolicyType.NEVER))
         view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
         view.add_bottom_bar(bottom)
         self.set_content(view)

@@ -23,6 +23,8 @@ What it has found is one line each. The first word is one of finish.CODES, or
     system PATH       a file that belongs to no package would be lost, and it cannot be put aside
     place NAME PATH   the upgrade would write in the home of an account
     account NAME WORDS   its settings cannot be read, or are not what they were
+    data NAME         the upgrade would lose or write over data of this program, and it cannot be put aside. Nobody is asked to move
+                      those files, for the program works with them
     rewritten PATH    a file that belongs to no package gets other content, and it cannot be put aside (aside.can_keep)
     untried EDITION   no whole rehearsal of this edition has passed yet (UNTRIED); the look says so before the download
 
@@ -39,8 +41,8 @@ These stop the upgrade. The person only has to know of these (NOTES):
 
 What the trial run is for here is to name the files of a person. No list of names can have everything that the scripts of all
 packages write: Ubuntu's Wine alone stopped every computer that had it. So a file never stops the upgrade when it can be put
-aside, and nothing at all is said of one that a script of a package has made (_by_a_script), nor of a link in /etc to a file of
-a package, as phpenmod makes 20 for each program with PHP: nobody's work is in it. Where that is a mistake, a person
+aside, and nothing at all is said of one that a script of a package has made (_by_a_script), unless a new package has a file of its
+own in that place (_taken), nor of a link in /etc to a file of a package, as phpenmod makes 20 for each program with PHP: nobody's work is in it. Where that is a mistake, a person
 reads of a file that is not theirs, or finds an own one that they had put in the place of a script's only in the copy for the
 way back, for 30 days. A computer that cannot go up over it is the worse mistake.
 """
@@ -79,7 +81,7 @@ from .view import WORK, UpgradeView, package_of
 
 log = logging.getLogger("caramos_upgrade")
 
-STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "clash", "grub", "system", "place", "account", "rewritten", "untried")
+STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "clash", "grub", "system", "place", "account", "data", "rewritten", "untried")
 LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
 NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept", "saved")
 # These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
@@ -349,7 +351,7 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"], WRITTEN)
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
     touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
-    taken = _taken(copy.real, outside, known.files)
+    taken = _taken(copy.real, outside, known.files, came)
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
     other = [path for path in (*touched, *taken) if path not in lost and not MADE_ANEW.fullmatch(str(path))
@@ -360,7 +362,8 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     if links:
         log.info("links to files of packages that go: %s", " ".join(map(str, sorted(links))))
         lost = [path for path in lost if path not in links]
-    made = _by_a_script([copy.real, copy.root], [*lost, *other])
+    # dpkg itself writes over the ones in `taken`: that a script names the path as well, as python3.14's do, says nothing about them.
+    made = _by_a_script([copy.real, copy.root], [path for path in (*lost, *other) if path not in taken])
     if made:
         log.info("written by the scripts of packages: %s", " ".join(map(str, made)))
     lost, other = ([path for path in paths if path not in made] for paths in (lost, other))
@@ -372,9 +375,13 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
         saved, lost, other = sorted([*lost, *other]), [], []
     else:
         saved = []
+    programs = {path: name for path in (*lost, *other) if (name := _program(copy.real, path))}
+    lost, other = ([path for path in paths if path not in programs] for paths in (lost, other))
+    data = sorted({*programs.values(), *_databases_gone(copy.real, copy.root)})
     kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name)
                   and not _of_the_installer(copy.real, change.path.with_suffix("")))
-    return [*(Finding("system", texts.printable(str(path))) for path in lost[:LINES]),
+    return [*(Finding("data", name) for name in data[:LINES]),
+            *(Finding("system", texts.printable(str(path))) for path in lost[:LINES]),
             *(Finding("rewritten", texts.printable(str(path))) for path in other[:LINES]),
             *(Finding("saved", str(path)) for path in saved),
             *(Finding("kept", texts.printable(str(path.with_suffix("")))) for path in kept[:LINES])]
@@ -411,11 +418,55 @@ SCRIPTS = ("preinst", "postinst", "prerm", "postrm", "config")
 WITH_WILDCARD = re.compile(r"(?<![\w.+*?-])[\w.+-]{3,}[*?][\w.+*?-]*")
 
 
-def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str]) -> list[Path]:
+# What people call them. The folder and the account of MySQL are MariaDB's as well.
+SERVERS = {"mysql": "MySQL", "postgresql": "PostgreSQL", "postgres": "PostgreSQL", "mongodb": "MongoDB"}
+
+
+def _program(real: Path, path: Path) -> str:
+    """The program whose data this is, or "": of a folder in /var/lib, or of an account that a package has made for its service,
+    as when somebody has moved the databases to another drive."""
+    if path.is_relative_to("/var/lib") and len(path.parts) > 4:
+        name = path.parts[3]
+    else:
+        try:
+            owner = (real / path.relative_to("/")).lstat().st_uid
+        except OSError:
+            return ""
+        name = _services(real).get(owner, "")
+    return _called(real, name)
+
+
+def _called(real: Path, name: str) -> str:
+    if name == "mysql" and (real / "var/lib/dpkg/info/mariadb-server.list").exists():
+        return "MariaDB"
+    return SERVERS.get(name, name)
+
+
+def _services(real: Path) -> dict[int, str]:
+    lines = [line.split(":") for line in (real / "etc/passwd").read_text(encoding="utf-8", errors="replace").splitlines()]
+    return {int(line[2]): line[0] for line in lines if len(line) > 2 and line[2].isdigit() and 0 < int(line[2]) < 1000}
+
+
+def _databases_gone(before: Path, after: Path) -> set[str]:
+    """What a server writes in its own folder is its own business (changes.DATA_OF_SERVERS). But each database is a folder in there,
+    and one that is not there afterwards is somebody's work."""
+    found = set()
+    for place in changes.DATA_OF_SERVERS:
+        folder = before / place[1:]
+        try:
+            names = [path.name for path in folder.iterdir() if path.is_dir() and not path.name.startswith("#")]
+        except OSError:
+            continue
+        if any(not (after / place[1:] / name).is_dir() for name in names):
+            found.add(_called(before, "mysql"))
+    return found
+
+
+def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str], came: Collection[str]) -> list[Path]:
     """Files that no package had, in places where a new one has a file: dpkg writes over them and says nothing. A link to a file
     of a package is nobody's work, as ldconfig makes them."""
     here = [change for change in outside if change.kind == changes.CHANGED and not change.folder and changes.merged(str(change.path)) in files]
-    before = changes.owners(real, real, ()).files if here else frozenset()
+    before = changes.owners(real, real, came).files if here else frozenset()
     return [change.path for change in here if (path := changes.merged(str(change.path))) not in before
             and not any(pattern.match(path) for pattern in WRITTEN)
             and changes._target(real, str(change.path)) not in files]

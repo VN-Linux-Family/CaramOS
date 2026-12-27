@@ -156,6 +156,7 @@ WORDS: dict[str, dict[str, str]] = {
         "goes-on": "Lần chuyển trước còn dở, giờ máy làm nốt.",
         "terminal-go-on": "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}\n"
                           "Khi nào máy không còn lệnh này nữa là đã chuyển xong, bạn khởi động lại máy nhé.",
+        "login-note": "Máy đã chuyển xong sang CaramOS. Bạn khởi động lại máy để bắt đầu dùng: sudo reboot",
         "ask-snapshot": "Tạo bản sao lưu bằng Timeshift trước khi đổi? [C/k] ",
         "ask-start": "Bắt đầu chuyển máy sang CaramOS? [c/K] ",
         "ask-continue": "Làm tiếp không cần bản sao lưu? [c/K] ",
@@ -167,6 +168,7 @@ WORDS: dict[str, dict[str, str]] = {
         "new-offer": "Máy vừa thay đổi so với lúc hỏi, nên chưa bắt đầu. Bạn chạy lại sudo caramos-convert để xem lại.",
         "new-offer-window": "Máy vừa thay đổi so với lúc bạn đồng ý, nên chưa bắt đầu. Những gì khác đi nằm trong phần "
                             "Chi tiết.",
+        "change-can-try": "Tài khoản {name} không còn nằm trong số chưa chạy thử trước được.",
         "change-add": "Giờ cần cài thêm {name}.",
         "change-drop": "Giờ không cần cài {name} nữa.",
         "need-root": "Cần quyền quản trị: chạy lại bằng sudo caramos-convert.",
@@ -267,6 +269,7 @@ WORDS: dict[str, dict[str, str]] = {
         "goes-on": "An earlier conversion was not finished. It goes on now.",
         "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}\n"
                           "Once that command is gone, the computer has been converted: restart it.",
+        "login-note": "This computer has been converted to CaramOS. Restart it to start using it: sudo reboot",
         "ask-snapshot": "Make a Timeshift backup before the change? [Y/n] ",
         "ask-start": "Convert this computer to CaramOS now? [y/N] ",
         "ask-continue": "Go on without a backup? [y/N] ",
@@ -279,6 +282,7 @@ WORDS: dict[str, dict[str, str]] = {
                      "see the new offer.",
         "new-offer-window": "Something on this computer changed after you said yes, so the conversion did not start. "
                             "Details shows what is different.",
+        "change-can-try": "The account {name} is no longer among those that cannot be tried first.",
         "change-add": "{name} would now be installed as well.",
         "change-drop": "{name} is no longer needed.",
         "need-root": "This needs an administrator: run sudo caramos-convert.",
@@ -385,6 +389,21 @@ PROBLEMS = {
     },
 }
 
+# UNTRIED with one account: these take the place of the sentences for several.
+ONE_ACCOUNT = {
+    "vi": {code: PROBLEMS["vi"][code].replace("các tài khoản này", "tài khoản này") for code in UNTRIED},
+    "en": {
+        "home-unseen": "The account {names} cannot be tried first. Its home folder is encrypted, or mounted only while "
+                       "its owner is logged in. If you say yes, the computer is converted all the same, and the account "
+                       "is checked at its first login after that. If something is in the way then, its settings stay as "
+                       "they are.",
+        "home-untried": "The account {names} cannot be tried first. Its home folder is on a network drive, or on a drive "
+                        "that is not mounted or that the trial copy cannot use. If you say yes, the computer is "
+                        "converted all the same, and the account is checked at its first login after that. If something "
+                        "is in the way then, its settings stay as they are.",
+    },
+}
+
 # What follows `home-none`: why, for the accounts of each kind, and what to do. An account that only has to be opened is
 # the easier way out; else COMMANDS has the line that makes a new one.
 NOBODY = {
@@ -397,8 +416,8 @@ NOBODY = {
         "or": " hoặc ",
     },
     "en": {
-        "closed": "The home folders of {names} are encrypted, or mounted only while their owner is logged in.",
-        "drive": "The home folders of {names} are on a network drive, or on another drive that the trial copy cannot use.",
+        "closed": "Encrypted, or mounted only while the owner is logged in: the home folder of {names}.",
+        "drive": "On a network drive, or on another drive that the trial copy cannot use: the home folder of {names}.",
         "log-in": "Have {names} log in, leave that session open, then {again}.",
         "add": "Add an account with its home folder on this computer's own disk, with the line below, then {again}. You can "
                "delete that account after the conversion.",
@@ -731,7 +750,8 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
     if code == "home-none":
         return _nobody(lang, detail, word(lang, again or ("again-terminal" if terminal else "again")))
     if code in UNTRIED:
-        return (PROBLEMS[lang][code].format(names=joined(lang, detail.split())), "")
+        names = detail.split()
+        return ((ONE_ACCOUNT if len(names) == 1 else PROBLEMS)[lang][code].format(names=joined(lang, names)), "")
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
@@ -819,7 +839,8 @@ def left_out(lang: str, message: Mapping) -> tuple[str, str]:
 
 def changes(lang: str, detail: str, *, terminal: bool = False) -> list[str]:
     """The difference of a changed offer in sentences. The engine (Task 4b, `_difference`) writes one line for each:
-    `<problem>` or `<problem>: <detail>` for a problem that stops now, `+ <name>` and `- <name>` for the packages, and
+    `<problem>` or `<problem>: <detail>` for a problem that stops now, `can-try: <name>` for an account that is no
+    longer among the untried ones (its drive is back, its owner logged in, or the account is gone), `+ <name>` and `- <name>` for the packages, and
     `removes: <name>`, which reads as the problem `removes`. A line of another kind stays as it is."""
     lines = []
     for line in detail.splitlines():
@@ -831,6 +852,8 @@ def changes(lang: str, detail: str, *, terminal: bool = False) -> list[str]:
             # A result page has no "Kiểm tra lại".
             sentence, command = problem(lang, code, rest, terminal=terminal, again="" if terminal else "again-open")
             lines += [sentence] + ([f"    {command}"] if command else [])
+        elif code == "can-try":
+            lines.append(word(lang, "change-can-try", name=rest))
         elif line.startswith("+ "):
             lines.append(word(lang, "change-add", name=line[2:]))
         elif line.startswith("- "):

@@ -749,6 +749,20 @@ class CutConversionTests(ScriptCase):
         self.assertEqual(self.calls("caramos-convert"), [])
 
 
+class OtherShellTests(ScriptCase):
+    def test_sh_says_what_to_type(self) -> None:
+        """`curl … | sudo sh` ended with "Syntax error: redirection unexpected"."""
+        dash = shutil.which("dash")
+        if not dash:
+            self.skipTest("no dash")
+        ended = subprocess.run([dash], input=self.script, capture_output=True, text=True, timeout=60, check=False,
+                               env={"PATH": str(self.top / "nothing"), "LANG": "vi_VN"})
+        self.assertEqual((1, ""), (ended.returncode, ended.stdout))
+        self.assertIn("cần bash", ended.stderr)
+        self.assertIn("| sudo bash\n", ended.stderr)
+        self.assertNotIn("error", ended.stderr.lower())
+
+
 class CutScriptTests(ScriptCase):
     # Runs each beginning of the script. No program can be found there, and bash gives every name that it does not find
     # to command_not_found_handle: that stands in for all of them, also for one that only a cut makes ("make" of
@@ -794,7 +808,12 @@ class CutScriptTests(ScriptCase):
     def test_everything_is_in_braces(self) -> None:
         lines = TEMPLATE.read_text(encoding="utf-8").splitlines()
         code = [line for line in lines if line and not line.startswith("#")]
-        self.assertEqual((code[0], code[-2:]), ("{", ['main "$@"', "}"]))
+        # Before the braces there is only the word to a shell that is not bash; the cuts above go through it too.
+        start = code.index("{")
+        guard = code[:start]
+        self.assertEqual((guard[0], guard[-2:]), ('[ -n "${BASH_VERSION:-}" ] || {', ["    exit 1", "}"]))
+        self.assertTrue(all(line.startswith("    echo ") for line in guard[1:-2]), guard)
+        self.assertEqual(code[-2:], ['main "$@"', "}"])
         self.assertEqual(lines[-1], "}")
 
 

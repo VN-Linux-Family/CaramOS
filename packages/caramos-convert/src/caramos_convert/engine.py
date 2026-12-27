@@ -143,6 +143,9 @@ def _difference(old: Mapping, new: Mapping) -> str:
     if old.get("type") == "offer":
         lines += [f"{problem['code']}: {names}" for problem in new["problems"] if problem["code"] in texts.UNTRIED
                   if (names := " ".join(name for name in problem["detail"].split() if name not in texts.untried(old)))]
+        # With home-none nobody can be tried, and the accounts are named there.
+        if not any(problem["code"] == "home-none" for problem in new["problems"]):
+            lines += [f"can-try: {name}" for name in texts.untried(old) if name not in texts.untried(new)]
         lines += [f"+ {name}" for name in new["adds"] if name not in old["adds"]]
         lines += [f"- {name}" for name in old["adds"] if name not in new["adds"]]
         if not any(problem["code"] == "removes" for problem in new["problems"]):
@@ -551,6 +554,10 @@ class Around(finish.Host):
 
     def show(self, message: dict) -> None:
         self.engine.talk.say("finish", message)
+
+    def tell_login(self, root: Path) -> None:
+        if not self.engine.rehearsal:
+            super().tell_login(root)
 
     def lists(self, root: Path) -> None:
         if not self.engine.rehearsal:

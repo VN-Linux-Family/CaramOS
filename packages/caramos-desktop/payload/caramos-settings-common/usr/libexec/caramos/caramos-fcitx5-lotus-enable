@@ -7,6 +7,44 @@ if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; 
     exit 0
 fi
 
+# ~/.xinputrc as CaramOS gave it to a new account up to 2.0.0~test4: without im-config's signature line. Linux Mint's
+# Input Method window then showed "None" while Lotus ran, and a choice of IBus there was lost without a word, because
+# im-config leaves a file without that line alone (lab-20, fault 4). It gets the signed one of /etc/skel.
+if [ ! -L "${HOME}/.xinputrc" ] && [ "$(cat "${HOME}/.xinputrc" 2>/dev/null || true)" = "run_im fcitx5" ] \
+    && grep -q '^# im-config signature:' /etc/skel/.xinputrc 2>/dev/null; then
+    part="${HOME}/.xinputrc.caramos-new-$$"
+    if ! { cp /etc/skel/.xinputrc "$part" && mv "$part" "${HOME}/.xinputrc"; }; then
+        rm -f "$part" || true
+    fi
+fi
+
+# The person chose another input method in Input Method (im-config's ~/.xinputrc): IBus with one of its input methods,
+# or one for another language. Lotus steps aside: Fcitx is not started and IBus is not stopped, now and 20 seconds
+# later; /etc/profile.d/caramos-fcitx5.sh sets nothing then. Whoever chose nothing, Fcitx 5 or "None" types with Lotus,
+# and so does an IBus without any input method (an old file from Linux Mint's time): it could not type Vietnamese.
+chosen=
+if [ -f "${HOME}/.xinputrc" ] && [ -r "${HOME}/.xinputrc" ]; then
+    while read -r first second rest; do
+        if [ "$first" = run_im ]; then chosen=$second; fi
+    done <"${HOME}/.xinputrc" || true
+fi
+if [ "$chosen" = ibus ]; then
+    chosen=
+    for engine in unikey bamboo m17n table anthy mozc libpinyin pinyin rime hangul chewing; do
+        if [ -e "/usr/share/ibus/component/$engine.xml" ]; then chosen=ibus; fi
+    done
+fi
+case $chosen in
+    ibus | uim | hime | gcin | scim | kime | nimf)
+        # CaramOS's values for systemd's programs go too, as for an account that keeps its own input method.
+        if cmp -s /etc/skel/.config/environment.d/90-fcitx5-lotus.conf "${HOME}/.config/environment.d/90-fcitx5-lotus.conf"
+        then
+            rm -f "${HOME}/.config/environment.d/90-fcitx5-lotus.conf" || true
+        fi
+        exit 0
+        ;;
+esac
+
 # The second look (--look-again SESSION_PID), which this program arranges at the end of a login that starts CaramOS's
 # Fcitx: once a login in about 26 came up without it, with no trace of why (24/12/2026, an overloaded disk). 20 seconds
 # after the login, while the session that started this program still runs, Fcitx is started once more when it is not

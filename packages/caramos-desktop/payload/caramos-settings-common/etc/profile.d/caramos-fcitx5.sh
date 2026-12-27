@@ -7,6 +7,24 @@ _caramos_im_word=
 if [ -f "${HOME:-}/.config/caramos/input-method" ] && [ -r "${HOME:-}/.config/caramos/input-method" ]; then
   read -r _caramos_im_word <"${HOME:-}/.config/caramos/input-method" || :
 fi
+# Another input method chosen in Input Method (~/.xinputrc, im-config's): IBus with one of its input methods, or one for
+# another language. Its values come from im-config; caramos-fcitx5-lotus-enable, which has the same rule, does not start
+# Fcitx then.
+_caramos_im_chosen=
+if [ -f "${HOME:-}/.xinputrc" ] && [ -r "${HOME:-}/.xinputrc" ]; then
+  while read -r _caramos_im_first _caramos_im_second _caramos_im_rest; do
+    if [ "$_caramos_im_first" = run_im ]; then _caramos_im_chosen=$_caramos_im_second; fi
+  done <"${HOME:-}/.xinputrc"
+fi
+if [ "$_caramos_im_chosen" = ibus ]; then
+  _caramos_im_chosen=
+  for _caramos_im_first in unikey bamboo m17n table anthy mozc libpinyin pinyin rime hangul chewing; do
+    if [ -e "/usr/share/ibus/component/$_caramos_im_first.xml" ]; then _caramos_im_chosen=ibus; fi
+  done
+fi
+case $_caramos_im_chosen in
+  ibus | uim | hime | gcin | scim | kime | nimf) _caramos_im_word=own ;;
+esac
 if [ ! -e /var/lib/caramos/converting ] && [ ! -e /run/caramos-convert/converted ] \
     && [ "$_caramos_im_word" != own ] && [ ! -e "${HOME:-}/.local/state/caramos/restore-mint-look" ]; then
   export GTK_IM_MODULE=fcitx
@@ -21,4 +39,4 @@ if [ ! -e /var/lib/caramos/converting ] && [ ! -e /run/caramos-convert/converted
   # Not exported: it tells 98caramos-input-method, which the same shell reads, whose values these are.
   _caramos_im_set=1
 fi
-unset _caramos_im_word
+unset _caramos_im_word _caramos_im_chosen _caramos_im_first _caramos_im_second _caramos_im_rest

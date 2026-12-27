@@ -103,9 +103,16 @@ def _lines(path: Path) -> list[str]:
     return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
 
 
+# ~/.xinputrc of a new account up to 2.0.0~test4, without im-config's signature line: still CaramOS's (lab-20, fault 4;
+# caramos-fcitx5-lotus-enable gives the account the signed one).
+UNSIGNED_XINPUTRC = b"run_im fcitx5\n"
+
+
 def _is_skels(session: Session, path: Path, relative: Path) -> bool:
-    """Whether a file has the bytes of the one CaramOS gives a new account."""
+    """Whether a file has the bytes of the one CaramOS gives a new account, or gave it before."""
     content = _bytes(path)
+    if content is not None and relative == XINPUTRC and content == UNSIGNED_XINPUTRC:
+        return True
     return content is not None and content == _bytes(session.root / SKEL / relative)
 
 

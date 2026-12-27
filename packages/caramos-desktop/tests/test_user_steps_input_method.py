@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from pathlib import Path
@@ -263,7 +264,7 @@ class LoginCase(ConvertCase):
     def assert_lotus(self) -> None:
         """Nothing is left that keeps Lotus from working."""
         self.assertEqual("caramos\n", self.word())
-        self.assertEqual("run_im fcitx5\n", self.xinputrc)
+        self.assertEqual((COMMON / "etc/skel/.xinputrc").read_text(encoding="utf-8"), self.xinputrc)
         entries = self.login_entries()
         self.assertEqual(set(ENTRIES), {name for name, line in entries.items() if re.search("ibus|fcitx", line)})
         self.assertNotIn("ibus-daemon", " ".join(self.daemons()))
@@ -428,7 +429,7 @@ class TakeOverTests(LoginCase):
         self.engines("libpinyin")
         with mock.patch.object(input_method, "_write_word", side_effect=OSError("cut")):
             self.login()
-        self.assertEqual((None, "run_im fcitx5\n"), (self.word(), self.xinputrc))
+        self.assertEqual((None, (COMMON / "etc/skel/.xinputrc").read_text(encoding="utf-8")), (self.word(), self.xinputrc))
         self.assertEqual(f"convert {ID} 1\n", self.stamp())
         self.assertEqual(CARAMOS, self.display_manager_login())
         self.assert_lotus()
@@ -1108,6 +1109,106 @@ class ProfileTests(unittest.TestCase):
     def test_not_a_profile(self) -> None:
         for text in ("", "garbage", "[GroupOrder]\n0=Default\n"):
             self.assertEqual("", input_method.with_lotus(text))
+
+
+def signed(name: str) -> str:
+    """~/.xinputrc as im-config writes it (write_config of im-config.common), with a signature that it accepts."""
+    import hashlib
+
+    head = f"# im-config(8) generated on Sat, 26 Dec 2026 22:20:00 +0700\nrun_im {name}\n"
+    return head + f"# im-config signature: {hashlib.md5(head.encode()).hexdigest()}  -\n"
+
+
+def im_config_owns(text: str) -> bool:
+    """check_md5sum of im-config.common: the last line is the MD5 of the others. Without it im-config says "manually
+    managed" and leaves the file alone, and Linux Mint's Input Method window shows "None"."""
+    import hashlib
+
+    *head, last = text.splitlines(keepends=True)
+    return last.rstrip("\n") == f"# im-config signature: {hashlib.md5(''.join(head).encode()).hexdigest()}  -"
+
+
+class ChosenInInputMethodTests(LoginCase):
+    """lab-20, fault 4: IBus chosen in Linux Mint's Input Method window was lost at the next login, without a word, and
+    the window showed "None" while Lotus ran."""
+
+    def ibus_engine(self) -> None:
+        engine = self.root / "usr/share/ibus/component/unikey.xml"
+        engine.parent.mkdir(parents=True, exist_ok=True)
+        engine.write_text("<component/>\n", encoding="utf-8")
+
+    def new_account(self) -> None:
+        self.fresh_home()
+        shutil.copytree(COMMON / "etc/skel", self.home, dirs_exist_ok=True)
+
+    def test_a_new_account_s_file_is_im_config_s(self) -> None:
+        text = (COMMON / "etc/skel/.xinputrc").read_text(encoding="utf-8")
+        self.assertTrue(im_config_owns(text), "im-config would not change it")
+        self.assertEqual(["fcitx5"], re.findall(r"(?m)^run_im (\S+)$", text))
+        system = Path("/usr/share/im-config/im-config.common")
+        if system.exists():
+            with tempfile.TemporaryDirectory() as tmp:
+                rc = Path(tmp) / "xinputrc"
+                rc.write_text(text, encoding="utf-8")
+                check = subprocess.run(["sh", "-c", f". {system}; check_md5sum {rc}"], capture_output=True, check=False)
+                self.assertEqual(0, check.returncode, "im-config of this computer")
+
+    def test_ibus_chosen_then_lotus_again(self) -> None:
+        self.ibus_engine()
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.new_account()
+                self.assertEqual(CARAMOS, self.display_manager_login(shell))
+                (self.home / ".xinputrc").write_text(signed("ibus"), encoding="utf-8")
+                self.assertEqual(IBUS, self.display_manager_login(shell))
+                for name in ENTRIES:
+                    Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+                    self.start_entry(self.login_entries()[name])
+                    self.assertEqual([], self.daemons(), "Fcitx is not started, IBus is not stopped")
+                self.assertFalse((self.home / ".config/environment.d/90-fcitx5-lotus.conf").exists())
+                self.program(self.bin / "pgrep", "#!/bin/sh\nexit 1\n")
+                Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+                subprocess.run([str(self.root / LOGIN_PROGRAM), "--look-again", str(os.getpid())], env=self.environ,
+                               stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60)
+                self.assertEqual([], self.daemons(), "nor 20 seconds later")
+                # Back to Fcitx 5 in the same window.
+                (self.home / ".xinputrc").write_text(signed("fcitx5"), encoding="utf-8")
+                self.assertEqual(CARAMOS, self.display_manager_login(shell))
+                self.assertEqual(["fcitx5 -d --replace"], self.run_login_program()[-1:])
+
+    def test_ibus_without_an_input_method_is_no_choice(self) -> None:
+        """An old file from Linux Mint's time, and IBus could not type Vietnamese: Lotus goes on."""
+        self.new_account()
+        (self.home / ".xinputrc").write_text(signed("ibus"), encoding="utf-8")
+        self.assertEqual(CARAMOS, self.display_manager_login())
+        self.assertIn("fcitx5 -d", " ".join(self.run_login_program()))
+
+    def test_none_or_nothing_types_with_lotus(self) -> None:
+        self.ibus_engine()
+        for text in (signed("none"), signed("auto"), "", None):
+            with self.subTest(text=text):
+                self.new_account()
+                if text is None:
+                    (self.home / ".xinputrc").unlink()
+                else:
+                    (self.home / ".xinputrc").write_text(text, encoding="utf-8")
+                self.assertIn("fcitx5 -d", " ".join(self.run_login_program()))
+
+    def test_the_file_of_an_old_account_gets_signed(self) -> None:
+        self.new_account()
+        (self.home / ".xinputrc").write_text("run_im fcitx5\n", encoding="utf-8")
+        self.run_login_program()
+        self.assertEqual((COMMON / "etc/skel/.xinputrc").read_bytes(), (self.home / ".xinputrc").read_bytes())
+        for other in ("run_im fcitx5 # mine\n", "run_im ibus\n"):
+            with self.subTest(other=other):
+                (self.home / ".xinputrc").write_text(other, encoding="utf-8")
+                self.run_login_program()
+                self.assertEqual(other, (self.home / ".xinputrc").read_text(encoding="utf-8"), "a person's file stays")
+
+    def run_login_program(self) -> list[str]:
+        Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+        self.login_program()
+        return self.daemons()
 
 
 class ProfileFileTests(LoginCase):

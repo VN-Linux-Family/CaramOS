@@ -509,6 +509,21 @@ class PasswordWindowTests(unittest.TestCase):
         self.assertIn("policykit-1-gnome", lines("caramos-desktop-xfce", "recommends"))
         self.assertEqual(hidden("caramos-settings-xfce").get("/etc/xdg/autostart/xfce-polkit.desktop"), "xfce-polkit")
 
+    def test_the_password_box_takes_plain_letters(self) -> None:
+        """lab-20, fault 5: with IBus and its Vietnamese on, the password was typed with tone marks, in clear letters,
+        and refused. polkit-gnome's window has nothing to type but the password: GTK's own simple input method."""
+        import configparser
+
+        entry = (PACKAGE_DIR / "payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart"
+                 / "polkit-gnome-authentication-agent-1.desktop")
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read_string(entry.read_text(encoding="utf-8"))
+        keys = dict(parser["Desktop Entry"])
+        agent = "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"
+        self.assertEqual({"exec": f"env GTK_IM_MODULE=gtk-im-context-simple {agent}", "tryexec": agent}, keys)
+        rule = PACKAGE_DIR / "series/resolute/debian/caramos-settings-xfce.d/30-password.hide"
+        self.assertIn(f"while:{agent}", rule.read_text(encoding="utf-8"), "the agent that stays")
+
     def test_cinnamon_keeps_its_own(self) -> None:
         self.assertNotIn("policykit-1-gnome", lines("caramos-desktop-cinnamon", "recommends"))
 

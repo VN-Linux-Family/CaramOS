@@ -514,6 +514,14 @@ class HelperTests(unittest.TestCase):
         helper.leave()
         self.assertEqual(["22/tcp", "47011/udp"], ports, "somebody had opened these")
 
+    def test_a_port_that_somebody_opened_with_a_comment(self) -> None:
+        own = "47011/udp comment 'the school'"
+        ports = self.with_ufw(own)
+        helper.teacher(VEYON, "Phòng máy 1")
+        self.assertEqual([own, "11400/tcp", "47012/tcp"], ports)
+        helper.leave()
+        self.assertEqual([own], ports)
+
     def test_a_room_from_before_gets_its_ports_once(self) -> None:
         ports = self.with_ufw(active=True)
         state = {"role": STUDENT, "backend": VEYON, "room": "Phòng máy 1"}

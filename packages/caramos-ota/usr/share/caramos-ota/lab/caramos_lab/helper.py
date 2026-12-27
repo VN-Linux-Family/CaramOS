@@ -162,7 +162,8 @@ def open_firewall(ports: list[str]) -> list[str]:
     for port in ours:
         if port not in ports:
             run(["ufw", "delete", "allow", port], check=False, quiet=True)
-    there = run(["ufw", "show", "added"], check=False, quiet=True).stdout.splitlines()
+    # A rule with a comment is somebody's own.
+    there = [line.partition(" comment ")[0] for line in run(["ufw", "show", "added"], check=False, quiet=True).stdout.splitlines()]
     opened = []
     for port in ports:
         if f"ufw allow {port}" in there:

@@ -444,10 +444,13 @@ def battery_low(root: Path | None = None, minimum: int = MIN_BATTERY) -> bool:
 
 
 def _locked(path: Path) -> bool:
-    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing)."""
+    """Whether another process holds the fcntl lock APT and dpkg take on path (F_GETLK: this one takes nothing). The
+    files are root's alone; for the window, which runs as the person, the kernel's list of locks answers."""
 
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except PermissionError:
+        return _in_the_list_of_locks(path, kind="POSIX")
     except OSError:
         return False
     try:
@@ -467,7 +470,7 @@ def apt_busy(locks: tuple[Path, ...] | None = None) -> bool:
     return any(_locked(lock) for lock in (APT_LOCKS if locks is None else locks))
 
 
-def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks")) -> bool:
+def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks"), *, kind: str = "FLOCK") -> bool:
     """A line of a lock that is held: `1: FLOCK  ADVISORY  WRITE 1234 08:02:1048 0 EOF`. By the inode alone: on btrfs the
     device there is not the one of stat()."""
 
@@ -476,7 +479,7 @@ def _in_the_list_of_locks(path: Path, listed: Path = Path("/proc/locks")) -> boo
         lines = listed.read_text(encoding="ascii", errors="replace").splitlines()
     except OSError:
         return False
-    return any(len(words) > 5 and words[1] == "FLOCK" and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
+    return any(len(words) > 5 and words[1] == kind and words[5].rpartition(":")[2] == inode for words in map(str.split, lines))
 
 
 def ota_busy(lock: Path | None = None) -> bool:

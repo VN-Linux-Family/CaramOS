@@ -462,6 +462,9 @@ class UpdateWindowController:
 
     def _do_check(self) -> None:
         before = engine_version()
+        if system_auto_update.apt_busy():
+            # The daily system update, or an installation: the check waits until it is over, which can take minutes.
+            self.GLib.idle_add(self.on_check_busy)
         outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
         if outcome == BUSY:
             self.GLib.idle_add(self.on_check_busy)

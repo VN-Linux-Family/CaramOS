@@ -237,6 +237,21 @@ class ConditionTests(unittest.TestCase):
         fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         os.close(fd)
 
+    def test_the_window_asks_the_kernel_who_holds_the_locks_of_apt(self) -> None:
+        """The lock files of apt and dpkg are root's alone, and the Update Center runs as the person."""
+        lock, other, real = self.file("lock-frontend", ""), self.file("other", ""), os.open
+
+        def refused(path, *args, **more):
+            if path in (lock, other):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **more)
+
+        with mock.patch.object(auto_update.os, "open", refused):
+            self.assertFalse(auto_update.apt_busy((lock, other)))
+            self.hold(lock, "fcntl")
+            self.assertTrue(auto_update.apt_busy((other, lock)))
+            self.assertFalse(auto_update.apt_busy((other,)))
+
     def test_the_ota_lock_of_another_run(self) -> None:
         lock = self.file("lock", "")
         self.assertFalse(auto_update.ota_busy(lock))

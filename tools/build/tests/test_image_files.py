@@ -438,6 +438,24 @@ class InstallerHookTests(unittest.TestCase):
         entry.get_toplevel.return_value.set_focus.assert_called_once_with(None)
         self.assertEqual((installer.timezone, entry.text), ("Australia/Hobart", "Hobart"))
 
+    def test_a_city_that_the_map_does_not_know(self) -> None:
+        """The map has older names (Rangoon, Kiev) and not every place: Enter and a click did nothing for those, and the zone
+        chosen before stayed."""
+
+        installer = self.city_page()
+        entry = installer.city_entry
+        installer.tzdb.locations.append(yangon := mock.Mock(zone="Asia/Yangon", country="MM", human_country="Myanmar", human_zone="Yangon"))
+        on_the_map = installer.tzmap.set_timezone.side_effect
+        installer.tzmap.set_timezone.side_effect = lambda zone: zone == "Asia/Yangon" or on_the_map(zone)
+        installer.tzmap.set_coords.side_effect = lambda *_place: on_the_map("Asia/Tokyo")   # the nearest one it knows
+        for choose in (lambda: installer.enter_pressed(entry), lambda: installer.city_clicked(None, mock.Mock(**{"get_index.return_value": 0}))):
+            on_the_map("Asia/Ho_Chi_Minh")
+            entry.text = "yangon"
+            installer.list_cities()
+            choose()
+            self.assertEqual((installer.timezone, entry.text), ("Asia/Yangon", "Yangon"))
+            installer.tzmap.set_coords.assert_called_with(yangon.longitude, yangon.latitude)
+
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
 db_fget() { RET=false; }; db_metaget() { RET=; }
@@ -1106,7 +1124,7 @@ shift 2; exec "$@"
             (tools / name).write_text(text, encoding="utf-8")
             (tools / name).chmod(0o755)
         (self.root / "confmodule").write_text(
-            'db_get() { case $1 in clock-setup/utc) RET=$UTC_ANSWER;; time/zone) RET=Asia/Ho_Chi_Minh;; esac; }\n', encoding="utf-8")
+            'db_get() { case $1 in clock-setup/utc) RET=$UTC_ANSWER;; time/zone) RET=$ZONE; [ -n "$ZONE" ] || return 10;; esac; }\n', encoding="utf-8")
         script = self.files()["clock-setup-apply"].replace("/usr/share/debconf/confmodule", str(self.root / "confmodule")).replace(
             "roots='/ /target'", f"roots='{self.root}/live {self.root}/target'").replace("/run/", f"{self.root}/run/")
         for name, windows, stays, network, before, after in (
@@ -1127,14 +1145,18 @@ shift 2; exec "$@"
                     mark.touch()
                 for file, value in (("rtc", before[0]), ("system", before[1]), ("synced", "yes" if network else "no"), ("ntp", "true"), ("log", "")):
                     (clock / file).write_text(f"{value}\n", encoding="utf-8")
-                run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, env={
-                    "PATH": f"{tools}:{os.environ['PATH']}", "C": str(clock), "UTC_ANSWER": "false" if stays else "true"})
-                self.assertEqual(run.returncode, 0, run.stderr)
+                env = {"PATH": f"{tools}:{os.environ['PATH']}", "C": str(clock), "UTC_ANSWER": "false" if stays else "true", "ZONE": "Asia/Ho_Chi_Minh"}
+                for _installation in range(2):   # a second one in the same live session finds the clock as the first one left it
+                    run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, env=env)
+                    self.assertEqual(run.returncode, 0, run.stderr)
                 read = {file: (clock / file).read_text(encoding="utf-8").strip() for file in ("rtc", "system", "synced", "ntp")}
                 self.assertEqual((int(read["rtc"]), int(read["system"])), after)
                 self.assertEqual((self.root / "target/etc/adjtime").read_text(encoding="utf-8").splitlines()[-1], "LOCAL" if stays else "UTC")
                 if stays:   # the kernel would write UTC into the hardware clock again
                     self.assertEqual((read["synced"], read["ntp"]), ("no", "false"))
+        # Whatever is wrong with the clock, the installation goes on: the installer takes any other status for a failure.
+        run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, env=env | {"ZONE": ""})
+        self.assertEqual(run.returncode, 0, run.stderr)
 
     def test_the_installer_remembers_that_windows_was_there(self) -> None:
         self.assertEqual(self.run_hook().returncode, 0)

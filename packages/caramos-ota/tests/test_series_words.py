@@ -60,6 +60,10 @@ class SeriesWordsTests(unittest.TestCase):
         self.assertEqual("Quét tài liệu", self.catalog("simple-scan")["Document Scanner"])
         self.assertEqual("Màn hình chưa rõ tên", self.catalog("muffin")["Unknown Display"])
         self.assertEqual("Bỏ qua và tiếp tục", self.catalog("cinnamon")["Ignore and continue"])
+        # Mint's catalog has this one without "with user sharing enabled", so "Share this folder" showed it in English.
+        samba = ("Samba needs to be installed with user sharing enabled, appropriate firewall rules need to be added and your user "
+                 "account needs to join the 'sambashare' group.")
+        self.assertIn("cần cài Samba", self.catalog("nemo-extensions")[samba])
         # The question for the password on Xfce: Ubuntu's language pack has "Một ứng dụng là cố gắng thực hiện...".
         asked = self.catalog("polkit-gnome-1")["An application is attempting to perform an action that requires privileges. "
                                                "Authentication is required to perform this action."]

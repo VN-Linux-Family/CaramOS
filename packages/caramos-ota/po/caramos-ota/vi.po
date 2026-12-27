@@ -860,8 +860,17 @@ msgstr "Chưa mở được phần nâng lên CaramOS 2"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1320
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:171
+#: usr/lib/python3/dist-packages/caramos_ota/restart_question.py
 msgid "Restart"
 msgstr "Khởi động lại"
+
+#: usr/lib/python3/dist-packages/caramos_ota/restart_question.py
+msgid "Restart the computer?"
+msgstr "Khởi động lại máy?"
+
+#: usr/lib/python3/dist-packages/caramos_ota/restart_question.py
+msgid "An app is busy or has unsaved work. What is not saved will be lost."
+msgstr "Có ứng dụng đang bận hoặc chưa lưu. Phần chưa lưu sẽ mất."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:104
 msgid "Waiting for another program that is installing software…"
@@ -2609,6 +2618,7 @@ msgstr "Trang tải driver của Canon"
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/canon.py:116
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:388
 #: usr/share/caramos-ota/open-document/caramos_open_document.py:204
+#: usr/lib/python3/dist-packages/caramos_ota/restart_question.py
 msgid "Cancel"
 msgstr "Hủy"
 

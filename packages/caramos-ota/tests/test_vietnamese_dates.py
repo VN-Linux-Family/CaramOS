@@ -47,11 +47,18 @@ class CatalogTests(unittest.TestCase):
     def test_the_month_by_its_number(self) -> None:
         for domain in ("cinnamon-desktop", "cinnamon"):
             for msgid, msgstr in messages(domain).items():
+                if "%B" not in msgid:   # not a date
+                    continue
                 self.assertNotIn("%B", msgstr, msgid)
                 self.assertIn("tháng %-m", msgstr, msgid)
                 # Every other part of the format stays: the time, the year, AM/PM.
                 self.assertEqual(sorted(set(CONVERSION.findall(msgid)) - {"%B", "%-e"}),
                                  sorted(set(CONVERSION.findall(msgstr)) - {"%-m", "%-e"}), msgid)
+
+    def test_the_button_that_restarts_all_the_same(self) -> None:
+        """Mint's says "Bỏ qua hoặc tiếp tục": "ignore or continue"."""
+
+        self.assertEqual("Bỏ qua và tiếp tục", messages("cinnamon")["Ignore and continue"])
 
     def test_what_people_read(self) -> None:
         cases = {
@@ -71,7 +78,7 @@ class CatalogTests(unittest.TestCase):
         # The messages of Cinnamon 6.6 and cinnamon-desktop 6.6 with a date (Mint's catalogs, checked on 1.5.4).
         self.assertEqual({"%A, %B %-e", "%A %B %-e, %R", "%A %B %-e, %R:%S", "%A %B %-e, %-l:%M %p",
                           "%A %B %-e, %-l:%M:%S %p"}, set(messages("cinnamon-desktop")))
-        self.assertEqual({"%A, %B %-e, %Y", "%B %-e, %Y"}, set(messages("cinnamon")))
+        self.assertEqual({"%A, %B %-e, %Y", "%B %-e, %Y"}, {msgid for msgid in messages("cinnamon") if "%B" in msgid})
 
 
 class FilesIconTests(unittest.TestCase):

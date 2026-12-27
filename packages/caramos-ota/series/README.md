@@ -57,3 +57,4 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 | `slick-greeter` | The login screen | "Ngủ" for suspend in its power menu (Mint's says "Tạm dừng") |
 | `xdg-desktop-portal` | The questions of Flatpak apps: screenshots, camera, location | It has no Vietnamese: "Allow Flameshot to Take Screenshots?". Its English says that an answer can be changed "in the privacy settings", which neither edition has: the Vietnamese says that the answer is kept, or for "run in background", which the portal does not keep, that it asks again |
 | `xdg-user-dirs` | The folders of a new account | "Ảnh động" for Videos, "Công" for Public |
+| `simple-scan` | The scanner | Its name in the menus, "Document Scanner". Ubuntu's language pack has a catalog without it, and a file of ours in `vi` would stand beside that catalog instead of adding to it |

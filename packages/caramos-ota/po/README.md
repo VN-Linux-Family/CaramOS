@@ -20,6 +20,7 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `system-config-printer` | The Print Queue window | The four texts of `ui/JobsWindow.ui`, which come through C and not through the catalog `caramos-print-queue` |
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
+| `xed` | The text editor Xed | "Văn bản thường" for "Plain Text" in the status bar, where Mint's catalog says "Nhập thô" |
 
 `xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (CaramOS Looks) and
 of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that

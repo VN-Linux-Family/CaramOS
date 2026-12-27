@@ -317,7 +317,7 @@ msgid_plural ""
 "update from installing. To unlock them, run this in a terminal:"
 msgstr[0] ""
 "Phiên bản của %s đang bị khóa trên máy này, nên bản cập nhật chưa cài được. "
-"Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây."
+"Muốn mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:420
 msgid ""
@@ -1356,7 +1356,7 @@ msgstr ""
 "trong Terminal, khởi động lại rồi chọn “Enroll MOK”, hoặc tắt Secure Boot "
 "trong BIOS."
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:290
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:307
 #, python-format
 msgid ""
 "The computer starts with the “%s” boot option, which turns the graphics "
@@ -1366,8 +1366,8 @@ msgid ""
 msgstr ""
 "Máy đang khởi động với tham số “%s”, tham số này tắt driver đồ họa (%s). "
 "Tham số này thường được thêm vào để khắc phục màn hình đen. Để bật lại "
-"driver, mở Terminal, chạy lệnh “sudo sed -i 's/ *%s//' /etc/default/grub && "
-"sudo update-grub” rồi khởi động lại máy."
+"driver, mở Trình dòng lệnh, chạy lệnh “sudo sed -i 's/ *%s//' /etc/default/"
+"grub && sudo update-grub” rồi khởi động lại máy."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:301
 #, python-format
@@ -2181,7 +2181,7 @@ msgid ""
 msgstr ""
 "Driver cần khoảng %(need)s chỗ trống trong /boot, nhưng ở đó chỉ còn trống "
 "%(free)s. Hãy gỡ các nhân Linux cũ (chạy sudo apt autoremove --purge trong "
-"Terminal) rồi thử lại."
+"Trình dòng lệnh) rồi thử lại."
 
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/install.py:39
 #, python-format

@@ -22,13 +22,15 @@ function desktopIcon(path) {
     return file.query_exists(null) ? null : file;
 }
 
-// Nemo runs a launcher on the desktop without asking only when it is executable.
-function toDesktop(path, icon) {
+// Nemo runs a launcher on the desktop without asking only when it is executable. When it fails, the menu the app is in
+// closes first: the fullscreen Launchpad would hide the notice.
+function toDesktop(path, icon, close) {
     try {
         Gio.File.new_for_path(path).copy(icon, Gio.FileCopyFlags.NONE, null, null);
         icon.set_attribute_uint32('unix::mode', 0o755, Gio.FileQueryInfoFlags.NONE, null);
     } catch (e) {
         global.logError(`caramos app menu: ${e}`);
+        close();
         Main.notify(tr('Chưa đưa được biểu tượng ra màn hình nền', 'The icon could not be put on the desktop'));
     }
 }
@@ -41,7 +43,7 @@ function appItems(app, close) {
     const info = app.get_app_info && app.get_app_info(), path = info && info.get_filename();
     if (!path) return [];
     const items = [], icon = desktopIcon(path);
-    if (icon) items.push({label: tr('Đưa ra màn hình nền', 'Add to the desktop'), run: () => toDesktop(path, icon)});
+    if (icon) items.push({label: tr('Đưa ra màn hình nền', 'Add to the desktop'), run: () => toDesktop(path, icon, close)});
     if (GLib.find_program_in_path(REMOVE)) {
         items.push({label: tr('Gỡ cài đặt', 'Uninstall'), run: () => {
             close();

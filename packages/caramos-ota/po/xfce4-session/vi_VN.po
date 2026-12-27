@@ -77,7 +77,7 @@ msgid "Session manager must be in idle state when requesting a shutdown"
 msgstr "Chưa tắt máy được vì trình quản lý phiên đang bận"
 
 msgid "Session manager must be in idle state when requesting a sleep"
-msgstr "Chưa tạm ngưng được vì trình quản lý phiên đang bận"
+msgstr "Chưa cho máy ngủ được vì trình quản lý phiên đang bận"
 
 msgid "Session manager must be in idle state when requesting a user switch"
 msgstr "Chưa chuyển người dùng được vì trình quản lý phiên đang bận"
@@ -99,3 +99,11 @@ msgstr "Các ứng dụng này đang chạy trong phiên làm việc hiện tạ
 
 msgid "_Display chooser on login"
 msgstr "_Hỏi chọn phiên khi đăng nhập"
+
+# Suspend is "Ngủ" everywhere, as on Windows and in the Control Center; "Ngủ đông" is only hibernate. Xfce's own says
+# "Tạm _dừng", Cinnamon's "Ngưng". The n of "_Ngủ" belongs to "Chuyển _người dùng".
+msgid "_Suspend"
+msgstr "N_gủ"
+
+msgid "_Hibernate"
+msgstr "Ngủ _đông"

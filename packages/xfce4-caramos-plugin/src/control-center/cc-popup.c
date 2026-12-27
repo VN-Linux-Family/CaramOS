@@ -132,10 +132,23 @@ command_argv (const char *name)
   return NULL;
 }
 
+/* The screenshot button does what Super+Shift+S does: caramos-screenshot-area (caramos-settings-common) also knows the
+ * Flameshot from Flathub, which has no command flameshot. */
+#define SCREENSHOT_AREA "caramos-screenshot-area"
+
 static gboolean
 spawn_named (const char *name)
 {
   const char *const *argv = command_argv (name);
+
+  if (strcmp (name, "screenshot") == 0)
+    {
+      g_autofree char *area = g_find_program_in_path (SCREENSHOT_AREA);
+      const char *mine[] = { area, NULL };
+
+      if (area != NULL)
+        return cc_spawn (mine);
+    }
 
   return argv != NULL && cc_spawn (argv);
 }
@@ -1835,6 +1848,12 @@ popup_key_press (CcCardPopup *card_popup, GdkEventKey *event)
 {
   CcPopup *popup = CC_POPUP (card_popup);
 
+  /* Escape at "Tắt máy?" is its Cancel: back to the power menu, not the whole card. */
+  if (event->keyval == GDK_KEY_Escape && *popup->confirming != '\0')
+    {
+      cancel_confirm (NULL, popup);
+      return TRUE;
+    }
   if (event->keyval == GDK_KEY_Escape && gtk_widget_get_parent (popup->inline_card) != NULL)
     {
       close_inline (popup);

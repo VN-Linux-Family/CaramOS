@@ -128,6 +128,7 @@ class CaramOSFolderTests(unittest.TestCase):
         renamed = ROOT / "usr/share/caramos-ota/desktop-directories"
         want = {"cinnamon-utility.directory": "Phụ kiện", "cinnamon-settings.directory": "Cài đặt",
                 "cinnamon-settings-system.directory": "Quản trị", "cinnamon-audio-video.directory": "Âm thanh và video",
+                "cinnamon-science.directory": "Khoa học",  # Cinnamon's has no Vietnamese: "Science" after LibreOffice
                 "xfce-accessories.directory": "Phụ kiện",
                 "xfce-settings.directory": "Cài đặt", "xfce-development.directory": "Lập trình",
                 "xfce-education.directory": "Giáo dục", "xfce-games.directory": "Trò chơi",

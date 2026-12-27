@@ -1747,7 +1747,9 @@ function spawnAllowed(command) {
         poweroff: 'cinnamon-session-quit --power-off',
         logout: 'cinnamon-session-quit --logout --no-prompt',
         switchUser: 'dm-tool switch-to-greeter',
-        screenshot: commandExists('flameshot') ? 'flameshot gui' : 'gnome-screenshot -i',
+        // caramos-screenshot-area: what Super+Shift+S runs, which also knows the Flameshot from Flathub.
+        screenshot: commandExists('caramos-screenshot-area') ? 'caramos-screenshot-area'
+            : commandExists('flameshot') ? 'flameshot gui' : 'gnome-screenshot -i',
         accentPicker: ACCENT_PICKER,
     };
     if (allowed[command]) Util.spawnCommandLine(allowed[command]);

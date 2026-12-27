@@ -1230,10 +1230,10 @@ class WaitingForYouTests(unittest.TestCase):
             "mình hỗ trợ nhé.",
             "Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được bản mới.",
             "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài được. Muốn "
-            "mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             "sudo apt-mark unhold xfce4-whiskermenu-plugin",
             "Phiên bản của dconf-cli, xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài "
-            "được. Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "được. Muốn mở khóa, bạn mở Trình dòng lệnh rồi chạy lệnh dưới đây.",
             ["CaramOS 1.7.0 chưa cài được", "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên "
              "bản cập nhật chưa cài được.", "Xem cách làm"],
             "Nhờ giúp đỡ",

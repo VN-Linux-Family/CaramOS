@@ -74,6 +74,9 @@ const MOTIF_FRAMED = '2, 0, 1, 0, 0';  // all of them
 let monitor = null;
 let monitorId = 0;
 let themeId = 0;
+let context = null;     // St.ThemeContext: its scale-factor
+let scaleId = 0;
+let scale = 0;          // the one the stylesheet was loaded at
 let loaded = null;      // {theme, path}
 let serial = 0;
 let timer = 0;
@@ -109,8 +112,41 @@ function unload() {
     loaded = null;
 }
 
+// The pictures of the stylesheet by a name of their own for each size of the desktop (Cài đặt > Hiển thị, 200 %): links
+// to their folders in CACHE. St keeps a picture by its file's name alone (st-texture-cache.c), and cuts a bar's in nine
+// at the new size: after a change of size in an open session it cut the small picture of before, and the bar was four
+// circles and two lenses until the next login.
+function picturesAt(css, size) {
+    const build = GLib.build_filenamev([DIR, 'build']);
+    const links = new Map();
+    return css.replace(/url\("file:\/\/(\/[^"]+)\/([^"\/]+)"\)/g, (whole, folder, name) => {
+        const inBuild = folder === build || folder.startsWith(`${build}/`);
+        const target = inBuild ? build : folder;
+        if (!links.has(target)) {
+            const id = GLib.compute_checksum_for_string(GLib.ChecksumType.MD5, target, -1).slice(0, 8);
+            const link = GLib.build_filenamev([CACHE, `size-${size}-${id}`]);
+            try {
+                if (!GLib.file_test(link, GLib.FileTest.IS_SYMLINK))
+                    Gio.File.new_for_path(link).make_symbolic_link(target, null);
+                links.set(target, link);
+            } catch (e) {
+                links.set(target, target);  // a full disk: the picture by its own name, as before
+            }
+        }
+        return `url("file://${links.get(target)}${folder.slice(target.length)}/${name}")`;
+    });
+}
+
+// At once, before the next frame is drawn: no picture of the old size is seen, or kept under the new size's name.
+function rescale() {
+    if (context.scale_factor === scale) return;
+    if (timer) GLib.source_remove(timer);
+    load();
+}
+
 function load() {
     timer = 0;
+    scale = context.scale_factor;
     hookLater();  // a new look: "Nút Start" may have changed without the Start applet reloading
     const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     let css = '';
@@ -124,7 +160,7 @@ function load() {
         GLib.mkdir_with_parents(CACHE, 0o755);
         const path = GLib.build_filenamev([CACHE, `look-${GLib.get_monotonic_time()}.css`]);
         try {
-            GLib.file_set_contents(path, css);
+            GLib.file_set_contents(path, picturesAt(css, scale));
             theme.load_stylesheet(path);
             loaded = {theme, path};
         } catch (e) {
@@ -927,6 +963,8 @@ function enable() {
             event === Gio.FileMonitorEvent.CREATED) later();
     });
     themeId = Main.themeManager.connect('theme-set', later);
+    context = St.ThemeContext.get_for_stage(global.stage);
+    scaleId = context.connect('notify::scale-factor', rescale);
     Main.uiGroup.add_style_class_name(SCOPE);
     load();
     goBackIfNeverKept();
@@ -991,6 +1029,9 @@ function disable() {
     }
     if (themeId) Main.themeManager.disconnect(themeId);
     themeId = 0;
+    if (scaleId) context.disconnect(scaleId);
+    scaleId = 0;
+    context = null;
     unload();
     Main.uiGroup.remove_style_class_name(`caramos-look-${serial}`);
     Main.uiGroup.remove_style_class_name(SCOPE);

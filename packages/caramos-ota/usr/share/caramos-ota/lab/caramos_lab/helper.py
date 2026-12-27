@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -172,13 +173,35 @@ def open_firewall(ports: list[str]) -> list[str]:
     return opened
 
 
+def names_port(rule: str, port: str) -> bool:
+    """Whether a line of `ufw show added` is about this port ("11100/tcp") of the computer: it alone, in a list or a range."""
+
+    words = rule.split()[1:]
+    if words[:1] == ["route"] or "out" in words[1:2]:
+        return False
+    number, protocol = port.split("/")
+    first, last = int(number.split(":")[0]), int(number.split(":")[-1])
+    of_rule = words[words.index("proto") + 1:][:1] if "proto" in words else []
+    for word in words[1:]:
+        match = re.fullmatch(r"(\d+(?::\d+)?(?:,\d+(?::\d+)?)*)(?:/(tcp|udp))?", word)
+        if match is None or protocol not in (match[2] or "".join(of_rule) or protocol):
+            continue
+        if any(int(part.split(":")[0]) <= last and first <= int(part.split(":")[-1]) for part in match[1].split(",")):
+            return True
+    return False
+
+
 def open_firewall_late() -> None:
-    """The room was set up by a CaramOS that opened the ports only while ufw was on (watchdog.py asks, once)."""
+    """The room was set up by a CaramOS that opened the ports only while ufw was on (watchdog.py asks, once). Nobody is
+    asked, so a port that somebody has made a rule for stays as it is: closed, or open for some computers only."""
 
     state = system.read_state(STATE_FILE)
     ports = PORTS.get((state.get("backend"), state.get("role")))
-    if ports is not None and "ports" not in state:
-        write_state({**state, "ports": open_firewall(ports)})
+    if ports is None or "ports" in state:
+        return
+    rules = [] if shutil.which("ufw") is None else run(["ufw", "show", "added"], check=False, quiet=True).stdout.splitlines()
+    free = [port for port in ports if not any(names_port(rule, port) for rule in rules if rule.startswith("ufw "))]
+    write_state({**state, "ports": open_firewall(free)})
 
 
 def write_lab_defaults() -> None:

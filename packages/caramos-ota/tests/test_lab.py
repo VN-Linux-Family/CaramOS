@@ -467,7 +467,7 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(["added", "added", "error"], [event["event"] for event in self.events])
 
     def with_ufw(self, *rules: str, active: bool = False) -> list[str]:
-        """ufw with these rules, as ufw 0.36.2 has them: off, it takes rules and keeps them for the day it is turned on."""
+        """ufw with these rules (a port that is open, or the words of another rule), as ufw 0.36.2 has them: off, it takes rules and keeps them for the day it is turned on."""
 
         ports = list(rules)
 
@@ -478,7 +478,8 @@ class HelperTests(unittest.TestCase):
             if command[1:] == ["status"]:
                 out = "Status: active\n" if active else "Status: inactive\n"
             elif command[1:] == ["show", "added"]:
-                out = "Added user rules (see 'ufw status' for running firewall):\n" + "".join(f"ufw allow {port}\n" for port in ports)
+                out = "Added user rules (see 'ufw status' for running firewall):\n" + "".join(
+                    f"ufw {port}\n" if " " in port else f"ufw allow {port}\n" for port in ports)
             elif command[1] == "allow":
                 ports.extend(command[2:] if command[2] not in ports else [])
             elif command[1:3] == ["delete", "allow"]:
@@ -531,6 +532,21 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(("", []), (watchdog.open_ports(state), ports))
         with mock.patch.object(helper, "open_firewall_late", side_effect=RuntimeError("bug")):
             self.assertIn("bug", watchdog.open_ports({"role": STUDENT, "backend": VEYON}))
+
+    def test_a_port_that_somebody_has_a_rule_for_is_left_alone(self) -> None:
+        """The watchdog asks nobody: `ufw allow` would turn a "deny" around and open to everybody what was open for one."""
+
+        for rule, left in (("deny 11100/tcp", True), ("deny 11100", True), ("limit 11100/tcp comment 'x'", True),
+                           ("allow from 192.168.1.5 to any port 11100 proto tcp", True), ("deny in on eth0 to any port 11100", True),
+                           ("deny 11000:11200/tcp", True), ("deny 80,11100/tcp", True),
+                           ("deny 11100/udp", False), ("deny from 10.0.0.9", False), ("deny 111/tcp", False),
+                           ("deny out 11100/tcp", False), ("allow from fe80::1 to any port 22 proto tcp", False)):
+            with self.subTest(rule):
+                ports = self.with_ufw(rule, active=True)
+                helper.write_state({"role": STUDENT, "backend": VEYON, "room": "Phòng máy 1"})
+                helper.open_firewall_late()
+                self.assertEqual([rule] if left else [rule, "11100/tcp"], ports)
+                self.assertEqual([] if left else ["11100/tcp"], system.read_state(self.root / "state.json")["ports"])
 
     def test_an_epoptes_student_is_seen_at_once(self) -> None:
         """The page says that the teacher sees this computer now: with the person and the picture, not after the next login."""

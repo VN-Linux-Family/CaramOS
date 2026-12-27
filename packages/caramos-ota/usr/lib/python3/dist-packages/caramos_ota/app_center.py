@@ -28,6 +28,9 @@ PACKAGE = "caramos-app-center"
 RELEASES_URL = "https://github.com/VN-Linux-Family/CaramOS-app-center/releases"
 MANIFEST_URL = f"{RELEASES_URL}/latest/download/latest.json"
 KEYRING = Path("/usr/share/caramos-ota/keys/caramos-app-center-release.gpg")
+# caramos-convert leaves it on a Linux Mint 27 that has become CaramOS: no repository has the App Center, and the daily check
+# alone never installs one that is absent, for its owner may have removed it. It goes as soon as the App Center is there.
+WANTED = Path("/var/lib/caramos-ota/app-center-wanted")
 
 VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+~]{0,40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -156,9 +159,13 @@ def hold_again() -> None:
 
 
 def update_installed_app_center() -> None:
-    """Daily check: update an installed App Center; never fails the OTA run."""
+    """Daily check: update an installed App Center, and install the one that a conversion still owes this computer; never
+    fails the OTA run."""
 
+    wanted = WANTED.exists()
     try:
-        update_app_center()
-    except AppCenterUpdateError as exc:
+        update_app_center(install_missing=wanted)
+        if wanted:
+            WANTED.unlink(missing_ok=True)
+    except (AppCenterUpdateError, OSError) as exc:
         log_error(f"App Center update skipped: {exc}")

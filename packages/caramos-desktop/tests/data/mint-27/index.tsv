@@ -66,4 +66,5 @@
 /usr/share/cinnamon/js/ui/modalDialog.js	cinnamon-common	6.8.7+mint27	6ea64aa2529ce9112e85cc3a74b06e9a	-	-
 /usr/bin/clockenstein-clocks	clockenstein-clocks	2.0.9	066b09c1133bb674f58af24c99f0651a	clocks-start-service	dcd6e30c860210412572d7d80eb6d8f81b99eb86b8a3ac03de7ff633f8aeb91b
 /usr/bin/clockenstein-calendar	clockenstein-calendar	2.0.9	2f9a24c9bc1d20049b095155f2a09f0f	calendar-start-service	96ca1527724d3817ff4acf1d70e860dc53047b21817b5707c3c9446846ab480d
+/usr/share/clockenstein/daemon/daemon.py	clockenstein-daemon	2.0.9	76abeebdbf4b91a70fae6a909c881f4e	clocks-alarm-name	fa8f65f47252bcc202827546eedfd2f399a6ed7311426ca9bf9b6216db02d6ab
 /usr/libexec/cinnamon/cinnamon-calendar-server.py	cinnamon	6.8.7+mint27	edaf4c204323d2b9e40aab2ea697c0d4	calendar-server-quiet	1112c6461802fa298953e1f5bc8fb5289b96fc046595bf0828e6ad9da2569f06

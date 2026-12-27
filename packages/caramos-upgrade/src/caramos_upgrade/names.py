@@ -27,6 +27,9 @@ DESKTOPS = {"cinnamon": {"X-Cinnamon", "GNOME"}, "xfce": {"XFCE"}}
 # names in the menu, so nobody is told a new one. Cinnamon itself brings its app for pictures of the screen.
 SUCCESSORS = {"gnome-calendar": "clockenstein-calendar", "file-roller": "unfold", "gnome-terminal": "velocitty",
               "gnome-system-monitor": "superlight", "gnome-screenshot": "cinnamon"}
+# Ours, for computers where the catalogues have no name of these, or this one, which nobody would take for the terminal.
+BAD = "Thiết bị cuối"
+VIETNAMESE = {"Terminal": "Cửa sổ dòng lệnh", "System Monitor": "Theo dõi hệ thống", "Power Statistics": "Thống kê năng lượng"}
 WORD = re.compile(r"[\w.+@:-]+")
 ENTRY = re.compile(r"/usr/share/applications/([^/]+\.desktop)")
 
@@ -103,7 +106,8 @@ def _named(root: Path, section: dict[str, str]) -> dict | None:
     name = section.get("Name", "")
     if not name:
         return None
-    return {"vi": printable(section.get("Name[vi]") or _translated(root, section, name)), "en": printable(name)}
+    known = section.get("Name[vi]") or _translated(root, section, name)
+    return {"vi": printable(VIETNAMESE.get(name, known) if known in (name, BAD) else known), "en": printable(name)}
 
 
 def _translated(root: Path, section: dict[str, str], name: str) -> str:

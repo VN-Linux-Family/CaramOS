@@ -53,8 +53,8 @@ LEFT_BY_1X = {
     "fcitx5": ("5.1.7-1build3+caramos2",),
     "opensc": ("0.25.0~rc1-1ubuntu0.2+caramos1",),
     "printer-driver-captdriver": ("0.2.1~git20260813.f2d2da8-0caramos1",),
-    "veyon": ("4.11.7+repack1-0caramos1",),
-    "xfce4-caramos-plugin": ("2.22.0", "2.23.0", "2.23.1", "2.25.0"),
+    "veyon": ("4.11.7+repack1-0caramos1", "4.11.7+repack1-0caramos3"),
+    "xfce4-caramos-plugin": ("2.22.0", "2.23.0", "2.23.1", "2.24.0", "2.24.1", "2.25.0"),
     "xfce4-docklike-plugin": ("0.4.2-0caramos3",),
     "xfce4-panel": ("4.18.4-1ubuntu0.1+caramos1", "4.18.4-1ubuntu0.1+caramos2"),
     "xfdesktop4": ("4.18.1-1build3+caramos1", "4.18.1-1build3+caramos2", "4.18.1-1build3+caramos3"),
@@ -161,6 +161,15 @@ class Numbers(unittest.TestCase):
                     self.assert_rising(version, rows[source])
         noble = {row.source for row in series_list.rows(TOP, ppa.OLDEST)} - set(tool.OWN_RELEASE)
         self.assertEqual(noble & rows.keys(), LEFT_BY_1X.keys(), "a package for both series has no row in LEFT_BY_1X")
+
+    def test_the_package_for_linux_mint(self):
+        """caramos-convert goes to no PPA: one file for Mint 22 and 27, so one number without +26.04, above 1.x's last."""
+
+        line = (PACKAGES / "caramos-convert/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        version, distribution = re.match(r"caramos-convert \(([^)]+)\) (\S+);", line).groups()
+        self.assertEqual(distribution, "noble")
+        self.assertNotIn("+", version)
+        self.assert_rising("1.0.1", "1.0.2", "1.0.3", version)
 
     def test_the_numbers_of_the_releases(self):
         """caramos-ota and caramos-desktop: from 1.7.0.1 or a hotfix after it, through the test builds of 2.0.0, to 2.0.0."""

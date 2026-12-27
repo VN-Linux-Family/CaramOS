@@ -12,7 +12,7 @@ import release
 import upload
 
 from tests.test_release import PLUGIN, Case, setUpModule, tearDownModule  # noqa: F401
-from tests.test_two_series import FCITX5_FOR_BOTH, LOTUS_MAKEFILE, RESOLUTE, SERIES_MK
+from tests.test_two_series import FCITX5_FOR_BOTH, LOTUS_MAKEFILE, RESOLUTE, SERIES_MK, OnMainForResolute
 from tests.test_upload import LIST, change, changelog, control, git
 
 SOURCES = ("caramos-ky-so", "caramos-artwork")
@@ -95,7 +95,7 @@ class OnTheTestPpa(Resolute):
         self.assertIn("--series is for the test PPA only", out)
 
 
-class ReleaseTwo(Resolute):
+class ReleaseTwo(OnMainForResolute, Resolute):
     def setUp(self) -> None:
         super().setUp()
         self.answer = "2.0.0"
@@ -109,7 +109,8 @@ class ReleaseTwo(Resolute):
 
     def fresh_world(self) -> None:
         super().fresh_world()
-        self.github.answers["git/ref/tags/v2.0.0"] = {"object": {"type": "commit", "sha": self.head}}
+        self.github.answers["git/ref/heads/caramos-2.0"] = {"object": {"type": "commit", "sha": self.head}}
+        self.names_a_pair("2.0.0")
         self.github.answers["git/ref/tags/ota-2.0.0"] = None
         for source, version in (("caramos-ky-so", "0.1.1+26.04.1"), ("caramos-artwork", "0.1+26.04.1"),
                                 ("caramos-desktop", "2.0.0~test3-0caramos1"), ("caramos-ota", "2.0.0~test3-0caramos1")):

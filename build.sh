@@ -30,6 +30,7 @@ source "$SCRIPT_DIR/scripts/repack.sh"
 MODE="full"
 ISO_ARG=""
 CLEAN_OUTPUT=false
+RELEASE=false
 DEBUG_BOOT=0
 
 for arg in "$@"; do
@@ -37,6 +38,7 @@ for arg in "$@"; do
         --release)
             [ -z "${CARAMOS_NOCHECK:-}${CARAMOS_ISO_ANY:-}${CARAMOS_NO_PPA:-}" ] ||
                 error "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ các biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY CARAMOS_NO_PPA"
+            RELEASE=true
             SQUASHFS_COMP="xz"
             # Khối 128 KiB như ISO của Mint. Khối 1 MiB nhỏ hơn ISO ~143 MB nhưng mỗi lần đọc phải giải nén tới
             # 8 lần nhiều hơn: bản live 1.5.2 Xfce lên desktop sau 245 s so với 160 s ở máy ảo 1,6 GB RAM, CPU
@@ -87,6 +89,8 @@ case "$MODE" in
 esac
 
 # --- Kiểm tra ---
+[ "$RELEASE" = false ] || check_release_series
+check_build_ppa
 check_root
 install_deps
 install_gum

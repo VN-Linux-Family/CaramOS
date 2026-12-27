@@ -3,7 +3,9 @@
 # .dsc alone, the package's tests, lintian errors). pr-checks only compares the numbers (packages/tests), so a recipe of
 # packages/*.mk, of series/resolute/ or a branch of a debian/rules for resolute would else stay untried until somebody
 # builds by hand (rebuilds-review.md, Minor 4).
-# Weekly, by hand, and on a push of a 2.0 branch or of main that changes one of those files. Veyon takes about 40 minutes.
+# Weekly, by hand, and on a push of a 2.0 branch or of main that changes one of those files. Also with a new entry of
+# caramos-ota's changelog, which every release has: its commit needs all of these jobs (NEWER_CHECKS in
+# tools/release/upload.py). Veyon takes about 40 minutes.
 name: resolute builds
 
 on:
@@ -16,6 +18,7 @@ on:
       - "packages/*.mk"
       - "packages/**/series/**"
       - "packages/**/debian/rules"
+      - "packages/caramos-ota/debian/changelog"
       - ".github/scripts/launchpad-like-build.sh"
       - ".github/scripts/build-as-buildd.sh"
       - ".github/workflows/resolute-builds.yml"

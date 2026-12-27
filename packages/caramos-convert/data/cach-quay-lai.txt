@@ -68,7 +68,12 @@ Nếu màn hình chính không lên, bạn không làm được cách 1. Bạn b
 
     systemctl reboot
 
+@IF_22@
 Có hai điều bạn nên biết. Bộ gõ fcitx5 và vài gói khác do CaramOS dựng lại vẫn ở trên máy cho tới khi Mint có bản mới hơn, và vẫn dùng bình thường. Máy nào trước đây là Linux Mint 22, 22.1 hay 22.2 thì giờ ở lại Linux Mint 22.3. Bạn đừng đặt lại danh sách nguồn cũ của Mint, nếu không máy sẽ không nhận được bản cập nhật nào nữa.
+@END_22@
+@IF_27@
+Có một điều bạn nên biết: bộ gõ fcitx5 và vài gói khác do CaramOS dựng lại vẫn ở trên máy cho tới khi Mint có bản mới hơn, và vẫn dùng bình thường.
+@END_27@
 
 
 Phần cuối: khi đã làm cách 2 hay cách 3 mà chưa làm được cách 1
@@ -193,7 +198,12 @@ If the desktop will not start, way 1 is not possible. Skip it and do this instea
 
     systemctl reboot
 
+@IF_22@
 Two things to keep in mind. fcitx5 and a few other packages that CaramOS rebuilt stay installed until Mint publishes newer versions, and they keep working. A computer that came from Linux Mint 22, 22.1 or 22.2 is now on Linux Mint 22.3 and stays there. Do not put the old Mint package list back: the computer would stop getting updates.
+@END_22@
+@IF_27@
+One thing to keep in mind: fcitx5 and a few other packages that CaramOS rebuilt stay installed until Mint publishes newer versions, and they keep working.
+@END_27@
 
 
 The last part: after way 2 or 3, when way 1 was not done

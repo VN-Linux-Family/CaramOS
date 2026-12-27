@@ -52,7 +52,7 @@ help:
 tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
-	cp -a apt data debian src support '$(TREE)/'
+	cp -a apt apt-resolute data debian src support '$(TREE)/'
 	rm '$(TREE)/src/caramos_convert/runner'
 	cp -a '$(RUNNER)' '$(TREE)/src/caramos_convert/runner'
 	# Python leaves them when a module was tried from here; in the package they would be files of nobody's making.

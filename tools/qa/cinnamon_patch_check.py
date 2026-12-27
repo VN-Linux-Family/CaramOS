@@ -102,8 +102,8 @@ from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError
 PACKAGES = ("cinnamon-common", "cinnamon-screensaver", "nemo-data", "mintreport")  # in every dist
 # The programs that only Mint 27 has and that CaramOS patches (series/resolute/). mintsysadm makes the accounts: without
 # its patch the form asks for no password.
-MINT_27 = ("captain", "cinnamon", "clockenstein-calendar", "clockenstein-clocks", "mintsysadm", "superlight", "unfold",
-           "velocitty", "xepub")
+MINT_27 = ("captain", "cinnamon", "clockenstein-calendar", "clockenstein-clocks", "clockenstein-daemon", "mintsysadm",
+           "superlight", "unfold", "velocitty", "xepub")
 # Of Ubuntu's archive: the packages of Xfce, and programs of the Xfce edition whose menu entries get their Vietnamese name.
 NOT_MINTS = ("libgarcon-common", "mugshot", "pavucontrol", "thunar-volman", "udisks2", "xfce4-docklike-plugin",
              "xfce4-panel", "xfce4-terminal", "xfce4-whiskermenu-plugin", "xfdashboard")

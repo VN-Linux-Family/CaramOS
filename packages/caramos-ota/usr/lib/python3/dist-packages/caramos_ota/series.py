@@ -1,17 +1,20 @@
 """The Ubuntu series that CaramOS is built for, and the names that go with each: the one table of them.
 
-    22.3 zena   is made of  24.04 noble      CaramOS 1.x
-    27   adrien is made of  26.04 resolute   CaramOS 2.x
+    22.3 zena   is made of  24.04 noble      CaramOS 1.x, released from main
+    27   adrien is made of  26.04 resolute   CaramOS 2.x, released from caramos-2.0
 
 Every other place takes the names from here: the check that this is a CaramOS (release.py), the identity files
 (caramos_ota_update/version_metadata.py), which migrations a computer is offered (caramos_ota_update/registry.py), the
-kernel's packages (system_update_plan.py), the update source (debian/rules) and the tools of a release (tools/release,
-tools/ppa-packages.py). A new Mint point release of the same series (22.4) changes its row; a new series adds one.
+kernel's packages (system_update_plan.py), the update source (debian/rules), the tools of a release (tools/release,
+tools/ppa-packages.py) and the build of an ISO (scripts/config.sh, build.sh, .github/workflows/build.yml). A new Mint point
+release of the same series (22.4) changes its row; a new series adds one.
 
 A computer says itself which series it is (here(); base() is what lies under it, which differs on a CaramOS 1.x that Linux
 Mint's own tool moved to Mint 27). A package says it in its changelog: debian/rules asks
 
     python3 -IB series.py ppa_suite resolute
+
+and a build of an ISO, which knows only numbers, `series.py of_mint 27` and `series.py of_release 2.0.0`.
 
 Standard library only, and nothing of caramos_ota: the tools load this file by its path.
 """
@@ -33,6 +36,16 @@ class Series:
     kernel: str           # the kernel's packages that an update follows: linux-<kernel>, linux-image-<kernel>, ...
     version_suffix: str   # what a build of one of our own packages has at the end of its number
     migrations: bool      # CaramOS 1.x is here: updated by migrations, then handed over to the packages
+    branch: str           # on GitHub: a release of this series is a commit of that branch
+    # Whether .github/workflows/build.yml builds the ISOs of this series and gives them to people. Where it does not, they are
+    # built on our own machine, and the release's tag names them (tools/release/home_iso.py).
+    iso_on_github: bool
+
+    @property
+    def mint_version(self) -> str:
+        """MINT_VERSION of a build: the number in the name of Linux Mint's ISO."""
+
+        return self.mint_name.rpartition(" ")[2]
 
 
 # Oldest first. mint: with "wilma" (22.0) instead of "zena" mintreport offered every computer an upgrade that removes
@@ -42,9 +55,11 @@ class Series:
 # it. Ubuntu 26.04 has 7.3 only in the -edge list so far; from the day generic-hwe-26.04 has it too, 2.x follows that one.
 ALL = (
     Series(ubuntu="noble", mint_name="Linux Mint 22.3", mint="zena", caramos="1", ppa_suite="noble",
-           kernel="generic-hwe-24.04", version_suffix="", migrations=True),
+           kernel="generic-hwe-24.04", version_suffix="", migrations=True,
+           branch="main", iso_on_github=True),
     Series(ubuntu="resolute", mint_name="Linux Mint 27", mint="adrien", caramos="2", ppa_suite="resolute",
-           kernel="generic-hwe-26.04-edge", version_suffix="+26.04.1", migrations=False),
+           kernel="generic-hwe-26.04-edge", version_suffix="+26.04.1", migrations=False,
+           branch="caramos-2.0", iso_on_github=False),
 )
 BY_UBUNTU = {series.ubuntu: series for series in ALL}
 
@@ -117,6 +132,13 @@ def of_release(number: str) -> Series | None:
     return next((row for row in ALL if row.caramos == str(number).split(".")[0]), None)
 
 
+def of_mint(version: str) -> Series:
+    """The series under Linux Mint `version`: every 22.x is noble, every 27.x resolute. A Mint that has no row is taken for
+    the oldest: scripts/config.sh has no hash for its ISO, so no build begins with it."""
+
+    return next((row for row in ALL if row.mint_version.split(".")[0] == str(version).split(".")[0]), ALL[0])
+
+
 def is_first(series: Series) -> bool:
     """The series that is meant where none is named: by a Makefile without SERIES=, a changelog that says UNRELEASED,
     ppa.py without its last word. Nothing that is made for a newer one is built for it."""
@@ -132,10 +154,18 @@ def may_have_nothing_yet(series: Series) -> bool:
 
 
 def main(argv: list[str]) -> int:
-    """`series.py FIELD UBUNTU`: one name out of the table, for debian/rules and shell scripts."""
+    """`series.py FIELD UBUNTU`: one name out of the table, for debian/rules and shell scripts. `series.py of_mint 27`,
+    `series.py of_release 2.0.0`: the Ubuntu series under that Linux Mint, or of that CaramOS."""
 
-    if len(argv) != 2 or argv[0] not in {field.name for field in fields(Series)}:
-        print("usage: series.py FIELD UBUNTU", file=sys.stderr)
+    if len(argv) == 2 and argv[0] in ("of_mint", "of_release"):
+        found = of_mint(argv[1]) if argv[0] == "of_mint" else of_release(argv[1])
+        if found is None:
+            print(f"series.py: CaramOS {argv[1]} belongs to no series", file=sys.stderr)
+            return 1
+        print(found.ubuntu)
+        return 0
+    if len(argv) != 2 or argv[0] not in {"mint_version", *(field.name for field in fields(Series))}:
+        print("usage: series.py FIELD UBUNTU | of_mint MINT_VERSION | of_release NUMBER", file=sys.stderr)
         return 2
     if argv[1] not in BY_UBUNTU:
         print(f"series.py: CaramOS is not built for {argv[1]!r}, only for {', '.join(BY_UBUNTU)}", file=sys.stderr)

@@ -3,12 +3,15 @@
 
 # Linux Mint làm nền: 22.3 (CaramOS 1.x, mặc định) hoặc 27 (CaramOS 2.x). Ví dụ: MINT_VERSION=27 make build
 MINT_VERSION="${MINT_VERSION:-22.3}"
-# Tên bản Ubuntu mà Mint đó dựa trên. Các gói của CaramOS được dựng cho bản này: stamp_test_build.py đọc tên ở đây. Bảng
-# đầy đủ là caramos_ota/series.py; tools/build/tests/test_mint_iso.py so hai nơi.
-case "$MINT_VERSION" in
-    27|27.*) export UBUNTU_SERIES=resolute ;;
-    *)       export UBUNTU_SERIES=noble ;;
-esac
+# Tên bản Ubuntu mà Mint đó dựa trên, lấy từ bảng caramos_ota/series.py. Các gói của CaramOS được dựng cho bản này:
+# stamp_test_build.py đọc tên ở đây.
+SERIES_TABLE="$(dirname "${BASH_SOURCE[0]}")/../packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py"
+UBUNTU_SERIES="$(python3 -IB "$SERIES_TABLE" of_mint "$MINT_VERSION")" || {
+    # Không bao giờ đoán là noble: với tên này stamp_test_build.py và Makefile của các gói từ chối dựng.
+    echo "scripts/config.sh: không đọc được bảng $SERIES_TABLE (cần python3)" >&2
+    UBUNTU_SERIES=unknown
+}
+export UBUNTU_SERIES
 # Phiên bản Mint làm nền: cinnamon (mặc định) hoặc xfce (bản nhẹ cho máy 2 GB, phòng máy). Ví dụ:
 #   MINT_EDITION=xfce make build
 MINT_EDITION="${MINT_EDITION:-cinnamon}"

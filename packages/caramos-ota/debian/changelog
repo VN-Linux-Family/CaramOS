@@ -55,6 +55,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The questions of Flatpak apps (screenshot, camera, location) are in
     Vietnamese, Xfce's log out window says "Ngủ", and the password question
     on Xfce asks for that of an administrator, not of "root".
+  * A Linux Mint 27 that has become CaramOS with caramos-convert gets the App
+    Center at its next check, once: no package source has it.
   * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
     the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
     px, as in Files and in the classic menu; Ctrl with +, - and 0 do the
@@ -65,6 +67,12 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the apps of the CaramOS look grow past 32 px too.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
+  * CaramOS Looks on Xfce: at the first login after an update the bar's
+    drawing is made for the size that the bar has. Where somebody had picked
+    bigger icons than an earlier version could draw, the Start button and the
+    pills shrank. The size picked comes with the next change of look.
+  * Update Center: once a new version goes in it says "Đang tải và cài bản
+    mới…", no longer "a few seconds" for all the minutes that takes.
   * On a computer without a graphics card driver a GTK 4 program that plays
     moving pictures no longer grows: the video player took 3.3 GB and went
     black after about 50 seconds.

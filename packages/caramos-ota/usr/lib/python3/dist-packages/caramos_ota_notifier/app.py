@@ -69,6 +69,7 @@ LOG_VIEW_LINES = 2000   # the progress view keeps the end of the output; the res
 LOG_FLUSH_MS = 100      # queued output lines reach the progress view in one batch at most this often
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 AFTER_CHECK = "--after-check"
+INSTALL_LOOK_SECONDS = 5   # between two looks at whether the check has begun to install
 BUSY_SECONDS = 5        # between two looks at whether another update has ended
 ANSWERS = frozenset({"no-update", "info", "check-failed"})   # the pages that say what a check found
 OLD_ANSWER_SECONDS = 3600
@@ -229,18 +230,24 @@ def check_outcome(return_code: int, output: str) -> str:
 def run_check(on_slow=lambda: None) -> tuple[str, str]:
     """Run the daily check now, through pkexec without a password: (check_outcome, output).
 
-    A check that takes longer than CHECK_TIMEOUT_SECONDS is waited for all the same, after on_slow(): it runs as root,
-    so this window could not stop it, and stopping it halfway could leave a package half installed.
+    on_slow() is called once, when the check installs or takes longer than CHECK_TIMEOUT_SECONDS. Its output comes only
+    at its end (CHECK_HELPER), but the first thing it installs of a release is caramos-ota, whose version anybody can
+    ask. The check is waited for all the same: it runs as root, so this window could not stop it, and stopping it
+    halfway could leave a package half installed.
     """
 
+    before = engine_version()
     try:
         process = subprocess.Popen([PKEXEC_COMMAND, CHECK_HELPER], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, errors="replace")
-        try:
-            output, _unused = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
-        except subprocess.TimeoutExpired:
-            on_slow()
-            output, _unused = process.communicate()
+        output, told, end = None, False, now() + CHECK_TIMEOUT_SECONDS
+        while output is None:
+            try:
+                output, _unused = process.communicate(timeout=None if told else INSTALL_LOOK_SECONDS)
+            except subprocess.TimeoutExpired:
+                if now() >= end or engine_version() != before:
+                    told = True
+                    on_slow()
     except FileNotFoundError:
         return FAILED, _("The pkexec command was not found.")
     except Exception as exc:

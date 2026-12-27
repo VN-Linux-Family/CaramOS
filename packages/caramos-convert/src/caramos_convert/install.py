@@ -15,12 +15,11 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from . import accounts, cut, locks, sources, support
+from . import accounts, cut, locks, series, sources, support
 from .journal import CARAMOS_STAGE, EDITIONS, JOURNAL, MINT_STAGE, Journal
 from .journal import STATE as FOLDER
 from .journal import remove as remove_journal
 from .journal import write as write_journal
-from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
 from .texts import FULL
@@ -176,7 +175,7 @@ def begin_again(view: View, broken: Journal, root: Path) -> bool:
     list of an older Mint aside, which can say 22.3 and have old packages: both go through the stage `mint` first, for
     which mint_upgrade.again() makes the journal."""
     release = support.release(root)[0]
-    if release != MINT_RELEASE or sources.older_mint(root):
+    if release not in series.READY or sources.older_mint(root):
         log.error("this is a Linux Mint %s, on which CaramOS's packages cannot come", release)
         return False
     return renew(view, broken, root)

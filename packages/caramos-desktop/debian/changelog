@@ -15,10 +15,14 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * The service for alarms and calendar reminders starts at login only for an
     account that has an alarm, an event or an online calendar, and as soon as
     one is made: 73 to 87 MB less memory for everybody else.
+  * An alarm without a name says "Báo thức", no longer "Alarm".
   * The weekly check of XFS drives runs only on a computer that has one.
   * GRUB's menu after a start that did not end waits 10 seconds, not 30.
   * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
     "Screenshot aborted." in English.
+  * Super+Shift+S works in Xfce accounts from CaramOS 1.x too: the step for
+    those accounts took the old command away and put none in its place.
+  * Mint's welcome window stays away from accounts that CaramOS 1.0 made.
   * Ctrl+Shift+Esc opens the list of running programs, as on Windows.
   * Cinnamon: the picture of the Start button keeps the size chosen for it;
     the menu drew it at the size of its zone after a change of the bar.

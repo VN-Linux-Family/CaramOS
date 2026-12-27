@@ -17,7 +17,7 @@ from caramos_convert import texts  # noqa: E402
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
                 "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
-                "home-unseen", "home-untried", "home-none"),
+                "home-unseen", "home-untried", "home-none", "wayland"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -28,7 +28,7 @@ DETAILS = {
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
     "file-system": "/boot vfat", "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
-    "home-untried": "lan minh", "home-none": "closed:lan drive:minh",
+    "home-untried": "lan minh", "wayland": "lan minh", "home-none": "closed:lan drive:minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("solver", " caramos-branding : Depends: caramos-ota (>= 1.7.0.1~) but 1.7.0-0caramos1 is to be installed"),
@@ -38,7 +38,7 @@ VARIANTS = (("solver", " caramos-branding : Depends: caramos-ota (>= 1.7.0.1~) b
 EXACT = {
     ("word", "busy"): "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp.",
     ("word", "offer-title"): "Chuyển máy này sang CaramOS",
-    ("word", "offer-lead"): "Linux Mint trên máy sẽ thành CaramOS 1.7. Bạn không phải cài lại máy.",
+    ("word", "offer-lead"): "Linux Mint trên máy sẽ thành {name}. Bạn không phải cài lại máy.",
     ("word", "snapshot"): "Tạo bản sao lưu bằng Timeshift trước khi đổi",
     # M1 of the review: in the words of way 3 of data/cach-quay-lai.txt (Task 6), not "phải cài lại".
     ("word", "no-timeshift"): "Máy chưa bật sao lưu Timeshift. Không có bản sao lưu thì bạn vẫn đưa được cả máy về "

@@ -6,13 +6,14 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from . import series
 from .view import Simulation, View
 
 if TYPE_CHECKING:
     from .checks import Problem
 
-# The release of Linux Mint that CaramOS stands on. An older 22.x goes there first.
-MINT = "22.3"
+# The release of Linux Mint that CaramOS 1.7 stands on. An older 22.x goes there first.
+MINT = series.NOBLE.mint
 # Vietnamese input methods other than Lotus, by the package of each.
 INPUT_METHODS = {
     "ibus-bamboo": "Bamboo (IBus)",
@@ -39,11 +40,6 @@ class Offer:
     input_methods: tuple[str, ...]
     problems: tuple[Problem, ...]
     timeshift: str
-
-
-# Of Ubuntu, and there on every Mint Xfce; our PPA has them with cures. No package of CaramOS asks for them, so apt would leave
-# the old ones in place. The ISO build names them too (scripts/packages.sh).
-REBUILT = {"xfce": ("xfce4-panel", "libxfce4panel-2.0-4", "xfdesktop4", "xfdesktop4-data")}
 
 
 def packages(view: View, edition: str) -> tuple[list[str], list[str]]:
@@ -91,8 +87,12 @@ def choose(view: View, edition: str) -> tuple[list[str], list[str], Simulation]:
 
 
 def _recommended(view: View, edition: str, here: set[str]) -> list[str]:
-    """What CaramOS's own packages recommend, each once, and which of REBUILT are here. Of `a | b` the one that is here, else
-    the first."""
+    """What CaramOS's own packages recommend, each once. Of `a | b` the one that is here, else the first.
+
+    And two kinds that no package of CaramOS asks for (series.py). `rebuilt`: packages of Ubuntu, there on every Mint of that
+    edition, which our PPA has with cures: apt would leave the old ones in place. The ISO build names them too
+    (scripts/packages.sh). `extras`: only those that a source has."""
+    these = series.of(view.release)
     ours = [f"caramos-desktop-{edition}", "caramos-settings-common", f"caramos-settings-{edition}", "caramos-branding",
             "caramos-ota"]
     known = view.candidates(ours)
@@ -102,7 +102,10 @@ def _recommended(view: View, edition: str, here: set[str]) -> list[str]:
             choices = re.findall(r"(?:^|\|)\s*([a-z0-9][a-z0-9+.-]*)", relation)
             if choices:
                 found[next((choice for choice in choices if choice in here), choices[0])] = None
-    found |= dict.fromkeys(name for name in REBUILT.get(edition, ()) if name in here)
+    found |= dict.fromkeys(name for name in these.rebuilt.get(edition, ()) if name in here)
+    if these.extras:
+        there = view.candidates(list(these.extras))
+        found |= dict.fromkeys(name for name in these.extras if name in there and name not in here)
     return [name for name in found if name not in ours]
 
 

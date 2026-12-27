@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from caramos_convert import texts as convert_texts
-from caramos_convert.texts import joined, language, size  # noqa: F401 - the window asks this module for the language
+from caramos_convert.texts import joined, language, printable, size  # noqa: F401 - the window asks this module for the language
 
 from . import endings, texts
 from .finding import LOST_BY, Finding
@@ -24,6 +24,8 @@ STOPPABLE = ("fetch", "rehearse", "snapshot", "wait")
 LOG = "/var/log/caramos-upgrade.log"
 # The bullet of a list in a label.
 DOT = "•  "
+# More names than these make no sentence.
+FEW = 4
 
 Line = convert_texts.Line
 # A sentence, a command to copy or "", and what belongs under "Chi tiết" or "".
@@ -62,6 +64,16 @@ WORDS = {
         "way-unknown": " trước khi nâng, máy cất một bản sao của hệ thống để có thể về lại CaramOS 1.7. Không cất được thì máy "
                        "dừng lại và không nâng.",
         "other-offer": "Danh sách phần mềm sẽ gỡ vừa khác đi so với lúc nãy. Bạn xem lại rồi hãy bấm Bắt đầu.",
+        "other-now": "Máy vừa có thay đổi so với lúc nãy. {what} Bạn xem lại rồi hãy bấm Bắt đầu.",
+        "now-removals": "Giờ sẽ gỡ thêm: {names}.",
+        "now-off": "Giờ sẽ tắt thêm kho: {names}.",
+        "now-moved": "Kho này sẽ đổi sang địa chỉ mới: {names}.",
+        "now-way-copy": "Đường quay về giờ là một bản sao do máy tự cất, không phải bản sao lưu bằng Timeshift.",
+        "now-way-timeshift": "Đường quay về giờ là một bản sao lưu bằng Timeshift.",
+        "more": "{count} gói khác",
+        "long-looking": "Máy đời cũ có thể mất khoảng mười phút ở bước này. Máy vẫn đang xem, bạn chờ thêm nhé.",
+        "long-rehearse": "Máy đời cũ có thể đứng ở bước này khoảng mười phút rồi mới chạy tiếp. Máy vẫn đang làm.",
+        "count": "Đã giải nén {unpacked} và cài xong {ready} trong số {whole} gói.",
         "minutes": "khoảng {minutes} phút",
         "minutes-unknown": "nửa tiếng tới hơn một tiếng",
         "later-note": "Chọn “Để sau” thì máy không đổi gì.",
@@ -82,6 +94,7 @@ WORDS = {
         "progress-close": "Bạn đóng cửa sổ này cũng được, máy vẫn làm tiếp. Xong thì cửa sổ mở lại.",
         "bar": "Đã xong tới đâu",
         "stop": "Dừng lại",
+        "stop-asked": "Đang dừng…",
         "restart": "Khởi động lại",
         "restart-upgrade": "Khởi động lại để nâng",
         "restart-later": "Để lát nữa",
@@ -99,6 +112,9 @@ WORDS = {
         "upgraded-grub": "Máy vẫn khởi động bình thường, nhưng chương trình khởi động ở đầu ổ đĩa chưa ghi lại được nên vẫn là bản "
                          "cũ, và các bản cập nhật sau của nó cũng sẽ không vào được ổ. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình "
                          "để được giúp.",
+        "upgraded-saved": "Vài file hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
+                          "từng tự sửa file nào thì mở ở đó để xem lại.",
+        "more-files": "{count} file khác",
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
@@ -108,6 +124,7 @@ WORDS = {
                     "tài khoản, mật khẩu và Wi-Fi vẫn còn. Ứng dụng, máy in và cài đặt chung của máy mà bạn thêm sau khi nâng thì không còn.",
         "back-go": "Khởi động lại và về 1.7",
         "back-stay": "Ở lại CaramOS 2",
+        "back-later": "Để sau",
         "returned-title": "Máy đã về lại CaramOS 1.7",
         "returned": "Tài liệu trong thư mục của bạn vẫn như cũ. Bạn cập nhật máy trước, rồi hãy mở Firefox và Thunderbird, để hai ứng dụng "
                     "này đọc được dấu trang và thư của bạn. Có gì không chạy trên CaramOS 2 thì bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
@@ -157,10 +174,17 @@ WORDS = {
         "half-stuck": "Máy đã thử ba lần mà chưa nâng xong. Bạn về lại CaramOS 1.7 để có máy dùng ngay, hoặc thử lần nữa. Tài liệu "
                       "trong thư mục của bạn vẫn để nguyên.",
         "half-no-way": "Máy đã thử ba lần mà chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
+        "half-blocked": "{names} được cài sau khi việc nâng dừng giữa chừng, nên giờ máy không nâng tiếp được. Bạn gỡ đi rồi thử lại.",
+        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+                      "Bạn về lại CaramOS 1.7 để có máy dùng ngay, rồi hôm nào muốn thì nâng lại từ đầu. Tài liệu trong thư mục của "
+                      "bạn vẫn để nguyên.",
+        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+                             "không được. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình nhé.",
         "waiting-title": "Đợi một chút nhé",
         "waiting": "Nếu máy hỏi mật khẩu, bạn nhập mật khẩu quản trị.",
         "not-disarmed": "Chưa hủy được. Lần khởi động tới, máy vẫn sẽ nâng lên CaramOS 2.",
         "not-back": "Chưa về được, máy vẫn là CaramOS 2.",
+        "not-back-half": "Chưa về được, máy vẫn đang nâng dở.",
         "gone-title": "Chương trình dừng giữa chừng",
         "gone": "Máy vẫn là CaramOS 1.7, chưa đổi gì. Phần đã tải được giữ lại, bạn bấm Thử lại để làm tiếp.",
         "room": "Ổ đĩa không còn đủ chỗ nên máy chưa bắt đầu nâng, và chưa đổi gì.",
@@ -198,6 +222,16 @@ WORDS = {
         "way-unknown": " a copy of the system is put aside before the upgrade, so that you can go back to CaramOS 1.7. If no copy "
                        "can be made, the upgrade stops there.",
         "other-offer": "The list of what will be removed is not the one from before. Please look at it before you press Start.",
+        "other-now": "Something on this computer has changed since you last looked. {what} Please look again before you press Start.",
+        "now-removals": "These would now be removed too: {names}.",
+        "now-off": "These repositories would now be switched off too: {names}.",
+        "now-moved": "These repositories would move to a new address: {names}.",
+        "now-way-copy": "The way back is now a copy that the computer makes itself, not a Timeshift snapshot.",
+        "now-way-timeshift": "The way back is now a Timeshift snapshot.",
+        "more": "{count} other packages",
+        "long-looking": "This can take about ten minutes on an old computer. It is still working.",
+        "long-rehearse": "On an old computer this step can stand still for about ten minutes before it moves on. It is still working.",
+        "count": "{unpacked} of {whole} packages unpacked, {ready} set up.",
         "minutes": "about {minutes} minutes",
         "minutes-unknown": "from half an hour to more than an hour",
         "later-note": "“Later” changes nothing.",
@@ -218,6 +252,7 @@ WORDS = {
         "progress-close": "You can close this window; the work goes on, and the window comes back at the end.",
         "bar": "Progress",
         "stop": "Stop",
+        "stop-asked": "Stopping…",
         "restart": "Restart",
         "restart-upgrade": "Restart and upgrade",
         "restart-later": "Not now",
@@ -236,6 +271,9 @@ WORDS = {
         "upgraded-grub": "The computer starts as usual, but the start-up program at the beginning of the disk could not be written "
                          "again, so it is still the old one, and its later updates will not get there either. Open Feedback & Help "
                          "and write to us, and we will help you.",
+        "upgraded-saved": "Some system files were replaced: {names}. The old ones are in /var/backups/caramos-1.7, in case you had changed "
+                          "one of them yourself.",
+        "more-files": "{count} more",
         "upgraded-way": "Does something not work, or not suit you? You can go back to CaramOS 1.7 until the end of {date}.",
         "back": "Go back to CaramOS 1.7…",
         "use": "Continue",
@@ -245,6 +283,7 @@ WORDS = {
                     "accounts, passwords and Wi-Fi networks stay. Programs, printers and system settings added since the upgrade are lost.",
         "back-go": "Restart and go back",
         "back-stay": "Stay on CaramOS 2",
+        "back-later": "Not now",
         "returned-title": "This computer is back on CaramOS 1.7",
         "returned": "The documents in your folder are as they were. Install the updates before you open Firefox or Thunderbird, so that they "
                     "can read your bookmarks and mail. If something did not work on CaramOS 2, please tell us in Feedback & Help.",
@@ -294,10 +333,17 @@ WORDS = {
         "half-stuck": "Three tries did not finish it. Go back to CaramOS 1.7 to have a working computer right away, or try once more. "
                       "The documents in your folder stay as they are.",
         "half-no-way": "Three tries did not finish it. Open Feedback & Help and write to us before you try again.",
+        "half-blocked": "The upgrade cannot go on because of {names}, installed after it had stopped halfway. Remove that software, then try again.",
+        "lost-files": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying again does "
+                      "not help. Go back to CaramOS 1.7 to have a working computer right away; you can start the upgrade anew any "
+                      "time. Your own files stay as they are.",
+        "lost-files-no-way": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying "
+                             "again does not help. Please open Feedback & Help and write to us.",
         "waiting-title": "One moment",
         "waiting": "If you are asked for a password, type an administrator's password.",
         "not-disarmed": "It was not cancelled. The next start still upgrades the computer to CaramOS 2.",
         "not-back": "Nothing was done: this is still CaramOS 2.",
+        "not-back-half": "Nothing was done: the upgrade is still unfinished.",
         "gone-title": "The program stopped halfway",
         "gone": "This is still CaramOS 1.7, and nothing has been changed. The download is kept: press Try again to go on.",
         "room": "The disk no longer has enough room, so the upgrade did not begin and nothing has been changed.",
@@ -391,6 +437,39 @@ def offer_lines(lang: str, offer: Mapping, *, stops: bool = False) -> list[Line]
     return lines
 
 
+def different(lang: str, more: Mapping, names: texts.Names | None = None) -> list[str]:
+    """What this offer has that the one before had not (Report.beyond), a sentence each. Libraries only count: nobody knows them."""
+    lines = []
+    if goes := [str(one) for one in more.get("removals") or ()]:
+        known = [one for one in goes if (names or {}).get(one) or not one.startswith("lib")]
+        lines.append(word(lang, "now-removals", names=_few(lang, [texts.named(lang, one, names) for one in known], len(goes) - len(known), "more")))
+    for key in ("off", "moved"):
+        if places := list(dict.fromkeys(texts.place(str(one)) for one in more.get(key) or ())):
+            lines.append(word(lang, f"now-{key}", names=joined(lang, places)))
+    if more.get("way") in ("copy", "timeshift"):
+        lines.append(word(lang, f"now-way-{more['way']}"))
+    return lines
+
+
+def _few(lang: str, names: Sequence[str], others: int, key: str) -> str:
+    """The first FEW names, and how many more there are."""
+    names = list(dict.fromkeys(names))
+    others += len(names[FEW:])
+    return joined(lang, [*names[:FEW], *([word(lang, key, count=others)] if others else [])])
+
+
+def other_offer(lang: str, offer: Mapping) -> str:
+    """Why the person is asked once more."""
+    lines = different(lang, offer.get("different") or {}, offer.get("names"))
+    return word(lang, "other-now", what=" ".join(lines)) if lines else word(lang, "other-offer")
+
+
+def count(lang: str, message: Mapping) -> str:
+    """How many packages the trial run has done; empty before the first one."""
+    unpacked, ready, whole = message.get("packages") or (0, 0, 0)
+    return word(lang, "count", unpacked=unpacked, ready=ready, whole=whole) if whole else ""
+
+
 def offer_details(lang: str, offer: Mapping) -> str:
     """Under "Chi tiết": the packages, for whoever knows them."""
     removes = [str(name) for name in offer.get("removes") or ()]
@@ -464,11 +543,15 @@ def result(lang: str, message: Mapping) -> Result:
         return Result(say("fetch-title"), texts.end(lang, code, window=True), "warning", ("retry", "close"), details=detail)
     if code == "snapshot-failed":
         return Result(say("snapshot-title"), say("snapshot"), "warning", ("retry", "close"), details=detail)
+    if code == "lost-files":
+        return Result(say("half-title"), say(code if way_there else f"{code}-no-way"), "error", ("back", "close") if way_there else ("close",))
     if code == "half":
+        names = [printable(str(name)) for name in message.get("blocked") or ()]
+        found = [(say("half-blocked", names=joined(lang, names)), f"sudo dpkg --remove {' '.join(names)}", "")] if names else []
         if message.get("by_itself") is not False:
-            return Result(say("half-title"), say("half"), "warning", ("restart", "close"), details=detail)
+            return Result(say("half-title"), say("half"), "warning", ("restart", "close"), found, details=detail)
         key, actions = ("half-stuck", ("back", "retry")) if way_there else ("half-no-way", ("retry", "close"))
-        return Result(say("half-title"), say(key), "error", actions, details=detail)
+        return Result(say("half-title"), say(key), "error", actions, found, details=detail)
     if code == "busy":
         return Result(say("busy-title"), texts.word(lang, "busy"), "info", ("retry", "close"))
     if code in REFUSALS:
@@ -519,8 +602,10 @@ def _different(lang: str, message: Mapping) -> list[Said]:
     for code, _, rest in said:
         if code in NEW_NOTES:
             lines.append(word(lang, f"note-{NEW_NOTES[code]}", number=rest, names=joined(lang, rest.split())))
-        elif code in texts.FOUND[lang]:
+        elif code in texts.FOUND[lang] and code != "saved":
             lines.append(texts.found(lang, code, [Finding.read(f"{code} {rest}")], names=message.get("names"), window=True)[0])
+    if saved := [printable(rest) for code, _, rest in said if code == "saved"]:
+        lines.append(word(lang, "upgraded-saved", names=_few(lang, saved, 0, "more-files")))
     way = message.get("way") or {}
     if way.get("until"):
         lines.append(word(lang, "upgraded-way", date=date(lang, float(way["until"]))))

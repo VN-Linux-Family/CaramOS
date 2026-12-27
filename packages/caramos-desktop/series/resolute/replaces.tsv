@@ -52,3 +52,4 @@ patches/home-title/1.1/tab.py.patch	tests/data/mint-27/velocitty/usr/lib/python3
 patches/clocks-start-service/2.0/clockenstein-clocks.patch	tests/data/mint-27/clockenstein-clocks/usr/bin/clockenstein-clocks	5b60c5ec5597e8ee14ff00f1ee7658b1307f43d332a3bc42afef4e1aa3344f73
 patches/calendar-start-service/2.0/clockenstein-calendar.patch	tests/data/mint-27/clockenstein-calendar/usr/bin/clockenstein-calendar	4711040f0fa4d626ab29fe79de763200c64aac36f2fe6cf83c0bfe9ffd387faf
 patches/calendar-server-quiet/6.8/cinnamon-calendar-server.py.patch	tests/data/mint-27/cinnamon/usr/libexec/cinnamon/cinnamon-calendar-server.py	4e5b4ad6251fc999870861af50fbcb813f54d67d1797465bdc6585fbe721ac6a
+patches/clocks-alarm-name/2.0/daemon.py.patch	tests/data/mint-27/clockenstein-daemon/usr/share/clockenstein/daemon/daemon.py	3090f24d10fd319c186d284c8ccf326491de5629c9e2d661e9cf79b3dd6b50d1

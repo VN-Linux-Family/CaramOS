@@ -13,10 +13,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import home_pair
 import ppa
 import two_series
 import upload
-from tests.test_upload import (LIST, OTA_LIB, STAMP_FILES, TOP, Case, Sending, change, changelog,  # noqa: F401
+from tests.test_upload import (LIST, check_run, OTA_LIB, STAMP_FILES, TOP, Case, Sending, change, changelog,  # noqa: F401
                                setUpModule, tearDownModule, with_the_stamp)
 
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -94,6 +95,23 @@ class VersionRule(unittest.TestCase):
         self.assertEqual(ppa.OLDEST, two_series.of_changelog(None))
         with self.assertRaisesRegex(ValueError, "only for noble, resolute"):
             two_series.named("jammy")
+
+
+class OnMainForResolute:
+    """What GitHub says of a release for resolute: green on both Ubuntus, no ISO build of its own, and a tag that names the
+    two ISOs built on our own machine."""
+
+    def required(self) -> list[str]:
+        return [*(name for name in super().required() if name not in upload.ISO_BUILDS),
+                *(name for names in upload.NEWER_CHECKS.values() for name in names)]
+
+    def names_a_pair(self, version: str, message: str | None = None, tag: str = "") -> None:
+        if message is None:
+            message = f"CaramOS {version}\n\n" + home_pair.lines(version, {"cinnamon": "a" * 64, "xfce": "b" * 64}) + "\n"
+        self.github.answers[f"git/ref/tags/{tag or 'v' + version}"] = {"object": {"type": "tag", "sha": "e" * 40}}
+        runs = self.github.answers["actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"]
+        runs["workflow_runs"][0]["head_branch"] = "caramos-2.0"
+        self.github.answers[f"git/tags/{'e' * 40}"] = {"object": {"type": "commit", "sha": self.head}, "message": message}
 
 
 class SingleForResolute(Sending, Case):
@@ -240,12 +258,13 @@ class TheBranchOfTwo(SingleForResolute):
         self.assertIn("SERIES=resolut: CaramOS is built for noble and resolute", said.getvalue())
 
 
-class SingleForResoluteOnMain(SingleForResolute):
+class SingleForResoluteOnMain(OnMainForResolute, SingleForResolute):
     archive, ota = ppa.MAIN, "1.7.0-0caramos1"
 
     def set_up_world(self) -> None:
         super().set_up_world()
         self.world.main_takes = "resolute"
+        self.names_a_pair("1.7.0")
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2+26.04.1", series="resolute", commit=self.head)
 
     def test_the_same_number_went_to_noble(self) -> None:
@@ -395,7 +414,7 @@ class TheRealStamp(Sending, Case):
         self.assertEqual(("2.0.0~test3-0caramos1", "resolute"), self.check("2.0.0"))
 
 
-class ReleaseTwo(Case):
+class ReleaseTwo(OnMainForResolute, Case):
     """caramos-ota 2.0.0: the changelogs in git say resolute, its list is of resolute's suite."""
 
     folder, archive, n = "caramos-ota", ppa.MAIN, None
@@ -410,7 +429,7 @@ class ReleaseTwo(Case):
             LIST: json.dumps(listing)})
         self.set_up_world()
         self.world.main_takes = "resolute"
-        self.github.answers["git/ref/tags/v2.0.0"] = {"object": {"type": "commit", "sha": self.head}}
+        self.names_a_pair("2.0.0")
         self.github.answers["git/ref/tags/ota-2.0.0"] = None
         for source, version in (("caramos-ky-so", "0.1.2+26.04.1"), ("caramos-desktop", "2.0.0-0caramos1")):
             self.launchpad.put(ppa.MAIN, source, version, series="resolute")
@@ -420,6 +439,33 @@ class ReleaseTwo(Case):
         job = self.job()
         self.assertEqual(("2.0.0-0caramos1", RESOLUTE, True), (job.version, job.series, job.own))
         self.assert_good()
+
+    def test_a_tag_that_names_no_pair(self) -> None:
+        """GitHub builds no ISO of 2.x: without the pair nothing shows that this commit makes one."""
+
+        for message in ("CaramOS 2.0.0\n", "CaramOS 2.0.0\n\nCaramOS-2.0.0-cinnamon-amd64.iso\n",
+                        "CaramOS 2.0.0\n\n" + home_pair.lines("1.7.0", {"cinnamon": "a" * 64, "xfce": "b" * 64}),
+                        "CaramOS 2.0.0\n\n" + home_pair.lines("2.0.0", {"cinnamon": "a" * 64, "xfce": "b" * 63})):
+            with self.subTest(message=message):
+                self.world.answers.clear()
+                self.names_a_pair("2.0.0", message)
+                self.assert_one(4, "GitHub builds no ISO of CaramOS 2.x")
+        self.world.answers.clear()
+        self.github.answers["git/ref/tags/v2.0.0"] = {"object": {"type": "commit", "sha": self.head}}
+        self.assert_one(4, "the tag v2.0.0 names no ISOs")
+
+    def test_the_checks_on_the_other_ubuntu(self) -> None:
+        """All of 1.x's, less the ISO builds of GitHub, and those on Ubuntu 26.04 besides."""
+
+        for name, file in (("resolute, tools", "resolute.yml"), ("xfce4-panel for resolute, built like Launchpad + lintian",
+                                                                 "resolute-builds.yml"),
+                           ("caramos-ota tests + .deb (as root, like the ISO build)", "pr-checks.yml"),
+                           ("tables", "adoption-tables.yml")):
+            with self.subTest(name=name):
+                self.world.answers.clear()
+                self.set_check_runs([check_run(other, number=index + 1) for index, other in enumerate(self.required())
+                                     if other != name])
+                self.assert_one(4, f"{name}: no run on this commit", f"gh workflow run {file} ", "--ref caramos-2.0")
 
     def test_a_trial_version_ends_first(self) -> None:
         change(self.repo, {"packages/caramos-ota/series/resolute/TRIAL": "On trial.\n"})
@@ -463,6 +509,47 @@ class NewSuite(unittest.TestCase):
 
 
 class ThisRepository(unittest.TestCase):
+    def test_the_checks_of_a_newer_series_are_in_the_workflows(self) -> None:
+        """Both files run on a push of the branch that 2.x is made on: a run of a pull request does not count."""
+
+        folder = TOP / ".github/workflows"
+        suites = (folder / "resolute.yml").read_text(encoding="utf-8")
+        self.assertIn("    name: resolute, ${{ matrix.suite }}\n", suites)
+        names = [f"resolute, {name}" for name in re.findall(r"^          - suite: (.+)$", suites, re.MULTILINE)]
+        names += [name for name in re.findall(r"^    name: (.+)$", suites, re.MULTILINE) if "${{" not in name]
+        self.assertEqual(sorted(names), sorted(upload.NEWER_CHECKS["resolute.yml"]))
+        builds = (folder / "resolute-builds.yml").read_text(encoding="utf-8")
+        self.assertIn("    name: ${{ matrix.package }} for resolute, built like Launchpad + lintian\n", builds)
+        packages = re.search(r"^        package: \[(.*?)\]$", builds, re.MULTILINE | re.DOTALL)[1]
+        self.assertEqual(sorted(f"{name.strip().strip(chr(34))} for resolute, built like Launchpad + lintian"
+                                for name in packages.split(",")), sorted(upload.NEWER_CHECKS["resolute-builds.yml"]))
+        for text in (suites, builds):
+            push = re.search(r"^  push:\n((?:    .*\n)+)", text, re.MULTILINE)[1]
+            self.assertRegex(push, rf"""branches: \[.*['"]{re.escape(RESOLUTE.branch)}\*['"]""")
+            self.assertRegex(text, r"(?m)^  workflow_dispatch:$")
+        self.assertIn('- "packages/caramos-ota/debian/changelog"\n', builds, "every release changes it")
+
+    def test_every_workflow_of_a_release_runs_on_the_branch(self) -> None:
+        for file in ("pr-checks.yml", *upload.PATH_FILTERED):
+            text = (TOP / ".github/workflows" / file).read_text(encoding="utf-8")
+            push = re.search(r"^  push:\n((?:    .*\n)+)", text, re.MULTILINE)[1]
+            for row in ppa.BY_UBUNTU.values():
+                self.assertRegex(push, rf"""['"]?{re.escape(row.branch)}\*?['"]?[,\]\n]""", file)
+
+    def test_the_branch_is_named_in_one_table(self) -> None:
+        for path in [*(TOP / "tools/release").glob("*.py"), TOP / ".github/workflows/build.yml", TOP / "scripts/config.sh"]:
+            code = "\n".join(line.partition("#")[0] for line in path.read_text(encoding="utf-8").splitlines())
+            self.assertNotRegex(code, r"""["']caramos-2\.0["']""", path.name)
+
+    def test_the_makefile_hands_the_isos_on(self) -> None:
+        def tag(*words: str) -> str:
+            done = subprocess.run(["make", "-n", "--no-print-directory", "-C", str(TOP), "tag-release", "VERSION=2.0.0", *words],
+                                  capture_output=True, text=True, check=True)
+            return " ".join(done.stdout.split())
+        self.assertTrue(tag("HOME_ISO=/iso/2").endswith("tag '2.0.0' --home-iso '/iso/2' --home-changes '0'"))
+        self.assertTrue(tag("HOME_ISO=/iso/2", "HOME_CHANGES=1").endswith("--home-iso '/iso/2' --home-changes '1'"))
+        self.assertTrue(tag().endswith("tag '2.0.0'"))
+
     def test_the_makefile_hands_the_series_on(self) -> None:
         done = subprocess.run(["make", "-n", "--no-print-directory", "-C", str(TOP), "upload-test", "N=1",
                                "SERIES=resolute"], capture_output=True, text=True, check=True)

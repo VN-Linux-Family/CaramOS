@@ -43,6 +43,8 @@ LEAST_FREE = 500 * MIB
 NETWORK = re.compile(r"Could not (?:resolve|connect)|Temporary failure|Connection (?:failed|timed out|refused|reset)|timed out"
                      r"|Cannot initiate the connection|Network is unreachable|No route to host|Failed to fetch .* 5\d\d "
                      r"|Error reading from server|Connection closed|Unable to connect|TLS connection|Undetermined Error")
+# Of a file asked for by its version: no later try brings it.
+GONE = re.compile(r" 404 |File not found|^E: Version .* was not found|^E: Can't find a source to download", re.MULTILINE)
 RENEWED = re.compile(r" 404 |Hash Sum mismatch|File has unexpected size|Unable to fetch some archives, maybe run apt-get update")
 
 

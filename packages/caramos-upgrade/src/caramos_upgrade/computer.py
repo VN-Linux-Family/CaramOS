@@ -132,14 +132,21 @@ def unseen_homes(root: Path) -> list[str]:
     there = {home for _, home, _ in accounts.people_at_home(root).values()}
     away = [name for name, _, uid, _, _, home, shell in (fields[:7] for fields in people)
             if accounts.FIRST_UID <= int(uid) <= accounts.LAST_UID and shell not in NO_LOGIN and home not in there]
+    return [texts.printable(name).replace(" ", "_") for name in dict.fromkeys([*away, *(home.name for home in homes_of_strangers(root))])]
+
+
+def homes_of_strangers(root: Path) -> list[Path]:
+    """The homes without an account in this computer's list."""
+    people = [line.split(":") for line in (root / "etc/passwd").read_text(encoding="utf-8", errors="replace").splitlines()]
+    people = [fields for fields in people if len(fields) > 6 and fields[2].isascii() and fields[2].isdigit()]
     numbers, homes_here = {int(fields[2]) for fields in people}, {root / fields[5].lstrip("/") for fields in people}
     strangers = []
     # /home/lan@school.edu, or /home/SCHOOL/lan in a folder that belongs to root.
     for folder in [*_folders(root / "home"), *(one for top in _folders(root / "home") if _owner(top) == 0 for one in _folders(top))]:
         uid = _owner(folder)
         if uid >= accounts.FIRST_UID and uid not in numbers and folder not in homes_here:
-            strangers.append(folder.name)
-    return [texts.printable(name).replace(" ", "_") for name in dict.fromkeys(away + strangers)]
+            strangers.append(folder)
+    return strangers
 
 
 def _folders(folder: Path) -> list[Path]:

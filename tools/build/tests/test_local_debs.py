@@ -24,7 +24,7 @@ DESKTOP = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings
            "caramos-settings-xfce", "caramos-branding")
 # What a person may set for a build. Every way into build.sh passes these on, and nothing else.
 VARIABLES = {"MINT_VERSION", "MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY",
-             "CARAMOS_NO_PPA"}
+             "CARAMOS_NO_PPA", "CARAMOS_BUILD_PPA"}
 # To build the packages, and to run their tests.
 BUILD_TOOLS = {"build-essential", "debhelper", "dpkg-dev", "fakeroot", "gettext", "patch", "strace", "python3-gi",
                "python3-pil", "python3-yaml"}

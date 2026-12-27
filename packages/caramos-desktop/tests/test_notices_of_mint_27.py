@@ -19,7 +19,7 @@ NODE = shutil.which("node")
 PULLED = """
 const _ = text => text;
 String.prototype.format = function (name) { return this.replace('%%s', name); };
-const Urgency = { LOW: 0, NORMAL: 1, HIGH: 2, CRITICAL: 3 }, MessageTray = { Urgency };
+const Urgency = { LOW: 0, NORMAL: 1, HIGH: 2, CRITICAL: 3 }, MessageTray = { Urgency, extensionsHandlingNotifications: %d };
 const St = { Icon: class {}, IconType: { SYMBOLIC: 0 } };
 let there = [];
 class Notice {
@@ -41,7 +41,7 @@ const Main = {
 %s
 notifyUnsafeRemoval('KINGSTON');
 notifyUnsafeRemoval('BAI GIANG');
-const two = there.map(n => [n.urgency < Urgency.CRITICAL, n.body.includes('BAI GIANG')]);
+const two = there.map(n => [n.urgency === Urgency.CRITICAL, n.body.includes('BAI GIANG')]);
 there[0].destroy();        // its time is over, or somebody closed it
 notifyUnsafeRemoval(null);
 console.log(JSON.stringify([two, there.length]));
@@ -115,7 +115,7 @@ def run(script: str):
 
 class PulledDriveTests(unittest.TestCase):
     def test_no_notice_of_it_holds_up_the_others(self) -> None:
-        """A critical notice stays until it is closed, and every later one waits unseen behind it."""
+        """Main.criticalNotify() adds one for each pull; where nothing in the bar keeps them, each stays until it is closed."""
         self.assertNotIn("Main.criticalNotify(", in_use("automountManager.js"))
 
     @unittest.skipUnless(NODE, "needs node")
@@ -123,7 +123,10 @@ class PulledDriveTests(unittest.TestCase):
         text = in_use("automountManager.js")
         functions = "\n".join(re.findall(r"^let caramos.*$", text, re.M) +
                               re.findall(r"^function notifyUnsafeRemoval.*?^}$", text, re.S | re.M))
-        self.assertEqual([[[True, True]], 1], run(PULLED % functions))
+        # Critical where the bar keeps it: it stands for ten seconds then (QueueTests), long enough for its seven lines.
+        for keepers, critical in ((1, True), (0, False)):
+            with self.subTest(keepers=keepers):
+                self.assertEqual([[[critical, True]], 1], run(PULLED % (keepers, functions)))
 
 
 class ScaleTests(unittest.TestCase):

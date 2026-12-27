@@ -12,7 +12,7 @@
     caramos-upgrade --window     the same as --upgrade in a window, in caramos-upgrade.service (engine.py)
     caramos-upgrade --reminder   what the person has to know at the login (reminder.py)
         --yes                    no question; the restart is left to the person
-        --even-metered           download also over a network that costs by the megabyte
+        --even-metered           also download over a metered network
         --verbose                also print every command and what went wrong in it
 
 The last six ask for an administrator's password when they need one, for they are behind buttons. The others want sudo.
@@ -345,22 +345,23 @@ def open_window(root: Path, env: Mapping[str, str]) -> int:
 
 def main(argv: list[str], *, root: Path = Path("/"), env: Mapping[str, str] | None = None, stdout: TextIO | None = None,
          stdin: TextIO | None = None, euid: int | None = None, arch: str | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="caramos-upgrade", description="Take CaramOS 1.x to CaramOS 2.x.")
+    parser = argparse.ArgumentParser(prog="caramos-upgrade", description="Upgrade CaramOS 1.x to CaramOS 2.x.")
     what = parser.add_mutually_exclusive_group(required=True)
-    for word, stage, text in (("check", stages.LOOK, "say whether this computer can go, and what is in the way"),
+    for word, stage, text in (("check", stages.LOOK, "say whether this computer can be upgraded, and what is in the "
+                                                     "way"),
                               ("download", stages.FETCH, "and download everything that the upgrade needs"),
                               ("rehearse", stages.REHEARSE, "and try the whole upgrade out on a copy of this computer")):
         what.add_argument(f"--{word}", dest="until", action="store_const", const=stage, help=f"{text}; change nothing")
     what.add_argument("--upgrade", action="store_true", help="and upgrade this computer at its next start")
     what.add_argument("--disarm", action="store_true", help="do not upgrade at the next start after all")
-    what.add_argument("--go-on", action="store_true", help="go on with an upgrade that stopped in the middle")
+    what.add_argument("--go-on", action="store_true", help="continue an upgrade that stopped in the middle")
     what.add_argument("--go-back", action="store_true", help="go back to the release from before the upgrade")
     what.add_argument("--way-back", action="store_true", help="ask in a window whether to go back")
     what.add_argument("--window", action="store_true", help="--upgrade in a window")
     what.add_argument("--reminder", action="store_true", help="the entry at the login, as the person")
-    what.add_argument("--report", action="store_true", help="say once more what the last one of these found")
+    what.add_argument("--report", action="store_true", help="show again what the last of these found")
     parser.add_argument("--yes", action="store_true", help="ask nothing; the restart is left to you")
-    parser.add_argument("--even-metered", action="store_true", help="download also over a network that costs by the megabyte")
+    parser.add_argument("--even-metered", action="store_true", help="also download over a metered network")
     parser.add_argument("--verbose", action="store_true", help="also print every command and what went wrong in it")
     args = parser.parse_args(argv)
     env = os.environ if env is None else env

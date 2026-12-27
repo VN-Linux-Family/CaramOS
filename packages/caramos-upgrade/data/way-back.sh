@@ -83,9 +83,10 @@ give_up() {
     say "Việc quay về đang dở, máy chưa dùng được.
 Thư mục riêng của mọi người vẫn còn nguyên.
 Bạn xem lại chỗ trên rồi bấm Enter để máy làm tiếp." \
-      "The way back is half done, and the computer cannot be used yet.
+      "Going back is only half done.
+The computer cannot be used yet.
 Everybody's files are safe.
-See to the point above, then press Enter to go on."
+Fix the problem above, then press Enter to continue."
     # The flag stays: the next start has to come here again.
     [ -z "$START" ] || read -r answer || sleep 60
     again 1
@@ -117,7 +118,7 @@ else
   mkdir -p "$T"
   attach "$(field "$ROOT" 1)" "$(field "$ROOT" 3)" "$(field "$ROOT" 2)" "$T" ||
     give_up "không mở được ổ đĩa của máy. Ổ có mật khẩu thì bạn bấm vào nó trong trình quản lý file trước." \
-      "the disk of the computer cannot be opened. Open an encrypted one in the file manager first."
+      "the computer's disk cannot be opened. If it is encrypted, unlock it in the file manager first."
 fi
 
 drives others
@@ -193,7 +194,7 @@ while :; do
   say "Đang quay về CaramOS 1.7. Bạn đừng tắt máy.
 Lỡ mất điện thì lần bật sau máy làm tiếp." \
     "Going back to CaramOS 1.7. Do not switch the computer off.
-After a power cut the next start goes on."
+After a power cut it continues at the next start."
   chroot "$S" /usr/bin/python3 -IB "/mnt/$FOLDER/back.py" /mnt ${SOURCE:+/}
   status=$?
   [ $status != 0 ] || break
@@ -206,8 +207,8 @@ Delete some large files in CaramOS 2 and try again."
   say "Có lỗi, việc quay về chưa xong.
 Bạn chụp lại màn hình này để nhắn cho CaramOS,
 rồi bấm Enter để làm tiếp." \
-    "Something went wrong and the way back is not finished.
-Take a picture of this screen, then press Enter to go on."
+    "Something went wrong, and going back is not finished.
+Take a picture of this screen, then press Enter to continue."
   read -r answer || sleep 60
 done
 say "Xong. Máy đã về CaramOS 1.7." "Done. This computer has CaramOS 1.7 again."

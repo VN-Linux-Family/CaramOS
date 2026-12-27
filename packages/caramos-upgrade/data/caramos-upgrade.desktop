@@ -2,7 +2,7 @@
 Type=Application
 Name=Upgrade to CaramOS 2
 Name[vi]=Lên CaramOS 2
-Comment=Take this computer to the new release; documents and apps stay
+Comment=Upgrade this computer to the new release; documents and apps stay
 Comment[vi]=Đưa máy này lên bản mới, tài liệu và ứng dụng vẫn giữ nguyên
 Exec=caramos-upgrade --window
 Icon=system-software-update

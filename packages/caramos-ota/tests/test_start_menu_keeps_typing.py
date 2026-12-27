@@ -190,6 +190,40 @@ class GuardTests(unittest.TestCase):
         self.uninstall(desktop, FakeSystem({}, {}))
         self.assertEqual([(guard.MINT_PROGRAM, [guard.MINT_PROGRAM, desktop])], self.execs)
 
+    def test_apps_the_app_center_unpacked_open_its_page(self) -> None:
+        """Seafile's AppImage lies in /opt and its entry belongs to no package: Mint's program would delete the entry
+        and leave the app."""
+
+        catalog = self.tmp / "catalog.json"
+        catalog.write_text(json.dumps({"apps": [
+            {"id": "seafile", "install": {"recipe": "seafile"}}, {"id": "zalo-full", "install": {"recipe": "zalo-full"}},
+            {"id": "vlc", "install": {"apt": ["vlc"]}}]}), encoding="utf-8")
+        center = self.tmp / "caramos-app-center"
+        system = FakeSystem({"/usr/share/applications/caramos-owned.desktop": "caramos-owned"}, {})
+
+        def uninstall(entry: str) -> tuple[str, list[str]]:
+            self.execs.clear()
+            with mock.patch.object(guard, "APP_CENTER", str(center)):
+                guard.main(["cinnamon-remove-application", entry], run=system,
+                           execv=lambda path, args: self.execs.append((path, args)), refuse=self.refusals.append,
+                           protected=self.protected, caramos_desktop=self.caramos_desktop, catalog=catalog)
+            (path, args), = self.execs
+            return path, args[1:]
+
+        seafile = "/usr/share/applications/caramos-seafile.desktop"
+        self.assertEqual((guard.MINT_PROGRAM, [seafile]), uninstall(seafile))   # no App Center on this computer
+        center.touch()
+        self.assertEqual((str(center), ["caramos-app://install/seafile"]), uninstall(seafile))
+        self.assertEqual((str(center), ["caramos-app://install/zalo-full"]), uninstall("/usr/share/applications/zalo.desktop"))
+        for other in ("/usr/share/applications/caramos-web-gmail.desktop", "/usr/share/applications/vlc.desktop",
+                      "/usr/share/applications/caramos-vlc.desktop", "/home/lan/.local/share/applications/caramos-seafile.desktop",
+                      "/usr/share/applications/caramos-.desktop"):
+            with self.subTest(other):
+                self.assertEqual((guard.MINT_PROGRAM, [other]), uninstall(other))
+        catalog.write_text("[]", encoding="utf-8")
+        self.assertEqual((guard.MINT_PROGRAM, [seafile]), uninstall(seafile))
+        self.assertEqual([], self.refusals)
+
     def test_failed_simulation_still_checks_the_package_itself(self) -> None:
         desktop = "/usr/share/applications/org.gnome.Calculator.desktop"
         self.uninstall(desktop, FakeSystem({desktop: "gnome-calculator"}, {}))  # apt-get answers 100

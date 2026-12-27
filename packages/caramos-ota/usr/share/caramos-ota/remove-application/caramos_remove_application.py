@@ -20,6 +20,11 @@ reads first (HIDING_FOLDERS). A person may have pinned such an entry before it w
 the program, not the CaramOS package that hides its entry. So for these the entry in /usr/share/applications counts
 (program_entry()), here and for Mint's program.
 
+Some apps of the App Center are no package: an AppImage or an archive it put into /opt, with a menu entry it wrote. No
+package has that entry, so Mint's program would offer to delete the entry alone, and the app would stay on the disk with
+no way to open it. For these the App Center opens at the app's page, where its Remove button takes all of it away
+(app_center_app()).
+
 When the App Center's list cannot be read (an App Center older than 1.0 has none), FALLBACK below still locks
 CaramOS's own packages and the input method. DESKTOP_PACKAGES are locked with either list. When APT cannot say what the removal takes, only the menu entry's own
 package is checked.
@@ -61,6 +66,10 @@ HIDING_FOLDERS = ("/usr/share/cinnamon/applications", "/usr/share/cinnamon2d/app
 # A file of caramos-settings-common. A computer of 1.x has none, and "Uninstall" there goes on as it did.
 CARAMOS_DESKTOP = Path("/usr/libexec/caramos/mint-remove-application")
 TYPING_PREFIX = "fcitx5"
+APP_CENTER = "/usr/bin/caramos-app-center"
+CATALOG_FILE = Path("/usr/share/caramos-app-center/catalog.json")
+# Menu entries of the App Center's recipes that are not named caramos-<recipe>.desktop.
+RECIPE_ENTRIES = {"zalo.desktop": "zalo-full", "chitup-office.desktop": "chitup-office"}
 APT_SIM = ("apt-get", "-s", "-q", "-o", "Debug::NoLocking=1")
 SIM_TIMEOUT = 120
 _REMV = re.compile(r"^Remv (\S+)", re.MULTILINE)
@@ -217,10 +226,25 @@ def program_entry(entry: str) -> str:
     return f"{APPLICATIONS}/{name}" if folder in HIDING_FOLDERS else ""
 
 
+def app_center_app(entry: str, catalog: Path = CATALOG_FILE) -> str:
+    """The App Center's app whose recipe wrote this menu entry; "" for any other. Only asked about an entry of no
+    package. A website of the App Center (caramos-web-<id>.desktop) is nothing but its entry: Mint's program deletes it."""
+
+    folder, name = os.path.split(entry)
+    if folder != APPLICATIONS or not name.endswith(".desktop"):
+        return ""
+    recipe = RECIPE_ENTRIES.get(name) or (name[len("caramos-"):-len(".desktop")] if name.startswith("caramos-") else "")
+    try:
+        apps = json.loads(catalog.read_text(encoding="utf-8"))["apps"]
+        return next((str(app["id"]) for app in apps if recipe and app["install"].get("recipe") == recipe), "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
+
+
 def main(argv: Sequence[str] | None = None, run: Runner = run_command,
          execv: Callable[[str, list[str]], object] = os.execv,
          refuse: Callable[[Sequence[str]], None] = show_refusal, protected: Path = PROTECTED_FILE,
-         caramos_desktop: Path = CARAMOS_DESKTOP) -> int:
+         caramos_desktop: Path = CARAMOS_DESKTOP, catalog: Path = CATALOG_FILE) -> int:
     args = list(sys.argv if argv is None else argv)
     entry = desktop_path(args[1]) if len(args) > 1 else ""
     program = program_entry(entry) if caramos_desktop.exists() else ""
@@ -235,5 +259,8 @@ def main(argv: Sequence[str] | None = None, run: Runner = run_command,
             print(f"caramos-remove-application: {package} stays: it would take {', '.join(locked)}", file=sys.stderr)
             refuse(locked)
             return 0
+    elif entry and os.path.exists(APP_CENTER) and (app := app_center_app(entry, catalog)):
+        execv(APP_CENTER, [APP_CENTER, f"caramos-app://install/{app}"])
+        return 0
     execv(MINT_PROGRAM, [MINT_PROGRAM, *args[1:]])
     return 0

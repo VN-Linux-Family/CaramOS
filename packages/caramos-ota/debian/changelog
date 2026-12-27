@@ -1,3 +1,110 @@
+caramos-ota (1.7.0.4-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.4.
+  * The boot animation that stays on until the login screen or the desktop
+    waits for the X server after each frame and draws only as many frames as
+    the server has time for; on a slow screen it no longer delays the login
+    screen.
+  * The newest kernel, picked by hand in the boot menu once, stands: the old
+    one is no longer kept for a driver that does not build for the new one.
+  * After a logout that left programs behind, the login screen no longer goes
+    dark after a minute: a session that is closing does not count.
+  * Phòng máy: only a new computer in the room asks to open Veyon Master
+    again, not any rewrite of Veyon.conf.
+  * CaramOS Looks, macOS look: the notice that the Desktop is read-only is no
+    longer hidden behind the fullscreen Launchpad.
+  * Control Center: Esc at "Tắt máy?" goes back to the power menu (Xfce); the
+    screenshot button runs caramos-screenshot-area, which also finds the
+    Flameshot from Flathub (Xfce and Cinnamon).
+  * "Ngủ" for suspend in the Control Center and Xfce's logout window, "Ngủ
+    đông" only for hibernate; the menu folder "Khoa học"; Xed's "Văn bản
+    thường".
+  * The Start menus of CaramOS Looks find a program with Vietnamese typing on
+    ("tẻm" finds the terminal); messages say "Trình dòng lệnh", as the menu.
+  * Apt's cache and used downloads go before an update says there is no room,
+    except while a prepared handover waits, and the room is then reckoned
+    anew with what has to be fetched again; a security fix that waits for
+    room is told every day; a kernel finished by hand without its driver is
+    not started next; caramos-ota --repair also frees a kernel stuck on a
+    driver.
+  * The Printers window's title and buttons are in Vietnamese.
+  * Update Center: What's new has the newest version on top; a computer whose
+    starts gave an update up tries again after a week.
+  * The way to CaramOS 2: one table of the Ubuntu series, the Update Center's
+    row, the daily look's codes, automatic updates that wait while an upgrade
+    is armed. A lab goes one computer at a time; a pupil's computer is never
+    invited. It stays closed until the site opens it.
+  * Pairing the computers of a computer lab: the code is made anew each time
+    the teacher opens the page, and both computers prove to each other that
+    they have it before anything is set up. The teacher's computer and the
+    students' both need this version to pair; rooms that are paired already
+    go on as before. Two teacher's computers with the same room are pointed
+    out, and so is a computer that typed the wrong code six times. The page
+    stops asking for the update of a computer that is paired by now.
+  * A computer that moves from a Veyon room to an Epoptes room, or back, stops
+    the software of the room before.
+  * What an update step writes in a home is written as that account's own
+    file, and stays in that home.
+  * The log of the updates and what the last automatic update printed can be
+    read by the administrators of the computer.
+  * CaramOS Looks does not go back to an older list of looks than the one it
+    has used.
+  * Zalo with calls: the build that CaramOS has tried, and no other one.
+  * CaramOS's programs load Python modules from the system alone.
+  * The Start menus of CaramOS Looks: Ctrl and the wheel, or Ctrl with +, -
+    and 0, change the size of the icons. A size on the bar applies at once,
+    and once; the Start button always fits the bar.
+  * CaramOS Looks on Xfce: at the first login after an update the bar is
+    drawn for the size that it has. Where bigger icons had been picked than
+    an earlier version could draw, the Start button shrank. The size picked
+    comes with the next change of look.
+  * The restart button of the notice about a new kernel asks the desktop, so
+    that Cinnamon can ask about unsaved work; on Xfce the notice says to save
+    first.
+  * "Uninstall" in the Start menu opens the App Center at an app that it
+    unpacked itself (an AppImage or an archive); before, only the menu entry
+    was deleted.
+  * Xfce: the icons in the middle of the bar no longer lie over a window in
+    full screen.
+  * GTK 4 programs from Flathub keep no file of each picture on a computer
+    without a graphics card driver.
+  * Phòng máy with Epoptes: a pupil's computer gets x11vnc, so the teacher can
+    open its screen. Rooms from before have to pair once more.
+  * Driver Check: taking a failed driver back keeps a configuration that was
+    there before.
+  * Release notes (vi): Sửa nhiều lỗi nhỏ, nhất là bản Xfce và phòng máy
+    - Bản Xfce: màn hình khóa lại tối sau một phút, IBus gõ được cả trong
+      chương trình GTK 3 và GTK 4, gõ "tẻm" vẫn ra Trình dòng lệnh.
+    - Chụp màn hình bằng Super+Shift+S hay nút trong Control Center chạy được
+      cả với Flameshot cài từ Flathub.
+    - Từ lần cập nhật nhân tới: tắt máy ở màn hình đăng nhập thì lần sau menu
+      khởi động chỉ chờ 10 giây.
+      Logo lúc khởi động không làm màn hình đăng nhập hiện chậm trên máy yếu.
+    - Ổ gần đầy: máy tự dọn gói tải về cũ trước khi báo thiếu chỗ.
+    - Menu Start: giữ Ctrl rồi lăn chuột để đổi cỡ biểu tượng. Bản Xfce làm
+      được cả trên màn hình nền.
+    - Phòng máy: Veyon Master tiếng Việt, mở một cửa sổ, chỉ phải mở lại khi
+      phòng có máy mới.
+    - Phòng máy: mỗi lần mở trang ghép nối là một mã mới. Máy giáo viên và máy
+      học sinh cùng có bản này mới ghép được; phòng đã ghép vẫn như cũ.
+  * Release notes (en): Many small fixes, mostly for Xfce and school labs
+    - Xfce: the lock screen goes dark after a minute again, IBus works in
+      GTK 3 and GTK 4 programs, and "tẻm" in Start still finds the terminal.
+    - Super+Shift+S and the Control Center's screenshot button work with
+      Flameshot from Flathub too.
+    - From the next kernel update on, the boot menu waits only 10 seconds after
+      a shutdown at the login screen.
+      The boot logo no longer slows the login screen on weak computers.
+    - A nearly full drive clears old downloads before reporting no room.
+    - Start menu: hold Ctrl and turn the wheel to change the size of icons.
+      On Xfce this works on the desktop too.
+    - Computer lab: Veyon Master in Vietnamese, in one window, reopened only
+      when a new computer joins the room.
+    - Computer lab: the pairing page has a new code each time. Both computers
+      need this version to pair; rooms already paired stay as they are.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
+
 caramos-ota (1.7.0.3-0caramos1) noble; urgency=medium
 
   * Release CaramOS 1.7.0.3.

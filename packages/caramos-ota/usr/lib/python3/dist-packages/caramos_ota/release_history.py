@@ -8,6 +8,37 @@ from __future__ import annotations
 
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
+        "1.7.0.4",
+        "Sửa nhiều lỗi nhỏ, nhất là bản Xfce và phòng máy",
+        "Many small fixes, mostly for Xfce and school labs",
+        (
+            "Bản Xfce: màn hình khóa lại tối sau một phút, IBus gõ được cả trong chương trình GTK 3 và GTK 4, gõ "
+            "\"tẻm\" vẫn ra Trình dòng lệnh.",
+            "Chụp màn hình bằng Super+Shift+S hay nút trong Control Center chạy được cả với Flameshot cài từ Flathub.",
+            "Từ lần cập nhật nhân tới: tắt máy ở màn hình đăng nhập thì lần sau menu khởi động chỉ chờ 10 giây. Logo "
+            "lúc khởi động không làm màn hình đăng nhập hiện chậm trên máy yếu.",
+            "Ổ gần đầy: máy tự dọn gói tải về cũ trước khi báo thiếu chỗ.",
+            "Menu Start: giữ Ctrl rồi lăn chuột để đổi cỡ biểu tượng. Bản Xfce làm được cả trên màn hình nền.",
+            "Phòng máy: Veyon Master tiếng Việt, mở một cửa sổ, chỉ phải mở lại khi phòng có máy mới.",
+            "Phòng máy: mỗi lần mở trang ghép nối là một mã mới. Máy giáo viên và máy học sinh cùng có bản này mới "
+            "ghép được; phòng đã ghép vẫn như cũ.",
+        ),
+        (
+            "Xfce: the lock screen goes dark after a minute again, IBus works in GTK 3 and GTK 4 programs, and \"tẻm\" "
+            "in Start still finds the terminal.",
+            "Super+Shift+S and the Control Center's screenshot button work with Flameshot from Flathub too.",
+            "From the next kernel update on, the boot menu waits only 10 seconds after a shutdown at the login screen. "
+            "The boot logo no longer slows the login screen on weak computers.",
+            "A nearly full drive clears old downloads before reporting no room.",
+            "Start menu: hold Ctrl and turn the wheel to change the size of icons. On Xfce this works on the desktop "
+            "too.",
+            "Computer lab: Veyon Master in Vietnamese, in one window, reopened only when a new computer joins the "
+            "room.",
+            "Computer lab: the pairing page has a new code each time. Both computers need this version to pair; rooms "
+            "already paired stay as they are.",
+        ),
+    ),
+    (
         "1.7.0.3",
         "Cài driver yên tâm hơn, sửa nhiều lỗi nhỏ",
         "Safer driver installs, and many small fixes",

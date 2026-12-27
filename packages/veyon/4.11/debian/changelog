@@ -1,4 +1,4 @@
-veyon (4.11.7+repack1-0caramos3) UNRELEASED; urgency=medium
+veyon (4.11.7+repack1-0caramos3) noble; urgency=medium
 
   * debian/patches: add 1007_all-computers-only-when-more-than-one.patch.
     In a room with one student's computer, Veyon Master asked whether to
@@ -11,7 +11,7 @@ veyon (4.11.7+repack1-0caramos3) UNRELEASED; urgency=medium
     Vietnamese messages for Veyon Master, the features a teacher uses and
     the dialogs they open on a student's computer, which were in English.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 15:00:00 +0000
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
 
 veyon (4.11.7+repack1-0caramos2) noble; urgency=medium
 

@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.24.1) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.24.1) noble; urgency=medium
 
   * Launcher: with Vietnamese typing on, "term" (it comes as "tẻm") puts
     Trình dòng lệnh first again. As typed it is "tem", which many apps have
@@ -26,7 +26,7 @@ xfce4-caramos-plugin (2.24.1) UNRELEASED; urgency=medium
     bar after a click there, and lies below a window in full screen, also
     after the taskbar was started again.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 11:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
 
 xfce4-caramos-plugin (2.24.0) noble; urgency=medium
 

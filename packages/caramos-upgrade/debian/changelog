@@ -31,6 +31,11 @@ caramos-upgrade (0.1.0) noble; urgency=medium
     minute without a sign the window says that an old computer takes longer.
   * A repair that changes no package does not call off an upgrade that waits
     for the restart.
+  * Computers with Octave, ParaView or Kdenlive can go: known pairs of
+    packages with the same files no longer stop the trial run. Any other pair
+    still does.
+  * The window says to save the databases of MySQL and MariaDB first, and
+    names the settings that the new MySQL refuses, with their lines.
   * What it finds on the computer is shown in the window and in `--report`,
     and its state file is root's.
 

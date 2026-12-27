@@ -1,3 +1,26 @@
+caramos-desktop (1.7.0.4-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.4.
+  * After a start that did not reach a minute of desktop the boot menu waits
+    10 seconds, not 30. A GRUB_RECORDFAIL_TIMEOUT set by hand stays, and so
+    does a GRUB_TIMEOUT of one's own above 10 or of -1. Installed computers
+    get it at their next update-grub (every kernel update).
+  * CaramOS Looks: a broken record of the settings no longer stops a change
+    of look; an icon that cannot go on the desktop is told; the macOS Dock
+    hides again.
+  * Xfce: the screen of a locked computer goes dark again after a minute;
+    IBus types in GTK 3 and GTK 4 programs; the logout window is Vietnamese
+    whole; a Cinnamon installed beside it has a bar with a Start menu.
+  * Super+Shift+S works with the Flameshot from Flathub, and without any,
+    also in Xfce accounts made before 1.7.0.4.
+  * Mint's welcome window stays away from accounts that CaramOS 1.0 made.
+  * Printers and Print Queue are Vietnamese without a network at the
+    installation.
+  * Removing CaramOS's packages: what is put back in each account runs in a
+    session of its own.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 16:54:28 +0700
+
 caramos-desktop (1.7.0.3-0caramos1) noble; urgency=medium
 
   * Release CaramOS 1.7.0.3.

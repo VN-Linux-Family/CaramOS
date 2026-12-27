@@ -49,14 +49,17 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * Control Center on Cinnamon: the power card reads the longer answer of
     Cinnamon 6.8: "Ngủ" and "Đăng xuất" are there, and "Ngủ đông" only where
     the computer can do it.
+  * An update that had to empty apt's cache for room reckons its downloads
+    anew, instead of running out of room in the middle.
   * Update Center: it names the trial version a computer runs, looks for
     updates again as soon as the CaramOS source is back on, and a second
     start raises the window that is open.
   * The questions of Flatpak apps (screenshot, camera, location) are in
     Vietnamese, Xfce's log out window says "Ngủ", and the password question
     on Xfce asks for that of an administrator, not of "root".
-  * A Linux Mint 27 that has become CaramOS with caramos-convert gets the App
-    Center at its next check, once: no package source has it.
+  * A Linux Mint that has become CaramOS with caramos-convert gets the App
+    Center at its next check, once: no package source has it. So does one that
+    was converted before 1.7.0.4 and never had it.
   * CaramOS Looks: Ctrl and the wheel make the icons of the Start menu, of
     the Windows Start and of the Launchpad bigger or smaller, from 24 to 128
     px, as in Files and in the classic menu; Ctrl with +, - and 0 do the
@@ -115,6 +118,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     students' both need this version to pair; rooms that are paired already
     go on as before. Two teacher's computers with the same room are pointed
     out, and so is a computer that typed the wrong code six times.
+    The teacher's page names a computer with an older CaramOS until it is
+    updated and paired.
   * What an update step writes in a home is written as that account's own
     file, and stays in that home.
   * The log of the updates and what the last automatic update printed can be

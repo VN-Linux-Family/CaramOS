@@ -17,7 +17,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     one is made: 73 to 87 MB less memory for everybody else.
   * An alarm without a name says "Báo thức", no longer "Alarm".
   * The weekly check of XFS drives runs only on a computer that has one.
-  * GRUB's menu after a start that did not end waits 10 seconds, not 30.
+  * GRUB's menu after a start that did not end waits 10 seconds, not 30. Who
+    gave the menu more time than that, as beside Windows, keeps it.
   * Super+Shift+S with the Flameshot from Flathub: Esc no longer tells
     "Screenshot aborted." in English.
   * Super+Shift+S works in Xfce accounts from CaramOS 1.x too: the step for

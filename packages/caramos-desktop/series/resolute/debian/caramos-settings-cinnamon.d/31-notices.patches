@@ -1,0 +1,6 @@
+# The notice about a drive that was pulled out too early stayed until it was closed, one for each time, and every later
+# notice waited unseen behind it. A notice that is there when the scale of the screen changes stays on the screen.
+notices /usr/share/cinnamon/js/ui/automountManager.js cinnamon-common
+notices /usr/share/cinnamon/js/ui/messageTray.js cinnamon-common
+# After a wrong password the lock screen said "Authentication failed.": its helper program has no translations.
+lock-screen-words /usr/share/cinnamon/js/ui/screensaver/unlockDialog.js cinnamon-common

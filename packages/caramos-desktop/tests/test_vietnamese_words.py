@@ -18,7 +18,7 @@ from test_vietnamese import PLACE_RE, PO, PROGRAMS, catalog
 MINTSYSADM = PACKAGE_DIR / "tests/data/words/mintsysadm.txt"
 # How many texts each catalog has. One less is a text that people see in English again.
 TEXTS = {
-    "captain": 2, "catfish": 132, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3,
+    "captain": 2, "catfish": 132, "celluloid": 208, "cinnamon": 189, "cinnamon-control-center": 3,
     "cinnamon-settings-daemon": 3, "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143,
     "light-locker-settings": 24, "mintreport": 2, "mintsysadm": 193, "mugshot": 39, "nemo": 55, "pavucontrol": 85,
     "thingy": 40, "thunar-archive-plugin": 1, "thunar-volman": 38, "udisks2": 67, "xfce4-appfinder": 33, "xfce4-dict": 18,

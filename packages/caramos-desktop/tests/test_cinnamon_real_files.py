@@ -55,6 +55,8 @@ ONLY_HERE = ("shown-password", "lock-screen-password")
 WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-fcitx",
            "/usr/libexec/cinnamon/cinnamon-calendar-server.py": "calendar-server-quiet",
            "/usr/share/cinnamon/js/ui/main.js": "driver-notice",
+           "/usr/share/cinnamon/js/ui/automountManager.js": "notices",
+           "/usr/share/cinnamon/js/ui/messageTray.js": "notices",
            "/usr/share/applications/cinnamon-screenshot.desktop": "vietnamese-screenshot",
            "/usr/share/applications/org.x.superlight.desktop": "vietnamese-superlight",
            "/usr/share/applications/org.x.velocitty.desktop": "vietnamese-velocitty",

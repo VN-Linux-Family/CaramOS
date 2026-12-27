@@ -53,3 +53,6 @@ patches/clocks-start-service/2.0/clockenstein-clocks.patch	tests/data/mint-27/cl
 patches/calendar-start-service/2.0/clockenstein-calendar.patch	tests/data/mint-27/clockenstein-calendar/usr/bin/clockenstein-calendar	4711040f0fa4d626ab29fe79de763200c64aac36f2fe6cf83c0bfe9ffd387faf
 patches/calendar-server-quiet/6.8/cinnamon-calendar-server.py.patch	tests/data/mint-27/cinnamon/usr/libexec/cinnamon/cinnamon-calendar-server.py	4e5b4ad6251fc999870861af50fbcb813f54d67d1797465bdc6585fbe721ac6a
 patches/clocks-alarm-name/2.0/daemon.py.patch	tests/data/mint-27/clockenstein-daemon/usr/share/clockenstein/daemon/daemon.py	3090f24d10fd319c186d284c8ccf326491de5629c9e2d661e9cf79b3dd6b50d1
+patches/notices/6.8/automountManager.js.patch	tests/data/mint-27/cinnamon-common/usr/share/cinnamon/js/ui/automountManager.js	5fa8702cd55913ed3f29a442f380ce304e2f41e85ffb4a916dee3691536b3236
+patches/notices/6.8/messageTray.js.patch	tests/data/mint-27/cinnamon-common/usr/share/cinnamon/js/ui/messageTray.js	b94b02a1692d35932fb634a6fecbf34886fc93243ba0197287d173c405bea0ff
+patches/lock-screen-words/6.8/unlockDialog.js.patch	tests/data/mint-27/cinnamon-common/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js	9f3eb62eab4fc58424c9103d1a16a8f9129405950b682fa01f08cb657adae2f8

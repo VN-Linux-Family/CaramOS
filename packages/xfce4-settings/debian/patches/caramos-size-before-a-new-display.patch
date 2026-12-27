@@ -1,0 +1,175 @@
+Description: the first display goes back to its own size when a projector is unplugged
+ A mirror with a projector of 1024x768 gives both displays that size and writes it into "Default", the only place that
+ xfsettingsd has. After the projector was unplugged the computer's own screen stayed at 1024x768, also after the next
+ login. xfsettingsd now keeps how the displays ran before a new one was plugged in ("BeforeNewOutput" in the channel
+ "displays", which the display settings do not list). When no profile is for exactly the displays that are there, that
+ one is used, on unplugging and at the login. What the user then chooses for these displays counts more, and removes it.
+ "Default" stays: with the same projector the mirror comes back by itself, as before.
+ A profile that is applied on unplugging also lets go of the CRTC of the display that is gone.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+diff --color -ruN a/common/display-profiles.c b/common/display-profiles.c
+--- a/common/display-profiles.c
++++ b/common/display-profiles.c
+@@ -26,9 +26,14 @@
+ is_user_profile (const gchar *property,
+                  XfconfChannel *channel)
+ {
+-    GHashTable *props = xfconf_channel_get_properties (channel, property);
++    GHashTable *props;
+     gboolean is_user_profile = FALSE;
+ 
++    if (g_strcmp0 (property, "/" BEFORE_NEW_OUTPUT_SCHEME_NAME) == 0)
++        return FALSE;
++
++    props = xfconf_channel_get_properties (channel, property);
++
+     if (g_hash_table_size (props) > 1 && g_strrstr_len (property, -1, "/") == property)
+     {
+         GHashTableIter iter;
+diff --color -ruN a/common/display-profiles.h b/common/display-profiles.h
+--- a/common/display-profiles.h
++++ b/common/display-profiles.h
+@@ -43,6 +43,9 @@
+ #define ACTION_ON_NEW_OUTPUT_DEFAULT ACTION_ON_NEW_OUTPUT_SHOW_DIALOG
+ #define AUTO_ENABLE_PROFILES_DEFAULT AUTO_ENABLE_PROFILES_ALWAYS
+ 
++/* CaramOS: how the displays ran before one more was plugged in. xfsettingsd's alone, no profile of the user's. */
++#define BEFORE_NEW_OUTPUT_SCHEME_NAME "BeforeNewOutput"
++
+ gboolean
+ display_settings_profile_name_exists (XfconfChannel *channel,
+                                       const gchar *new_profile_name);
+diff --color -ruN a/xfsettingsd/displays.c b/xfsettingsd/displays.c
+--- a/xfsettingsd/displays.c
++++ b/xfsettingsd/displays.c
+@@ -96,6 +96,15 @@
+ {
+     if (G_UNLIKELY (G_VALUE_HOLDS_STRING (value) && g_strcmp0 (property_name, APPLY_SCHEME_PROP) == 0))
+     {
++        /* CaramOS: the user chose something for just these displays, which counts more than how they ran before */
++        gchar **display_infos = XFCE_DISPLAYS_HELPER_GET_CLASS (helper)->get_display_infos (helper);
++        if (display_infos != NULL)
++        {
++            if (display_settings_profile_matches (BEFORE_NEW_OUTPUT_SCHEME_NAME, display_infos, channel))
++                xfconf_channel_reset_property (channel, "/" BEFORE_NEW_OUTPUT_SCHEME_NAME, TRUE);
++            g_strfreev (display_infos);
++        }
++
+         /* apply */
+         XFCE_DISPLAYS_HELPER_GET_CLASS (helper)->channel_apply (helper, g_value_get_string (value));
+         /* remove the apply property */
+@@ -207,6 +216,12 @@
+             /* if user profile matching failed, use Default if possible */
+             profiles = g_list_prepend (profiles, g_strdup ("Default"));
+         }
++        else if (profiles == NULL
++                 && display_settings_profile_matches (BEFORE_NEW_OUTPUT_SCHEME_NAME, display_infos, priv->channel))
++        {
++            /* CaramOS: "Default" is for more displays than there are, and may have the size of a projector */
++            profiles = g_list_prepend (profiles, g_strdup (BEFORE_NEW_OUTPUT_SCHEME_NAME));
++        }
+         g_strfreev (display_infos);
+     }
+ 
+diff --color -ruN a/xfsettingsd/displays-x11.c b/xfsettingsd/displays-x11.c
+--- a/xfsettingsd/displays-x11.c
++++ b/xfsettingsd/displays-x11.c
+@@ -454,7 +454,8 @@
+ 
+     helper->primary = None;
+ 
+-    xfconf_channel_set_string (channel, ACTIVE_PROFILE, scheme);
++    xfconf_channel_set_string (channel, ACTIVE_PROFILE,
++                               g_strcmp0 (scheme, BEFORE_NEW_OUTPUT_SCHEME_NAME) == 0 ? DEFAULT_SCHEME_NAME : scheme);
+ 
+     /* finally the list of saved outputs from xfconf */
+     g_snprintf (property, sizeof (property), "/%s", scheme);
+@@ -528,6 +529,67 @@
+     helper->outputs = xfce_displays_helper_x11_list_outputs (helper);
+ }
+ 
++/* CaramOS: keeps how the displays run that were there already, before anything is done about the new one. "Default" is
++ * the only other place, and a mirror with a smaller projector writes the projector's size into it. */
++static void
++xfce_displays_helper_x11_save_before_new_output (XfceDisplaysHelperX11 *helper,
++                                                 GPtrArray *old_outputs)
++{
++    XfconfChannel *channel = xfce_displays_helper_get_channel (XFCE_DISPLAYS_HELPER (helper));
++    gboolean active = FALSE;
++
++    for (guint n = 0; n < old_outputs->len; ++n)
++        active |= ((XfceRROutput *) g_ptr_array_index (old_outputs, n))->active;
++    if (!active || helper->randr == NULL)
++        return;
++
++    xfconf_channel_reset_property (channel, "/" BEFORE_NEW_OUTPUT_SCHEME_NAME, TRUE);
++    for (guint m = 0; m < helper->randr->noutput; ++m)
++    {
++        const gchar *name = xfce_randr_get_output_info_name (helper->randr, m);
++        for (guint n = 0; n < old_outputs->len; ++n)
++        {
++            XfceRROutput *output = g_ptr_array_index (old_outputs, n);
++            if (g_strcmp0 (output->info->name, name) == 0)
++            {
++                xfce_randr_save_output (helper->randr, BEFORE_NEW_OUTPUT_SCHEME_NAME, channel, m);
++                break;
++            }
++        }
++    }
++}
++
++/* CaramOS: a display that was unplugged leaves its CRTC, and a CRTC without a display goes off. Else its place still
++ * counts for the size of the screen. */
++static void
++xfce_displays_helper_x11_drop_removed_outputs (XfceDisplaysHelperX11 *helper)
++{
++    for (guint n = 0; n < helper->crtcs->len; ++n)
++    {
++        XfceRRCrtc *crtc = g_ptr_array_index (helper->crtcs, n);
++        gint left = 0;
++
++        for (gint m = 0; m < crtc->noutput; ++m)
++        {
++            for (guint l = 0; l < helper->outputs->len; ++l)
++            {
++                if (((XfceRROutput *) g_ptr_array_index (helper->outputs, l))->id == crtc->outputs[m])
++                {
++                    crtc->outputs[left++] = crtc->outputs[m];
++                    break;
++                }
++            }
++        }
++        if (left == crtc->noutput)
++            continue;
++
++        crtc->noutput = left;
++        crtc->changed = TRUE;
++        if (left == 0)
++            crtc->mode = None;
++    }
++}
++
+ static gboolean
+ screen_on_event (gpointer data)
+ {
+@@ -568,6 +630,9 @@
+     xfsettings_dbg (XFSD_DEBUG_DISPLAYS, DEBUG_MESSAGE_DIFF_N_OUTPUTS,
+                     old_outputs->len, helper->outputs->len);
+ 
++    if (helper->outputs->len > old_outputs->len)
++        xfce_displays_helper_x11_save_before_new_output (helper, old_outputs);
++
+     /* Check if we have different amount of outputs and a matching profile and
+        apply it if there's only one */
+     if (helper->outputs->len != old_outputs->len)
+@@ -580,6 +645,7 @@
+             gchar *matching_profile = xfce_displays_helper_get_matching_profile (XFCE_DISPLAYS_HELPER (helper));
+             if (matching_profile != NULL)
+             {
++                xfce_displays_helper_x11_drop_removed_outputs (helper);
+                 xfce_displays_helper_x11_channel_apply (XFCE_DISPLAYS_HELPER (helper), matching_profile);
+                 g_free (matching_profile);
+                 return FALSE;

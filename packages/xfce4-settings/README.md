@@ -27,6 +27,11 @@ tắt theo (tắt là mất chủ đề, phông chữ và phím tắt cho tới 
 máy chiếu chỉ hiện góc trên bên trái, và cửa sổ nhỏ "Màn hình" đã chọn sẵn "Chiếu giống nhau", nên bấm vào đó không
 có gì xảy ra. Giờ bấm là hai màn hình có cùng một cỡ. `make test` thử bằng Xorg với hai màn hình giả.
 
+`debian/patches/caramos-size-before-a-new-display.patch` (`xfsettingsd/`, `common/`): chiếu giống nhau với máy chiếu
+1024x768 rồi rút dây, màn hình của máy vẫn ở 1024x768, đăng nhập lại cũng vậy, vì Xfce chỉ có một hồ sơ "Default" và đã ghi
+cỡ của máy chiếu vào đó. Giờ xfsettingsd nhớ màn hình đang chạy thế nào trước khi cắm thêm, và trở lại như thế khi rút dây hay
+ở lần đăng nhập sau. Người dùng tự đổi cỡ sau đó thì cỡ mới được giữ. Cắm lại đúng máy chiếu ấy thì vẫn tự chiếu giống nhau.
+
 `debian/patches/caramos-vietnamese-entries.patch` (`po/vi.po`): tên, mô tả và từ tìm kiếm tiếng Việt cho các mục trong menu
 (Màn hình, Giao diện, Ứng dụng mặc định...). Mục menu lấy chữ lúc dựng gói nên phải nằm ở đây; chữ trong các cửa sổ
 vẫn ở `packages/caramos-desktop/series/resolute/po/xfce4-settings`, và `debian/rules` không cài `vi.po` này để hai bản
@@ -44,7 +49,7 @@ không che nhau.
 
 - **Gói gốc:** gói nguồn `xfce4-settings` 4.20.1-1ubuntu2 của Ubuntu 26.04 (resolute) trên Launchpad. `Makefile` ghim
   SHA-256 của `.orig.tar.bz2` và `.debian.tar.xz`.
-- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm bốn bản vá, một dòng trong `debian/rules` và một mục changelog.
+- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm năm bản vá, một dòng trong `debian/rules` và một mục changelog.
   `make ubuntu-diff` cho xem khác biệt.
 - Giấy phép: GPL-2+ (như xfce4-settings, xem `debian/copyright`).
 

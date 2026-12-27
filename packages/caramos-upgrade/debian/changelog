@@ -9,6 +9,10 @@ caramos-upgrade (0.1.1) noble; urgency=medium
   * The number on the screen of the upgrade does not fall after a power cut.
     When all of it has to be done once more, that is said, and nobody reads
     of "three tries" any more.
+  * A computer with a MySQL or MariaDB server goes up: the new server writes
+    its data in a new form by itself, and the trial run took that for files
+    of a person. A database that is gone after the trial run still stops the
+    upgrade. No page asks anybody any more to move the files of a program.
   * The way back writes Vietnamese on the console with letters that have all
     their marks, larger on a large screen.
 

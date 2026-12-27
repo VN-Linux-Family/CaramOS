@@ -350,6 +350,21 @@ class SystemTests(LayerCase):
         self.on_the_copy("usr/share/plymouth/themes/mine/mine.plymouth")
         self.assertEqual(["/usr/share/plymouth/themes/mine/mine.plymouth"], self.not_allowed())
 
+    def test_the_data_of_a_database_server(self) -> None:
+        """MySQL's script makes /var/lib/mysql, and no package lists it: a computer with a MySQL that gets a new version was refused,
+        with the advice to move those files away. Without a new version of the server nothing may touch them."""
+        paths = ["etc/mysql/debian.cnf", "var/lib/mysql/debian-10.11.flag", "var/lib/mysql/ibdata1"]
+        for path in (*paths, "etc/mysql/conf.d/mine.cnf"):
+            self.on_the_computer(path)
+        for path in ("etc/mysql/debian.cnf", "var/lib/mysql/ibdata1", "etc/mysql/conf.d/mine.cnf"):
+            self.on_the_copy(path, "new")
+        self.gone("var/lib/mysql/debian-10.11.flag")
+        for came, stays in ((["mysql-server-8.0"], []), (["mysql-server"], []), (["mariadb-server"], []), (["mysql-client"], paths)):
+            with self.subTest(came=came):
+                known = changes.owners(self.lower, self.copy, came)
+                found = changes.of_the_system(self.read(), known, [])[0]
+                self.assertEqual(sorted(map(str, found)), sorted(f"/{path}" for path in ("etc/mysql/conf.d/mine.cnf", *stays)))
+
     def test_every_change_is_counted(self) -> None:
         self.on_the_computer("usr/bin/vim.basic")
         self.gone("usr/bin/vim.basic")

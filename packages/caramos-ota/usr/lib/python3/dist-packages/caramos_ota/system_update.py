@@ -43,7 +43,8 @@ The kernel
     kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). When the system
     disk lacks room without the kernel too, the small packages for which there is room go in (what_fits) and the others
     are not begun at all: dpkg would stay broken. Before anything waits for room, the downloads of what is installed long
-    since go (drop_used_archives). Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    since go (drop_used_archives), as they do after each install. Why something waits is in STATE_FILE ("waits"), for the
+    Update Center.
     When it has waited for a driver for some months, the session's notifier says so once ("kernel_since" in STATE_FILE).
     A new version of a driver's own package waits in the same way, with what brings it, while DKMS cannot build it for
     the kernels that are here; and it never goes in together with a new kernel, which was tried with the old version.
@@ -924,6 +925,8 @@ def _update() -> int:
             failed = bool(install_all(result.install, installed))
         finally:
             restore_auto_marks(installed, snapshot.auto)
+        if installed:
+            drop_used_archives()   # apt-get keeps them: more than 1 GB after one large run
         if any(is_kernel_package(name) for name in installed):
             _old_kernel("look_again", run_command)     # the restart that the notice asks for starts this kernel then
             _note_waits(state, snapshot)

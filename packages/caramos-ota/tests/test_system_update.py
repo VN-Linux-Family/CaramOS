@@ -1161,6 +1161,24 @@ class KernelWaitsTests(RunTestCase):
                          sorted(path.name for path in self.archives.glob("*.deb")))
         self.assertTrue(self.logged("2 MiB of downloads"))
 
+    def test_what_was_installed_leaves_no_download_behind(self) -> None:
+        """One run left 1.2 GB in apt's folder on a disk with 27 GB, and the upgrade to CaramOS 2 then lacked 300 MB."""
+
+        def runner(command, **more):
+            if command[0] == "dpkg-query":
+                return 0, "installed\tcurl_8.0_amd64\n"
+            if "install" in command and "apt-get" in command:
+                for name in ("curl_8.0_amd64.deb", "caramos-branding_1.7.0.3_all.deb"):
+                    (self.archives / name).write_bytes(b"x" * self.MIB)
+            return real(command, **more)
+
+        real = self.runner
+        self.packages(pkg("curl", SECURITY))
+        with patch.object(su, "run_command", side_effect=runner):
+            self.assertEqual(0, su.run())
+        self.assertEqual([["curl"]], self.runner.installs())
+        self.assertEqual(["caramos-branding_1.7.0.3_all.deb"], [path.name for path in self.archives.glob("*.deb")])
+
     def test_no_download_goes_while_another_program_uses_apt(self) -> None:
         (self.archives / "bash_1.0_amd64.deb").write_bytes(b"x")
         with patch.object(su, "run_command", return_value=(0, "installed\tbash_1.0_amd64\n")), \

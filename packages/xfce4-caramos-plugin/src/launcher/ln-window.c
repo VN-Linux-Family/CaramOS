@@ -190,6 +190,7 @@ on_drawn (GtkWidget *widget, cairo_t *cr, gpointer user_data)
     }
   return FALSE;
 }
+static void on_power_button (GtkButton *button, gpointer user_data);
 static void power_ask (LnWindow *w, int power);
 static gboolean power_asking (LnWindow *w);
 static GtkWidget *line_new (const char *extra);
@@ -1598,7 +1599,13 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
         }
       return TRUE;
     case GDK_KEY_Escape:
-      if (w->menu != NULL)
+      if (w->menu != NULL && g_object_get_data (G_OBJECT (w->menu), "ln-question") != NULL)
+        {
+          /* Back from "Shut down now?" to the entries it came from; a second Esc closes those. */
+          close_menu (w);
+          on_power_button (GTK_BUTTON (w->power_button), w);
+        }
+      else if (w->menu != NULL)
         close_menu (w);
       else if (power_asking (w))
         power_ask (w, -1);
@@ -1889,6 +1896,7 @@ on_menu_power (GtkButton *button, gpointer user_data)
       return;
     }
   menu = open_menu (w, w->power_button);
+  g_object_set_data (G_OBJECT (w->menu), "ln-question", w);
   question = styled (gtk_label_new (power_question (power)), "caramos-ln-menu-question");
   gtk_label_set_xalign (GTK_LABEL (question), 0);
   gtk_box_pack_start (GTK_BOX (menu), question, FALSE, FALSE, 0);

@@ -1236,6 +1236,15 @@ test_power_menu (Fixture *f, gconstpointer data)
       g_assert_true (gtk_style_context_has_class (gtk_widget_get_style_context (ln_window_get_widget (f->window)),
                                                   "menu-open"));
       g_assert_null (ran);
+      key (f, GDK_KEY_Escape, 0); /* back to the entries, then out of the menu; the launcher stays */
+      flush ();
+      check_menu (f, "Sleep\nRestart\nShut down\nLog out");
+      key (f, GDK_KEY_Escape, 0);
+      g_assert_null (ln_window_get_menu (f->window));
+      g_assert_true (ln_window_is_open (f->window));
+      gtk_button_clicked (power);
+      flush ();
+      menu_click (f, i);
       menu_click (f, 2);
       g_assert_null (ln_window_get_menu (f->window));
       g_assert_null (ran);

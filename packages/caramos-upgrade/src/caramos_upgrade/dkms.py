@@ -77,12 +77,23 @@ def by_hand(root: Path) -> list[Module]:
         files = [path for path in files if path.relative_to(top).parts[0] != "kernel"]
     alone = [path for path in files if str(path.relative_to(root / MODULES)) not in owned]
     found = []
-    if package := next((name for path in (root / "var/lib/dpkg/info").glob("virtualbox-*.list") if ORACLE.fullmatch(name := path.stem)), ""):
+    if package := _of_oracle(root):
         # One program that a person knows, and not three drivers.
         its = [path for path in alone if OF_ORACLE.match(str(path.relative_to(top)))]
         alone = [path for path in alone if path not in its]
         found = [Module(package, "", (kernel,), frozenset(map(_plain, its)))] if its else []
     return found + [Module(_plain(path), "", (kernel,), frozenset({_plain(path)})) for path in alone]
+
+
+def _of_oracle(root: Path) -> str:
+    """Oracle's VirtualBox that is installed. One that was removed and not purged keeps its list in dpkg's folder, as 7.0 does
+    when somebody goes on to 7.2: that one is not here."""
+    try:
+        status = (root / "var/lib/dpkg/status").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    here = re.findall(r"^Package: (.+)\nStatus: \S+ ok installed$", status, re.MULTILINE)
+    return next(filter(ORACLE.fullmatch, here), "")
 
 
 def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:

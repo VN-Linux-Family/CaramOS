@@ -227,6 +227,8 @@ class ComputerTests(CheckCase):
         self.machine.installed("virtualbox-7.2", "7.2.24-175303~Ubuntu~noble")
         self.assertIn(("dkms", "virtualbox-7.2"), self.found())
         self.machine.new[UBUNTU].add("virtualbox-7.2", "7.2.24-175303~Ubuntu~resolute")
+        # Removed and not purged: dpkg still has a list of it.
+        self.machine.installed("virtualbox-7.0", "7.0.20-163906~Ubuntu~noble", status="deinstall ok config-files")
         result = self.examine()
         self.assertEqual(result.problems, [])
         view = self.machine.view()
@@ -235,7 +237,6 @@ class ComputerTests(CheckCase):
         self.assertEqual(finish.Before.of(view, "cinnamon", result.simulation).modules, {})
         # 7.1 does not build for the new kernel. A later one may.
         self.machine.installed("virtualbox-7.2", status="deinstall ok config-files")
-        (self.machine.root / "var/lib/dpkg/info/virtualbox-7.2.list").unlink()
         self.machine.installed("virtualbox-7.1", "7.1.18-173720~Ubuntu~noble")
         for version, said in (("7.1.18-173720", [("dkms-kernel", "virtualbox-7.1")]), ("7.1.20-180000", [])):
             self.machine.new[UBUNTU].add("virtualbox-7.1", f"{version}~Ubuntu~resolute")

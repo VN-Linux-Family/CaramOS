@@ -1183,6 +1183,32 @@ class ChosenInInputMethodTests(LoginCase):
         self.assertEqual(CARAMOS, self.display_manager_login())
         self.assertIn("fcitx5 -d", " ".join(self.run_login_program()))
 
+    def test_a_choice_that_nothing_starts_is_none(self) -> None:
+        """The program chosen was removed since, or im-config, which starts it: Lotus stepped aside for nobody, and the
+        account could not type Vietnamese at all."""
+        self.new_account()
+        for name, program in (("uim", "uim-xim"), ("hime", "hime")):
+            with self.subTest(name=name):
+                (self.home / ".xinputrc").write_text(signed(name), encoding="utf-8")
+                self.assertEqual(CARAMOS, self.values())
+                self.assertIn("fcitx5 -d", " ".join(self.run_login_program()))
+                self.program(self.bin / program, STARTED)
+                self.assertEqual({}, self.values())
+                self.assertEqual([], self.run_login_program())
+        self.ibus_engine()
+        (self.home / ".xinputrc").write_text(signed("ibus"), encoding="utf-8")
+        self.assertEqual({}, self.values())
+        (self.root / "usr/bin/im-launch").unlink()
+        self.assertEqual(CARAMOS, self.values())
+        self.assertIn("fcitx5 -d", " ".join(self.run_login_program()))
+
+    def values(self) -> dict[str, str]:
+        """What /etc/profile.d/caramos-fcitx5.sh alone sets, in a shell as strict as Xsession's."""
+        script = f'set -eu; . "{self.root / PROFILE_D}"; env'
+        result = subprocess.run(["sh", "-c", script], env=self.environ, capture_output=True, text=True, check=True)
+        lines = [line.partition("=") for line in result.stdout.splitlines()]
+        return {name: value for name, _, value in lines if name in NAMES}
+
     def test_none_or_nothing_types_with_lotus(self) -> None:
         self.ibus_engine()
         for text in (signed("none"), signed("auto"), "", None):

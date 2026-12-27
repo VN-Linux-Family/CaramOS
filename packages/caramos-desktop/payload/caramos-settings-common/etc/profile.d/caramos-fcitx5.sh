@@ -21,7 +21,12 @@ if [ "$_caramos_im_chosen" = ibus ]; then
   for _caramos_im_first in unikey bamboo m17n table anthy mozc libpinyin pinyin rime hangul chewing; do
     if [ -e "/usr/share/ibus/component/$_caramos_im_first.xml" ]; then _caramos_im_chosen=ibus; fi
   done
+elif [ -n "$_caramos_im_chosen" ]; then
+  _caramos_im_first=$_caramos_im_chosen
+  if [ "$_caramos_im_first" = uim ]; then _caramos_im_first=uim-xim; fi
+  command -v "$_caramos_im_first" >/dev/null 2>&1 || _caramos_im_chosen=
 fi
+if [ ! -x /usr/bin/im-launch ]; then _caramos_im_chosen=; fi
 case $_caramos_im_chosen in
   ibus | uim | hime | gcin | scim | kime | nimf) _caramos_im_word=own ;;
 esac

@@ -34,6 +34,13 @@ if [ "$chosen" = ibus ]; then
         if [ -e "/usr/share/ibus/component/$engine.xml" ]; then chosen=ibus; fi
     done
 fi
+# An input method that nothing starts types nothing: its program was removed since, or im-config, which starts it.
+if [ "$chosen" = uim ]; then program=uim-xim; else program=$chosen; fi
+case $chosen in
+    ibus) ;;
+    *) command -v "$program" >/dev/null 2>&1 || chosen= ;;
+esac
+[ -x /usr/bin/im-launch ] || chosen=
 case $chosen in
     ibus | uim | hime | gcin | scim | kime | nimf)
         # CaramOS's values for systemd's programs go too, as for an account that keeps its own input method.

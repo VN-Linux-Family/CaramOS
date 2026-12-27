@@ -24,6 +24,13 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     the menu drew it at the size of its zone after a change of the bar.
   * The login screen, which is Xfce's lock screen too, shows the accounts also
     on a computer from 1.x with automatic login; it asked for the user name.
+  * An input method chosen in Input Method stays: IBus was lost at the next
+    login, and the window said "None" while Lotus ran. Whoever chose nothing
+    types with Lotus as before, and so does an account whose choice was
+    removed since.
+  * Xfce: the window that asks for an administrator's password takes plain
+    letters, also with IBus and its Vietnamese on.
+  * The Start menu finds Input Method by "unikey", "ibus" and "bộ gõ".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

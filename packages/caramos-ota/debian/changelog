@@ -65,6 +65,9 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the apps of the CaramOS look grow past 32 px too.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
+  * Computer Lab: the teacher gives the password once while the window is
+    open. Each visit of the pairing page asked again, and the questions piled
+    up. A refused password is said on the page, with "Thử lại".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

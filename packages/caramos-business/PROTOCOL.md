@@ -581,14 +581,13 @@ signature of its UTF-8 bytes>"}`, made like the policy. The command:
 | `usb_unlock` | `{"minutes": 1-240}` | USB storage allowed until then, whatever `usb` says; result "USB mở đến 16:32" |
 
 - **Unsaved work at a logout** (0.4.10): the desktop's session manager says that a program holds something unsaved.
-  Cinnamon asks with its own question, which names the programs; on Xfce `caramos-business --prompt unsaved` asks,
-  because Xfce's window only greys its button out and Xfce does not tell which program it is. The session part answers
+  `caramos-business --prompt unsaved` asks, on Cinnamon with the names of the programs. The desktops' own windows are
+  not used: Xfce's only greys its button out, and Cinnamon tells nobody that its question was cancelled. After "Log out"
+  the session ends without waiting for the program (`cinnamon-session-quit --force`). The session part answers
   `waiting` first, and the agent sends the result `ignored` "còn việc chưa lưu, máy đang chờ người dùng trả lời: lan".
   When it is over it sends the last one for the same id, which takes the place of the first: `done` "đã đăng xuất: lan"
   once the login is gone, or `ignored` "chưa đăng xuất: lan" when the person stays. It watches for 12 hours, then
-  our question closes and the last result is "chưa đăng xuất: lan". Cinnamon does not tell that its question was
-  cancelled, and a `cancel` from the company does not close it: there the first result stays until the person logs out
-  or the 12 hours are over. `waiting.json` in the agent's state folder (0600) keeps such a command until the admin has
+  our question closes and the last result is "chưa đăng xuất: lan". `waiting.json` in the agent's state folder (0600) keeps such a command until the admin has
   its last result: when the service starts again it watches on, and after a restart of the machine the login is over.
   A frozen machine forgets it at the restart, like the rest of its state.
 - **Results:** `POST /caramos-business/v1/result` with `{"id", "state": "done" or "failed" or "refused" or "expired"

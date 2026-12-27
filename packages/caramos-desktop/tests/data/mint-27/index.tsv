@@ -61,7 +61,7 @@
 /usr/share/cinnamon/js/ui/polkitAuthenticationAgent.js	cinnamon-common	6.8.7+mint27	51b6ac79c6b35afcd9dbe9c8ce5336bb	modal-dialogs	a165a53c83adecf8b5dcdd124d0acce631eae0b7e56ba60ed6aa2b474d020487
 /usr/share/cinnamon/js/ui/networkAgent.js	cinnamon-common	6.8.7+mint27	6ebebe1c3514efa0690edfec3dafba22	modal-dialogs	9bc4618b6da19b88a01327ac5746e0fc873571c5a69a1371efb3f9f62712ed8f
 /usr/share/cinnamon/js/ui/keyringPrompt.js	cinnamon-common	6.8.7+mint27	07a16bce1bb86d708d1f94b26210c6ae	modal-dialogs	ef69740a5ad8f7f8050e9e6e1c638b24bb1c954d24d7191e726c8c55673c401a
-/usr/share/cinnamon/js/ui/endSessionDialog.js	cinnamon-common	6.8.7+mint27	c561e0a8446b2b33a3cb86e4a0ae180a	modal-dialogs	d49beb342e75ae494e4d16323bcdd0f7d0a80d24d9b02e6a3effc188fbbe97d4
+/usr/share/cinnamon/js/ui/endSessionDialog.js	cinnamon-common	6.8.7+mint27	c561e0a8446b2b33a3cb86e4a0ae180a	modal-dialogs	eaac5d5dfa1a38afa350ad5fa31133676b27d12f377a9b569994201bef4c3d8e
 /usr/lib/python3/dist-packages/velocitty/tab.py	velocitty	1.1.3	8096160578c0b3ea7caf58b274112184	home-title	da200b9239d5d02f5d79da465f25b9334e44696e944136297482e3e7517668ac
 /usr/share/cinnamon/js/ui/modalDialog.js	cinnamon-common	6.8.7+mint27	6ea64aa2529ce9112e85cc3a74b06e9a	-	-
 /usr/bin/clockenstein-clocks	clockenstein-clocks	2.0.9	066b09c1133bb674f58af24c99f0651a	clocks-start-service	dcd6e30c860210412572d7d80eb6d8f81b99eb86b8a3ac03de7ff633f8aeb91b

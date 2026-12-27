@@ -91,6 +91,26 @@ class PromptContractTests(unittest.TestCase):
         self.assertEqual(0, result.returncode)
         self.assertEqual({"answer": "timeout"}, json.loads(result.stdout.strip().splitlines()[-1]))
 
+    def test_the_question_about_unsaved_work_names_the_programs(self) -> None:
+        """Cinnamon's session tells who holds it up: flag 1 is the log-out, 8 only keeps the screen on."""
+        try:
+            from gi.repository import GLib
+        except ImportError:
+            self.skipTest("no GObject introspection here")
+        held = {"/i/1": ("xed-unknown", 5), "/i/2": ("film", 8), "/i/3": ("xed-unknown", 1)}
+
+        def call_sync(name, path, interface, method, *_rest):  # noqa: ANN001, ANN202
+            self.assertEqual("org.gnome.SessionManager", name)
+            if method == "GetInhibitors":
+                self.assertEqual(("/org/gnome/SessionManager", name), (path, interface))
+                return GLib.Variant("(ao)", (list(held),))
+            self.assertEqual(name + ".Inhibitor", interface)
+            return GLib.Variant("(s)", (held[path][0],)) if method == "GetAppId" else GLib.Variant("(u)", (held[path][1],))
+
+        self.assertEqual(["xed-unknown"], prompts.busy_apps(types.SimpleNamespace(call_sync=call_sync)))
+        gone = mock.Mock(side_effect=GLib.Error("Xfce has no such service"))
+        self.assertEqual([], prompts.busy_apps(types.SimpleNamespace(call_sync=gone)))
+
     def test_help_request_outbox(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "caramos-business" / "outbox"

@@ -57,6 +57,15 @@ class ModalDialogTests(unittest.TestCase):
         self.assertIn("Main.closeEndSessionDialog();", cancel)
         self.assertIn("key: Clutter.KEY_Escape", cancel)
 
+    def test_enter_twice_does_not_lose_unsaved_work(self) -> None:
+        """The first Enter says "Log Out"; the second, in the question about unsaved work, says "Cancel"."""
+        text = in_use(f"{UI}/endSessionDialog.js")
+        busy = text.partition("_presentInhibitorInfo(inhibitorInfos) {")[2].partition("\n    }\n")[0]
+        self.assertIn("const cancel = this._addCancel();", busy)
+        self.assertIn("return this.addButton({", text.partition("_addCancel() {")[2].partition("\n    }\n")[0])
+        self.assertEqual(["cancel"], re.findall(r"(\w+)\.grab_key_focus\(\)", busy))
+        self.assertNotIn("default: true", busy)
+
 
 class HomeTitleTests(unittest.TestCase):
     def titles(self, title: str | None, *, command: str = "", custom: str = "") -> tuple[str, str, str]:

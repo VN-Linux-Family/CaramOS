@@ -17,7 +17,12 @@
      _init(mode) {
          super._init({
              styleClass: 'end-session-dialog',
-@@ -124,6 +125,9 @@
+@@ -120,10 +121,13 @@
+     }
+ 
+     _addCancel() {
+-        this.addButton({
++        return this.addButton({  // CaramOS: the question about unsaved work puts the focus on it
              label: _("Cancel"),
              action: () => {
                  this._dialogProxy.CancelRemote();
@@ -27,3 +32,26 @@
              },
              key: Clutter.KEY_Escape
          });
+@@ -317,15 +321,17 @@
+             }
+         }
+ 
+-        this._addCancel();
++        // CaramOS: Mint has "Ignore and continue" as the default. Enter pressed twice, once for "Log Out" and once here,
++        // then lost what was not saved.
++        const cancel = this._addCancel();
+ 
+-        let button = this.addButton({
++        this.addButton({
+             label: _("Ignore and continue"),
+             action: this._dialogProxy.IgnoreInhibitorsRemote.bind(this._dialogProxy),
+-            destructive_action: true,
+-            default: true
++            destructive_action: true
+         });
+-        button.grab_key_focus();
++        cancel.add_style_pseudo_class('default');
++        cancel.grab_key_focus();
+     }
+ 
+     close() {

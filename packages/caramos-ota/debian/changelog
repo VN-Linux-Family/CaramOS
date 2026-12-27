@@ -38,6 +38,8 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The welcome window after an update: "Xong" puts the new look on, as its
     page says, "Để sau" keeps the one on the screen; the page scrolls when a
     bigger text makes it taller than the screen.
+  * The daily system update takes the packages that it has installed out of
+    apt's download folder again: one run left more than 1 GB there.
   * Phòng máy with Epoptes installs x11vnc and a VNC viewer on the pupils'
     computers: a click on a pupil's screen opened nothing.
   * The folders of a new account are "Video" and "Công khai", not "Ảnh động"

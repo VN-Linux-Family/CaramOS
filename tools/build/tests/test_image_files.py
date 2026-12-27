@@ -1569,7 +1569,7 @@ cat {fake}/$file
             self.assertEqual(names["grub_options"]()[-1], ["/dev/sda1", "Windows"])
 
     def words_about(self, function: str, locale: str, *, holds: bool = True, fs: str = "ntfs", esp: str = "Windows", disks: int = 1,
-                    erase: bool = True, second: str = "", **more: bool):
+                    erase: bool = True, second: str = "", replaced: tuple[str, ...] = (), **more: bool):
         """What caramos_resize_words or caramos_erase_words says about a disk with this Windows."""
         names = self.windows_functions()
         found = {"/dev/sda1": esp, "/dev/sda4": "Windows Recovery Environment", "/dev/sda5": second}
@@ -1583,7 +1583,8 @@ cat {fake}/$file
                   part(device="/dev/sda5", filesystem="ext4"), part(device="free", filesystem="free")]
         use_device = {f"disk {n}": (f"/var/lib/partman/devices/=dev=sd{'ab'[n]}", 68719476736) for n in range(disks)}
         ui = part(get_current_disk_partman_id=lambda: "=dev=sda", disk_layout={"=dev=sda": layout, "=dev=sdb": []},
-                  extra_options={"use_device": ("x", use_device), "resize": {"=dev=sda": ("key", 1, 3, 2, "/dev/sda3", 9, fs)}},
+                  extra_options={"use_device": ("x", use_device), "resize": {"=dev=sda": ("key", 1, 3, 2, "/dev/sda3", 9, fs)},
+                                 "replace_paths": list(replaced)}, replace_partition=part(get_active=lambda: bool(replaced)),
                   use_device=part(get_active=lambda: erase), use_zfs=part(get_active=lambda: False))
         return names[function](ui, part(locale=locale), **more)
 
@@ -1618,6 +1619,19 @@ cat {fake}/$file
         for how in ({"esp": ""}, {"erase": False}, {"locale": "de_DE.UTF-8"}):  # no system, not the whole disk, another language
             with self.subTest(**how):
                 self.assertIsNone(self.words_about(erase, **{"locale": "vi", **how}))
+
+    def test_the_last_question_names_the_system_that_is_replaced(self) -> None:
+        """It said only "partition #3 of SCSI1 (0,0,0) (sda) as ext4", 27 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        replace = {"second": "CaramOS 1.5.4 Xfce", "replaced": ("/dev/sda5",), "erase": False}
+        self.assertEqual(self.words_about("caramos_erase_words", "vi_VN", **replace),
+                         ("Xóa CaramOS 1.5.4 Xfce?", "CaramOS 1.5.4 Xfce cùng mọi tệp trong đó (phân vùng /dev/sda5) sẽ mất và không lấy lại được."))
+        self.assertEqual(self.words_about("caramos_erase_words", "en_US.UTF-8", **replace),
+                         ("Erase CaramOS 1.5.4 Xfce?", "CaramOS 1.5.4 Xfce and every file in it (partition /dev/sda5) will be gone for good."))
+        # No name, another language, or the question before partman writes, which is about LVM: the words of the installer.
+        for how in ({"second": ""}, {"locale": "de_DE.UTF-8"}, {"early": True}, {"replaced": ("/dev/sda5", "/dev/sda9")}):
+            with self.subTest(**how):
+                self.assertIsNone(self.words_about("caramos_erase_words", **{"locale": "vi", **replace, **how}))
 
     def test_several_systems_are_named_in_one_sentence(self) -> None:
         self.assertEqual(self.run_hook().returncode, 0)
@@ -1845,7 +1859,7 @@ cat {fake}/$file
         page.description = page.extended_description = lambda question: question
         page.frontend = part(question_dialog=ask, locale=locale, installing=True, unlock_environment=lambda: log.append(("UNLOCKED",)))
         page.db = part(set=lambda *what: None, fget=lambda question, _flag: "true" if question in beforehand else "false")
-        page.ui = part(use_device=active, use_zfs=part(get_active=lambda: False), get_current_disk_partman_id=lambda: "=dev=sda",
+        page.ui = part(use_device=active, use_zfs=part(get_active=lambda: False), replace_partition=part(get_active=lambda: False), get_current_disk_partman_id=lambda: "=dev=sda",
                        disk_layout={"=dev=sda": [part(device="/dev/sda1", filesystem="ntfs")]},
                        extra_options={"use_device": ("x", {"d": ("/var/lib/partman/devices/=dev=sda", 68719476736)})})
         page.snoop_menu = lambda _options: []

@@ -10,7 +10,12 @@ caramos-business (0.4.10) noble; urgency=medium
     Enter put the machine to sleep.
   * The company's questions: Enter, from somebody who was typing when one came,
     presses the button that loses nothing ("Stay logged in", "Postpone"), and
-    nothing at all when the only button is "Shut down now".
+    nothing at all when the only button is "Shut down now". Esc at the
+    question about unsaved work stays logged in; it did nothing.
+  * An employee machine whose firewall is on found no admin machine: the
+    firewall dropped the answer, and was opened only when the machine had
+    joined. When a search finds nothing there, the window says why, and a
+    button lets the answer in and searches again.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:50:00 +0700
 

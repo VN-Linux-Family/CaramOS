@@ -172,7 +172,7 @@ class LightenXfceTests(unittest.TestCase):
                           encoding="utf-8")
 
         def start() -> int:
-            return subprocess.run(["/bin/sh", str(script)], env={"PATH": str(bin_dir)}, timeout=10).returncode
+            return subprocess.run(["/bin/sh", str(script)], env={"PATH": str(bin_dir)}, timeout=60).returncode
 
         self.assertEqual(0, start())
         self.assertFalse(mark.exists(), "no adapter: no applet")

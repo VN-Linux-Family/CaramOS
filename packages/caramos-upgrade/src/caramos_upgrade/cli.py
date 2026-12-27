@@ -69,9 +69,13 @@ class Progress:
     """The stage in words, and then a line at every tenth: this can go into a file as well."""
 
     def __init__(self, lang: str, out: TextIO) -> None:
-        self.lang, self.out, self.stage, self.tenth = lang, out, "", 0
+        self.lang, self.out, self.stage, self.tenth, self.told = lang, out, "", 0, set()
 
-    def __call__(self, stage: str, done: int, whole: int, **_: object) -> None:
+    def __call__(self, stage: str, done: int, whole: int, *, still: bool = False, again: bool = False, **_: object) -> None:
+        for key, now in (("again", again), ("still", still)):
+            if now and key not in self.told:
+                print(pages.word(self.lang, key), file=self.out, flush=True)
+            self.told = self.told | {key} if now else self.told - {key}
         if stage != self.stage:
             self.stage, self.tenth = stage, 0
             words = endings.WORDS[self.lang].get(f"stage-{stage}") or texts.word(self.lang, f"stage-{stage}")

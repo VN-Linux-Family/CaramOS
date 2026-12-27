@@ -11,7 +11,7 @@ Trên **mọi máy** (máy quản lý và máy nhân viên):
 1. Mở **App Center**, chọn mục **Doanh nghiệp**.
 2. Bấm **Cài đặt** ở **CaramOS Doanh nghiệp**.
 
-Các máy phải cùng mạng nội bộ của công ty. Nếu đã bật tường lửa (ufw), máy quản lý tự mở cổng UDP 47021 và TCP 47022, máy nhân viên tự mở cổng UDP 47021 để tìm thấy máy quản lý.
+Các máy phải cùng mạng nội bộ của công ty. Nếu đã bật tường lửa (ufw), máy quản lý tự mở cổng UDP 47021 và TCP 47022, còn máy nhân viên cần mở cổng UDP 47021 để tìm thấy máy quản lý: khi tìm không thấy, cửa sổ hiện nút **Cho phép**, bạn bấm vào rồi nhập mật khẩu là máy tự mở cổng và tìm lại.
 
 ## 2. Máy quản lý
 

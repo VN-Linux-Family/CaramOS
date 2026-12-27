@@ -24,6 +24,7 @@ from .constants import (
     CANCELLED,
     NO_AGENT,
     NO_AGENT_MARKERS,
+    OPENED,
     CHECK_HELPER,
     CHECK_TIMEOUT_SECONDS,
     CHECKED,
@@ -40,7 +41,7 @@ from .constants import (
     UPDATE_PENDING,
     UPGRADE_TIMEOUT_SECONDS,
 )
-from .state import read_available_update, read_no_update_status, resolve_available_update_now
+from .state import read_available_update, read_no_update_status, resolve_available_update_now, running_version_rows, version_text
 from .ui import (
     AutoUpdateSwitch,
     build_auto_updated_page,
@@ -58,6 +59,7 @@ from .ui import (
     build_update_window,
     build_upgrade_failed_page,
     build_upgrading_page,
+    build_whats_new_page,
     import_gtk,
     moved_texts,
     needs_help,
@@ -299,7 +301,7 @@ class UpdateWindowController:
 
     def __init__(self, Gtk, GLib, update_info: dict[str, Any] | None, no_update_status: dict[str, str] | None,
                  auto_result: dict[str, Any] | None = None, check: bool = False, moved: bool = False,
-                 upgrading: bool = False):
+                 upgrading: bool = False, whats_new: bool = False):
         self.Gtk = Gtk
         self.GLib = GLib
         self.update_info = update_info
@@ -325,6 +327,8 @@ class UpdateWindowController:
             self._show_page("moved", build_moved_page(self.close, self.help_after_mint if problem.help_available() else None))
         elif upgrading:
             self._show_page("upgrading", build_upgrading_page(self.close, self.open_upgrade_window))
+        elif whats_new:
+            self.show_whats_new(no_update_status, alone=True)
         elif auto_result is not None:
             self._show_auto_result(auto_result)
         elif update_info is None and check:
@@ -335,8 +339,9 @@ class UpdateWindowController:
         else:
             self._show_update(update_info)
 
-    def _show_page(self, name: str, page) -> None:
-        """Show a page, in place of an older one of the same name (after Try again).
+    def _show_page(self, name: str, page, *, show: bool = True) -> None:
+        """Show a page, in place of an older one of the same name (after Try again). show: False when it only takes the
+        place of the older one, under the page that the person reads.
 
         In 1.5.1 (GTK 3) the Update Center that opened at login with an update waiting showed its progress page
         ("Updating to CaramOS …", "Getting ready…") with no button, and the update never started: GTK 3's stack ignored
@@ -347,16 +352,35 @@ class UpdateWindowController:
         if old is not None:
             self.stack.remove(old)
         self.stack.add_named(page, name)
-        self.stack.set_visible_child_name(name)
+        if show:
+            self.stack.set_visible_child_name(name)
         if name in ANSWERS:
             self.answered_at = now()
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
         held = auto_update_ui.held_release()
         self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch(),
-                                                          held=held, **self._way_back()))
+                                                          held=held, **self._way_back(), **self._whats_new(status)))
         if not held:
             threading.Thread(target=lambda: self._ask_for_offer(status), daemon=True).start()
+
+    def _whats_new(self, status: dict[str, str] | None) -> dict[str, Any]:
+        """The button to the notes of the version that runs, where it has some."""
+
+        if not running_version_rows(version_text((status or {}).get("current_version"))):
+            return {}
+        return {"on_whats_new": lambda: self.show_whats_new(status)}
+
+    def show_whats_new(self, status: dict[str, str] | None, alone: bool = False) -> None:
+        """The notes of the version that runs. alone: opened by another program (--whats-new), so Close and not Back."""
+
+        version = version_text((status or {}).get("current_version"))
+        way_out = {"on_close": self.close} if alone else {"on_back": self.leave_whats_new}
+        self._show_page("whats-new", build_whats_new_page(version, running_version_rows(version), **way_out))
+
+    def leave_whats_new(self) -> None:
+        self.stack.set_visible_child_name("no-update")
+        self.look_again()   # who read for an hour gets a new answer
 
     def _way_back(self) -> dict[str, tuple]:
         back = way_back.words()
@@ -381,10 +405,11 @@ class UpdateWindowController:
             self.GLib.idle_add(self.on_offer, status, who)
 
     def on_offer(self, status: dict[str, str] | None, who: str) -> bool:
-        if self.stack.get_visible_child_name() == "no-update":
+        shown = self.stack.get_visible_child_name()
+        if shown in ("no-update", "whats-new"):   # who reads the notes finds the invitation when they come back
             self._show_page("no-update", build_no_update_page(
                 status, self.close, auto_update=self.auto_update_switch(), on_upgrade=self.open_upgrade, lab=who == "lab",
-                **self._way_back()))
+                **self._way_back(), **self._whats_new(status)), show=shown == "no-update")
         return False
 
     def open_upgrade(self) -> None:
@@ -400,7 +425,9 @@ class UpdateWindowController:
         self.GLib.idle_add(self.on_upgrade_there, *upgrade_offer.get())
 
     def on_upgrade_there(self, outcome: str, output: str) -> bool:
-        if outcome == DONE:
+        if outcome == OPENED:
+            self.close()
+        elif outcome == DONE:
             self.open_upgrade_window()
         else:
             self._show_page("upgrade-failed", build_upgrade_failed_page(outcome, output, self.close, self.open_upgrade))
@@ -822,6 +849,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Opened again by the Update Center after its check installed a newer updater: do not check again.",
     )
+    parser.add_argument(
+        "--whats-new",
+        action="store_true",
+        help="Show the notes of the CaramOS version that runs; without notes, open as usual.",
+    )
     args = parser.parse_args(argv)
 
     if args.auto_update_result:
@@ -833,7 +865,9 @@ def main(argv: list[str] | None = None) -> int:
     if not has_display():
         return 0
 
-    by_hand = not (args.autostart or args.show_auto_update or args.after_check)
+    status = read_no_update_status() if args.whats_new else {}
+    args.whats_new = bool(running_version_rows(version_text(status.get("current_version"))))
+    by_hand = not (args.autostart or args.show_auto_update or args.after_check or args.whats_new)
     # GTK takes the id out of the environment when it starts.
     if by_hand and one_window.raise_open_window(os.environ.get("DESKTOP_STARTUP_ID", "")):
         return 0
@@ -854,6 +888,10 @@ def main(argv: list[str] | None = None) -> int:
     if waits_for_the_upgrade():
         if not args.autostart:
             open_window(UpdateWindowController(Gtk, GLib, None, None, upgrading=True))
+        return 0
+
+    if args.whats_new:
+        open_window(UpdateWindowController(Gtk, GLib, None, status, whats_new=True))
         return 0
 
     auto_result = None

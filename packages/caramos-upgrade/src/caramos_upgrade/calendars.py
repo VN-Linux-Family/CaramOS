@@ -24,6 +24,9 @@ ADDED = ".config/evolution/sources/*.source"
 ON_THIS_COMPUTER = {b"local", b"contacts", b"weather"}
 # In a home that is encrypted and closed now, nobody can say. Then the calendar stays.
 CLOSED = "Access-Your-Private-Data.desktop"
+# Bytes of one file that are read. An account can make a file as large as it likes, and it is read into the memory of root. The
+# first appointment stands near the beginning.
+MOST = 4 << 20
 
 
 def in_use(root: Path) -> bool:
@@ -37,16 +40,22 @@ def in_use(root: Path) -> bool:
 def _has_any(home: Path) -> bool:
     try:
         return (os.path.lexists(home / CLOSED)
-                or any(line.startswith(ONE) for path in home.glob(APPOINTMENTS) for line in _lines(path))
-                or any(line.replace(b" ", b"").lower() == b"calendarenabled=true" for line in _lines(home / ONLINE))
-                or any(_is_online(_lines(path)) for path in home.glob(ADDED)))
+                or any(map(_has_appointments, home.glob(APPOINTMENTS)))
+                or any(line.strip().replace(b" ", b"").lower() == b"calendarenabled=true" for line in _read(home / ONLINE).splitlines())
+                or any(_is_online(_read(path).splitlines()) for path in home.glob(ADDED)))
     except OSError:
         return False
 
 
+def _has_appointments(path: Path) -> bool:
+    """Also when the file goes on after what was read: then nobody knows, and the calendar stays."""
+    text = _read(path)
+    return len(text) >= MOST or any(line.strip().startswith(ONE) for line in text.splitlines())
+
+
 def _is_online(lines: list[bytes]) -> bool:
     here = False
-    for line in lines:
+    for line in map(bytes.strip, lines):
         if line.startswith(b"["):
             here = line == b"[Calendar]"
         elif here and line.startswith(b"BackendName="):
@@ -54,10 +63,10 @@ def _is_online(lines: list[bytes]) -> bool:
     return False
 
 
-def _lines(path: Path) -> list[bytes]:
-    """Of a file that an account can put there: no link, no pipe that nobody writes into, no device."""
+def _read(path: Path) -> bytes:
+    """The first MOST bytes of a file that an account can put there: no link, no pipe that nobody writes into, no device."""
     try:
         with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC), "rb") as file:
-            return [line.strip() for line in file] if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else []
+            return file.read(MOST) if stat.S_ISREG(os.fstat(file.fileno()).st_mode) else b""
     except OSError:
-        return []
+        return b""

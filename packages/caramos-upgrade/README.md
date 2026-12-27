@@ -214,7 +214,7 @@ file không còn cần thì xóa.
 | Mã | Khi nào |
 | --- | --- |
 | `fetch-metered` | mạng tính tiền theo dung lượng, mà chưa có `--even-metered` |
-| `fetch-offline` | mất mạng, đợi một lúc vẫn chưa có lại |
+| `fetch-offline` | mất mạng, đợi hơn một tiếng vẫn chưa có lại (sau một phút không tải được gì, cửa sổ đã nói là đang đợi mạng) |
 | `fetch-room` | ổ đĩa gần đầy |
 | `fetch-renewed` | kho vừa đổi gói; chương trình tự xem lại từ đầu, quá ba lần mới báo |
 | `fetch-damaged` | file tải về sai, tải lại vẫn sai |
@@ -259,6 +259,7 @@ của panel.
 | `place` | việc nâng ghi vào thư mục riêng của một tài khoản | dừng |
 | `account` | cài đặt của một tài khoản không đọc được, hoặc bị đổi | dừng |
 | `room`, `copy`, `changed` | thiếu chỗ, không tạo được bản sao, máy cứ thay đổi trong lúc chạy thử | dừng |
+| `data` | việc nâng làm mất hay ghi đè dữ liệu của một phần mềm (file trong `/var/lib/<tên>`, hay của tài khoản riêng của phần mềm), hoặc một cơ sở dữ liệu MySQL hay MariaDB không còn sau khi thử. Dữ liệu mà chính MySQL hay MariaDB chuyển sang bản mới thì không tính | dừng |
 | `rewritten` | việc nâng ghi đè một file không thuộc gói nào mà không cất riêng được | dừng |
 | `untried` | bản có tên trong `UNTRIED` của `rehearse.py`: chưa có lần chạy thử trọn vẹn nào thành công trên máy cài thật, nên chưa máy nào được báo là lên được. Có rồi thì bỏ tên bản đó đi | dừng |
 | `closed` | thư mục riêng đang khóa vì mã hóa | báo |

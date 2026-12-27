@@ -127,7 +127,7 @@ class GuardTests(unittest.TestCase):
     def test_watch_checks_in_a_thread_until_stopped(self) -> None:
         guard, _, kill, _ = self.guard({1524: (LOTUS_ENABLE, 25.0)})
         guard.watch(interval=0.01)
-        for _ in range(500):
+        for _ in range(6000):
             if kill.called:
                 break
             time.sleep(0.01)

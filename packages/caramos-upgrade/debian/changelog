@@ -2,6 +2,27 @@ caramos-upgrade (0.1.1) noble; urgency=medium
 
   * "Restart" on the last page goes through the desktop's session, which asks
     when a program has unsaved work.
+  * A file of the person in the place of a new package's file is named also
+    when a script of that package speaks of the same path.
+  * When nothing comes over the network for a minute, the window says so. It
+    waits for an hour, and goes on by itself when the network is back.
+  * The number on the screen of the upgrade does not fall after a power cut.
+    When all of it has to be done once more, that is said, and nobody reads
+    of "three tries" any more.
+  * A computer with a MySQL or MariaDB server goes up: the new server writes
+    its data in a new form by itself, and the trial run took that for files
+    of a person. A database that is gone after the trial run still stops the
+    upgrade. No page asks anybody any more to move the files of a program.
+    MariaDB with its data in a folder of one's own stops the upgrade before
+    anything changes: its new package would go back to /var/lib/mysql.
+  * After a power cut the database servers start only when the upgrade is
+    done. The old MySQL held the databases, and the new one could not be set
+    up however often it was tried.
+  * No lines about a missing support.sh in the terminal and in the log.
+  * The way back writes Vietnamese on the console with letters that have all
+    their marks, larger on a large screen.
+  * The page "This computer runs CaramOS 2" has the button "What's new in
+    this version".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:40:00 +0700
 

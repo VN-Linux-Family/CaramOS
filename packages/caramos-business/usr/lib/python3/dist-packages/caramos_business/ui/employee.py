@@ -24,7 +24,7 @@ from .. import AGENT_BOX_KEY, AGENT_STATE, ENROLL_ON_BOOT, OS_MACHINE_ID, client
 from ..i18n import _  # noqa: E402
 from ..restart import restart_computer  # noqa: E402
 from . import common  # noqa: E402
-from .helper import in_thread, run_helper  # noqa: E402
+from .helper import answers_row, in_thread, run_helper  # noqa: E402
 
 REFRESH_SECONDS = 5
 ENROLL_FILE = "caramos-business-enroll.json"
@@ -527,6 +527,9 @@ class EmployeeView(Adw.Bin):
 
         def done(found: list[dict[str, Any]] | None, error: Exception | None) -> None:
             self.found_rows.clear()
+            if not found and (row := answers_row(self.search, self.window.toast)):
+                self.found_rows.add(row)
+                return
             if not found:
                 self.found_rows.add(common.row(_("No admin machine answered"),
                                                _("Check that it is on, on the same network, and press Search again.")))

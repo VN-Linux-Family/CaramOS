@@ -29,6 +29,13 @@ NOTES = ("trusted.overlay.", "user.overlay.")
 # The parts of a system that are folders of /usr by now. dpkg has both names in its lists.
 MERGED = re.compile(r"^/(?:bin|sbin|lib|lib32|lib64|libx32)(?=/|$)")
 
+# The data of a database server, which its script makes: no package lists the folder. The new version writes nearly all of it anew
+# (MySQL 8.0 to 8.4) or renames its own mark in there (MariaDB 10.11 to 11.8), seen with the packages of 24.04 and 26.04. The
+# folder of PostgreSQL is in the list of postgresql-common. The settings file has the password that the script itself uses.
+SERVERS = re.compile(r"(?:mysql|mariadb)-server(?:-\d[\d.]*)?")
+DATA_OF_SERVERS = ("/var/lib/mysql", "/var/lib/mysql-files", "/var/lib/mysql-keyring")
+FILES_OF_SERVERS = ("/etc/mysql/debian.cnf",)
+
 # What programs of the system write anew after an install, and no package lists. A folder ends with /, and counts with all
 # that is below it. Everything else that no package owns is somebody's own.
 WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
@@ -250,6 +257,9 @@ def owners(lower: Path, copy: Path, came: Iterable[str]) -> Owners:
     files: set[str] = set()
     states: set[str] = set()
     names = set(came)
+    if any(SERVERS.fullmatch(name) for name in names):
+        states.update(DATA_OF_SERVERS)
+        files.update(FILES_OF_SERVERS)
     for root in (lower, copy):
         folder = root / "var/lib/dpkg"
         for listed in (folder / "info").glob("*.list"):

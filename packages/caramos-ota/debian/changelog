@@ -146,6 +146,22 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     touched still go with the look. "Khôi phục giao diện CaramOS" on Xfce
     brings the look's own apps back.
   * Xfce: "cỡ icon" in the Start menu finds CaramOS Looks first, then "Bảng".
+  * Update Center: "Có gì mới trong bản này" on the page that says CaramOS is
+    up to date opens the notes of the version that runs. A new installation
+    and a trial computer could read them nowhere, one that was updated in the
+    night only from its notification.
+  * Files: the notice of "Share this folder" about Samba is in Vietnamese.
+
+  * The chooser of CaramOS Looks scrolls too when a bigger text makes it
+    taller than the screen.
+  * Phòng máy writes its ports into the firewall's rules also while that is
+    off, so that turning it on later no longer closes the room, and a room of
+    before gets them once. Leaving the lab takes them away again, but no rule
+    that somebody else has made.
+  * Phòng máy: the teacher sees a new student's computer in Epoptes with the
+    person and the picture at once, no longer after the next login.
+  * The invitation to CaramOS 2 asks for the password once, not twice, and
+    says so when another program is installing software.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
 

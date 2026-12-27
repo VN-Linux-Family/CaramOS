@@ -13,6 +13,8 @@ usr/share/locale (a copy made for a VM) uses those.
     tools/preview-update-center.py progress         the update half done, with its log
     tools/preview-update-center.py done | failed | cancelled | busy | pending
     tools/preview-update-center.py none             nothing new
+    tools/preview-update-center.py none-notes       nothing new, and the button to the notes of the version (whats-new)
+    tools/preview-update-center.py whats-new        the notes of the newest version in release_history.py
     tools/preview-update-center.py none-upgrade     nothing new, and the invitation to CaramOS 2 (none-upgrade-lab: a teacher's)
     tools/preview-update-center.py getting-upgrade | upgrade-failed | upgrading    after a click on it
     tools/preview-update-center.py moved            Linux Mint's own tool moved the computer to Mint 27
@@ -46,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
 PO = ROOT / "po/caramos-ota/vi.po"
 PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy", "pending",
-         "none", "none-upgrade", "none-upgrade-lab", "getting-upgrade", "upgrade-failed", "upgrading", "held", "moved", "still-installing", "waited", "turn",
+         "none", "none-notes", "whats-new", "none-upgrade", "none-upgrade-lab", "getting-upgrade", "upgrade-failed", "upgrading", "held", "moved", "still-installing", "waited", "turn",
          "auto-updated", "auto-restart", "auto-failed", "demo")
 OUTCOMES = ("done", "failed", "cancelled", "busy")
 
@@ -254,6 +256,15 @@ def main(argv: list[str] | None = None) -> int:
         elif args.page == "held":
             page = ui.build_no_update_page({"current_version": "1.4.0", "latest_version": "1.4.0"}, close,
                                            auto_update=switch, held="1.4.1")
+        elif args.page in ("none-notes", "whats-new"):
+            from caramos_ota.release_metadata import RELEASE_HISTORY
+            from caramos_ota_notifier.state import running_version_rows
+
+            version = RELEASE_HISTORY[0][0]
+            page = ui.build_whats_new_page(version, running_version_rows(version), on_back=lambda: print("Back pressed")) \
+                if args.page == "whats-new" else ui.build_no_update_page(
+                    {"current_version": version, "latest_version": version}, close, auto_update=switch,
+                    on_whats_new=lambda: print("What's new pressed"))
         elif args.page == "none":
             page = ui.build_no_update_page({"current_version": "1.4.0", "latest_version": "1.4.0"}, close,
                                            auto_update=switch)

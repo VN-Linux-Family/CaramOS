@@ -3,11 +3,14 @@ real computer are small ones of the test; a mount is a link to a folder that pla
 
 from __future__ import annotations
 
+import gzip
 import os
+import re
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "data/way-back.sh"
 FOLDER = "var/lib/caramos-upgrade/before-2.0"
@@ -66,7 +69,8 @@ class ScriptTests(unittest.TestCase):
         (self.tmp / "cmdline").write_text("root=UUID=aaaa ro loglevel=3 caramos.before\n")
         done = subprocess.run(["sh", "-c", text], input=answer, capture_output=True, text=True, timeout=30, check=False,
                               env={"PATH": f"{self.tmp}/bin:{os.environ['PATH']}", "LOG": str(self.log), "rootmnt": str(root),
-                                   "PLACES": self.places, "STATUS": str(status)})
+                                   "PLACES": self.places, "STATUS": str(status),
+                                   "COLUMNS_THERE": os.environ.get("COLUMNS_THERE", "")})
         self.said = done.stdout + done.stderr
         return self.log.read_text(encoding="utf-8")
 
@@ -79,6 +83,44 @@ class ScriptTests(unittest.TestCase):
         log = self.start(root)
         self.assertTrue(self.went(log), self.said)
         self.assertIn("reboot", log)
+
+    def test_the_question_fits_the_console(self) -> None:
+        """Seen on a machine: "phú" and "t." in two lines, and nothing round the word that is to be typed. A screen of 1024 pixels
+        has 64 of the large letters in a line."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        said = [match for match in re.findall(r'say "((?:[^"\\]|\\.)*)"[^"]*"((?:[^"\\]|\\.)*)"', text)
+                if match[0].startswith(("Bạn muốn đưa máy", "Đang quay về"))]
+        self.assertEqual(len(said), 2)
+        lines = [line.replace('\\"', '"') for both in said for part in both for line in part.splitlines()]
+        self.assertEqual([line for line in lines if len(line) > 64], [])
+        self.assertTrue(any('"co"' in line for line in lines) and any('"yes"' in line for line in lines), lines)
+
+    def test_the_letters_of_the_console(self) -> None:
+        """Seen on a machine: black diamonds in the place of ạ, ế and ộ. The font of before had none of them."""
+        log = self.start(self.drive("aaaa", "boot/caramos-before/go", *self.copy()))
+        named = set(re.findall(r"Vietnamese-\w+", SCRIPT.read_text(encoding="utf-8")))
+        self.assertIn("setfont Vietnamese-Fixed16", log)
+        self.assertEqual({name for name in named if not name.startswith("Vietnamese-Fixed")}, set())
+        said = {letter for letter in SCRIPT.read_text(encoding="utf-8") if ord(letter) > 126}
+        for name in sorted(named):
+            font = Path("/usr/share/consolefonts") / f"{name}.psf.gz"
+            if not font.exists():
+                self.skipTest("no fonts of console-setup here")
+            # PSF 1 (all of Fixed): four bytes, 512 letters of `height` bytes, and then the characters of each in two bytes.
+            data = gzip.decompress(font.read_bytes())
+            self.assertEqual((data[:2], data[2] & 1), (b"\x36\x04", 1))
+            table = data[4 + 512 * data[3]:]
+            there = {chr(int.from_bytes(table[place:place + 2], "little")) for place in range(0, len(table), 2)}
+            self.assertEqual(said - there, set(), name)
+
+    def test_large_letters_where_there_is_room(self) -> None:
+        root = self.drive("aaaa", "boot/caramos-before/go", *self.copy())
+        (self.tmp / "bin/chroot").write_text(CHROOT + 'case "$*" in *"stty size") echo "48 $COLUMNS_THERE";; esac\n')
+        for columns, large in ((80, False), (100, False), (128, True), (240, True)):
+            with self.subTest(columns), mock.patch.dict(os.environ, {"COLUMNS_THERE": str(columns)}):
+                self.log.unlink(missing_ok=True)
+                (root / "boot/caramos-before/go").touch()
+                self.assertEqual("setfont -d Vietnamese-Fixed13" in self.start(root), large)
 
     def test_nothing_is_written_into_the_copy(self) -> None:
         """back.py counts what is in it. vgchange alone leaves a folder in /run."""

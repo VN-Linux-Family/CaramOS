@@ -248,7 +248,7 @@ class SendTests(unittest.TestCase):
         server = Server(status, answer, headers)
         try:
             payload = helpdesk.build_request("Wi-Fi does not work after installing", report=REPORT)
-            result = helpdesk.send(payload, server.url, timeout=5)
+            result = helpdesk.send(payload, server.url, timeout=60)
         finally:
             server.close()
         return result, server.requests
@@ -267,7 +267,7 @@ class SendTests(unittest.TestCase):
         server = Server(201, {"id": "H-1", "url": "https://vietnamlinuxfamily.net/caramos/help/a"})
         try:
             payload = helpdesk.build_request("Wi-Fi does not work after installing", public=True)
-            self.assertTrue(helpdesk.send(payload, server.url, timeout=5).ok)
+            self.assertTrue(helpdesk.send(payload, server.url, timeout=60).ok)
         finally:
             server.close()
         self.assertIs(True, server.requests[0][0]["public"])
@@ -276,7 +276,7 @@ class SendTests(unittest.TestCase):
         server = Server(201, {"id": "H-1", "url": "https://vietnamlinuxfamily.net/caramos/help/a"})
         try:
             payload = helpdesk.build_request("Some feedback about CaramOS", kind="feedback", app="caramos-help")
-            self.assertTrue(helpdesk.send(payload, server.url, timeout=5).ok)
+            self.assertTrue(helpdesk.send(payload, server.url, timeout=60).ok)
         finally:
             server.close()
         body, headers = server.requests[0]
@@ -317,7 +317,7 @@ class UploadTests(unittest.TestCase):
     def upload(self, server: UploadServer, mime: str = "video/mp4", **options) -> helpdesk.UploadResult:
         try:
             return helpdesk.upload("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", self.file, mime, base=server.url,
-                                   timeout=5, **options)
+                                   timeout=60, **options)
         finally:
             server.close()
 

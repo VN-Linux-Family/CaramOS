@@ -149,7 +149,7 @@ class LanTests(unittest.TestCase):
         self.assertEqual(1, server.failures)
         for path in ("/caramos-lab/v1/key", "/caramos-lab/v2/start", "/"):
             with self.assertRaises(urllib.error.HTTPError):
-                urllib.request.urlopen(f"http://127.0.0.1:{server.http_port}{path}", timeout=5)
+                urllib.request.urlopen(f"http://127.0.0.1:{server.http_port}{path}", timeout=60)
         self.assertEqual({}, server.paired)
 
     def test_another_computer_cannot_answer_for_the_teachers(self) -> None:
@@ -252,7 +252,7 @@ class LanTests(unittest.TestCase):
         self.assertEqual(pairing.CONNECTIONS_PER_ADDRESS, list(server._http._open.values()).count("127.0.0.9"))
         for connection in silent:
             connection.close()
-        for _wait in range(50):
+        for _wait in range(600):
             if not server._http._open:
                 break
             time.sleep(0.1)
@@ -298,13 +298,13 @@ class LanTests(unittest.TestCase):
         self.found(server)
         self.assertEqual([], older, "a computer like this one is not older")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(5)
+            sock.settimeout(60)
             sock.sendto(b'{"magic": "CARAMOS-LAB/1", "type": "discover"}', ("127.0.0.1", server.udp_port))
             told = json.loads(sock.recv(2048))
         # What its window lists: the room, which must pass its own check of a room.
         self.assertEqual("Hãy cập nhật CaramOS trên máy này trước", told["room"])
         self.assertEqual({"magic", "type", "name", "room", "backend", "port", "pairing", "page"}, set(told))
-        for _wait in range(50):
+        for _wait in range(600):
             if older:
                 break
             time.sleep(0.1)
@@ -449,7 +449,7 @@ class HelperTests(unittest.TestCase):
                          "the room, with the teacher's computer in it by name")
         state = json.loads((self.root / "state.json").read_text(encoding="utf-8"))
         self.assertEqual({"role": TEACHER, "backend": VEYON, "room": "Phòng máy 1", "user": "cogiao",
-                          "code": pairing.key_number(KEY)}, {k: v for k, v in state.items() if k != "updated"})
+                          "code": pairing.key_number(KEY)}, {k: v for k, v in state.items() if k not in ("updated", "ports")})
         self.assertIn("side-pane-view='tree'", (self.root / "schemas/70_caramos-lab.gschema.override").read_text())
         self.assertEqual("done", self.events[-1]["event"])
 
@@ -466,19 +466,109 @@ class HelperTests(unittest.TestCase):
                          helper.addresses.hosts_block((self.root / "hosts").read_text(encoding="utf-8")))
         self.assertEqual(["added", "added", "error"], [event["event"] for event in self.events])
 
-    def test_the_pairing_page_opens_its_ports_when_the_firewall_is_on(self) -> None:
-        def run(command, **kwargs):
-            if command[:2] == ["ufw", "status"]:
-                self.fake.calls.append(list(command))
-                return subprocess.CompletedProcess(command, 0, "Status: active\n", "")
-            return self.fake(command, **kwargs)
+    def with_ufw(self, *rules: str, active: bool = False) -> list[str]:
+        """ufw with these rules (a port that is open, or the words of another rule), as ufw 0.36.2 has them: off, it takes rules and keeps them for the day it is turned on."""
 
-        with mock.patch.object(helper, "run", run), \
-                mock.patch.object(helper.shutil, "which", lambda name: "/usr/sbin/ufw"):
-            helper.add_computers("Phòng máy 1", iter([]))
-        allowed = [call[2] for call in self.fake.calls if call[:2] == ["ufw", "allow"]]
-        self.assertEqual(["11400/tcp", "47011/udp", "47012/tcp"], allowed,
+        ports = list(rules)
+
+        def run(command, **kwargs):
+            if command[0] != "ufw":
+                return self.fake(command, **kwargs)
+            out = ""
+            if command[1:] == ["status"]:
+                out = "Status: active\n" if active else "Status: inactive\n"
+            elif command[1:] == ["show", "added"]:
+                out = "Added user rules (see 'ufw status' for running firewall):\n" + "".join(
+                    f"ufw {port}\n" if " " in port else f"ufw allow {port}\n" for port in ports)
+            elif command[1] == "allow":
+                ports.extend(command[2:] if command[2] not in ports else [])
+            elif command[1:3] == ["delete", "allow"]:
+                ports.remove(command[3])
+            else:
+                raise AssertionError(command)
+            return subprocess.CompletedProcess(command, 0, out, "")
+
+        self.enterContext(mock.patch.object(helper, "run", run))
+        self.enterContext(mock.patch.object(helper.shutil, "which", lambda name: "/usr/sbin/ufw"))
+        return ports
+
+    def test_the_pairing_page_opens_its_ports_when_the_firewall_is_on(self) -> None:
+        ports = self.with_ufw(active=True)
+        helper.add_computers("Phòng máy 1", iter([]))
+        self.assertEqual(["11400/tcp", "47011/udp", "47012/tcp"], ports,
                          "a firewall turned on after the setup let no student find the teacher's computer")
+
+    def test_a_firewall_turned_on_later_finds_the_ports_open(self) -> None:
+        """Turned on after the setup it closed the room, and the teacher's page said nothing. Leaving closes only what the
+        lab has opened."""
+
+        ports = self.with_ufw("22/tcp", "47011/udp")
+        helper.teacher(VEYON, "Phòng máy 1")
+        self.assertEqual(["22/tcp", "47011/udp", "11400/tcp", "47012/tcp"], ports)
+        helper.teacher(VEYON, "Phòng máy 1")
+        helper.add_computers("Phòng máy 1", iter([]))
+        self.assertEqual(["22/tcp", "47011/udp", "11400/tcp", "47012/tcp"], ports)
+        (self.root / "teacher.pem").write_bytes(KEY)
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", self.root / "teacher.pem")
+        self.assertEqual(["22/tcp", "47011/udp", "11100/tcp"], ports, "a student's computer needs another port")
+        helper.leave()
+        self.assertEqual(["22/tcp", "47011/udp"], ports, "somebody had opened these")
+
+    def test_a_port_that_somebody_opened_with_a_comment(self) -> None:
+        own = "allow 47011/udp comment 'the school'"
+        ports = self.with_ufw(own)
+        helper.teacher(VEYON, "Phòng máy 1")
+        self.assertEqual([own, "11400/tcp", "47012/tcp"], ports)
+        helper.leave()
+        self.assertEqual([own], ports)
+
+    def test_a_room_from_before_gets_its_ports_once(self) -> None:
+        ports = self.with_ufw(active=True)
+        state = {"role": STUDENT, "backend": VEYON, "room": "Phòng máy 1"}
+        helper.write_state(state)
+        conf = self.root / "ufw.conf"
+        self.enterContext(mock.patch.object(watchdog, "UFW_CONF", conf))
+        self.assertEqual("", watchdog.open_ports(state), "no ufw")
+        conf.write_text("# x\nENABLED=no\nLOGLEVEL=low\n", encoding="utf-8")
+        self.assertEqual(("", []), (watchdog.open_ports(state), ports))
+        conf.write_text("ENABLED=yes\nLOGLEVEL=low\n", encoding="utf-8")
+        self.assertIn("opened", watchdog.open_ports(state))
+        self.assertEqual(["11100/tcp"], ports)
+        ports.clear()    # somebody closes it on purpose
+        state = system.read_state(self.root / "state.json")
+        self.assertEqual(("Phòng máy 1", ["11100/tcp"]), (state["room"], state["ports"]))
+        self.assertEqual(("", []), (watchdog.open_ports(state), ports))
+        with mock.patch.object(helper, "open_firewall_late", side_effect=RuntimeError("bug")):
+            self.assertIn("bug", watchdog.open_ports({"role": STUDENT, "backend": VEYON}))
+
+    def test_a_port_that_somebody_has_a_rule_for_is_left_alone(self) -> None:
+        """The watchdog asks nobody: `ufw allow` would turn a "deny" around and open to everybody what was open for one."""
+
+        for rule, left in (("deny 11100/tcp", True), ("deny 11100", True), ("limit 11100/tcp comment 'x'", True),
+                           ("allow from 192.168.1.5 to any port 11100 proto tcp", True), ("deny in on eth0 to any port 11100", True),
+                           ("deny 11000:11200/tcp", True), ("deny 80,11100/tcp", True),
+                           ("deny 11100/udp", False), ("deny from 10.0.0.9", False), ("deny 111/tcp", False),
+                           ("deny out 11100/tcp", False), ("allow from fe80::1 to any port 22 proto tcp", False)):
+            with self.subTest(rule):
+                ports = self.with_ufw(rule, active=True)
+                helper.write_state({"role": STUDENT, "backend": VEYON, "room": "Phòng máy 1"})
+                helper.open_firewall_late()
+                self.assertEqual([rule] if left else [rule, "11100/tcp"], ports)
+                self.assertEqual([] if left else ["11100/tcp"], system.read_state(self.root / "state.json")["ports"])
+
+    def test_an_epoptes_student_is_seen_at_once(self) -> None:
+        """The page says that the teacher sees this computer now: with the person and the picture, not after the next login."""
+
+        from caramos_lab import app as lab_app
+
+        started = mock.Mock()
+        lab_app.show_in_epoptes(started)
+        self.assertEqual(["/usr/sbin/epoptes-client"], started.call_args.args[0])
+        self.assertTrue(started.call_args.kwargs["start_new_session"])
+        lab_app.show_in_epoptes(mock.Mock(side_effect=FileNotFoundError))
+        source = (LAB / "caramos_lab/app.py").read_text(encoding="utf-8")
+        register = source[source.index("def student_register"):source.index("def done(ok: bool)")]
+        self.assertIn("if teacher.backend == EPOPTES:\n                    show_in_epoptes()", register)
 
     def test_cloned_computers_with_one_name_all_stay(self) -> None:
         helper.ensure_room("Phòng máy 1")

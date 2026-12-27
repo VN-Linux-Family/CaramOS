@@ -195,17 +195,26 @@ def version_entries(current_version: str, target_version: str) -> list[dict[str,
     newest first. The Update Center shows one row for each (caramos_ota_notifier.state.change_rows); the state file
     carries them as "version_entries", in both languages, because the check that writes it runs as root."""
 
-    entries: list[dict[str, object]] = []
-    for version, title_vi, title_en, notes_vi, notes_en in RELEASE_HISTORY:
-        if version_lt(current_version, version) and not version_lt(target_version, version):
-            entries.append({
-                "version": version,
-                "title": title_vi,
-                "title_en": title_en or title_vi,
-                "notes": list(notes_vi),
-                "notes_en": list(notes_en or notes_vi),
-            })
-    return entries
+    return [_version_entry(*row) for row in RELEASE_HISTORY
+            if version_lt(current_version, row[0]) and not version_lt(target_version, row[0])]
+
+
+def own_version_entries(version: str) -> list[dict[str, object]]:
+    """The entry of exactly this version, or none. Compared as text: a comparison of versions starts dpkg, about 90 times
+    for the whole history, and raises on a version that dpkg does not understand."""
+
+    return [_version_entry(*row) for row in RELEASE_HISTORY if row[0] == version]
+
+
+def _version_entry(version: str, title_vi: str, title_en: str, notes_vi: tuple[str, ...],
+                   notes_en: tuple[str, ...]) -> dict[str, object]:
+    return {
+        "version": version,
+        "title": title_vi,
+        "title_en": title_en or title_vi,
+        "notes": list(notes_vi),
+        "notes_en": list(notes_en or notes_vi),
+    }
 
 
 def version_only_update(current_version: str, target_version: str) -> UpdatePackage:

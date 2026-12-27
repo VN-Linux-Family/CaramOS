@@ -89,7 +89,7 @@ jobs:
         run: |
           apt-get install -y -qq --no-install-recommends build-essential curl debhelper dpkg-dev fakeroot strace patch \
             gettext python3 python3-apt python3-gi python3-pil gpg gpgv gpg-agent squashfs-tools xorriso nodejs gjs \
-            gir1.2-gtk-3.0 gir1.2-gtk-4.0 gir1.2-adw-1 adwaita-icon-theme librsvg2-common fonts-dejavu-core \
+            gir1.2-gtk-3.0 gir1.2-gtk-4.0 libgtk-4-bin gir1.2-adw-1 adwaita-icon-theme librsvg2-common fonts-dejavu-core \
             x11-xserver-utils xsettingsd xauth xvfb dbus dconf-cli dconf-gsettings-backend libglib2.0-bin \
             xfconf libxfconf-0-3 systemd-zram-generator apparmor grub2-common desktop-file-utils ffmpeg tzdata \
             python3-cryptography python3-openpyxl python3-spake2 python3-asn1crypto python3-oscrypto python3-pykcs11 \

@@ -426,6 +426,9 @@ FOUND = {
                   "riêng của bạn trước. {help}",
         "place": "Nâng cấp sẽ động vào thư mục riêng của tài khoản, việc này không được phép xảy ra. {help}",
         "account": "Có tài khoản không giữ được cài đặt. {help}",
+        "data": "Bản nâng cấp sẽ đụng tới dữ liệu của {names} trên máy này mà chưa chắc giữ được nguyên vẹn. Bạn đừng chuyển hay xóa "
+                "file nào của {names}, vì phần mềm này đang dùng chúng. Bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật "
+                "tới tháng 4/2029. {help}",
         "rewritten": "Nâng cấp sẽ ghi đè vài file trên máy, nội dung đang có trong đó sẽ mất. File nào bạn tự tạo thì chuyển "
                      "sang thư mục khác rồi {again}.",
         "kept": "Vài file cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
@@ -465,6 +468,8 @@ FOUND = {
                   "your own folder first. {help}",
         "place": "The upgrade would write in somebody's home folder, which must never happen. {help}",
         "account": "Some accounts would not keep their settings. {help}",
+        "data": "The upgrade would change data of {names} on this computer, and may not keep all of it. Do not move or delete any file "
+                "of {names}: the program is using them. Keep using CaramOS 1.7, which gets updates until April 2029. {help}",
         "rewritten": "The upgrade would overwrite some files here, and what is in them now would be lost. Move those that you "
                      "made yourself to another folder, then {again}.",
         "kept": "Some settings files of the system were changed on this computer, so they stay as they are. There is nothing to "
@@ -480,7 +485,7 @@ for _lang, _found in FOUND.items():
     _found["untried"] = PROBLEMS[_lang]["untried"]
 
 # The names in these are for the sentence.
-NAMED = ("package", "clash", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried")
+NAMED = ("package", "clash", "removed", "missing", "unwanted", "source", "module", "picture", "network", "untried", "data")
 # These have nothing below their sentence.
 ALONE = ("room", "changed")
 

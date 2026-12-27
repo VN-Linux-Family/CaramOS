@@ -13,6 +13,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from caramos_convert import series
 from caramos_convert import view as convert_view
 from caramos_convert.journal import sync_folder
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
@@ -142,6 +143,9 @@ class UpgradeView(View):
     trouble: str = field(default="", init=False)
     # Whether dpkg goes on over a file that two packages have (CLASHES). It is in the settings of the view, which at-start reads too.
     overwrite: bool = field(default=False, init=False)
+    # Of caramos-convert's two kinds of computers it is always the one with Ubuntu 24.04. Without a word here the view would ask
+    # support.sh, which this package does not have.
+    release: str = field(default=series.NOBLE.mint, init=False)
 
     def point_at_target(self, off: Collection[str] = (), moved: Mapping[str, str] = sources.MOVED) -> None:
         """Make the sources of the view anew, without the addresses in `off`, and with those in `moved` at their new place."""

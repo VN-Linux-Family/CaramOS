@@ -617,6 +617,14 @@ msgstr "Bạn đang dùng bản thử mới nhất, %s."
 msgid "You are using the latest version."
 msgstr "Bạn đang dùng bản mới nhất."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1268
+msgid "What's new in this version"
+msgstr "Có gì mới trong bản này"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1279
+msgid "This is the version you are using."
+msgstr "Đây là bản bạn đang dùng."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:575
 msgid "The computer checks for new versions every day."
 msgstr "Máy tự kiểm tra bản mới mỗi ngày."

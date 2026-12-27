@@ -105,6 +105,12 @@ class HelperTests(HelperFixture):
             helper.run(["role", "admin"])
         self.assertEqual([mock.call("allow", "47021/udp"), mock.call("allow", "47022/tcp")], ufw.call_args_list)
 
+    def test_the_answers_pass_before_the_machine_has_a_role(self) -> None:
+        with mock.patch.object(helper, "ufw_active", return_value=True), mock.patch.object(helper, "ufw") as ufw:
+            self.assertEqual({}, helper.run(["let-answers-in"]))
+        self.assertEqual([mock.call("allow", "47021/udp")], ufw.call_args_list)
+        self.assertFalse(self.role_file.exists(), "joining is another step")
+
     def test_pairing_and_its_audit_lines(self) -> None:
         self.become_admin()
         first = helper.run(["pairing", "open"])
@@ -1135,7 +1141,7 @@ class PromptFocusTests(unittest.TestCase):
         from gi.repository import Adw, GLib, Gtk
         from caramos_business.ui import prompts
 
-        cases = [("unsaved", []), ("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
+        cases = [("unsaved", []), ("unsaved", []), ("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
                                                  "--postpone-minutes", "15"]),
                  ("countdown", ["--action", "restart", "--seconds", "600", "--postpones-left", "0",
                                 "--postpone-minutes", "0"])]
@@ -1155,7 +1161,13 @@ class PromptFocusTests(unittest.TestCase):
 
             def press(index, window):
                 focus = window.get_focus()
-                if isinstance(focus, Gtk.Button):
+                if index == 1:  # Escape instead of Enter
+                    escape = Gtk.ShortcutTrigger.parse_string("Escape")
+                    keys = [key for control in window.observe_controllers() if isinstance(control, Gtk.ShortcutController)
+                            for key in control if key.get_trigger().equal(escape)]
+                    for key in keys:
+                        key.get_action().activate(Gtk.ShortcutActionFlags(0), window, None)
+                elif isinstance(focus, Gtk.Button):
                     focus.emit("clicked")
                 else:
                     found.append("nothing")
@@ -1191,7 +1203,7 @@ class PromptFocusTests(unittest.TestCase):
                                              XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
                                              PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
         self.assertEqual(0, result.returncode, result.stderr[-2000:])
-        self.assertEqual("['stay', 'postpone', 'nothing']", result.stdout.strip().splitlines()[-1])
+        self.assertEqual("['stay', 'stay', 'postpone', 'nothing']", result.stdout.strip().splitlines()[-1])
 
 
 class FormDialogTests(unittest.TestCase):

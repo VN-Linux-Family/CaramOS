@@ -54,6 +54,7 @@ VEYON_KEYS = Path("etc/veyon/keys")                         # a lab that somebod
 TEACHER, STUDENT = "teacher", "student"
 
 PACKAGE = "caramos-upgrade"
+PROGRAM = "/usr/bin/caramos-upgrade"
 # Who is invited (invitation()).
 NOBODY, THIS_COMPUTER, THE_LAB = "", "computer", "lab"
 # How get_program() ended.

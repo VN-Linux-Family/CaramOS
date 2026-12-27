@@ -256,6 +256,32 @@ class WindowTests(unittest.TestCase):
         one.handle(step(60))
         self.assertFalse(one.count.get_visible())
 
+    def test_nothing_comes(self) -> None:
+        """The bar stands still in a large file too: only words tell that the network is gone. They go when it is back."""
+        one = self.make(OFFER, messages.progress("fetch", 5, 100), press="start")
+        self.assertNotIn("xem lại mạng", self.shown(one))
+        one.handle({**messages.progress("fetch", 5, 100), "still": True})
+        self.assertIn("có mạng là máy tự tải tiếp", self.shown(one))
+        one.handle(messages.progress("fetch", 6, 100))
+        self.assertFalse(one.count.get_visible())
+
+    def test_all_of_it_once_more(self) -> None:
+        """Another trial run of twenty minutes, and nobody was told why."""
+        one = self.make(OFFER, messages.progress("rehearse", 70, 100), press="start")
+        for stage in ("look", "fetch", "rehearse"):
+            one.handle({**messages.progress(stage, 72, 100), "again": True})
+            self.assertIn("chạy thử lại từ đầu", self.shown(one))
+        one.handle({**messages.progress("rehearse", 72, 100), "again": True, "packages": [12, 3, 741]})
+        shown = self.shown(one)
+        self.assertIn("chạy thử lại từ đầu", shown)
+        self.assertIn("Đã giải nén 12 ", shown)
+
+    def test_nobody_counts_the_tries(self) -> None:
+        """The person saw one cut and one restart, and the page spoke of three tries."""
+        for lang in ("vi", "en"):
+            for way in ({"kind": "copy"}, {"kind": "none"}):
+                self.assertNotRegex(pages.result(lang, {"code": "half", "by_itself": False, "way": way}).body, "(?i)ba lần|three")
+
     def test_a_long_wait_is_explained(self) -> None:
         """Nine minutes of "Đang xem máy này…" on an old hard disk, without another word."""
         with mock.patch.object(window, "LONG_SECONDS", 0.2):
@@ -387,6 +413,22 @@ class WindowTests(unittest.TestCase):
         self.assertIn("Go back to CaramOS 1.7?", self.shown(one))
         one.press("back-go")
         self.assertEqual(self.ran, [["/usr/bin/caramos-upgrade", "--go-back"]])
+
+    def test_the_notes_of_the_new_version(self) -> None:
+        """Nobody who came up from 1.7 was ever offered 2.0's notes. The button is there only when there are some."""
+        with mock.patch.object(window, "has_notes", return_value=False):
+            self.assertNotIn("news", self.make(UPGRADED).buttons)
+        with mock.patch.object(window, "has_notes", return_value=True):
+            one = self.make(UPGRADED, press="news")
+            self.assertEqual((self.ran, one.page), ([["/usr/bin/caramos-ota-notifier", "--whats-new"]], "upgraded"))
+            self.assertLessEqual({"use", "news", "back"}, set(one.buttons))
+            self.assertNotIn("news", self.make(ARMED).buttons)
+
+    def test_an_update_center_without_that_page(self) -> None:
+        for state in (None, mock.Mock(running_version_rows=lambda _version: []), mock.Mock(running_version_rows=lambda _version: [("a", "b")])):
+            with mock.patch.dict(sys.modules, {"caramos_ota": mock.Mock(), "caramos_ota.release_metadata": mock.Mock(PRODUCT_VERSION="2.0.0"),
+                                               "caramos_ota_notifier": mock.Mock(), "caramos_ota_notifier.state": state}):
+                self.assertEqual(state is not None and bool(state.running_version_rows("")), window.has_notes())
 
     def test_the_way_back_that_does_not_begin(self) -> None:
         """No password, or an error: the person reads it, and the question stays."""

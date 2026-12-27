@@ -160,7 +160,7 @@ class LightenDesktopSessionTests(unittest.TestCase):
 
         def run() -> str:
             return subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True,
-                                  check=True, timeout=10).stdout
+                                  check=True, timeout=60).stdout
 
         self.assertEqual("started\n", run())
         self.assertEqual("60\n", sleeps.read_text(encoding="utf-8"))

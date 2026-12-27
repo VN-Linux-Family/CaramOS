@@ -235,6 +235,8 @@ LAYOUT_CHECK = textwrap.dedent(
         "update": ui.build_update_page(info, noop, noop, auto_update=switch),
         "progress": ui.build_progress_page(info)[0],
         "none": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch),
+        "notes": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, on_whats_new=noop),
+        "whats-new": ui.build_whats_new_page("1.4.0", [("Thay đổi", long)], on_back=noop),
         "held": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, held="1.4.1"),
         "still-installing": ui.build_still_installing_page(noop),
         "checking": ui.build_checking_page(noop),
@@ -291,7 +293,7 @@ class SmallWindowLayoutTests(unittest.TestCase):
     xvfb-run with CARAMOS_TEST_NEEDS_X=1 (pr-checks.yml): there a missing GTK or display is a failure, not a skip.
     The pages are measured once, in one process; each test looks at its own."""
 
-    EXPECTED = {"update": ["Later", "Update"], "none": ["Close"], "auto-updated": ["Close"],
+    EXPECTED = {"update": ["Later", "Update"], "none": ["Close"], "notes": ["Close", "What's new in this version"], "whats-new": ["Back"], "auto-updated": ["Close"],
                 "still-installing": ["Close"], "checking": ["Close"], "busy-check": ["Close"], "moved": ["Close", "Ask for help"],
                 "invited": ["Close", "View"], "upgrading": ["Close", "Open the upgrade"],
                 "getting-upgrade": ["Close"], "upgrade-failed": ["Close", "Try again"], "upgrade-closed": ["Close"],
@@ -336,7 +338,7 @@ class SmallWindowLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(button["x"], 0)
             self.assertGreaterEqual(button["y"], 0)
             self.assertLessEqual(button["x"] + button["w"], page["width"])
-            if button["label"] == "View":    # in a row under Close, as the switches: the page scrolls to it
+            if button["label"] in ("View", "What's new in this version"):    # under Close, as the switches: the page scrolls to it
                 self.assertTrue(button["scrolled"])
                 continue
             self.assertLessEqual(button["y"] + button["h"], page["height"])

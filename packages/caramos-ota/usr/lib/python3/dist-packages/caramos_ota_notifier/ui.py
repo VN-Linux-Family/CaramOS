@@ -1231,12 +1231,13 @@ def _upgrade_row(Gtk, Adw, on_upgrade, lab: bool):
 
 
 def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None,
-                         held: str = "", way_back=None, on_upgrade=None, lab: bool = False):
+                         held: str = "", way_back=None, on_upgrade=None, lab: bool = False, on_whats_new=None):
     """Build the page shown after a manual check finds no update, with the Automatic updates switch. held: the newer
     release that waits because caramos-ota is locked here; the page then says that, and how to unlock it. on_upgrade: this
     computer is invited to CaramOS 2 (lab: with its whole lab); None shows nothing of it.
 
-    way_back: the title, the text and what the button does, on a computer that can still go back to the release before."""
+    way_back: the title, the text and what the button does, on a computer that can still go back to the release before.
+    on_whats_new: to the notes of the version that runs (build_whats_new_page); None when it has none."""
 
     Gtk, Adw, _glib = import_gtk()
     extra = _auto_update_list(Gtk, Adw, auto_update) if auto_update is not None else None
@@ -1259,8 +1260,30 @@ def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: A
         close.connect("map", lambda button: button.grab_focus())
         # No icon: with it, the command pushes Close out of the smallest window.
         return _status_page(Gtk, Adw, None, title, text, [close], extra=extra, under_text=command)
+    if on_whats_new is not None:
+        # A quiet line under Close: beside it, the two are wider than the smallest window.
+        notes = _button(Gtk, _("What's new in this version"), on_whats_new)
+        notes.add_css_class("flat")
+        notes.set_halign(Gtk.Align.CENTER)
+        below = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        below.append(notes)
+        if extra is not None:
+            below.append(extra)
+        extra = below
     return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status), [close],
                         extra=extra)
+
+
+def build_whats_new_page(version: str, rows: list[tuple[str, str]], on_close=None, on_back=None):
+    """Build the page with the notes of the version that runs (state.running_version_rows), as the update page has those of
+    an update. on_back: to the page it was opened from; else on_close, where another program opened it."""
+
+    Gtk, Adw, _glib = import_gtk()
+    sections, wide = _changes(Gtk, Adw, _("What's new"), [(title, notes, ()) for title, notes in rows], [])
+    children = [_intro(Gtk, "CaramOS %s" % version, _("This is the version you are using."))] + sections
+    button = _button(Gtk, _("Back"), on_back) if on_back is not None else _button(Gtk, _("Close"), on_close)
+    button.connect("map", lambda widget: widget.grab_focus())
+    return _page(Gtk, Adw, children, [button], wide=wide)
 
 
 def build_moved_page(on_close, on_help=None):

@@ -448,9 +448,10 @@ mod tests {
         let notice_json = runtime.join("caramos-business/notice.json");
         let told = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));
-            notice_json.exists()
+            // "open" is said after the file is written: a busy disk leaves time between the two.
+            notice_json.exists() && open.load(Ordering::SeqCst)
         });
-        assert!(told && open.load(Ordering::SeqCst));
+        assert!(told);
         ours.store(false, Ordering::SeqCst);
         let ended = (0..300).any(|_| {
             thread::sleep(Duration::from_millis(100));

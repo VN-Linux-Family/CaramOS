@@ -19,6 +19,7 @@ from . import protocol
 from .i18n import _
 
 CARAMOS_RELEASE = Path("/etc/caramos-release")
+UFW_CONF = Path("/etc/ufw/ufw.conf")
 
 
 class PairingError(Exception):
@@ -27,6 +28,15 @@ class PairingError(Exception):
 
 class TokenRefused(PairingError):
     """An enrolment file's token that the admin refuses for good (expired, used up, withdrawn)."""
+
+
+def firewall_on(conf: Path | None = None) -> bool:
+    """Whether ufw is on, by its settings, which everybody may read. Without the rule for discovery it drops the answers."""
+
+    try:
+        return "ENABLED=yes" in (conf or UFW_CONF).read_text(encoding="utf-8", errors="replace").split()
+    except OSError:
+        return False
 
 
 def discover(timeout: float = 2.0) -> list[dict[str, Any]]:

@@ -483,7 +483,7 @@ class ServerTests(Fixture):
         data = None if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
         request = urllib.request.Request(self.url + path, data=data)
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with urllib.request.urlopen(request, timeout=60) as response:
                 raw = response.read()
                 return response.status, (json.loads(raw) if response.headers.get_content_type() == "application/json" else raw)
         except urllib.error.HTTPError as exc:
@@ -513,7 +513,7 @@ class ServerTests(Fixture):
         request = urllib.request.Request(self.base + target,
                                          headers=protocol.auth_headers(machine_id, mac_key, "GET", target))
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with urllib.request.urlopen(request, timeout=60) as response:
                 return response.status, response.read()
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()

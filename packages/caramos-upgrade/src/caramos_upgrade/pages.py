@@ -73,6 +73,8 @@ WORDS = {
         "more": "{count} gói khác",
         "long-looking": "Máy đời cũ có thể mất khoảng mười phút ở bước này. Máy vẫn đang xem, bạn chờ thêm nhé.",
         "long-rehearse": "Máy đời cũ có thể đứng ở bước này khoảng mười phút rồi mới chạy tiếp. Máy vẫn đang làm.",
+        "still": "Hơn một phút rồi máy chưa tải thêm được gì. Bạn xem lại mạng nhé, có mạng là máy tự tải tiếp.",
+        "again": "Phần mềm trên máy hoặc trong kho vừa có thay đổi, nên máy phải xem và chạy thử lại từ đầu. Phần đã tải vẫn dùng được.",
         "count": "Đã giải nén {unpacked} và cài xong {ready} trong số {whole} gói.",
         "minutes": "khoảng {minutes} phút",
         "minutes-unknown": "nửa tiếng tới hơn một tiếng",
@@ -118,6 +120,7 @@ WORDS = {
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
+        "news": "Có gì mới trong bản này",
         "back-ask-title": "Về lại CaramOS 1.7?",
         "back-ask": "Bạn lưu tài liệu đang mở trước đã. Máy khởi động lại rồi đưa hệ thống về như trước khi nâng, "
                     "mất khoảng 10 đến 30 phút. Bạn đừng tắt máy trong lúc đó. Tài liệu (kể cả làm sau khi nâng), "
@@ -171,9 +174,9 @@ WORDS = {
                     "không rồi bấm Thử lại.",
         "half-title": "Máy chưa lên xong CaramOS 2",
         "half": "Việc nâng dừng giữa chừng. Bạn khởi động lại, máy sẽ tự làm nốt.",
-        "half-stuck": "Máy đã thử ba lần mà chưa nâng xong. Bạn về lại CaramOS 1.7 để có máy dùng ngay, hoặc thử lần nữa. Tài liệu "
+        "half-stuck": "Máy đã tự làm tiếp mà vẫn chưa nâng xong. Bạn về lại CaramOS 1.7 để có máy dùng ngay, hoặc thử lần nữa. Tài liệu "
                       "trong thư mục của bạn vẫn để nguyên.",
-        "half-no-way": "Máy đã thử ba lần mà chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
+        "half-no-way": "Máy đã tự làm tiếp mà vẫn chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
         "half-blocked": "{names} được cài sau khi việc nâng dừng giữa chừng, nên giờ máy không nâng tiếp được. Bạn gỡ đi rồi thử lại.",
         "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
                       "Bạn về lại CaramOS 1.7 để có máy dùng ngay, rồi hôm nào muốn thì nâng lại từ đầu. Tài liệu trong thư mục của "
@@ -231,6 +234,9 @@ WORDS = {
         "more": "{count} other packages",
         "long-looking": "This can take about ten minutes on an old computer. It is still working.",
         "long-rehearse": "On an old computer this step can stand still for about ten minutes before it moves on. It is still working.",
+        "still": "Nothing has arrived for over a minute. Please check the network. The download goes on by itself once it is back.",
+        "again": "Software on this computer or in its sources has just changed, so the check and the trial run start over. What was "
+                 "downloaded is kept.",
         "count": "{unpacked} of {whole} packages unpacked, {ready} set up.",
         "minutes": "about {minutes} minutes",
         "minutes-unknown": "from half an hour to more than an hour",
@@ -277,6 +283,7 @@ WORDS = {
         "upgraded-way": "Does something not work, or not suit you? You can go back to CaramOS 1.7 until the end of {date}.",
         "back": "Go back to CaramOS 1.7…",
         "use": "Continue",
+        "news": "What's new in this version",
         "back-ask-title": "Go back to CaramOS 1.7?",
         "back-ask": "Save your open documents first. The computer restarts and puts the system back as it was before "
                     "the upgrade, in about 10 to 30 minutes. Please leave it on meanwhile. Documents (also the ones made since), "
@@ -330,9 +337,9 @@ WORDS = {
                     "disk has room, then press Try again.",
         "half-title": "The upgrade to CaramOS 2 is not finished",
         "half": "It stopped halfway. Restart the computer, and it finishes the rest by itself.",
-        "half-stuck": "Three tries did not finish it. Go back to CaramOS 1.7 to have a working computer right away, or try once more. "
+        "half-stuck": "The computer went on by itself and still could not finish. Go back to CaramOS 1.7 to have a working computer right away, or try once more. "
                       "The documents in your folder stay as they are.",
-        "half-no-way": "Three tries did not finish it. Open Feedback & Help and write to us before you try again.",
+        "half-no-way": "The computer went on by itself and still could not finish. Open Feedback & Help and write to us before you try again.",
         "half-blocked": "The upgrade cannot go on because of {names}, installed after it had stopped halfway. Remove that software, then try again.",
         "lost-files": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying again does "
                       "not help. Go back to CaramOS 1.7 to have a working computer right away; you can start the upgrade anew any "
@@ -468,6 +475,11 @@ def count(lang: str, message: Mapping) -> str:
     """How many packages the trial run has done; empty before the first one."""
     unpacked, ready, whole = message.get("packages") or (0, 0, 0)
     return word(lang, "count", unpacked=unpacked, ready=ready, whole=whole) if whole else ""
+
+
+def news(lang: str, message: Mapping) -> str:
+    """What the bar cannot say: all of it is done once more, nothing comes, and how far the packages are."""
+    return "\n".join([*(word(lang, key) for key in ("again", "still") if message.get(key)), *filter(None, [count(lang, message)])])
 
 
 def offer_details(lang: str, offer: Mapping) -> str:

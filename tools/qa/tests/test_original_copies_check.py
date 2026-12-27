@@ -108,6 +108,7 @@ NEVER_EDITED = {
     "/usr/bin/mint-remove-application": "CaramOS only diverts it and never edited it, so it needs no copy either",
     "/usr/share/backgrounds/linuxmint/default_background.jpg": "the same; the file is a link",
     "/usr/bin/mintupgrade": "CaramOS only diverts it and never edited it",
+    "/usr/bin/celluloid": "the same",
 }
 NOT_COMPARED = {
     "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json": (

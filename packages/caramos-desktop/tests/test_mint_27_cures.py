@@ -560,6 +560,37 @@ class VideoRendererTests(unittest.TestCase):
             self.assertEqual(self.session(Path(tmp), "GSK_RENDERER=gl; export GSK_RENDERER\n"), "gl")
 
 
+class VideoPlayerTests(unittest.TestCase):
+    """Without a graphics card driver a film in Celluloid was black in 7 of 10 starts in full screen (26/12): mpv's way
+    to enlarge a picture fails where the processor runs OpenGL, its simplest way to draw does not."""
+
+    def started(self, *arguments: str, **environ: str) -> list[str]:
+        """What Celluloid is started with, its own name first."""
+        line, = (each.split() for each in lines("caramos-settings-common", "replace") if "celluloid" in each)
+        self.assertEqual(["/usr/bin/celluloid", "celluloid"], line[:2])
+        program = PACKAGE_DIR / f"series/resolute/payload/caramos-settings-common{line[2]}"
+        self.assertTrue(os.access(program, os.X_OK))
+        with tempfile.TemporaryDirectory() as tmp:
+            real = Path(tmp) / "real"  # bash, as only a program of its own sees the name it was started by
+            real.symlink_to("/bin/bash")
+            text = program.read_text(encoding="utf-8")
+            self.assertEqual(1, text.count(' /usr/bin/celluloid.distrib "$@"'))
+            text = text.replace(' /usr/bin/celluloid.distrib "$@"',
+                                f""" '{real}' -c 'printf "%s\\n" "$BASH_ARGV0" "$@"' celluloid "$@\"""")
+            return subprocess.run(["bash", "-c", text, "x", *arguments], capture_output=True, text=True, check=True,
+                                  env={"PATH": "/usr/bin:/bin", **environ}).stdout.splitlines()
+
+    def test_the_simplest_way_to_draw_without_a_graphics_card(self) -> None:
+        self.assertEqual(["celluloid", "--mpv-gpu-dumb-mode=yes", "phim có dấu.mkv"],
+                         self.started("phim có dấu.mkv", CARAMOS_GSK_RENDERER="cairo", GSK_RENDERER="cairo"))
+        self.assertEqual(["celluloid", "--mpv-gpu-dumb-mode=yes", "--gapplication-service"],  # as D-Bus starts it
+                         self.started("--gapplication-service", CARAMOS_GSK_RENDERER="cairo"))
+
+    def test_nothing_changes_with_one(self) -> None:
+        self.assertEqual(["celluloid", "phim.mkv"], self.started("phim.mkv"))
+        self.assertEqual(["celluloid"], self.started(GSK_RENDERER="cairo"))  # chosen by the person
+
+
 class _Stub(types.ModuleType):
     """A module of stand-ins: a capitalised name is a class, anything else does nothing."""
 

@@ -1,0 +1,8 @@
+#!/bin/bash
+# CaramOS: the video player, with one option more on a computer without a graphics card driver. There the processor runs
+# OpenGL, and what mpv does to enlarge a picture gave a black film in 7 of 10 starts in full screen (26/12): mpv's
+# simplest way to draw (gpu-dumb-mode) never did, and takes half the processor time. CARAMOS_GSK_RENDERER is set for such
+# a session alone (/etc/X11/Xsession.d/90caramos-gtk4-renderer). The person's settings and mpv.conf are read as before.
+# Celluloid itself is at /usr/bin/celluloid.distrib (a diversion of caramos-settings-common).
+[ "${CARAMOS_GSK_RENDERER-}" != cairo ] || set -- --mpv-gpu-dumb-mode=yes "$@"
+exec -a celluloid /usr/bin/celluloid.distrib "$@"

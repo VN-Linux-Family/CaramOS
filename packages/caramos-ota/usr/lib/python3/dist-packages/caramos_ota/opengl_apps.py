@@ -5,8 +5,9 @@ graphics card driver. A GTK 4 program that shows OpenGL content (a video player 
 GStreamer OpenGL sink) still works with cairo, but each frame goes from OpenGL back to memory first: a GtkGLArea redrawn
 at every frame showed 8.4 frames a second with cairo and 11.6 with GTK's OpenGL renderer on the 4 GB VM (2026-12-13).
 
-The GTK 4 programs CaramOS installs show no OpenGL content (Celluloid and Hypnotix of Linux Mint are GTK 3 programs,
-which do not read GSK_RENDERER). The ones below come from Flathub (the App Center's Flathub search): a system
+Of the programs CaramOS installs one shows OpenGL content with GTK 4: Celluloid on Linux Mint 27. It stays with cairo
+(caramos-settings-common starts it with the option that this needs); on Linux Mint 22 Celluloid is a GTK 3 program, as
+Hypnotix is. The ones below come from Flathub (the App Center's Flathub search): a system
 override of Flatpak takes GSK_RENDERER away from them, so GTK picks its renderer as on any other computer. Flatpak reads
 it at each start, also for programs installed later. An override the administrator made for GSK_RENDERER stays.
 Run as root by caramos-ota's postinst: `python3 -IB -m caramos_ota.opengl_apps`.

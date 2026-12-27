@@ -7,6 +7,8 @@
 # before 95dbus_update-activation-env hands the variables to D-Bus and systemd. A GSK_RENDERER set before (in
 # /etc/environment or ~/.profile) stays. CARAMOS_GSK_RENDERER says it was CaramOS's choice. Flatpak programs that show
 # OpenGL content (video players) get GTK's own renderer back (caramos_ota/opengl_apps.py).
+# GDK_DISABLE=dmabuf goes with cairo: GTK 4.22 hands each frame of an OpenGL picture on as a dmabuf, and its cairo
+# renderer never closes that file. Celluloid was black after 50 seconds (1024 open files) and grew to 3.3 GB.
 if [ -z "${GSK_RENDERER+set}" ]; then
   _caramos_gpu=
   for _caramos_card in /sys/class/drm/card*; do
@@ -22,7 +24,8 @@ if [ -z "${GSK_RENDERER+set}" ]; then
   if [ -z "$_caramos_gpu" ]; then
     GSK_RENDERER=cairo
     CARAMOS_GSK_RENDERER=cairo
-    export GSK_RENDERER CARAMOS_GSK_RENDERER
+    GDK_DISABLE=${GDK_DISABLE:+$GDK_DISABLE,}dmabuf
+    export GSK_RENDERER CARAMOS_GSK_RENDERER GDK_DISABLE
   fi
   unset _caramos_gpu _caramos_card _caramos_driver
 fi

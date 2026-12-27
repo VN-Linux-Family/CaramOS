@@ -50,18 +50,24 @@ class Issued:
         return self.cert.public_bytes(serialization.Encoding.DER)
 
 
-def make_ca(cn: str = "CA thử nghiệm") -> Issued:
+def make_ca(cn: str = "CA thử nghiệm", parent: Issued | None = None, not_before: dt.datetime | None = None,
+            not_after: dt.datetime | None = None) -> Issued:
+    """A root, or with a parent the CA of a signing service below that root."""
+
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = _name(cn)
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(NOW - dt.timedelta(days=30)).not_valid_after(NOW + dt.timedelta(days=3650))
+    above = parent.key if parent else key
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(parent.cert.subject if parent else name)
+            .public_key(key.public_key()).serial_number(x509.random_serial_number())
+            .not_valid_before(not_before or NOW - dt.timedelta(days=30))
+            .not_valid_after(not_after or NOW + dt.timedelta(days=3650))
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(above.public_key()), critical=False)
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
             .add_extension(x509.KeyUsage(digital_signature=False, content_commitment=False, key_encipherment=False,
                                          data_encipherment=False, key_agreement=False, key_cert_sign=True,
                                          crl_sign=True, encipher_only=False, decipher_only=False), critical=True)
             .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
-            .sign(key, hashes.SHA256()))
+            .sign(above, hashes.SHA256()))
     return Issued(key, cert)
 
 

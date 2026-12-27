@@ -70,7 +70,7 @@ mã PIN của ePass2003. Chi tiết và kết quả giả lập: `reports/Ký s�
 
 ## Chứng thư gốc đi kèm
 
-Lấy ngày 2026-11-28 bằng `make certs` (`tools/fetch-certs.py`).
+Lấy ngày 2026-12-27 bằng `make certs` (`tools/fetch-certs.py`).
 
 | File | Tên trong cửa sổ | SHA-256 | Nguồn | Nguồn thứ hai |
 |---|---|---|---|---|
@@ -95,9 +95,16 @@ Chứng thư trung gian (chỉ để dựng chuỗi khi không có mạng, khôn
 
 | File | Số chứng thư | Nguồn |
 |---|---|---|
-| `neac-public-cas.pem` | 85 | https://rootca.gov.vn/templates/<CA>.html (.p7b links) and https://rootca.gov.vn/crt/vnca-erd.p7b, https://rootca.gov.vn/crt/vnca-lta.p7b |
+| `neac-public-cas.pem` | 87 | https://rootca.gov.vn/templates/<CA>.html (.p7b links) and https://rootca.gov.vn/crt/vnca-erd.p7b, https://rootca.gov.vn/crt/vnca-lta.p7b |
 | `vgca-sub-cas.pem` | 6 | https://dichvucong.ca.gov.vn/api/tainguyen/findbymanhom/CRL (download/<id>) |
 | `vgca-cacertutil-cas.pem` | 4 | https://dichvucong.ca.gov.vn/api/tainguyen/download/bndpde72eed47ecd4760bb821f40ab501131 (CACertUtil_20250428/CACertUtil.exe, CA certificates read as bytes) |
+
+Mỗi chứng thư của nhà cung cấp chỉ có hạn vài năm. File PDF ký khi chứng thư còn hạn vẫn được báo là hợp lệ sau khi
+chứng thư đó hết hạn, nên chứng thư cũ được giữ lại, không xóa. Khi nhà cung cấp có chứng thư mới thì phải thêm vào gói:
+thiếu nó, một file PDF không kèm chứng thư đó sẽ bị báo là không dẫn về chứng thư gốc của Việt Nam. 60 ngày trước khi
+chứng thư mới nhất của một dịch vụ hết hạn, `tests/test_ca_certificates.py` in một cảnh báo (GitHub hiện nó ở trang của
+lần chạy); cảnh báo không làm test hay bản dựng nào hỏng. Khi đó: chạy `make certs`, xếp chứng thư mới vào dịch vụ của nó
+trong `SERVICES` của file test, rồi trả lại các dòng `second_source` của `tsa_roots` trong `sources.json` (viết tay).
 
 ## Phát triển
 

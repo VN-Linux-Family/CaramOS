@@ -1,0 +1,88 @@
+Description: Messages on a student's computer as notifications of the desktop
+ The messages of Veyon on a student's computer (a file received, a message of
+ the teacher's computer) came as Qt's balloon at the tray icon where the tray
+ has no StatusNotifier, as Cinnamon's: white text on a cream ground, which could
+ not be read (a CaramOS test lab, 2026-12-26).
+ .
+ They now go to the desktop's notification service (org.freedesktop.Notifications)
+ when one runs, and look like every other notification. Without one, the tray
+ icon shows them as before.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+--- a/core/CMakeLists.txt
++++ b/core/CMakeLists.txt
+@@ -47,6 +47,13 @@ if(WITH_QT6)
+ 	target_link_libraries(veyon-core PUBLIC Qt6::Core5Compat)
+ endif()
+ 
++if(VEYON_BUILD_LINUX)
++	# SystemTrayIcon: messages as the desktop's own notifications
++	find_package(Qt${QT_MAJOR_VERSION} COMPONENTS DBus REQUIRED)
++	target_link_libraries(veyon-core PRIVATE Qt${QT_MAJOR_VERSION}::DBus)
++	target_compile_definitions(veyon-core PRIVATE VEYON_DESKTOP_NOTIFICATIONS)
++endif()
++
+ # dlopen()/dlsym() for the build version check of plugins (separate libdl before glibc 2.34)
+ target_link_libraries(veyon-core PRIVATE ${CMAKE_DL_LIBS})
+ 
+--- a/core/src/SystemTrayIcon.cpp
++++ b/core/src/SystemTrayIcon.cpp
+@@ -11,6 +11,11 @@
+ #include "FeatureWorkerManager.h"
+ #include "PlatformCoreFunctions.h"
+ #include "SystemTrayIcon.h"
++#ifdef VEYON_DESKTOP_NOTIFICATIONS
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusMessage>
++#endif
+ #include "VeyonConfiguration.h"
+ #include "VeyonCore.h"
+ #include "VeyonServerInterface.h"
+@@ -98,6 +103,32 @@ bool SystemTrayIcon::handleFeatureMessage(VeyonServerInterface& server,
+ 
+ 
+ 
++// A message from the teacher's computer as a notification of the desktop, which looks like the desktop's own: Qt's balloon
++// (a tray without StatusNotifier, as Cinnamon's) had white text on a cream ground and could not be read.
++static bool showDesktopNotification(const QString& title, const QString& text)
++{
++#ifdef VEYON_DESKTOP_NOTIFICATIONS
++	auto bus = QDBusConnection::sessionBus();
++	const auto service = QStringLiteral("org.freedesktop.Notifications");
++	if (bus.isConnected() == false || bus.interface() == nullptr ||
++		bus.interface()->isServiceRegistered(service).value() == false)
++	{
++		return false;
++	}
++	auto call = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/Notifications"), service,
++											   QStringLiteral("Notify"));
++	call << QStringLiteral("Veyon") << uint(0) << QStringLiteral("dialog-information") << title << text << QStringList{}
++		 << QVariantMap{} << int(-1);
++	return bus.call(call, QDBus::Block, 3000).type() == QDBusMessage::ReplyMessage;
++#else
++	Q_UNUSED(title)
++	Q_UNUSED(text)
++	return false;
++#endif
++}
++
++
++
+ bool SystemTrayIcon::handleFeatureMessage(VeyonWorkerInterface& worker, const FeatureMessage& message)
+ {
+ 	Q_UNUSED(worker)
+@@ -126,6 +157,11 @@ bool SystemTrayIcon::handleFeatureMessage(VeyonWorkerInterface& worker, const Fe
+ 		return true;
+ 
+ 	case FeatureCommand::ShowMessage:
++		if (showDesktopNotification(message.argument(Argument::MessageTitle).toString(),
++									message.argument(Argument::MessageText).toString()))
++		{
++			return true;
++		}
+ 		if (m_systemTrayIcon)
+ 		{
+ 			m_systemTrayIcon->showMessage(message.argument(Argument::MessageTitle).toString(),

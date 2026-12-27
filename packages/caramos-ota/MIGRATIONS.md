@@ -247,6 +247,12 @@ Dấu báo CaramOS Looks chép lại các applet của hệ thống (`look-sourc
 migration chạy xong. Một lần chạy mà bước nào cũng chờ hoặc bị từ chối thì không đặt, vì việc chép lại làm lần đăng nhập
 sau chậm tới 30 giây.
 
+## Ghi tệp trong thư mục nhà
+
+Bước nào chạy bằng root mà ghi tệp trong thư mục nhà của người dùng thì ghi qua `caramos_ota_update.home_files`
+(`file_in`, `write`): tệp và thư mục mới thuộc về đúng người đó. Trong nhà có một thư mục là liên kết dẫn ra ngoài thì
+`home_files` báo `NotUsable`: ghi lý do vào log, bỏ qua nhà đó và làm tiếp những nhà khác.
+
 ## Kiểu người dùng chọn trong CaramOS Looks
 
 Từ CaramOS 1.6.0, người dùng chọn được kiểu macOS, Windows, Unity trong CaramOS Looks (`caramos-customize`), trên cả

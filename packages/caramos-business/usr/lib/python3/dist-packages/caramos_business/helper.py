@@ -44,6 +44,7 @@ import pwd
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import uuid
@@ -400,6 +401,18 @@ def policy(stdin: str) -> dict[str, Any]:
     return {"serial": saved["serial"]}
 
 
+def read_picture(path: Any) -> bytes:
+    """A picture that the user who ran the window chose, read as that user; one byte more than the limit at most."""
+
+    if isinstance(path, str) and path.startswith("/"):
+        with as_invoker(), contextlib.suppress(OSError):
+            # Not to wait for the other end of a pipe.
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK), "rb") as handle:
+                if stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+                    return handle.read(protocol.MAX_FILE + 1)
+    raise HelperError(_("A picture is missing: choose it again."))
+
+
 def with_pictures(draft: dict[str, Any], pictures: Any) -> dict[str, Any]:
     """The draft with each picture picked since the last save ("new:N") copied in and named by its sha256, in every
     layer's wallpaper."""
@@ -413,9 +426,7 @@ def with_pictures(draft: dict[str, Any], pictures: Any) -> dict[str, Any]:
             return value
         if value not in names:
             path = pictures.get(value)
-            if not isinstance(path, str) or not path.startswith("/") or not Path(path).is_file():
-                raise HelperError(_("A picture is missing: choose it again."))
-            names[value] = admin.add_image(Path(path), ADMIN_STATE)["sha256"]
+            names[value] = admin.add_image(read_picture(path), ADMIN_STATE)["sha256"]
         return names[value]
 
     def fix(settings: Any) -> None:

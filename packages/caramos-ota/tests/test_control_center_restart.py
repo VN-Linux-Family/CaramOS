@@ -259,7 +259,7 @@ class PanelPluginTests(unittest.TestCase):
     def test_the_launcher_is_the_python_program(self):
         launcher = ROOT / ccr.LAUNCHER.lstrip("/")
         self.assertTrue(launcher.exists())
-        self.assertEqual("#!/usr/bin/python3", launcher.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual("#!/usr/bin/python3 -I", launcher.read_text(encoding="utf-8").splitlines()[0])
 
 
 if __name__ == "__main__":

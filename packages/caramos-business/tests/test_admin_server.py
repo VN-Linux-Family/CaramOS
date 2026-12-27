@@ -37,10 +37,8 @@ class Fixture(unittest.TestCase):
         self.key = protocol.new_key()
         self.box = admin.ensure_box_key(self.root / "admin-box.key")
 
-    def picture(self, data: bytes, name: str) -> dict:
-        path = self.root / name
-        path.write_bytes(data)
-        return admin.add_image(path, self.state)
+    def picture(self, data: bytes) -> dict:
+        return admin.add_image(data, self.state)
 
     def save(self, draft: dict, passphrases: dict | None = None, now: datetime.datetime | None = None) -> dict:
         return admin.save_policy(draft, self.key, "quan-ly", self.state, now, box_private=self.box,
@@ -61,15 +59,15 @@ class AdminStateTests(Fixture):
         self.assertEqual(0o600, (self.root / "admin-box.key").stat().st_mode & 0o777)
 
     def test_pictures(self) -> None:
-        jpeg = self.picture(JPEG, "a.jpg")
+        jpeg = self.picture(JPEG)
         self.assertEqual("jpg", jpeg["type"])
         self.assertTrue((self.state / "files" / jpeg["sha256"]).is_file())
-        self.assertEqual("png", self.picture(PNG, "b.png")["type"])
+        self.assertEqual("png", self.picture(PNG)["type"])
         with self.assertRaises(protocol.ProtocolError):
-            self.picture(b"MZ\x90\x00 an exe", "c.jpg")
+            self.picture(b"MZ\x90\x00 an exe")
 
     def test_save_policy(self) -> None:
-        jpeg, png = self.picture(JPEG, "a.jpg"), self.picture(PNG, "b.png")
+        jpeg, png = self.picture(JPEG), self.picture(PNG)
         draft = {"settings": {"wallpaper": {"default": jpeg["sha256"], "lock": True, "periods": []},
                               "folders": {"share": "smb://nas/nhanvien/%u", "tidy": True}},
                  "departments": {"ke-toan": {"name": "Kế toán", "settings": {"wallpaper": {
@@ -523,7 +521,7 @@ class ServerTests(Fixture):
     def test_policy_and_files_need_a_paired_machine(self) -> None:
         machine_id, mac_key = self.pair()
         self.assertEqual(404, self.authed(machine_id, mac_key, "GET", "/policy")[0], "no policy yet")
-        jpeg = self.picture(JPEG, "a.jpg")
+        jpeg = self.picture(JPEG)
         self.save({"settings": {"wallpaper": {"default": jpeg["sha256"], "periods": [], "lock": False}}})
         self.assertEqual(401, self.call("/policy")[0], "part 3: only paired machines read the settings")
         self.assertEqual(401, self.call(f"/files/{jpeg['sha256']}")[0])
@@ -531,7 +529,7 @@ class ServerTests(Fixture):
         self.assertEqual(200, status)
         self.assertEqual(1, protocol.verify_signed_policy(signed, protocol.public_bytes(self.key))["serial"])
         self.assertEqual((200, JPEG), self.raw_get(machine_id, mac_key, f"/files/{jpeg['sha256']}"))
-        other = self.picture(PNG, "b.png")  # copied in, not in the policy
+        other = self.picture(PNG)  # copied in, not in the policy
         self.assertEqual(404, self.raw_get(machine_id, mac_key, f"/files/{other['sha256']}")[0])
         self.assertEqual(404, self.call("/files/../../etc/passwd")[0])
 

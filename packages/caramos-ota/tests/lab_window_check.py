@@ -6,6 +6,7 @@ tray icons) from loading theirs. Not a test module itself (its name does not sta
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import sys
 import threading
@@ -27,7 +28,7 @@ def main() -> int:
 
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-        from gi.repository import Adw, Gdk, Gtk
+        from gi.repository import Adw, Gdk, GLib, Gtk
     except (ImportError, ValueError):
         print(json.dumps({"gtk": False}))
         return 0
@@ -105,6 +106,48 @@ def main() -> int:
             student.left_lab(STUDENT_STATE)
         result["left"] = describe(student)
 
+    here = pairing.Teacher("192.168.1.2", "maygv", "Phòng máy 1", "veyon", page="a")
+    for name, teacher, others in (("older", dataclasses.replace(here, pairing=1), []),
+                                  ("newer", dataclasses.replace(here, pairing=3), []),
+                                  ("two", here, [here, dataclasses.replace(here, host="192.168.1.3", page="b")])):
+        new = window({})
+        new.student_code(teacher, others)
+        result[f"student_{name}"] = describe(new)
+
+    class Server:
+        """The pairing page's server, without a network. What it reports comes through the main loop."""
+        code = "012345"
+
+        def __init__(self, *_args, **told) -> None:
+            Server.told = told
+
+        def start(self):
+            return self
+
+        def stop(self) -> None:
+            pass
+
+    def settle() -> None:
+        while GLib.MainContext.default().iteration(False):
+            pass
+
+    page = window({**TEACHER_STATE, "backend": "epoptes"})
+    with mock.patch.object(pairing, "TeacherServer", Server), mock.patch.object(system, "teacher_key", return_value=b"key"):
+        page.start_pairing({**TEACHER_STATE, "backend": "epoptes"})
+        for address in ("192.168.1.30", "192.168.1.31", "192.168.1.30"):
+            Server.told["on_older"](address)
+        Server.told["on_refused"]("192.168.1.32")
+        settle()
+        result["pairing"] = {"open": describe(page)["labels"]}
+        Server.told["on_stopped"]()
+        settle()
+        result["pairing"]["stopped"] = describe(page)["labels"]
+
+    words = {"en": "Update CaramOS on this computer first", "vi": ""}
+    po = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+    words["vi"] = po.split(f'msgid "{words["en"]}"\nmsgstr "', 1)[1].split('"', 1)[0]
+    result["older_room"] = {lang: pairing.valid_room(text) for lang, text in words.items()}
+
     # Epoptes: in the archive (Ubuntu 24.04), or gone from it (26.04).
     room = pairing.Teacher("192.168.1.2", "maygv", "Phòng máy 1", "epoptes")
     for suffix, gone in (("", False), ("_gone", True)):
@@ -168,6 +211,8 @@ def main() -> int:
             return 126
 
     class FakeServer:
+        code = "123456"
+
         def __init__(self, *args, **kwargs):
             self.on_student = args[4]
 

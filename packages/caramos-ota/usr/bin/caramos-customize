@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Command entrypoint for CaramOS Looks, installed in /usr/share/caramos-ota/customize.
 
 The app comes from caramos-looks (tools/sync-customize.sh). Started from here, GLib names the program after this file,

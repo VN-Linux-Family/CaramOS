@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Super+V: the clipboard history, as on Windows (ticket H-1182).
 
 The latest copied items show under the mouse pointer: typing searches them, and Enter or a click pastes one into

@@ -50,6 +50,8 @@ from caramos_ota.apt import UNFINISHED_STATES
 from caramos_ota.diskspace import (  # noqa: F401
     BOOT_MARGIN, KERNEL_FILES, MIB, ROOT_MARGIN, Needs, Shortage, mount_point, shortages)
 
+from caramos_ota.privilege import open_lock
+
 from . import canon_capt
 from .drivers import NVIDIA_DRIVER, ON_INSTALL_MEDIA, one_click
 from .events import emit
@@ -487,7 +489,7 @@ def main(argv: list[str] | None = None) -> int:
     if os.geteuid() != 0:
         print("caramos-driver-check-helper must run as root (through pkexec)", file=sys.stderr)
         return EXIT_USAGE
-    with LOCK_FILE.open("w") as lock:
+    with open_lock(LOCK_FILE) as lock:
         try:
             # A printer plugged in during an install or a removal is set up once that is over.
             fcntl.flock(lock, fcntl.LOCK_EX if command == "setup" else fcntl.LOCK_EX | fcntl.LOCK_NB)

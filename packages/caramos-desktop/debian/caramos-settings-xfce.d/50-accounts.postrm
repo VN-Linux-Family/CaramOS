@@ -149,7 +149,7 @@ PROGRAM
         config=$DPKG_ROOT$home/.config
         xfconf=$config/xfce4/xfconf/xfce-perchannel-xml
         status=0
-        timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_XFCONF=$xfconf" "CARAMOS_CONFIG=$config" \
+        setsid -w timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_XFCONF=$xfconf" "CARAMOS_CONFIG=$config" \
             "CARAMOS_DPKG=$DPKG_ADMINDIR" CARAMOS_WHEN=now sh -c "$program" < /dev/null || status=$?
         case $status in
             0) continue ;;
@@ -165,7 +165,7 @@ PROGRAM
         unit=caramos-xfce-after-removal
         if [ -S "$bus" ] && [ ! -e "$DPKG_ROOT/run/user/$uid/systemd/transient/$unit.service" ]; then
             # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
-            timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
+            setsid -w timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
                 "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" systemd-run --user --quiet --collect --no-block \
                 --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" \
                 --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \

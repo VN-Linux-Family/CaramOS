@@ -171,6 +171,52 @@ def student_line(student: pairing.Student, added: bool) -> str:
     return _("At {address}, being added to the room…").format(address=student.ip)
 
 
+def older_room() -> str:
+    """What a computer with an older CaramOS lists instead of the room: the only words of ours that it shows."""
+
+    text = _("Update CaramOS on this computer first")
+    return text if pairing.valid_room(text) else pairing.OLDER_ROOM
+
+
+def older_line(addresses: list[str]) -> str:
+    """On the teacher's pairing page: students' computers that asked and have an older CaramOS."""
+
+    shown = ", ".join(addresses[:5]) + (", …" if len(addresses) > 5 else "")
+    return ngettext("The computer at {addresses} has an older CaramOS. Update CaramOS on it, then pair it.",
+                    "The computers at {addresses} have an older CaramOS. Update CaramOS on them, then pair them.",
+                    len(addresses)).format(addresses=shown)
+
+
+def refused_line(addresses: list[str]) -> str:
+    """On the teacher's pairing page: students' computers that typed too many wrong codes."""
+
+    shown = ", ".join(addresses[:5]) + (", …" if len(addresses) > 5 else "")
+    return ngettext("The computer at {addresses} typed the wrong code too many times and can no longer pair. To let it "
+                    "try again, go back and open this page again.",
+                    "The computers at {addresses} typed the wrong code too many times and can no longer pair. To let "
+                    "them try again, go back and open this page again.", len(addresses)).format(addresses=shown)
+
+
+def same_named_line(teacher: pairing.Teacher, other: pairing.Teacher) -> str:
+    return _("{name} at {address} and {other_name} at {other_address} have the same name or the same room. Ask your "
+             "teacher which address is on their screen, close the pairing page on the other computer, then search "
+             "again.").format(name=teacher.name, address=teacher.host, other_name=other.name, other_address=other.host)
+
+
+def pairing_problem(reason: str) -> str:
+    """Why a student's computer could not pair, under the code."""
+
+    if reason == "code":
+        return _("The code does not match. Check the code on the teacher's computer.")
+    if reason == "closed":
+        return _("The code was mistyped too many times, so the teacher's computer stopped pairing. Open its pairing "
+                 "page again and type the new code.")
+    if reason == "computer":
+        return _("This computer typed the wrong code too many times. Ask your teacher to open the pairing page again, "
+                 "then type the new code.")
+    return _("The teacher's computer does not answer. Keep its pairing page open and try again.")
+
+
 def build_window(app):
     import gi
 
@@ -264,6 +310,7 @@ def build_window(app):
             self.adder_waiting: dict[str, pairing.Student] = {}   # registered, not in Veyon's room yet
             self.adder_refused = False
             self.pairing_view: dict | None = None                   # what the open pairing page shows (start_pairing)
+            self.paired: dict[str, bytes] = {}    # those still installing when the pairing page is closed and opened again
             self.software: Gtk.Widget | None = None
             self.epoptes_gone = False
             self.connect("close-request", self.on_close)
@@ -620,9 +667,13 @@ def build_window(app):
             box.append(label(_("Pair students' computers"), "page-title"))
             box.append(label(_("On each student's computer open Computer Lab, choose Student's computer, then "
                                "“{room}”, and type this code.").format(room=room)))
-            code = label(pairing.spaced(pairing.pairing_code(key)), "caramos-lab-code")
+            code = label("", "caramos-lab-code")
             code.set_margin_top(8)
             box.append(code)
+            older = label("", visible=False)
+            box.append(older)
+            refused = label("", "error", visible=False)
+            box.append(refused)
             box.append(label(_("Your computer is {name}, at {address}.").format(
                 name=system.hostname(), address=system.local_ip() or "?"), "dim-label"))
             section(box, _("Paired computers"))
@@ -651,8 +702,8 @@ def build_window(app):
                 count.set_label(ngettext("{count} computer paired.", "{count} computers paired.",
                                          len(rows)).format(count=len(rows)))
 
-            def show_refused(refused: bool) -> None:
-                adder_problem.set_visible(refused)
+            def show_not_added(shown: bool) -> None:
+                adder_problem.set_visible(shown)
 
             if backend == VEYON:
                 adder_problem = Adw.Banner(title=_("The students' computers that paired are not in the room yet, because "
@@ -660,11 +711,11 @@ def build_window(app):
                                            revealed=True, visible=False)
                 adder_problem.connect("button-clicked", lambda *_args: self.adder_start(room, again=True))
                 box.prepend(adder_problem)
-                self.pairing_view = {"student": show_student, "refused": show_refused}
+                self.pairing_view = {"student": show_student, "refused": show_not_added}
                 for student in self.adder_waiting.values():
                     show_student(student, False)
                 if self.adder_refused:
-                    show_refused(True)
+                    show_not_added(True)
                 else:
                     self.adder_start(room)
 
@@ -674,14 +725,44 @@ def build_window(app):
                     self.adder_send(room, student)
                 return False
 
-            try:
-                self.server = pairing.TeacherServer(system.hostname(), room, backend, key,
-                                                    lambda student: GLib.idle_add(registered, student)).start()
-            except OSError as error:
+            def problem(text: str) -> None:
                 # On the page, where the teacher looks while students search: a toast goes after a few seconds.
-                count.set_label(_("Pairing cannot start: {error}").format(error=error))
+                code.set_visible(False)
+                count.set_label(text)
                 count.remove_css_class("dim-label")
                 count.add_css_class("error")
+
+            asked_older: list[str] = []
+
+            def show_older(address: str) -> bool:
+                if address not in asked_older:
+                    asked_older.append(address)
+                    older.set_label(older_line(asked_older))
+                    older.set_visible(True)
+                return False
+
+            refused_addresses: list[str] = []
+
+            def show_refused(address: str) -> bool:
+                refused_addresses.append(address)
+                refused.set_label(refused_line(refused_addresses))
+                refused.set_visible(True)
+                return False
+
+            def stopped() -> bool:
+                problem(_("The code was mistyped too many times, so pairing has stopped. Go back and open this page "
+                          "again for a new code."))
+                return False
+
+            try:
+                self.server = pairing.TeacherServer(
+                    system.hostname(), room, backend, key, lambda student: GLib.idle_add(registered, student),
+                    on_older=lambda address: GLib.idle_add(show_older, address),
+                    on_stopped=lambda: GLib.idle_add(stopped), older_room=older_room(), paired=self.paired,
+                    on_refused=lambda address: GLib.idle_add(show_refused, address)).start()
+                code.set_label(pairing.spaced(self.server.code))
+            except OSError as error:
+                problem(_("Pairing cannot start: {error}").format(error=error))
 
         def stop_pairing(self) -> None:
             """The page goes: no more students pair. The helper stays (adder_start), with what it is still adding."""
@@ -806,7 +887,7 @@ def build_window(app):
                 box.append(label(_("These teachers' computers have their pairing page open.")))
                 group = Adw.PreferencesGroup(margin_top=16)
                 for teacher in teachers:
-                    group.add(chevron_row(teacher.room, teacher_line(teacher), lambda t=teacher: self.student_code(t)))
+                    group.add(chevron_row(teacher.room, teacher_line(teacher), lambda t=teacher: self.student_code(t, teachers)))
                 box.append(group)
                 hint = label(_("Not in the list? Open the pairing page on the teacher's computer."), "dim-label")
                 again = button(_("Search again"), self.student_find)
@@ -865,14 +946,32 @@ def build_window(app):
                                child=Adw.Clamp(maximum_size=420, child=box))
             self.push(self.page(_("Student's computer"), page, "student-find"))
 
-        def student_code(self, teacher: pairing.Teacher) -> None:
+        def student_cannot(self, title: str, description: str) -> None:
+            status = status_page("dialog-information-symbolic", title, description,
+                                 [button(_("Search again"), self.student_find, primary=True)])
+            self.push(self.page(_("Student's computer"), status, "student-find"))
+
+        def student_code(self, teacher: pairing.Teacher, teachers: list[pairing.Teacher] = []) -> None:
+            if teacher.pairing < pairing.PAIRING:
+                self.student_cannot(_("The teacher's computer needs an update"),
+                                    _("It has an older CaramOS, which pairs in another way. Update CaramOS on the "
+                                      "teacher's computer, open its pairing page again, then search again here. "
+                                      "Computers that are in the room already go on working."))
+                return
+            if teacher.pairing > pairing.PAIRING:
+                self.student_cannot(_("This computer needs an update"),
+                                    _("The teacher's computer has a newer CaramOS, which pairs in another way. Update "
+                                      "CaramOS on this computer, then search again."))
+                return
+            other = pairing.same_named(teacher, teachers)
+            if other is not None:
+                self.student_cannot(_("Two teachers' computers look the same"), same_named_line(teacher, other))
+                return
             if teacher.backend == EPOPTES and self.epoptes_gone:
-                status = status_page("dialog-information-symbolic", _("This lab still uses Epoptes"),
-                                     _("Your computer can only join a lab with Veyon. On the teacher's computer open "
-                                       "Computer Lab, choose “Stop being the teacher's computer”, then set it up again "
-                                       "with Veyon. After that, search again here."),
-                                     [button(_("Search again"), self.student_find, primary=True)])
-                self.push(self.page(_("Student's computer"), status, "student-find"))
+                self.student_cannot(_("This lab still uses Epoptes"),
+                                    _("Your computer can only join a lab with Veyon. On the teacher's computer open "
+                                      "Computer Lab, choose “Stop being the teacher's computer”, then set it up again "
+                                      "with Veyon. After that, search again here."))
                 return
             box = content_box()
             box.append(label(_("Pair with “{room}”").format(room=teacher.room), "page-title"))
@@ -892,22 +991,19 @@ def build_window(app):
                 wrong.set_visible(True)
                 entry.add_css_class("error")
 
-            def fetched(key: bytes | None, error_text: str | None) -> bool:
+            def answered(paired: pairing.Paired | None, reason: str) -> bool:
                 go.set_sensitive(True)
-                if key is None:
-                    problem(error_text or "")
-                    return False
-                if not pairing.check_code(key, entry.get_text()):
-                    problem(_("The code does not match. Check the code on the teacher's computer."))
+                if paired is None:
+                    problem(pairing_problem(reason))
                     return False
                 handle, path = tempfile.mkstemp(prefix="caramos-lab-key-", suffix=".pem")
                 with os.fdopen(handle, "wb") as stream:
-                    stream.write(key)
+                    stream.write(paired.key)
                 os.chmod(path, 0o644)
                 self.run_helper(["student", "--backend", teacher.backend, "--room", teacher.room,
                                  "--teacher-host", teacher.host, "--teacher-name", teacher.name, "--key", path],
                                 _("Setting up the student's computer"),
-                                lambda _event: (os.unlink(path), self.student_register(teacher)))
+                                lambda _event: (os.unlink(path), self.student_register(teacher, paired)))
                 return False
 
             def start(*_args) -> None:
@@ -915,15 +1011,15 @@ def build_window(app):
                     problem(_("The code has 6 digits."))
                     return
                 go.set_sensitive(False)
+                typed = entry.get_text()
 
                 def work() -> None:
                     try:
-                        key = pairing.fetch_key(teacher)
-                    except pairing.PairingError:
-                        GLib.idle_add(fetched, None, _("The teacher's computer does not answer. Keep its pairing page "
-                                                       "open and try again."))
+                        paired = pairing.pair(teacher, typed)
+                    except pairing.PairingError as error:
+                        GLib.idle_add(answered, None, error.reason)
                         return
-                    GLib.idle_add(fetched, key, None)
+                    GLib.idle_add(answered, paired, "")
 
                 threading.Thread(target=work, daemon=True).start()
 
@@ -931,7 +1027,7 @@ def build_window(app):
             entry.connect("entry-activated", start)
             self.push(self.page(_("Pairing code"), scrolled(box), "student-code", bar=self.bar(hint, [go])))
 
-        def student_register(self, teacher: pairing.Teacher) -> None:
+        def student_register(self, teacher: pairing.Teacher, paired: pairing.Paired) -> None:
             def work() -> None:
                 # Veyon sees and controls the session on screen: no screensaver, lock or sleep in its way (awake.py).
                 awake.apply()
@@ -940,7 +1036,7 @@ def build_window(app):
                 try:
                     if not (ip and mac):
                         raise pairing.PairingError("no address")
-                    pairing.register(teacher, pairing.Student(system.hostname(), ip, mac))
+                    pairing.register(teacher, paired, pairing.Student(system.hostname(), ip, mac))
                     GLib.idle_add(done, True)
                 except pairing.PairingError:
                     GLib.idle_add(done, False)

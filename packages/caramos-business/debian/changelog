@@ -22,6 +22,16 @@ caramos-business (0.4.7) noble; urgency=medium
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 21:30:00 +0700
 
+caramos-business (0.4.6) noble; urgency=medium
+
+  * Chọn ảnh cho công ty: ứng dụng chỉ nhận ảnh mà người chọn xem được.
+    (A picture for the company has to be one that the person who chooses it
+    can open.)
+  * Các chương trình của gói chạy gọn trong phần của hệ thống. (The programs
+    of the package keep to what the system brings.)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 15:30:00 +0700
+
 caramos-business (0.4.5) noble; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux

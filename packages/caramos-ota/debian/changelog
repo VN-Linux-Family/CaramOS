@@ -109,6 +109,20 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     with a name of one line stood lower.
   * A screen that does not tell its name is "Màn hình chưa rõ tên", not
     "Không hiểu màn hình".
+  * Pairing the computers of a computer lab: the code is made anew each time
+    the teacher opens the page, and both computers prove to each other that
+    they have it before anything is set up. The teacher's computer and the
+    students' both need this version to pair; rooms that are paired already
+    go on as before. Two teacher's computers with the same room are pointed
+    out, and so is a computer that typed the wrong code six times.
+  * What an update step writes in a home is written as that account's own
+    file, and stays in that home.
+  * The log of the updates and what the last automatic update printed can be
+    read by the administrators of the computer.
+  * CaramOS Looks does not go back to an older list of looks than the one it
+    has used.
+  * Zalo with calls: the build that CaramOS has tried, and no other one.
+  * CaramOS's programs load Python modules from the system alone.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

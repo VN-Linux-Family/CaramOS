@@ -13,11 +13,10 @@ someone else wrote stays as it is.
 
 from __future__ import annotations
 
-import os
 import pwd
-import tempfile
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 DESCRIPTION = "Make the names on the login screen readable"
@@ -30,18 +29,14 @@ CSS = MARK + """ read on the light wallpaper (migration 20261210190000_login_nam
 """
 
 
-def _folder(path: Path, uid: int, gid: int, context: MigrationContext) -> bool:
-    """path as a real folder of the greeter's account (made when missing); never through a link."""
+def _folder(path: Path, context: MigrationContext) -> bool:
+    """path can be a real folder of the greeter's account (the write makes a missing one); never through a link."""
 
     if path.is_symlink():
         context.log(f"skip: {path} is a link")
         return False
     if not path.exists():
         context.log(f"make {path}")
-        if not context.dry_run:
-            path.mkdir(mode=0o700)
-            if os.geteuid() == 0:
-                os.chown(path, uid, gid)
         return True
     return path.is_dir()
 
@@ -77,20 +72,13 @@ def install(context: MigrationContext, css: str) -> None:
             context.log(f"keep {target}: written by someone else")
             return
     for path in (home / ".config", folder):
-        if not _folder(path, info.pw_uid, info.pw_gid, context):
+        if not _folder(path, context):
             return
     context.log(f"write {target}")
     if context.dry_run:
         return
-    # A new file renamed over the name: nothing in the account's folder can redirect this root write.
-    fd, staging = tempfile.mkstemp(prefix=".gtk.css.", dir=folder)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(css)
-            os.fchmod(handle.fileno(), 0o644)
-            if os.geteuid() == 0:
-                os.fchown(handle.fileno(), info.pw_uid, info.pw_gid)
-        os.replace(staging, target)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        home_files.write(home, ".config/gtk-3.0/gtk.css", css, 0o644, (info.pw_uid, info.pw_gid), make=True,
+                         folder_mode=0o700)
+    except home_files.NotUsable as exc:
+        context.log(f"skip {target}: {exc}")

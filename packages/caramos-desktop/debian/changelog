@@ -53,6 +53,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * Cinnamon: a notice that is there when the scale or the screen changes
     stays whole on the screen.
   * Cinnamon's lock screen says in Vietnamese that the password was wrong.
+  * Removing CaramOS's packages: what is put back in each account runs in a
+    session of its own.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

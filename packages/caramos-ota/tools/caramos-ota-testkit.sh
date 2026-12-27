@@ -266,7 +266,7 @@ dry_run_target() {
     caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
   else
     cd "${PKG_DIR}"
-    PYTHONPATH=usr/lib/python3/dist-packages ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
+    PYTHONPATH=usr/lib/python3/dist-packages python3 ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}" --dry-run
   fi
 }
 
@@ -276,7 +276,7 @@ run_target() {
     caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
   else
     cd "${PKG_DIR}"
-    PYTHONPATH=usr/lib/python3/dist-packages ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
+    PYTHONPATH=usr/lib/python3/dist-packages python3 ./usr/bin/caramos-ota-update --from "${TEST_RELEASE_FROM}" --target "${TEST_RELEASE_TARGET}"
   fi
 }
 

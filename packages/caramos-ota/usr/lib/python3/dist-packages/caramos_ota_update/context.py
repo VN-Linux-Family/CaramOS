@@ -71,6 +71,8 @@ class MigrationContext:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=env,
+            # What runs as an account has nothing to do with the terminal of this update.
+            start_new_session=command[0] == "runuser",
         )
         if completed.returncode != 0 and not allow_fail:
             raise MigrationContextError(

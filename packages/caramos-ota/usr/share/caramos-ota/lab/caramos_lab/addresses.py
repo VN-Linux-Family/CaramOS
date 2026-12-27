@@ -52,7 +52,7 @@ def alias(mac: str) -> str:
 
 
 def valid_mac(text: str) -> bool:
-    return bool(MAC.match(text.lower())) and text != "00:00:00:00:00:00"
+    return bool(MAC.fullmatch(text.lower())) and text != "00:00:00:00:00:00"
 
 
 def is_ipv4(text: str) -> bool:

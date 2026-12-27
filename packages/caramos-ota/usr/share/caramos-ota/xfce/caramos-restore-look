@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """CaramOS Xfce: Settings > "Restore CaramOS Look" puts the taskbar and the Start menu back as a new install has them.
 
 A school lab (3/12) found two computers with Xfce's own layout, a bar at the top and a small dock at the bottom,

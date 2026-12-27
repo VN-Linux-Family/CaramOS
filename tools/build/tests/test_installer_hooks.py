@@ -146,6 +146,13 @@ EOF
         self.assertIn("menuentry 'Windows (trên /dev/sda1)' ", self.grub_entries())
         self.assertIn("menuentry 'Windows (trên /dev/sdb1)' ", self.grub_entries())
 
+    def test_a_windows_beside_the_one_with_bitlocker_says_where_it_is(self):
+        # caramos-branding's own script writes "Windows" for the one with BitLocker, and GRUB's script the other one.
+        self.write("etc/grub.d/30_os-prober", "#!/bin/sh\n" + self.OTHERS).chmod(0o755)
+        self.run_hook("80caramos_windows_name")
+        with unittest.mock.patch.dict(os.environ, CARAMOS_WINDOWS="1E9B-D545|x|/dev/sdb1|one"):
+            self.assertIn("menuentry 'Windows (trên /dev/sda1)' ", self.grub_entries())
+
     def test_a_system_without_os_prober_keeps_its_boot_menu(self):
         (self.target / "etc/grub.d").mkdir(parents=True)
         self.run_hook("80caramos_windows_name")

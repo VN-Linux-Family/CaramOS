@@ -72,21 +72,23 @@ too_often() {
     return 1
 }
 
-# start_windows PARTUUID: does not come back when all goes well; else $why has the reason, Vietnamese|English.
+# start_windows PARTUUID: does not come back when all goes well; else $why has the reason, Vietnamese|English, and $later
+# is set where CaramOS writes the menu anew by itself within a minute of its start (caramos-windows-menu.timer).
 start_windows() {
+    later=
     if [ "$1" = gone ]; then
         why="Không thấy Windows trên ổ đĩa nữa.|Windows is no longer on the drive."
         return 1
     fi
     [ -d "$vars" ] && [ -n "$(ls "$vars" 2>/dev/null)" ] || mount -t efivarfs efivarfs "$vars" 2>/dev/null
     why="Danh sách khởi động của máy không có Windows.|This computer's boot list has no Windows."
-    number=$(find_entry "$1") || return 1
+    number=$(find_entry "$1") || { later=1; return 1; }
     # A firmware deletes BootNext before it follows it. Still there: this one does not follow it. The mark tells CaramOS
     # (windows-with-bitlocker), whose menu then starts Windows behind GRUB again: better with its key than not at all.
     why="Máy này không nhận lệnh mở thẳng Windows.|This computer cannot start it directly."
     if [ -e "$vars/BootNext-$global" ]; then
         rm -f "$vars/BootNext-$global"
-        printf '\007\000\000\000never' 2>/dev/null > "$tries"
+        printf '\007\000\000\000never' 2>/dev/null > "$tries" && later=1
         return 1
     fi
     if [ -n "$2" ] && too_often; then
@@ -136,11 +138,19 @@ setfont -C /dev/tty1 /caramos-windows.psf 2>/dev/null
 {
     printf '\033[2J\033[H\n\n'
     printf '  %s\n' "Chưa mở được Windows. ${why%%|*}"
-    [ "$partition" = gone ] || printf '  %s\n' "Bạn bật lại máy, bấm phím chọn ổ khởi động (thường là F12, F9 hay Esc)," \
-        "rồi chọn Windows Boot Manager."
+    if [ -n "$later" ]; then
+        printf '  %s\n' "CaramOS mở xong, bạn chờ một phút rồi khởi động lại và chọn Windows lần nữa."
+    elif [ "$partition" != gone ]; then
+        printf '  %s\n' "Bạn bật lại máy, bấm phím chọn ổ khởi động (thường là F12, F9 hay Esc)," \
+            "rồi chọn Windows Boot Manager."
+    fi
     printf '  %s\n' "CaramOS sẽ mở sau 10 giây." "" "Windows could not be started. ${why#*|}"
-    [ "$partition" = gone ] || printf '  %s\n' "Restart, press the key for the boot list (often F12, F9 or Esc)" \
-        "and choose Windows Boot Manager."
+    if [ -n "$later" ]; then
+        printf '  %s\n' "When CaramOS is open, wait a minute, then restart and choose Windows again."
+    elif [ "$partition" != gone ]; then
+        printf '  %s\n' "Restart, press the key for the boot list (often F12, F9 or Esc)" \
+            "and choose Windows Boot Manager."
+    fi
     printf '  %s\n' "CaramOS starts in 10 seconds."
 } > /dev/tty1 2>/dev/null
 sleep 1

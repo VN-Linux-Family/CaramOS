@@ -138,6 +138,34 @@ class StartTests(Case):
         for again in ("", "1"):
             self.assertIn("|This computer cannot start it directly.", self.start(WINDOWS, again))
 
+    def said(self, partition: str) -> str:
+        """The words on the screen when Windows did not start."""
+        text = START.read_text(encoding="utf-8")
+        functions = text.partition('\nif [ "$1" = find ]; then')[0]
+        words = "{\n" + text.partition("/caramos-windows.psf 2>/dev/null\n{\n")[2].partition("} > /dev/tty1")[0] + "}\n"
+        script = f'{functions}\nreboot() {{ exit 0; }}\nsleep() {{ :; }}\nmount() {{ :; }}\npartition=$1\nstart_windows "$1" ""\n{words}'
+        return subprocess.run([*SHELLS[-1], "-c", script, "sh", partition], env=self.env, capture_output=True, text=True, timeout=30).stdout
+
+    def test_what_a_person_can_do_is_what_helps(self) -> None:
+        # Where CaramOS mends its menu by itself a minute after its start, waiting helps; the firmware's own list would not.
+        again, list_ = ("chờ một phút", "wait a minute"), ("F12", "Windows Boot Manager")
+        missing = self.said(WINDOWS)  # the firmware's list has no Windows
+        self.firmware("0003", entry(WINDOWS))
+        self.start(WINDOWS)
+        ignored = self.said(WINDOWS)
+        for words in (missing, ignored):
+            self.assertTrue(all(word in words for word in again), words)
+            self.assertFalse(any(word in words for word in list_), words)
+        gone = self.said("gone")
+        self.assertFalse(any(word in gone for word in again + list_), gone)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes everywhere")
+    def test_a_full_memory_of_the_firmware_is_not_mended_by_waiting(self) -> None:
+        self.firmware("0003", entry(WINDOWS))
+        self.vars.chmod(0o555)
+        self.addCleanup(self.vars.chmod, 0o755)
+        self.assertIn("F12", self.said(WINDOWS))
+
     def test_the_message_is_gone_before_caramos_starts(self) -> None:
         last = START.read_text(encoding="utf-8").rpartition("\nsleep 9\n")[2]
         self.assertTrue(last.startswith("printf '\\033[2J\\033[H' > /dev/tty1"))

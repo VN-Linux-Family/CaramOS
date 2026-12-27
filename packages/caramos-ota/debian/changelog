@@ -115,7 +115,94 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
   * The slides of the installer name CaramOS Looks and promise only what the
     system does.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:36:11 +0700
+
+caramos-ota (1.7.0.3-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.3.
+  * Driver Check: a driver that does not build on this computer is removed
+    again, with all that came with it. Before, dpkg stayed broken and every
+    later install failed.
+  * Driver Check: NVIDIA's driver no longer brings a new kernel for which
+    another driver of the computer (VirtualBox, DisplayLink, Realtek Wi-Fi)
+    does not build. It is built for the running kernel instead.
+  * The background system update tries a new version of such a driver first and
+    leaves it out while it does not build. A computer that another program left
+    stuck with one is freed, also when a start entry was chosen in GRUB.
+  * The Update Center names an NVIDIA driver (470, 535) that keeps a new kernel
+    away. After three months on an old kernel each user is told once.
+  * A computer that is nearly full still gets the small fixes, from 300 MB
+    free on. The Update Center says when the drive is full and when the
+    source of CaramOS's updates is switched off, with a button that switches
+    it on again.
+  * A package list that a power cut left empty is fetched again, a deleted
+    /var/lib/caramos-ota no longer stops the updates, and a healthy program is
+    no longer named as half installed.
+  * caramos-ota --repair goes on until everything is installed, or names what
+    is not and ends with 5; it says when another program is installing. It
+    brings no package to a computer that was moved to Linux Mint 27.
+    --rollback says when there is nothing to take back.
+  * The handover to the packages makes the start image once, not several
+    times. Its number stays 1.7.0.2 (HANDOVER_RELEASE).
+  * Cinnamon: after a change of look a notification no longer fills
+    ~/.xsession-errors, and a log above 50 MB gives its middle back once an
+    hour. The desktop's icons stay, also after two changes within a minute,
+    and the bar keeps its shape when the size of the screen changes.
+  * Control Center: the power menu is whole on a low screen (1280x800,
+    1366x768).
+  * Release notes (vi): Cài driver yên tâm hơn, sửa nhiều lỗi nhỏ
+    - Cài driver không được thì máy tự gỡ lại sạch sẽ, không còn kẹt làm app
+      khác cũng không cài được. Cài driver NVIDIA cũng không còn làm hỏng
+      driver khác trên máy, như của VirtualBox hay màn hình DisplayLink.
+    - Ổ đĩa gần đầy vẫn nhận được các bản vá nhỏ. Nếu ổ đã đầy hẳn hay nguồn
+      cập nhật đang tắt thì Trung tâm cập nhật nói rõ, kèm nút bật lại nguồn.
+    - Bản Xfce: gõ tìm trong menu Start mà lỡ dính dấu, như "tẻm", vẫn ra
+      Terminal, và gõ nhanh rồi nhấn Enter là mở đúng app. Bấm xem thư mục của
+      file vừa tải trong trình duyệt thì Files mở ra. Đăng nhập xong máy không
+      còn báo đã kết nối mạng.
+    - Bản Cinnamon: đổi giao diện xong, biểu tượng trên màn hình nền vẫn còn
+      đó. Phóng to màn hình lên 200% rồi trở lại, thanh tác vụ không bị méo.
+    - Màn hình thấp như 1280x800 hay 1366x768: menu nguồn trong Control Center
+      hiện đủ, không bị khuất phần dưới.
+    - Ổ đĩa mã hóa: lúc mở máy có ô để gõ mật khẩu, gõ tới đâu hiện dấu chấm
+      tới đó.
+    - Máy có bộ Office thì file .csv mở bằng bộ Office đó, không còn mở bằng
+      trình soạn thảo văn bản.
+    - ISO mới 1.7.0.3: cài cạnh Windows an toàn hơn. Trình cài đặt xem Windows
+      đã tắt hẳn chưa rồi mới chia lại ổ đĩa, chưa thì nó chỉ bạn cách làm.
+      Chọn xóa sạch ổ đĩa và bật mã hóa thì trình cài đặt hỏi lại trước khi
+      xóa, bấm Quay lại là mọi thứ còn nguyên. Cài đè lên CaramOS cũ mà không
+      định dạng thì máy vẫn khởi động bình thường, không còn chạy nhầm kernel
+      cũ. Trang chọn Wi-Fi và phần khóa khôi phục ổ đĩa giờ là tiếng Việt.
+  * Release notes (en): Safer driver installs, and many small fixes
+    - A driver that cannot be installed is now removed cleanly and no longer
+      blocks other installs. Installing the NVIDIA driver no longer breaks
+      other drivers either, such as VirtualBox's or DisplayLink's.
+    - A nearly full drive still gets the small fixes. If the drive is full or
+      the update source is switched off, the Update Center says so, and a
+      button turns the source back on.
+    - Xfce edition: Start search copes with Vietnamese typing, so "tẻm" still
+      finds Terminal, and pressing Enter right after typing opens the app you
+      meant. Showing a download in its folder opens Files. No more "connected"
+      message each time you log in.
+    - Cinnamon edition: desktop icons stay put after you change the look. The
+      taskbar keeps its shape when you scale the screen to 200% and back.
+    - Low screens such as 1280x800 and 1366x768: the power menu in Control
+      Center fits, with nothing cut off at the bottom.
+    - Encrypted drives: the password prompt at startup now has a box, with a
+      dot for each character.
+    - If you have an office suite, .csv files open in it and no longer in the
+      text editor.
+    - New 1.7.0.3 ISOs: installing next to Windows is safer. The installer
+      checks that Windows is fully shut down before it changes the drive, and
+      if not, tells you what to do. If you erase the drive and turn on
+      encryption, the installer now asks before it wipes anything, and Go Back
+      leaves your files as they were. A computer installed over an older
+      CaramOS without formatting now starts normally, no longer with the old
+      kernel. The Wi-Fi page and recovery key page are now in Vietnamese when
+      you install in Vietnamese.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:35:11 +0700
 
 caramos-ota (1.7.0.2-0caramos1) noble; urgency=medium
 

@@ -28,8 +28,9 @@ PACKAGE = "caramos-app-center"
 RELEASES_URL = "https://github.com/VN-Linux-Family/CaramOS-app-center/releases"
 MANIFEST_URL = f"{RELEASES_URL}/latest/download/latest.json"
 KEYRING = Path("/usr/share/caramos-ota/keys/caramos-app-center-release.gpg")
-# caramos-convert leaves it on a Linux Mint 27 that has become CaramOS: no repository has the App Center, and the daily check
-# alone never installs one that is absent, for its owner may have removed it. It goes as soon as the App Center is there.
+# caramos-convert leaves it on a Linux Mint that has become CaramOS, and the postinst on one that became it earlier: no
+# repository has the App Center, and the daily check alone never installs one that is absent, for its owner may have removed
+# it. Only whether it is there counts. It goes as soon as the App Center is there.
 WANTED = Path("/var/lib/caramos-ota/app-center-wanted")
 
 VERSION_RE = re.compile(r"^[0-9][0-9A-Za-z.+~]{0,40}$")

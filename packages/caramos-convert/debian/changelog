@@ -22,6 +22,8 @@ caramos-convert (1.0.3) noble; urgency=medium
   * A software source that stops answering after you said yes ends the
     download with "Try again", instead of asking the same question again for
     as long as its server is away.
+  * The App Center comes too, with the first check for updates after the
+    conversion: no package source has it.
   * How far the conversion is can be read by everybody on the computer; what
     it found, and its log, by the administrators alone.
 

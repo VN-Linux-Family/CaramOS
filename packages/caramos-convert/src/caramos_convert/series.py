@@ -27,7 +27,7 @@ class Series:
 
 SHARE = "usr/share/caramos-convert/apt"
 _XFCE = ("xfce4-panel", "libxfce4panel-2.0-4", "xfdesktop4", "xfdesktop4-data")
-NOBLE = Series("22.3", "CaramOS 1.7", SHARE, {"xfce": _XFCE})
+NOBLE = Series("22.3", "CaramOS 1.7", SHARE, {"xfce": _XFCE}, app_center=True)
 RESOLUTE = Series("27", "CaramOS 2", f"{SHARE}-resolute",
                   {"xfce": (*_XFCE, "xfce4-settings", "xfce4-helpers", "xfce4-taskmanager")},
                   ("language-pack-vi", "language-pack-gnome-vi", "hunspell-vi"), app_center=True)

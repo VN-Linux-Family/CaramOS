@@ -158,6 +158,28 @@ class AppCenterUpdateTests(unittest.TestCase):
             app_center.update_installed_app_center()  # Removed by its owner since: it stays away.
         self.assertEqual(len(self.apt_calls), 1)
 
+    def test_a_computer_that_was_converted_before_gets_the_mark_once(self) -> None:
+        """The postinst, on an upgrade from before 1.7.0.4. Not without a conversion, not later, and not where the App Center
+        has been: its owner may have removed it."""
+        postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
+        begin = postinst.index("        # A Linux Mint that caramos-convert made")
+        part = postinst[begin:postinst.index("        # Files (Nemo)", begin)]
+        removed = "2026-12-26 10:00:00 remove caramos-app-center:all 1.4.6 <none>\n"
+        for old, converted, log, marked in (
+                ("1.7.0.3-0caramos1", True, "", True), ("1.7.0.4~test1-0caramos1", True, "", True),
+                ("1.7.0.3-0caramos1", False, "", False), ("1.7.0.4-0caramos1", True, "", False),
+                ("", True, "", False), ("1.7.0.3-0caramos1", True, removed, False)):
+            with self.subTest(old=old, converted=converted, log=log), tempfile.TemporaryDirectory() as name:
+                root = Path(name)
+                for folder in ("var/lib/caramos-ota", "var/lib/caramos/before-caramos", "var/log"):
+                    (root / folder).mkdir(parents=True)
+                if converted:
+                    (root / "var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt").touch()
+                (root / "var/log/dpkg.log").write_text(log, encoding="utf-8")
+                subprocess.run(["sh", "-euc", part, "postinst", "configure", old], check=True,
+                               env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "DPKG_ROOT": name})
+                self.assertEqual((root / "var/lib/caramos-ota/app-center-wanted").exists(), marked)
+
     def test_daily_check_logs_failures_instead_of_raising(self) -> None:
         def offline(url, _target, _limit):
             raise app_center.AppCenterUpdateError(f"cannot download {url}")

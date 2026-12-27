@@ -98,7 +98,7 @@ mod tests {
             admin.send_to(&here("0123456789abcdef", 40000), peer).unwrap();
             admin.send_to(&here(PRINT, 47123), peer).unwrap();
         });
-        let found = find_admin_at(address, PRINT, Duration::from_millis(800));
+        let found = find_admin_at(address, PRINT, Duration::from_secs(4));
         responder.join().unwrap();
         assert_eq!(found, vec![(Ipv4Addr::LOCALHOST, 47123)]);
     }

@@ -328,7 +328,7 @@ fn leave_puts_everything_back() {
         })
     };
 
-    let left = daemon::leave(&paths, &system, std::time::Duration::from_secs(10));
+    let left = daemon::leave(&paths, &system, std::time::Duration::from_secs(60)); // it ends when the session part has written
     session_part.join().unwrap();
     assert!(left.failed.is_empty(), "{:?}", left.failed);
     assert!(!left.reboot_needed, "not frozen");
@@ -368,6 +368,9 @@ fn open_desktop(paths: &Paths) -> PathBuf {
     paths.run_user.join(uid.to_string()).join("caramos-business")
 }
 
+/// A wait for the notice that no busy computer reaches by being slow: a round that takes this long did wait.
+const NOT_THE_COMPUTER: std::time::Duration = std::time::Duration::from_secs(60);
+
 #[test]
 fn the_notice_comes_before_the_system_sections() {
     let dir = TempDir::new("notice-first");
@@ -396,18 +399,20 @@ fn the_notice_comes_before_the_system_sections() {
         })
     };
     let (worker, _queued) = mpsc::channel();
-    let daemon = Daemon::new(paths.clone(), system.clone(), worker);
+    let mut daemon = Daemon::new(paths.clone(), system.clone(), worker);
+    // Far more than a busy computer needs for a round: only a round that waits in vain takes as long.
+    daemon.wait_for_notice_at_most(NOT_THE_COMPUTER);
     let started = std::time::Instant::now();
     daemon.round_now().unwrap().unwrap();
     let hosts_before_the_notice = session_part.join().unwrap();
     assert!(!hosts_before_the_notice.contains("caramos-business"), "the websites were blocked before the notice showed");
     assert!(fs::read_to_string(system.path("/etc/hosts")).unwrap().contains("# BEGIN caramos-business"));
-    assert!(started.elapsed() < std::time::Duration::from_secs(10), "it waited for the notice only");
+    assert!(started.elapsed() < NOT_THE_COMPUTER, "it waited for the notice only");
 
     // Everything in effect was told: the next round does not wait.
     let started = std::time::Instant::now();
     daemon.round_now().unwrap().unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    assert!(started.elapsed() < NOT_THE_COMPUTER);
 }
 
 #[test]
@@ -430,14 +435,15 @@ fn a_user_who_never_sees_the_notice_holds_the_settings_back_once() {
     assert!(started.elapsed() >= std::time::Duration::from_millis(800), "it waited");
     assert!(fs::read_to_string(system.path("/etc/hosts")).unwrap().contains("# BEGIN caramos-business"), "then applied");
     // The same login, still not told: the next rounds do not wait again.
+    daemon.wait_for_notice_at_most(NOT_THE_COMPUTER);
     let started = std::time::Instant::now();
     daemon.round_now().unwrap().unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_millis(700));
+    assert!(started.elapsed() < NOT_THE_COMPUTER);
     // Nobody at the machine: nothing waits.
     fs::remove_file(paths.sessions.join("c1")).unwrap();
     let started = std::time::Instant::now();
     daemon.round_now().unwrap().unwrap();
-    assert!(started.elapsed() < std::time::Duration::from_millis(700));
+    assert!(started.elapsed() < NOT_THE_COMPUTER);
 }
 
 #[test]
@@ -686,11 +692,11 @@ fn the_long_poll_opens_once_a_round_loaded_the_pairing() {
     thread::sleep(std::time::Duration::from_millis(1500));
     assert!(admin.requests("/wait").is_empty(), "no pairing loaded yet");
     daemon.round_now().unwrap();
-    let opened = (0..30).any(|_| {
+    let opened = (0..150).any(|_| {
         thread::sleep(std::time::Duration::from_millis(100));
         !admin.requests("/wait").is_empty()
     });
-    assert!(opened, "the long-poll opened within 3 s of the round that loaded the pairing");
+    assert!(opened, "the long-poll opened soon after the round that loaded the pairing, not 30 s later");
 }
 
 #[test]

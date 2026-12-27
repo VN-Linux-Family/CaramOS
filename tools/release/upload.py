@@ -922,6 +922,8 @@ class _Checks:
         entries = self.entries(job.ppa, job.source)
         if not self.main and not self.stamped and any(entry.version == job.version for entry in entries):
             return  # check 10 answers for this number
+        # CaramOS 2 is on the same PPAs for another Ubuntu series, with higher numbers. A number itself is taken once
+        # per PPA, whatever its series.
         higher = [entry for entry in entries if entry.version == job.version or (
             entry.series in ("", job.series.ubuntu) and ppa.compare_versions(entry.version, job.version) >= 0)]
         if higher:

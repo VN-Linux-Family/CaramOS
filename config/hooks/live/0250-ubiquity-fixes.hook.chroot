@@ -1493,7 +1493,7 @@ PY
 # hỏi trước khi thu nhỏ Windows nói về "các thay đổi trước đó", hộp hỏi lần cuối khi xóa cả ổ đĩa chỉ kể tên thiết bị. Sửa: gọi là "Windows"; hai hộp nói
 # đúng việc sắp xảy ra và cái gì sẽ mất. Ngôn ngữ khác tiếng Việt và tiếng Anh giữ câu dịch của ubiquity.
 # Trang BitLocker: chữ mới nằm ở i18n.py phía trên; bỏ hình mã QR, vì nó dẫn tới trang tiếng Anh của Ubuntu và không đọc được trên nền tối. Trang tự chia ổ đĩa
-# nói trước rằng mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi phục. Trong menu khởi động: target-config/80caramos_windows_name.
+# khuyên lưu sẵn khóa khôi phục: Windows có thể hỏi một lần. Trong menu khởi động: target-config/80caramos_windows_name.
 python3 - "$MISC" "$PARTMAN" /usr/share/ubiquity/gtk/stepPartAsk.ui <<'PY'
 import re
 import sys
@@ -1574,10 +1574,10 @@ bitlocker_new = """    def show_page_advanced(self):
             self.page_advanced.get_child().attach(self.caramos_bitlocker, 0, 4, 1, 1)  # below all the rest
         if hasattr(self, 'caramos_bitlocker'):
             self.caramos_bitlocker.set_text(
-                'Ổ Windows đang khóa bằng BitLocker. Cài xong, mỗi lần mở Windows từ menu của CaramOS sẽ phải nhập khóa khôi '
-                'phục 48 số.' if lang == 'vi' else
-                'Your Windows drive is locked with BitLocker. After the installation, Windows will ask for its 48-digit '
-                'recovery key every time you start it from the CaramOS menu.')
+                'Ổ Windows đang khóa bằng BitLocker. Bạn nên lưu sẵn khóa khôi phục (48 số) trước khi cài: lần đầu mở lại, '
+                'Windows có thể hỏi khóa này.' if lang == 'vi' else
+                'Your Windows drive is locked with BitLocker. Save its 48-digit recovery key before you install: Windows may '
+                'ask for it the first time it starts again.')
             self.caramos_bitlocker.set_visible(locked)
 
     def progress_start("""

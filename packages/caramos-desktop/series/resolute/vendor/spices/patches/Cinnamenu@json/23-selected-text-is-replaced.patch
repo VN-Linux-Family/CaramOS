@@ -1,0 +1,26 @@
+Ctrl+A and another word with Lotus on: the new word takes the place of the old one. The menu searched for "tepmay chieu".
+
+--- a/5.8/display.js
++++ b/5.8/display.js
+@@ -40,11 +40,18 @@
+         // CaramOS: an input method changes its preedit (a word still being composed) without text-changed.
+         let composing = false;
+         this.displaySignals.connect(this.searchView.searchEntryText, 'cursor-changed', () => {
+-            const now = this.searchView.searchEntryText.has_preedit();
+-            if (now || composing) {
++            const text = this.searchView.searchEntryText;
++            const now = text.has_preedit();
++            const before = composing;
++            composing = now;
++            // What is selected goes with the first letter held, as it does without an input method: Clutter leaves it
++            // until the word is handed over, and both were searched for together.
++            if (now && !before && text.get_selection()) {
++                text.delete_selection();
++            }
++            if (now || before) {
+                 this.applet._onSearchTextChanged();
+             }
+-            composing = now;
+         });
+         this.displaySignals.connect(
+             this.searchView.searchEntryText,

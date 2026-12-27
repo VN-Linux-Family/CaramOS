@@ -39,6 +39,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | --- | --- | --- |
 | `caramos-branding` | `10-identity` | `os-release`, `lsb-release`, `issue`, `issue.net` and Mint's `info` as links into `/etc/caramos/identity/`, which caramos-ota writes |
 | | `20-boot` | `60_caramos.cfg` for the boot menu, on `resolute` also `70_caramos-kernel.cfg` (an unfinished kernel without an initrd is never the first entry), the boot screen, Mint's own files put back, and Mint's `50_linuxmint.cfg` hidden, because only one file may set the name |
+| | `25-windows` (only 2.x, `series/resolute/`) | the menu entry of a Windows with BitLocker ([Windows with BitLocker](#windows-with-bitlocker)) |
 | | `30-greeter` | the style of the login screen |
 | | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
 | | `50-artwork` | the dependency on `caramos-artwork` |
@@ -66,6 +67,26 @@ are in [packages/xfce4-caramos-plugin/README.md](../xfce4-caramos-plugin/README.
 of 1.x, and `tests/test_xfce_defaults.py` holds their checksums: a default changed on purpose gets its new checksum
 there. A default reaches new accounts, the live session's among them; an account that exists keeps its own copy unless
 a per-user step changes it (the table below).
+
+## Windows with BitLocker
+
+BitLocker keeps its key in the TPM, bound to what the TPM measured at the start. A Windows that was locked while the
+firmware started it (bound to PCR 7 and 11) asks for its 48 digits as soon as GRUB stands before it. CaramOS 2.x lets the
+firmware start such a Windows:
+
+1. `/usr/libexec/caramos/windows-with-bitlocker` finds it at each `update-grub`: UEFI, a drive with BitLocker whose header
+   says PCR 7, and an entry for its loader in the firmware's list. In every other case the menu has GRUB's own entry.
+2. `/etc/grub.d/30_caramos-windows` writes the entry "Windows". It starts CaramOS's kernel with
+   `/boot/grub/caramos-windows` as the first program, before a disk is opened or a password asked.
+3. That program sets `BootNext`, which counts for one start, and restarts. When something is missing it says what, in
+   Vietnamese and English, and CaramOS starts.
+
+A Windows that was locked while it was started from our menu is bound to PCR 0, 2, 4 and 11: there GRUB's entry asks for
+nothing and the firmware's would. After its key was entered Windows binds itself to the way it was just started, without
+Secure Boot also to 0, 2, 4 and 11; so where our menu already has the firmware start it, that entry stays. A firmware that
+does not follow `BootNext` gets GRUB's entry back. Windows can change the binding while CaramOS is off, so
+`caramos-windows-menu.timer` looks once after each start and writes the menu again only when it no longer fits.
+`tests/test_windows_bitlocker.py` tests the three programs with files made there; the start itself needs a real Windows.
 
 ## One source, two series
 

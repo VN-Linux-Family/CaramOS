@@ -312,6 +312,11 @@ impl Store {
         self.dir.join("commands.json")
     }
 
+    /// The logouts that wait for somebody with unsaved work (0600, root's).
+    pub fn waiting_path(&self) -> PathBuf {
+        self.dir.join("waiting.json")
+    }
+
     /// Present while the daemon found this disk to be a clone of the paired machine (PROTOCOL.md part 2 "Cloned
     /// disks"): the session parts and the window read it; nothing is applied or reported meanwhile.
     pub fn clone_path(&self) -> PathBuf {
@@ -359,7 +364,7 @@ impl Store {
     /// follows from it, the command record, the approval, the clone mark, the tickets and the public admin.json.
     /// managed.json goes separately, once everything is back.
     pub fn remove_pairing_state(&self) {
-        for name in ["policy.json", "effective.json", "commands.json", "approval.json", "clone.json", "admin.json", "maintenance.json"] {
+        for name in ["policy.json", "effective.json", "commands.json", "waiting.json", "approval.json", "clone.json", "admin.json", "maintenance.json"] {
             let _ = fs::remove_file(self.dir.join(name));
         }
         let _ = fs::remove_dir_all(self.tickets_dir());

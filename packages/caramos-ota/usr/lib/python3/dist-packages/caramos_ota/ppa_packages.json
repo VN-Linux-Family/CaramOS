@@ -2,7 +2,7 @@
   "may_remove": {},
   "packages": {
     "caramos-artwork": "0.2.1+26.04.1",
-    "caramos-business": "0.4.9+26.04.1",
+    "caramos-business": "0.4.10+26.04.1",
     "caramos-canon-capt-libs": "1.0",
     "caramos-gtk-trim": "1.0.0+26.04.1",
     "caramos-ky-so": "0.1.3+26.04.1",
@@ -34,7 +34,7 @@
     "veyon-master": "4.11.7+repack1-0caramos4+26.04.1",
     "veyon-plugins": "4.11.7+repack1-0caramos4+26.04.1",
     "veyon-service": "4.11.7+repack1-0caramos4+26.04.1",
-    "xfce4-caramos-plugin": "2.25.2+26.04.1",
+    "xfce4-caramos-plugin": "2.25.3+26.04.1",
     "xfce4-docklike-plugin": "0.5.1-2caramos2",
     "xfce4-helpers": "4.20.1-1ubuntu2+caramos2",
     "xfce4-panel": "4.20.7-1caramos1",

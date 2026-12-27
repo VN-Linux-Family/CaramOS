@@ -5,6 +5,7 @@
 //! |---|---|
 //! | message | read, closed |
 //! | countdown | now, postpone, timeout |
+//! | unsaved | logout, stay |
 //! | consent | view, control, refuse (after 60 s: refuse) |
 //! | banner | stop |
 //! | notice | ok |
@@ -25,6 +26,7 @@ pub fn answers(kind: &str) -> &'static [&'static str] {
     match kind {
         "message" => &["read", "closed"],
         "countdown" => &["now", "postpone", "timeout"],
+        "unsaved" => &["logout", "stay"],
         "consent" => &["view", "control", "refuse"],
         "banner" => &["stop"],
         "notice" | "frozen" => &["ok"],

@@ -922,6 +922,11 @@ class ResultTextTests(unittest.TestCase):
         self.assertEqual("It was sent while the machine was off or restarting, so it was not done.",
                          state_text("expired", text.BEFORE_THIS_BOOT, "lock"))
         self.assertEqual("It came too late and was not done.", state_text("expired", "the command expired at …", "lock"))
+        # A logout that still waits for an answer, and one that the person did not want.
+        waits = f"còn việc chưa lưu, {text.STILL_WAITS}: lan"
+        self.assertEqual(f"Not done yet: {waits}", state_text("ignored", waits, "logout"))
+        self.assertIn(text.STILL_WAITS, (ROOT / "agent/src/relay.rs").read_text(encoding="utf-8"))
+        self.assertEqual("Not done: chưa đăng xuất: lan", state_text("ignored", "chưa đăng xuất: lan", "logout"))
         self.assertEqual("The employee refused.", state_text("refused", "người dùng từ chối", "remote_help"))
         self.assertEqual("Done: chạy 19 giây (control), người dùng dừng",
                          state_text("done", "chạy 19 giây (control), người dùng dừng", "remote_help"))
@@ -1117,6 +1122,76 @@ class KeepPlaceTests(unittest.TestCase):
         before, after = eval(result.stdout.strip().splitlines()[-1])[0]  # noqa: S307 - our own printed list
         self.assertEqual(124, before, "the steps were on the screen, 124 px from its top")
         self.assertLessEqual(abs(before - after), 1, (before, after))
+
+
+class PromptFocusTests(unittest.TestCase):
+    """What Enter presses when a question comes up while somebody types: never what loses their work. The focus was asked for
+    before the button was in the window, and GTK gave it to the first one, "Log out" (seen on Xfce, 27 December 2026)."""
+
+    CHECK = """if True:
+        import gi
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Adw", "1")
+        from gi.repository import Adw, GLib, Gtk
+        from caramos_business.ui import prompts
+
+        cases = [("unsaved", []), ("countdown", ["--action", "shutdown", "--seconds", "600", "--postpones-left", "2",
+                                                 "--postpone-minutes", "15"]),
+                 ("countdown", ["--action", "restart", "--seconds", "600", "--postpones-left", "0",
+                                "--postpone-minutes", "0"])]
+        found = []
+
+        def activate(app):
+            app.hold()
+
+            def run(index):
+                if index == len(cases):
+                    app.quit()
+                    return False
+                kind, options = cases[index]
+                window = prompts.build(kind, prompts.parse(kind, options), app, found.append)
+                GLib.timeout_add(300, press, index, window)
+                return False
+
+            def press(index, window):
+                focus = window.get_focus()
+                if isinstance(focus, Gtk.Button):
+                    focus.emit("clicked")
+                else:
+                    found.append("nothing")
+                window.destroy()
+                run(index + 1)
+                return False
+
+            run(0)
+
+        application = Adw.Application(application_id="net.vietnamlinuxfamily.CaramOSBusinessTest")
+        application.connect("activate", activate)
+        application.run([])
+        print(found)
+    """
+
+    def test_enter_never_loses_work(self) -> None:
+        broadwayd = shutil.which("gtk4-broadwayd")
+        if broadwayd is None:
+            self.skipTest("gtk4-broadwayd is not installed")
+        display = f":{230 + os.getpid() % 100}"
+        with tempfile.TemporaryDirectory() as runtime:
+            server = subprocess.Popen([broadwayd, display], env=dict(os.environ, XDG_RUNTIME_DIR=runtime),
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.addCleanup(server.wait, 10)
+            self.addCleanup(server.terminate)
+            socket = Path(runtime) / f"broadway{int(display[1:]) + 1}.socket"
+            for _ in range(300):
+                if socket.exists():
+                    break
+                time.sleep(0.1)
+            result = subprocess.run([sys.executable, "-c", self.CHECK], capture_output=True, text=True, timeout=60,
+                                    env=dict(os.environ, GDK_BACKEND="broadway", BROADWAY_DISPLAY=display,
+                                             XDG_RUNTIME_DIR=runtime, PYTHONDONTWRITEBYTECODE="1",
+                                             PYTHONPATH=str(ROOT / "usr/lib/python3/dist-packages")))
+        self.assertEqual(0, result.returncode, result.stderr[-2000:])
+        self.assertEqual("['stay', 'postpone', 'nothing']", result.stdout.strip().splitlines()[-1])
 
 
 class FormDialogTests(unittest.TestCase):

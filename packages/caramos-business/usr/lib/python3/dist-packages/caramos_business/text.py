@@ -12,6 +12,8 @@ from .i18n import _, ngettext
 # The agent's detail for a lock, message, restart and the like issued before the machine's current boot (PROTOCOL.md
 # part 2, "Signed commands").
 BEFORE_THIS_BOOT = "trước lần khởi động này"
+# In the agent's detail for a logout while somebody is asked about unsaved work: another result follows.
+STILL_WAITS = "máy đang chờ người dùng trả lời"
 DAY_MONTH = re.compile(r"^\s*(\d{1,2})\s*/\s*(\d{1,2})\s*$")
 DAY_MONTH_YEAR = re.compile(r"^\s*(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})\s*$")
 

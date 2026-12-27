@@ -227,6 +227,13 @@ class PackageTests(CheckCase):
         offer, _ = checks.look(self.machine.view(), "cinnamon", "22.1", "xia", timeshift="ready")
         self.assertEqual([problem.code for problem in offer.problems], ["not-out-yet"])
 
+    def test_a_pin_is_no_release_that_comes_out(self) -> None:
+        """Every package is there, and this computer is told not to take one: waiting would never end."""
+        self.machine.write("/etc/apt/preferences.d/mine", "Package: caramos-ota\nPin: version *\nPin-Priority: -1\n")
+        [(code, words)] = self.found()
+        self.assertEqual(code, "solver")
+        self.assertIn("caramos-ota", words)
+
     def test_what_the_person_has_to_do_is_said_too(self) -> None:
         self.machine.release_halfway_out()
         self.machine.installed("broken", status="install ok unpacked")

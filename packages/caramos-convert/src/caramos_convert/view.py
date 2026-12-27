@@ -289,12 +289,16 @@ class View:
 
     def not_out_yet(self) -> list[str]:
         """The packages of a release of CaramOS that the others of it ask for, and that no source has in that version yet.
-        Launchpad's index has one version of each package, so there is no older set to take instead."""
-        known, short = self.candidates(list(RELEASE)), []
-        for fields in known.values():
+        Launchpad's index has one version of each package, so there is no older set to take instead. A version that is there
+        and that apt may not take, because of a pin of the person's, is no reason to wait: nothing would ever change."""
+        there: dict[str, list[str]] = {}
+        for fields in self._shown("--all-versions", RELEASE):
+            there.setdefault(fields["Package"], []).append(fields["Version"])
+        short: list[str] = []
+        for fields in self.candidates(list(RELEASE)).values():
             for part in ",".join((fields.get("Pre-Depends", ""), fields.get("Depends", ""))).split(","):
                 match = NEEDS.fullmatch(part)
-                if match and match[1] in RELEASE and match[1] not in short and not _is_met(known.get(match[1]), match[2], match[3]):
+                if match and match[1] in RELEASE and match[1] not in short and not _is_met(there.get(match[1], []), match[2], match[3]):
                     short.append(match[1])
         return short
 
@@ -417,13 +421,17 @@ class View:
 
     def candidates(self, names: list[str]) -> dict[str, dict[str, str]]:
         """The fields of the version that apt would install, for each of the packages that it knows."""
-        shown = self._run(self._look("show", "--no-all-versions", *names, program="apt-cache"))
-        found = {}
-        for stanza in shown.stdout.split("\n\n"):
-            fields = dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
-            if "Package" in fields:
-                found.setdefault(fields["Package"], fields)
+        found: dict[str, dict[str, str]] = {}
+        for fields in self._shown("--no-all-versions", names):
+            found.setdefault(fields["Package"], fields)
         return found
+
+    def _shown(self, which: str, names: Sequence[str]) -> list[dict[str, str]]:
+        """The fields of each version that `apt-cache show` has for the packages."""
+        shown = self._run(self._look("show", which, *names, program="apt-cache"))
+        stanzas = [dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
+                   for stanza in shown.stdout.split("\n\n")]
+        return [fields for fields in stanzas if "Package" in fields]
 
     def states(self) -> dict[str, tuple[str, str]]:
         """What dpkg says of each package: what the person wants (`install`, `hold`) and what it is (`installed`, or
@@ -615,11 +623,12 @@ def without_credentials(text: str) -> str:
     return CREDENTIALS.sub("", text)
 
 
-def _is_met(fields: dict[str, str] | None, relation: str | None, version: str | None) -> bool:
-    if fields is None or not relation:
-        return fields is not None
-    command = ["dpkg", "--compare-versions", fields["Version"], relation, version]
-    return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, check=False).returncode == 0
+def _is_met(there: list[str], relation: str | None, version: str | None) -> bool:
+    """Whether one of the versions that are there is enough."""
+    if not relation:
+        return bool(there)
+    return any(subprocess.run(["dpkg", "--compare-versions", one, relation, version], stdin=subprocess.DEVNULL,
+                              capture_output=True, check=False).returncode == 0 for one in there)
 
 
 def _changes(output: str) -> Simulation:

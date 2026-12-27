@@ -694,6 +694,15 @@ class PackageTests(CheckCase):
             with self.subTest(version=version, out=True):
                 self.assertEqual(self.found(), [])
 
+    def test_a_pin_is_no_release_that_comes_out(self) -> None:
+        """No waiting helps this computer, so the person is told to write to us."""
+        ppa = self.machine.new[PPA]
+        for name in ("caramos-desktop-cinnamon", "caramos-settings-common"):
+            ppa.add(name, "2.0.0", depends="caramos-ota (>= 2.0.0~)")
+        self.machine.write("/etc/apt/preferences.d/mine", "Package: caramos-ota\nPin: version 2*\nPin-Priority: -1\n")
+        self.assertIn("solver", [code for code, _ in self.found()])
+        self.assertNotIn("missing", [code for code, _ in self.found()])
+
     def test_mint_is_the_old_one(self) -> None:
         self.machine.new[MINT].stanzas.pop(("base-files", NEW_BASE))
         self.machine.new[MINT].add("base-files", "13ubuntu10mint22.3.1")

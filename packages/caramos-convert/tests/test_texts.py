@@ -249,7 +249,8 @@ class CodeTests(unittest.TestCase):
         self.assertTrue(texts.only_waits(offer))
         self.assertFalse(texts.only_waits({"problems": []}))
         self.assertFalse(texts.only_waits({"problems": [*offer["problems"], {"code": "held", "detail": "a", "stops": True}]}))
-        for lang, words in (("vi", ("máy chưa bị thay đổi gì", "khoảng một giờ")), ("en", ("nothing on this computer has changed", "an hour"))):
+        for lang, words in (("vi", ("máy chưa bị thay đổi gì", "khoảng một giờ", "Sang hôm sau", "caramos.vietnamlinuxfamily.net")),
+                            ("en", ("nothing on this computer has changed", "an hour", "tomorrow", "caramos.vietnamlinuxfamily.net"))):
             sentence, command = texts.problem(lang, "not-out-yet", "E: x")
             for word in words:
                 self.assertIn(word, sentence)

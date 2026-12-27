@@ -338,7 +338,7 @@ PROBLEMS = {
         "disk": "Ổ chứa {folder} chỉ còn trống {free}, mà cần ít nhất {needed}. Bạn dọn bớt rồi {again}.",
         "solver": "Chưa tính được cách cài CaramOS lên máy này. Lời báo của apt nằm trong phần Chi tiết.",
         "not-out-yet": "CaramOS đang ra bản mới, máy chưa bị thay đổi gì. Bạn thử lại sau khoảng một giờ, có lúc phải đợi vài "
-                       "tiếng.",
+                       "tiếng. Sang hôm sau vẫn chưa được thì bạn nhắn cho CaramOS ở trang caramos.vietnamlinuxfamily.net.",
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
         "mint-mirror": "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho khác rồi "
                        "{again}.",
@@ -379,7 +379,8 @@ PROBLEMS = {
                 "{again}.",
         "solver": "apt found no way to install CaramOS here. Its own words are under Details.",
         "not-out-yet": "A new version of CaramOS is on its way out, and nothing on this computer has changed. Try again in "
-                       "about an hour; now and then it takes a few hours.",
+                       "about an hour; now and then it takes a few hours. If it still does not work tomorrow, write to "
+                       "CaramOS through caramos.vietnamlinuxfamily.net.",
         "mint-target": "Mint has a release newer than 22.3, and CaramOS 1.7 cannot take a computer there yet.",
         "mint-mirror": "The mirror this computer downloads from does not have Linux Mint 22.3 yet. Choose another mirror "
                        "in Software Sources, then {again}.",

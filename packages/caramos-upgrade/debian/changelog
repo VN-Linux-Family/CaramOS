@@ -40,8 +40,11 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     this version".
   * The English was read through, and the Vietnamese says "tệp" everywhere,
     no longer "file".
+  * In the hours in which a new CaramOS 2 comes out, it names the package that
+    is still missing and says to try again later. It used to say that no way
+    to upgrade was found, and to write to us.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:40:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:18:00 +0700
 
 caramos-upgrade (0.1.0) noble; urgency=medium
 

@@ -9,21 +9,21 @@ caramos-convert (1.1.0) noble; urgency=medium
   * The English was read through, and the Vietnamese says "tệp" everywhere,
     no longer "file".
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:37:11 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:18:00 +0700
 
-caramos-convert (1.0.4) UNRELEASED; urgency=medium
+caramos-convert (1.0.4) noble; urgency=medium
 
-  * While a new release of CaramOS is on its way out, which takes some hours
-    each time, a Linux Mint cannot be converted. The program now says that
-    nothing has changed on the computer and to try again in about an hour,
-    no longer under "To fix before the change", and in a terminal it ends
-    with an exit code of its own, 6.
-  * A release that begins to come out when the packages are downloaded
-    already no longer stops the conversion: it goes on with the ones that
-    were downloaded and tried, and CaramOS updates itself afterwards. A
-    conversion that was cut goes on in these hours too.
+  * Each time a new CaramOS comes out, there are some hours in which a Linux
+    Mint cannot be converted yet. The program now says so: nothing on the
+    computer has changed, there is nothing to fix, and you can try again in
+    about an hour. If it still does not work the next day, it says where to
+    write to us. In a terminal it ends with an exit code of its own, 6.
+  * A new CaramOS that begins to come out after the packages were downloaded
+    no longer stops the conversion. It goes on with the packages that were
+    downloaded and tried, and CaramOS updates itself afterwards. A conversion
+    that was cut off goes on in these hours too.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 20:30:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:16:46 +0700
 
 caramos-convert (1.0.3) noble; urgency=medium
 

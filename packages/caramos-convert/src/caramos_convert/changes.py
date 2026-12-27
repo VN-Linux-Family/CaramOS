@@ -301,9 +301,11 @@ def merged(path: str) -> str:
     return MERGED.sub(lambda match: f"/usr{match[0]}", path)
 
 
-def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str]) -> tuple[list[Path], collections.Counter[str]]:
+def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str],
+                  written: Iterable[re.Pattern[str]] = WRITTEN_BY_PROGRAMS) -> tuple[list[Path], collections.Counter[str]]:
     """The paths that a conversion may not touch, and how many there are of each kind. `moved`: what the journal of the
-    copy has moved aside."""
+    copy has moved aside. `written`: where programs write, so that a change there is nobody's loss."""
+    written = tuple(written)
     ours = {merged(str(path)) for path in (*moved, *MINT_LISTS, *OUR_FILES, *LEFTOVERS)}
     found: list[Path] = []
     counted: collections.Counter[str] = collections.Counter()
@@ -317,6 +319,6 @@ def of_the_system(changes: Iterable[Change], known: Owners, moved: Iterable[str]
             counted[change.kind] += 1
         elif change.is_one():
             counted[change.kind] += 1
-            if not any(pattern.match(path) for pattern in WRITTEN_BY_PROGRAMS):
+            if not any(pattern.match(path) for pattern in written):
                 found.append(change.path)
     return found, counted

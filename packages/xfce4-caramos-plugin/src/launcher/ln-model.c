@@ -125,7 +125,7 @@ intern (LnModel *model, GarconMenuItem *item)
 {
   const char *id = garcon_menu_item_get_desktop_id (item);
   GFile *file = garcon_menu_item_get_file (item);
-  const LnName *vi;
+  const LnName *vi, *words;
   const char *own;
   GString *hay;
   LnApp *app;
@@ -151,8 +151,10 @@ intern (LnModel *model, GarconMenuItem *item)
       g_string_append_printf (hay, " %s", own);
       app->folded_own = ln_fold (own);
     }
-  if (vi != NULL && vi->keywords != NULL)
-    g_string_append_printf (hay, " %s", vi->keywords);
+  /* CaramOS's words also for an app with a Vietnamese name of its own ("giới thiệu" finds "Thông tin hệ thống"). */
+  words = ln_names_wanted () ? ln_names_lookup (id) : NULL;
+  if (words != NULL && words->keywords != NULL)
+    g_string_append_printf (hay, " %s", words->keywords);
   if (garcon_menu_item_get_generic_name (item) != NULL)
     g_string_append_printf (hay, " %s", garcon_menu_item_get_generic_name (item));
   for (GList *k = garcon_menu_item_get_keywords (item); k != NULL; k = k->next)
@@ -338,18 +340,132 @@ ln_model_load_finish (GAsyncResult *result, GError **error)
 
 /* ---- search ---- */
 
+/* With Vietnamese typing on, a word that is not Vietnamese loses the letters Telex takes for marks: "term" comes as "tẻm",
+ * "word" as "ửod" or "wỏd". Which key made which mark is known, where it was typed is not: after its letter, anywhere up
+ * to the end of the word. So each place is tried, and a word stands for all of them. */
+#define TELEX_MARKS 3     /* a word with more marks is no foreign word */
+#define TELEX_LENGTH 16   /* letters; a longer word is searched as it is */
+
+typedef struct
+{
+  char key;
+  guint at; /* the first place in the word where it may have been typed */
+} TelexKey;
+
+/* Every word that BASE becomes with the keys from I on put back, into WORDS. */
+static void
+telex_put_back (const char *base, const TelexKey *keys, guint n, guint i, guint moved, GPtrArray *words)
+{
+  gsize length = strlen (base);
+
+  if (i == n)
+    {
+      g_ptr_array_add (words, g_strdup (base));
+      return;
+    }
+  for (gsize at = keys[i].at + moved; at <= length; at++)
+    {
+      g_autofree char *word = g_strdup_printf ("%.*s%c%s", (int) at, base, keys[i].key, base + at);
+
+      /* The keys of later letters only move when this one came before them; one place too many finds nothing. */
+      telex_put_back (word, keys, n, i + 1, i + 1 < n && at <= keys[i + 1].at + moved ? moved + 1 : moved, words);
+    }
+}
+
+/* WORD as the search compares it, and what it may have been before Telex changed it. */
+static GPtrArray *
+spellings (const char *word)
+{
+  GPtrArray *words = g_ptr_array_new_with_free_func (g_free);
+  g_autofree char *nfd = g_utf8_normalize (word, -1, G_NORMALIZE_NFD);
+  g_autoptr (GString) base = g_string_new (NULL);
+  TelexKey keys[TELEX_MARKS];
+  guint n = 0;
+  gboolean horn = FALSE;
+
+  g_ptr_array_add (words, ln_fold (word));
+  for (const char *p = nfd; p != NULL && *p != '\0'; p = g_utf8_next_char (p))
+    {
+      gunichar c = g_unichar_tolower (g_utf8_get_char (p));
+      char key = '\0';
+
+      if (c < 0x80)
+        {
+          g_string_append_c (base, (char) c);
+          continue;
+        }
+      switch (c)
+        {
+        case 0x0301: key = 's'; break;
+        case 0x0300: key = 'f'; break;
+        case 0x0309: key = 'r'; break;
+        case 0x0303: key = 'x'; break;
+        case 0x0323: key = 'j'; break;
+        case 0x0302: key = base->len > 0 ? base->str[base->len - 1] : '\0'; break;
+        case 0x0306: key = 'w'; break;
+        case 0x031b: /* "ươ" takes one w */
+          if (horn)
+            continue;
+          horn = TRUE;
+          key = 'w';
+          break;
+        case 0x0111:
+          g_string_append_c (base, 'd');
+          key = 'd';
+          break;
+        default: return words;
+        }
+      if (key == '\0' || n == TELEX_MARKS)
+        return words;
+      keys[n].key = key;
+      keys[n++].at = base->len;
+    }
+  if (n > 0 && base->len <= TELEX_LENGTH)
+    {
+      telex_put_back (base->str, keys, n, 0, 0, words);
+      /* A w by itself is typed as "ư": "word" begins with it. */
+      for (guint i = words->len; horn && i-- > 1;)
+        {
+          g_auto (GStrv) parts = g_strsplit (words->pdata[i], "uw", 2);
+
+          if (parts[0] != NULL && parts[1] != NULL)
+            g_ptr_array_add (words, g_strconcat (parts[0], "w", parts[1], NULL));
+        }
+    }
+  return words;
+}
+
+static gboolean
+has_word (const LnApp *app, const GPtrArray *word)
+{
+  for (guint i = 0; i < word->len; i++)
+    if (strstr (app->hay, word->pdata[i]) != NULL || strstr (app->tight, word->pdata[i]) != NULL)
+      return TRUE;
+  return FALSE;
+}
+
+static gboolean
+name_begins (const LnApp *app, const GPtrArray *word)
+{
+  for (guint i = 0; i < word->len; i++)
+    if (g_str_has_prefix (app->folded, word->pdata[i])
+        || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, word->pdata[i]))
+        || g_str_has_prefix (app->tight, word->pdata[i]))
+      return TRUE;
+  return FALSE;
+}
+
 GPtrArray *
 ln_model_search (LnModel *model, const char *query)
 {
-  g_autofree char *folded = ln_fold (query);
-  g_auto (GStrv) parts = g_strsplit_set (folded, " \t\n", -1);
-  g_autoptr (GPtrArray) words = g_ptr_array_new ();
+  g_auto (GStrv) parts = g_strsplit_set (query != NULL ? query : "", " \t\n", -1);
+  g_autoptr (GPtrArray) words = g_ptr_array_new_with_free_func ((GDestroyNotify) g_ptr_array_unref);
   GPtrArray *rank[4];
   GPtrArray *found = g_ptr_array_new ();
 
   for (guint i = 0; parts[i] != NULL; i++)
     if (parts[i][0] != '\0')
-      g_ptr_array_add (words, parts[i]);
+      g_ptr_array_add (words, spellings (parts[i]));
   if (words->len == 0)
     return found;
   for (guint r = 0; r < 4; r++)
@@ -360,14 +476,10 @@ ln_model_search (LnModel *model, const char *query)
       gboolean all = TRUE;
 
       for (guint w = 0; w < words->len && all; w++)
-        all = strstr (app->hay, words->pdata[w]) != NULL || strstr (app->tight, words->pdata[w]) != NULL;
+        all = has_word (app, words->pdata[w]);
       if (all)
         {
-          gboolean named = g_str_has_prefix (app->folded, words->pdata[0])
-                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]))
-                           || g_str_has_prefix (app->tight, words->pdata[0]);
-
-          g_ptr_array_add (rank[(named ? 0 : 2) + (app->settings ? 1 : 0)], app);
+          g_ptr_array_add (rank[(name_begins (app, words->pdata[0]) ? 0 : 2) + (app->settings ? 1 : 0)], app);
         }
     }
   for (guint r = 0; r < 4; r++)

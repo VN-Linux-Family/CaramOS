@@ -291,6 +291,16 @@ class UpdateWindowControllerTests(unittest.TestCase):
 
         self.assertEqual("no-update", self.stack.visible)
 
+    def test_the_password_is_asked_for_after_a_double_click(self) -> None:
+        """Asked at once, the second click fell on this window and the password window lost the keyboard (Xfce)."""
+        controller, order = self.make_controller({"release": "1.1"}), []
+        controller.start_upgrade()
+        with mock.patch.object(app.time, "sleep", side_effect=lambda seconds: order.append(seconds)), \
+                mock.patch.object(app, "run_upgrade_stream", side_effect=lambda _line: order.append("asked") or ("done", "")):
+            controller.thread.target()
+        self.assertEqual("asked", order[-1])
+        self.assertGreater(order[0], 0.4)  # GTK's double click
+
     def test_update_reuses_window_and_blocks_close(self) -> None:
         controller = self.make_controller({"release": "1.1"})
         original_window = controller.window

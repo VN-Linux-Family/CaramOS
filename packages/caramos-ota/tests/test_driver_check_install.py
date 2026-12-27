@@ -418,6 +418,135 @@ class HelperInstallTests(unittest.TestCase):
             ["bcmwl-kernel-source"], online=True, detect=detect, apt_codes=(0, 100))
         self.assertEqual((False, "apt"), (ok, error))
 
+    def failed_install(self, states, apt_codes=(0, 100, 0), goes_too=(), planned=("broadcom-sta-common", "broadcom-sta-dkms")):
+        """Broadcom's driver does not install. states: dpkg's packages before it and after it, in turn. planned: what
+        APT said beforehand that the install brings."""
+
+        rows = ["".join(f"{name} {state}\n" for name, state in one.items()) for one in states]
+        with mock.patch.object(helper, "_dpkg_states", side_effect=rows), \
+                mock.patch.object(helper, "_would_install", return_value=set(planned)), \
+                mock.patch.object(helper, "_would_go", side_effect=lambda names: {*names, *goes_too}):
+            return self.run_install(["broadcom-sta-dkms"], online=True, detect=FakeDetect({"broadcom-sta-dkms": {}}),
+                                    apt_codes=apt_codes)
+
+    BEFORE = {"dkms": "ii", "old-driver": "rc"}
+    BROKEN = {**BEFORE, "broadcom-sta-common": "ii", "broadcom-sta-dkms": "iF"}
+
+    def test_a_driver_that_does_not_build_is_taken_back(self) -> None:
+        """dpkg would fail at every later install, and the driver has put the open one's modules on a blacklist."""
+
+        (ok, _restart, _packages, error), calls, _events, _run = self.failed_install([self.BEFORE, self.BROKEN])
+        self.assertEqual((False, "apt"), (ok, error))
+        self.assertEqual(["apt-get", "purge", "-y", "--", "broadcom-sta-common", "broadcom-sta-dkms"], calls[-1])
+
+    def test_what_another_program_installed_meanwhile_stays(self) -> None:
+        """apt in a terminal, the App Center or the system update installed while this install waited for dpkg's lock."""
+
+        after = {**self.BROKEN, "vlc": "ii", "libvlc5": "ii"}
+        _result, calls, _events, _run = self.failed_install([self.BEFORE, after])
+        self.assertEqual(["apt-get", "purge", "-y", "--", "broadcom-sta-common", "broadcom-sta-dkms"], calls[-1])
+
+    def test_an_install_that_gave_up_waiting_for_the_lock_takes_nothing_back(self) -> None:
+        """apt-get ends with 100 after DPkg::Lock::Timeout while another program is in the middle of its own install."""
+
+        other = {**self.BEFORE, "linux-image-7.0.0-56-generic": "iF", "linux-modules-7.0.0-56-generic": "iU"}
+        _result, calls, _events, _run = self.failed_install([self.BEFORE, other])
+        self.assertEqual("install", calls[-1][1])
+
+    def test_nothing_is_taken_back_when_apt_could_not_say_what_comes(self) -> None:
+        _result, calls, _events, _run = self.failed_install([self.BEFORE, self.BROKEN], planned=())
+        self.assertEqual("install", calls[-1][1])
+
+    def test_what_the_install_brings_is_asked_of_apt(self) -> None:
+        said = ("NOTE: This is only a simulation!\n"
+                "Inst dkms [3.0.11-1ubuntu13] (3.0.11-1ubuntu14 Ubuntu:24.04/noble-updates [all])\n"
+                "Inst broadcom-sta-dkms (6.30.223.271-23ubuntu1 Ubuntu:24.04/noble [all])\n"
+                "Inst libfoo1:amd64 (1.0 Ubuntu:24.04/noble [amd64])\n"
+                "Conf broadcom-sta-dkms (6.30.223.271-23ubuntu1 Ubuntu:24.04/noble [all])\n")
+        for code, found in ((0, {"broadcom-sta-dkms", "libfoo1"}), (100, set())):
+            with self.subTest(code), mock.patch.object(helper.subprocess, "run",
+                                                       return_value=mock.Mock(returncode=code, stdout=said)) as run:
+                self.assertEqual(found, helper._would_install(["broadcom-sta-dkms"]))
+                self.assertEqual(["apt-get", "-s", "install", "-y", "--", "broadcom-sta-dkms"], run.call_args.args[0])
+
+    def test_an_install_that_broke_nothing_new_takes_nothing_back(self) -> None:
+        for after in (self.BEFORE, {**self.BEFORE, "broadcom-sta-common": "ii"}, {**self.BEFORE, "dkms": "iF"}):
+            with self.subTest(after):
+                _result, calls, _events, _run = self.failed_install([self.BEFORE, after])
+                self.assertEqual("install", calls[-1][1])
+
+    def test_nothing_else_goes_with_what_is_taken_back(self) -> None:
+        """The kernel's metapackage, half upgraded: without it no kernel update comes any more."""
+
+        _result, calls, events, _run = self.failed_install([self.BEFORE, self.BROKEN],
+                                                           goes_too=["linux-generic-hwe-24.04"])
+        self.assertEqual("install", calls[-1][1])
+        self.assertIn("linux-generic-hwe-24.04", events[-1]["line"])
+
+    def test_taking_back_that_fails_is_told(self) -> None:
+        (ok, _restart, _packages, error), _calls, events, _run = self.failed_install(
+            [self.BEFORE, self.BROKEN], apt_codes=(0, 100, 100))
+        self.assertEqual((False, "apt"), (ok, error))
+        self.assertIn("could not be removed again", events[-1]["line"])
+
+    def test_a_driver_that_dkms_only_skipped_is_not_installed_either(self) -> None:
+        """With old_kernel's switch dkms ignores a driver that does not build, and apt ends with 0."""
+
+        whole = {**self.BEFORE, "broadcom-sta-dkms": "ii"}
+        for unbuilt, ends in ((["broadcom-sta/6.30"], (False, "apt")), ([], (True, ""))):
+            with self.subTest(unbuilt), mock.patch.object(helper, "_unbuilt", side_effect=[set(), set(unbuilt)]):
+                (ok, _restart, _packages, error), calls, _events, _run = self.failed_install([self.BEFORE, whole],
+                                                                                             apt_codes=(0, 0, 0))
+                self.assertEqual(ends, (ok, error))
+                self.assertEqual("install" if ok else "purge", calls[-1][1])
+
+    MODULES = "linux-modules-nvidia-580-open-generic-hwe-24.04"
+
+    def nvidia_install(self, *, failing=(), kernels=("7.0.0-56-generic",), kept="", headers=True):
+        """NVIDIA's driver with ready-made modules, those of a kernel that is not here yet."""
+
+        detect = FakeDetect({"nvidia-driver-580-open": {}},
+                            {("nvidia:580-open", False): ["nvidia-driver-580-open", self.MODULES]})
+        trial = mock.patch.object(helper.dkms_trial, "failing",
+                                  **({"side_effect": failing} if isinstance(failing, Exception)
+                                     else {"return_value": list(failing)}))
+        known = mock.patch.object(helper, "_known", return_value=headers)
+        with trial as tried, known, mock.patch.object(helper, "needs", return_value=helper.Needs(1, 1, kernels)), \
+                mock.patch.object(helper.old_kernel, "kept", return_value=kept), \
+                mock.patch.object(helper.os, "uname", return_value=mock.Mock(release="6.14.0-37-generic")):
+            result, calls, events, _run = self.run_install(["nvidia:580-open"], online=True, detect=detect)
+        return result, calls[-1], events, tried
+
+    WITH_KERNEL = ["nvidia-driver-580-open", MODULES, "linux-generic-hwe-24.04"]
+    BUILT_HERE = ["nvidia-driver-580-open", "nvidia-dkms-580-open", "linux-headers-6.14.0-37-generic"]
+
+    def test_nvidia_brings_no_kernel_in_that_another_driver_does_not_build_for(self) -> None:
+        for why in (["evdi/1.14.2"], helper.dkms_trial.NotTried("no headers")):
+            with self.subTest(why):
+                result, install, _events, tried = self.nvidia_install(failing=why)
+                self.assertEqual("7.0.0-56-generic", tried.call_args.args[0])
+                self.assertEqual(self.BUILT_HERE, install[install.index("--") + 1:])
+                self.assertEqual((True, True, self.BUILT_HERE, ""), result)
+
+    def test_nvidia_with_the_kernel_when_every_driver_builds(self) -> None:
+        for kernels in (("7.0.0-56-generic",), ()):
+            result, install, _events, tried = self.nvidia_install(kernels=kernels)
+            self.assertEqual(self.WITH_KERNEL, install[install.index("--") + 1:])
+            self.assertEqual(len(kernels), tried.call_count)
+
+    def test_nvidia_on_a_kernel_that_is_kept_for_a_driver(self) -> None:
+        """The ready-made modules are those of the newer kernel, which is there and does not start."""
+
+        _result, install, _events, tried = self.nvidia_install(kernels=(), kept="6.14.0-37-generic")
+        self.assertEqual(self.BUILT_HERE, install[install.index("--") + 1:])
+        tried.assert_not_called()
+
+    def test_nvidia_that_can_only_come_with_the_kernel(self) -> None:
+        result, last, events, _tried = self.nvidia_install(failing=["evdi/1.14.2"], headers=False)
+        self.assertEqual((False, False, [], "kernel"), result)
+        self.assertEqual("update", last[1])
+        self.assertTrue(any("evdi/1.14.2" in event.get("line", "") for event in events))
+
     def test_main_needs_root(self) -> None:
         with mock.patch.object(helper.os, "geteuid", return_value=1000), redirect_stdout(io.StringIO()), \
                 mock.patch("sys.stderr", new=io.StringIO()):

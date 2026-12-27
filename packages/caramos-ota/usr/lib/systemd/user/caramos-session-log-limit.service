@@ -1,0 +1,10 @@
+# Started by caramos-session-log-limit.timer: a ~/.xsession-errors that has grown too big gives its middle back.
+[Unit]
+Description=CaramOS: keep the session's error log from filling the disk
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-ota/session-log-limit
+Nice=10
+IOSchedulingClass=idle

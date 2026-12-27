@@ -27,7 +27,9 @@ from .constants import (
     CHECK_HELPER,
     CHECK_TIMEOUT_SECONDS,
     CHECKED,
+    DISK_FULL,
     DONE,
+    DOUBLE_CLICK_SECONDS,
     FAILED,
     OFFLINE,
     OTA_BUSY,
@@ -49,6 +51,7 @@ from .ui import (
     build_no_update_page,
     build_progress_page,
     build_result_page,
+    build_source_off_page,
     build_still_installing_page,
     build_update_page,
     build_update_window,
@@ -73,6 +76,13 @@ UNREACHABLE = (
     "connection timed out",
     "no route to host",
 )
+
+# The check found no room to write: caramos-ota's own message (caramos_ota.apt.say_drive_full), or Python's when it had to
+# end. Not every "No space left on device": the output has that of the packages' scripts too, and for a full /boot
+# (update-initramfs) emptying the Trash does nothing. The last one is what Python's tempfile says then, as errno 2.
+DRIVE_FULL = ("the drive is full", "[errno 28]", "no usable temporary directory found")
+# A failing disk that Linux made read-only gives those last words too, but emptying the Trash is no help there.
+READ_ONLY = ("read-only file system", "[errno 30]")
 
 
 def has_display() -> bool:
@@ -179,8 +189,8 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
 
 def check_outcome(return_code: int, output: str) -> str:
     """CHECKED, CANCELLED (pkexec refused), BUSY (another update holds the OTA lock), APT_BUSY (another program
-    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
-    be reached) or FAILED."""
+    holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), DISK_FULL, OFFLINE (the CaramOS update server
+    could not be reached) or FAILED."""
 
     if return_code in (0, UPDATE_PENDING):
         # A step that waits is no problem of the check: the update page shows what is there to install.
@@ -192,6 +202,8 @@ def check_outcome(return_code: int, output: str) -> str:
     if return_code == APT_LOCKED:
         return APT_BUSY
     text = output.lower()
+    if any(marker in text for marker in DRIVE_FULL) and not any(marker in text for marker in READ_ONLY):
+        return DISK_FULL
     if any(marker in text for marker in UNREACHABLE):
         return OFFLINE
     return FAILED
@@ -377,16 +389,27 @@ class UpdateWindowController:
             if engine_updated:
                 self.restart_after_check()
             update_info, status = resolve_available_update_now()
-            if update_info is None:
+            if update_info is None and auto_update_ui.source_is_off():
+                self._show_source_off()
+            elif update_info is None:
                 self._show_no_update(status)
             else:
                 self._show_update(update_info)
+            return False
+        if outcome == FAILED and auto_update_ui.source_is_off():
+            self._show_source_off()
             return False
         on_help = None
         if outcome in (FAILED, OFFLINE) and problem.help_available():
             on_help = lambda: problem.ask_for_help(output, None, checking=True)   # noqa: E731
         self._show_page("check-failed", build_check_failed_page(outcome, output, self.close, on_help, self.start_check))
         return False
+
+    def _show_source_off(self) -> None:
+        """The CaramOS update source is switched off or gone, and nothing is offered: nothing new can be found, which is
+        not "up to date" (up to 1.7.0 the window said that)."""
+
+        self._show_page("source-off", build_source_off_page(self.close, self.enable_source, self.help_with_source()))
 
     def restart_after_check(self) -> None:
         """The check installed a newer updater: open the Update Center again with that updater's code, which knows
@@ -523,6 +546,9 @@ class UpdateWindowController:
         self.thread.start()
 
     def _do_upgrade(self) -> None:
+        # The second click of a double click on "Update" would land on this window, below the password window, and take
+        # the keyboard from it (Xfce).
+        time.sleep(DOUBLE_CLICK_SECONDS)
         outcome, detail = run_upgrade_stream(self.queue_log_line)
         self.GLib.idle_add(self.on_upgrade_done, outcome, detail)
 

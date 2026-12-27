@@ -15,7 +15,7 @@ import subprocess
 from collections.abc import Callable, Iterable
 from pathlib import Path
 
-from . import cut, locks, sources, stopping, way_back
+from . import cut, locks, sources, stopping, texts, way_back
 from . import journal as journal_file
 from .install import changed_files, unclean
 from .journal import CARAMOS_STAGE, STATE, Journal
@@ -30,6 +30,8 @@ MARK = Path("run/caramos-convert/converted")
 FLAG = Path("var/lib/caramos-ota/dconf-update-pending")
 WAY_BACK = STATE / sources.ASIDE / "CACH-QUAY-LAI.txt"
 RELEASE, LEDGER = LEFTOVERS
+# What a login on a terminal shows (pam_motd), until the restart that it asks for has emptied /run.
+LOGIN_NOTE = Path("run/motd.d/50-caramos-convert")
 FIELDS = r"${Package}\t${db:Status-Status} ${db:Status-Eflag}\t${Provides}\t${Pre-Depends}, ${Depends}\n"
 NAME = re.compile(r"\s*([a-z0-9][a-z0-9+.-]*)")
 
@@ -48,6 +50,10 @@ class Host:
 
     def before_restart(self) -> None:
         """At a start: the last words on the boot screen."""
+
+    def tell_login(self, root: Path) -> None:
+        """For somebody who comes back over ssh."""
+        tell_next_login(root)
 
     def lists(self, root: Path) -> None:
         """Have the computer know its new sources."""
@@ -87,6 +93,7 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
             cut.point("before-restart", root)
             _try(lambda: locks.run(["systemctl", "--no-block", "reboot"], dict(os.environ)))
             return "converted"
+        _try(lambda: host.tell_login(root))
         cut.point("before-result", root)
         _try(lambda: host.show(result("converted", way_back=text, left_out=journal.left_out)))
     try:
@@ -96,6 +103,16 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
     except stopping.Stopped:
         log.info("the computer restarts, or the unit was stopped: no update of the lists")
     return "converted"
+
+
+def tell_next_login(root: Path) -> None:
+    """Whoever was cut off from a conversion over ssh and comes back finds no `caramos-convert --status` any more, for the
+    package is gone: the login says that it went well, and what is left to do. In both languages, as nobody asks here for
+    whom."""
+    note = root / LOGIN_NOTE
+    note.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    note.write_text("\n".join(f"{texts.word(lang, 'login-note')}" for lang in texts.LANGUAGES) + "\n", encoding="utf-8")
+    note.chmod(0o644)
 
 
 def result(code: str, detail: str = "", way_back: str = "", left_out: Iterable[str] = ()) -> dict:

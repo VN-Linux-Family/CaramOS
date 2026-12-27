@@ -1,0 +1,76 @@
+#!/usr/bin/python3 -IB
+"""Keep ~/.xsession-errors from filling the disk, without hiding what went wrong.
+
+Every program of a desktop session writes its errors there, nothing ever cuts the file before the next login, and one
+program that repeats itself can write gigabytes: Cinnamon's notifications applet wrote 842 MB in eight hours (test of
+1.7.0, 24/12/2026). caramos-session-log-limit.timer runs this once an hour, for the person who is logged in.
+
+A file that takes more than LIMIT on the disk keeps its first HEAD and its last TAIL bytes. What lies between is given
+back to the disk as a hole: the programs that hold the file open write on undisturbed, wherever they write, and its
+length stays as it was. At the start of the hole one line says what was cut and which line was repeated most; the
+same line goes to the journal, where the Feedback app and `journalctl --user` find it.
+"""
+
+import collections
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+LIMIT = 50 * 1024 * 1024
+HEAD = 1024 * 1024
+TAIL = 8 * 1024 * 1024
+BLOCK = 4096
+FILES = (".xsession-errors", ".xsession-errors.old")
+
+
+def repeated_line(descriptor: int, start: int, length: int) -> str:
+    """The line that a piece of the file repeats most, with its share: enough to find the program at fault."""
+    lines = os.pread(descriptor, length, start).split(b"\n")[1:-1]
+    lines = [line.strip() for line in lines if line.strip(b" \t\r\0")]
+    if not lines:
+        return ""
+    line, count = collections.Counter(lines).most_common(1)[0]
+    text = "".join(c if c.isprintable() else "?" for c in line[:300].decode("utf-8", "replace"))
+    return f"; {count} of {len(lines)} lines read there are: {text}"
+
+
+def cut(path: Path) -> str:
+    """Give the middle of the file back when the file is too big. The line that says so, or nothing."""
+    try:
+        descriptor = os.open(path, os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return ""
+    try:
+        found = os.fstat(descriptor)
+        taken = found.st_blocks * 512
+        if not stat.S_ISREG(found.st_mode) or taken <= LIMIT:
+            return ""
+        # Whole blocks only, and never up to the end: the programs of the session go on writing there.
+        end = (found.st_size - TAIL) // BLOCK * BLOCK
+        if end <= HEAD:
+            return ""
+        repeated = repeated_line(descriptor, max(HEAD, end - HEAD), HEAD)
+        done = subprocess.run(["fallocate", "--punch-hole", "--offset", str(HEAD), "--length", str(end - HEAD),
+                               f"/proc/self/fd/{descriptor}"], pass_fds=(descriptor,), capture_output=True, text=True)
+        if done.returncode != 0:
+            return f"{path} takes {taken >> 20} MB and could not be cut: {done.stderr.strip()}{repeated}"
+        freed = (taken - os.fstat(descriptor).st_blocks * 512) >> 20
+        message = f"{path} took {taken >> 20} MB; {freed} MB from its middle were removed{repeated}"
+        os.pwrite(descriptor, f"\n[CaramOS] {message}\n".encode(), HEAD)
+        return message
+    finally:
+        os.close(descriptor)
+
+
+def main() -> int:
+    for name in FILES:
+        message = cut(Path.home() / name)
+        if message:
+            print(message, flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

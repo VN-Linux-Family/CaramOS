@@ -654,12 +654,31 @@ def remove(root: Path = Path("/"), *, log: Callable[[str], None]) -> Result:
     return result
 
 
-def after(result: Result, *, context) -> None:
-    """The system reads what is left: schemas, units and, when a picture of the boot screen went, the initrd. A command
-    that fails is one line of the log (design 4.5: a boot command that fails is not a failed handover)."""
+# What caramos-branding writes once it has built the initrd with the boot files that are there now (its 20-boot.postinst).
+BOOT_FILES = "var/lib/caramos/boot-files"
+CHOSEN_BOOT_SCREEN = "usr/share/plymouth/themes/default.plymouth"
+# Plymouth puts the folder of the chosen boot screen into the initrd, no other. The old pictures lie in this one.
+OLD_BOOT_SCREEN = "usr/share/plymouth/themes/caramos"
+
+
+def _initrd_is_new(root: Path) -> bool:
+    """caramos-branding built the initrd in this handover, and with a boot screen that never held the old pictures:
+    building it again, some ten seconds before the login screen, would give the same one."""
+
+    try:
+        chosen = (root / CHOSEN_BOOT_SCREEN).resolve(strict=True)
+        return (root / BOOT_FILES).is_file() and (root / OLD_BOOT_SCREEN).resolve() not in chosen.parents
+    except (OSError, RuntimeError):
+        return False
+
+
+def after(result: Result, *, context, root: Path = Path("/")) -> None:
+    """The system reads what is left: schemas, units and, when a picture of the boot screen went that the initrd may
+    hold, the initrd. A command that fails is one line of the log (design 4.5: a boot command that fails is not a failed
+    handover)."""
 
     commands = [["glib-compile-schemas", "/usr/share/glib-2.0/schemas"], ["systemctl", "daemon-reload"]]
-    if BOOT_LIST in result.lists:
+    if BOOT_LIST in result.lists and not _initrd_is_new(root):
         commands.append(["update-initramfs", "-u"])
     for command in commands:
         try:

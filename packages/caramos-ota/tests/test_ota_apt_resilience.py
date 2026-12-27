@@ -41,6 +41,69 @@ def done(code: int, stderr: str = "") -> subprocess.CompletedProcess[str]:
     return subprocess.CompletedProcess([], code, "", stderr)
 
 
+class DamagedListTests(unittest.TestCase):
+    """The power went before the disk had the new lists: InRelease is whole, the list beside it is not. apt asks for a
+    list again only when its InRelease is another one, so that computer found no update, and its half installed
+    caramos-ota stayed half installed (field-170, finding 1)."""
+
+    PPA = "ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os_ubuntu_dists_noble_"
+    LIST = PPA + "main_binary-amd64_Packages"
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.lists = Path(folder.name)
+        self.packages = "Package: caramos-ota\nVersion: 1.7.0.3-0caramos1\n"
+        sums = "".join(f" {'a' * 64} {size:>16} main/binary-{name}/Packages\n"
+                       for name, size in (("amd64", len(self.packages)), ("i386", 0)))
+        self.write(self.PPA + "InRelease", f"-----BEGIN PGP SIGNED MESSAGE-----\n\nSuite: noble\nSHA256:\n{sums}"
+                   "-----BEGIN PGP SIGNATURE-----\n\nabc\n-----END PGP SIGNATURE-----\n")
+        self.write(self.LIST, self.packages)
+        self.write(self.PPA + "main_binary-i386_Packages", "")    # rightly empty
+        self.write("archive.ubuntu.com_ubuntu_dists_noble_main_binary-amd64_Packages", "of a source without InRelease")
+
+    def write(self, name: str, text: str) -> None:
+        (self.lists / name).write_text(text, encoding="utf-8")
+
+    def test_whole_lists_stay(self) -> None:
+        before = sorted(path.name for path in self.lists.iterdir())
+        self.assertEqual([], apt.drop_damaged_lists(self.lists))
+        self.assertEqual(before, sorted(path.name for path in self.lists.iterdir()))
+
+    def test_an_empty_or_cut_list_goes(self) -> None:
+        for left in ("", self.packages[:20]):
+            with self.subTest(left=left):
+                self.write(self.LIST, left)
+                self.assertEqual([self.LIST], apt.drop_damaged_lists(self.lists))
+                self.assertEqual(3, len(list(self.lists.iterdir())))
+
+    def test_a_list_of_zeros_goes(self) -> None:
+        self.write(self.LIST, "\0" * len(self.packages))
+        self.assertEqual([self.LIST], apt.drop_damaged_lists(self.lists))
+
+    def test_an_empty_or_cut_inrelease_goes_with_its_lists(self) -> None:
+        """The same cut can empty both. Beside an empty list without its InRelease apt fails with "Hash Sum mismatch" at
+        every try, and it never replaces an InRelease that it cannot read."""
+
+        text = (self.lists / (self.PPA + "InRelease")).read_text(encoding="utf-8")
+        for left in ("", "\0" * 40, text[:60], text[:-30]):
+            for beside in ("", self.packages):
+                with self.subTest(left=left, beside=beside):
+                    self.write(self.PPA + "InRelease", left)
+                    self.write(self.LIST, beside)
+                    self.write(self.PPA + "main_binary-i386_Packages", "")
+                    apt.drop_damaged_lists(self.lists)
+                    self.assertEqual(["archive.ubuntu.com_ubuntu_dists_noble_main_binary-amd64_Packages"],
+                                     sorted(path.name for path in self.lists.iterdir()))
+
+    def test_the_check_does_it_before_apt_asks(self) -> None:
+        self.write(self.LIST, "")
+        with mock.patch.object(apt, "LISTS", self.lists), mock.patch.object(apt, "disable_cdrom_sources"), \
+                mock.patch.object(apt, "print_ok"), mock.patch.object(
+                    apt, "_apt_get_update", side_effect=lambda _extra: done(int((self.lists / self.LIST).exists()))):
+            apt.apt_update()
+
+
 class FailedSourcesTests(unittest.TestCase):
     def test_reads_the_sources_out_of_apt_errors(self) -> None:
         self.assertEqual(["https://github.io"], apt.failed_sources(GITHUB_IO_FAILURE))
@@ -60,7 +123,10 @@ class AptUpdateTests(unittest.TestCase):
         (root / "sources.list").write_text("# see sources.list.d\n", encoding="utf-8")
         (root / "sources.list.d/caramos-ppa.sources").write_text(PPA_SOURCES, encoding="utf-8")
         (root / "sources.list.d/broken-guide.list").write_text("deb https://github.io ./\n", encoding="utf-8")
-        for name, value in (("APT_SOURCES_LIST", root / "sources.list"), ("APT_SOURCES_DIR", root / "sources.list.d")):
+        self.lists = root / "lists"
+        self.lists.mkdir()
+        for name, value in (("APT_SOURCES_LIST", root / "sources.list"), ("APT_SOURCES_DIR", root / "sources.list.d"),
+                            ("LISTS", self.lists)):
             patcher = mock.patch.object(apt, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)

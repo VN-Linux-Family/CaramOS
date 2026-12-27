@@ -232,6 +232,25 @@ class StartTests(EngineCase):
         self.assertEqual("home-untried: binh", engine._difference(old, new))
         self.assertIn("binh", texts.changes("vi", engine._difference(old, new))[0])
 
+    def test_an_account_that_can_be_tried_now_is_named(self) -> None:
+        """Its drive came back between the question and the start: the question comes again, and has to say why."""
+        new = {"type": "offer", "adds": [], "removes": [], "problems": []}
+        old = new | {"problems": [{"code": "home-untried", "detail": "an binh", "stops": False}]}
+        self.assertNotEqual(cli.offer_digest(old), cli.offer_digest(new))
+        found = engine._difference(old, new)
+        for lang in texts.LANGUAGES:
+            lines = texts.changes(lang, found)
+            self.assertEqual(2, len(lines))
+            self.assertIn("binh", lines[1])
+            self.assertNotIn("can-try", lines[1])
+
+    def test_no_account_can_be_tried_when_nobody_can(self) -> None:
+        """The drive of the last account that could be tried went too. The sentence said that binh can be tried now."""
+        old = {"type": "offer", "adds": [], "removes": [],
+               "problems": [{"code": "home-untried", "detail": "binh", "stops": False}]}
+        new = old | {"problems": [{"code": "home-none", "detail": "drive:an drive:binh", "stops": True}]}
+        self.assertEqual("home-none: drive:an drive:binh", engine._difference(old, new))
+
     def test_another_program_installs_at_the_second_look(self) -> None:
         """The window gets its bar back as soon as that program is done, not with the install."""
         computer = self.computer()

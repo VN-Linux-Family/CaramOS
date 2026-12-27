@@ -813,6 +813,7 @@ for target, name, new in (
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
         (cli, "update_look_sets", lambda **_options: None),
+        (auto_update, "keep_desktop_packages", lambda: None),   # after the restart, by the new caramos-ota
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),

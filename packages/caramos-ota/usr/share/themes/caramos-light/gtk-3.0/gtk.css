@@ -1743,6 +1743,7 @@ stackswitcher > button:not(.suggested-action):not(.destructive-action).text-butt
   background-color: transparent;
   box-shadow: inset 0 -2px #2B6A44;
   border-radius: 6px 6px 0 0;
+  color: rgba(0, 0, 0, 0.87);
 }
 
 /************

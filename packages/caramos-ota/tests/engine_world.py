@@ -53,8 +53,8 @@ from unittest import mock
 
 import caramos_ota
 import caramos_ota_update
-from caramos_ota import (apt, auto_update, cli, constants, logging_utils, machine, manifest, own_apps, release_packages,
-                         rollout, state, stats, unfinished)
+from caramos_ota import (apt, auto_update, cli, constants, handover, logging_utils, machine, manifest, own_apps,
+                         release_packages, rollout, state, stats, unfinished)
 from caramos_ota.constants import EXIT_OK
 from caramos_ota_update import boot_guard, context, deferred, desktop, ledger, registry, seed
 from caramos_ota_update import cli as update_cli
@@ -575,6 +575,8 @@ class World:
         today, place, on_packages = stats.today, stats.place, seed.runs_on_packages
         yield stats, "today", lambda now=None: today(now or datetime.fromtimestamp(self.now, timezone.utc))
         yield stats, "place", lambda root=None: place(root or self.root)
+        edition = handover.edition   # the daily check asks it whose packages to mark
+        yield handover, "edition", lambda root=None: edition(self._here(root))
         yield seed, "runs_on_packages", lambda ledger=None, root=None: on_packages(ledger, self._here(root))
         yield machine, "permanent_mac", lambda *_args: "" if self.bucket is None else MAC
         # The network. rollout.URL is the real site. What urllib remembers of this computer's proxy is left behind too:

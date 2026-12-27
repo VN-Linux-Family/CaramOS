@@ -855,6 +855,14 @@ class RoomTests(DownloadTestCase):
         self.assertEqual(parts, command[command.index("--") + 1:], "never the running kernel, never a metapackage")
 
         world = self.world()
+        world.autoremove = [self.KERNEL, "linux-image-6.11.0-29-generic"]
+        with mock.patch("caramos_ota.old_kernel.kept", return_value="6.14.0-29-generic"):
+            world.call(handover_download.make_room)
+        command = world.real("remove")[0]
+        self.assertEqual(["linux-image-6.11.0-29-generic"], command[command.index("--") + 1:],
+                         "never the kernel that is kept for a driver")
+
+        world = self.world()
         world.autoremove = ["linux-image-6.14.0-37-generic", "gimp"]
         world.call(handover_download.make_room)
         self.assertEqual([], [args for args in world.commands if "remove" in args])

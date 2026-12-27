@@ -8,11 +8,13 @@ chroot, mount and the package builds.
 from __future__ import annotations
 
 import ast
+import contextlib
 import fnmatch
 import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -21,6 +23,7 @@ import types
 import unittest
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 import iso_image
 
@@ -29,7 +32,7 @@ from .test_mint_iso import REPO, ScriptTests
 
 HOOKS = REPO / "config/hooks/live"
 # The installer of Linux Mint 22.3 (package ubiquity 24.04.3+mint19, GPL-2+, copyright beside them): both editions have the
-# same four files.
+# same files.
 UBIQUITY = Path(__file__).resolve().parent / "data/ubiquity-22.3"
 
 
@@ -120,8 +123,12 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
               "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
               "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
-              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py"}
-    # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
+              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py",
+              "stepPrepare.ui": "usr/share/ubiquity/gtk/stepPrepare.ui", "stepPartCrypto.ui": "usr/share/ubiquity/gtk/stepPartCrypto.ui",
+              "07efi": "usr/lib/partman/check.d/07efi", "install.py": "usr/share/ubiquity/install.py",
+              "resize.sh": "usr/lib/partman/lib/resize.sh", "30parted": "usr/lib/partman/init.d/30parted"}
+    # The installer's words, as the package has them and as debconf keeps them: these are what it shows. The files beside
+    # ubi-partman.py have the texts whose Vietnamese the hook writes anew, in English and Vietnamese.
     TEMPLATES = {
         "var/lib/dpkg/info/ubiquity.templates":
             "Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
@@ -141,7 +148,11 @@ class InstallerHookTests(unittest.TestCase):
             shutil.copy(UBIQUITY / name, self.root / place)
         for place, text in self.TEMPLATES.items():
             (self.root / place).parent.mkdir(parents=True, exist_ok=True)
-            (self.root / place).write_text(text, encoding="utf-8")
+            (self.root / place).write_text(f"{text}\n{(UBIQUITY / Path(place).name).read_text(encoding='utf-8')}", encoding="utf-8")
+        ntfscat = self.root / "usr/bin/ntfscat"  # the hook asks for it
+        ntfscat.parent.mkdir(parents=True, exist_ok=True)
+        ntfscat.write_text("#!/bin/sh\n", encoding="utf-8")
+        ntfscat.chmod(0o755)
 
     def run_hook(self, number: str = "0250", **env: str) -> subprocess.CompletedProcess[str]:
         script = re.sub(r"(?<=[\s=])/(?=(usr|etc|var)/)", f"{self.root}/", hook(number))
@@ -160,12 +171,15 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-partman.py", "# CaramOS: too little free space"),
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
                              ("ubi-console-setup.py", "# CaramOS: Quit was pressed"),
                              ("ubi-usersetup.py", self.SHOWN), ("ubi-partman.py", self.SHOWN),
-                             ("ubi-partman.py", self.EMPTY_KEY)):
+                             ("ubi-partman.py", self.EMPTY_KEY), ("ubi-partman.py", "# CaramOS: asked before partman writes"),
+                             ("30parted", "# CaramOS: the disk below a stick made with Ventoy"),
+                             ("resize.sh", "# CaramOS: not while the kernel reads")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -214,6 +228,66 @@ class InstallerHookTests(unittest.TestCase):
                 installer.ui, installer.automatic_page = mock.Mock(), False
                 installer.run("high", "tzsetup/detected")
                 installer.ui.set_timezone.assert_called_once_with(shown)
+
+    def test_a_click_on_the_map_leaves_only_the_name_of_the_city(self) -> None:
+        """The input method hands over the word that is being typed when the page writes the city: "Ho Chi MinhMinh"."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        wanted = ("select_city", "only_the_city", "note_half_typed")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+        glib = mock.Mock()
+        names = {"GLib": glib}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+
+        class Entry:
+            """GtkEntry with an input method that commits `word` once the text was set."""
+
+            text = ""
+            set_position = mock.Mock()
+
+            def set_text(self, text: str) -> None:
+                self.text = text
+
+            def get_text(self) -> str:
+                return self.text
+
+        city = mock.Mock(**{"get_property.return_value": "Asia/Ho_Chi_Minh"})
+        for half_typed, comes, shown in (("Minh", "Minh", "Ho Chi Minh"), ("Minh", "", "Ho Chi Minh"), ("", "", "Ho Chi Minh"),
+                                         ("Minh", " City", "Ho Chi Minh City")):
+            with self.subTest(half_typed=half_typed, comes=comes):
+                glib.reset_mock()
+                installer = names["PageGtk"]()
+                installer.controller, installer.tzdb, installer.city_entry = mock.Mock(), mock.Mock(), Entry()
+                installer.half_typed = ""
+                installer.tzdb.get_loc.return_value.human_zone = "Ho Chi Minh"
+                if half_typed and hasattr(installer, "note_half_typed"):
+                    installer.note_half_typed(installer.city_entry, half_typed)
+                installer.select_city(None, city)
+                installer.city_entry.text += comes
+                for call in glib.timeout_add.call_args_list:
+                    self.assertFalse(call.args[1](*call.args[2:]), "once")
+                self.assertEqual(installer.city_entry.text, shown)
+                self.assertEqual(installer.timezone, "Asia/Ho_Chi_Minh")
+
+    def test_a_suggestion_leaves_only_its_own_name(self) -> None:
+        """The same with a click on a city in the list below the field, whose name the page writes after the map's."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        chosen = next(n for n in ast.walk(page) if isinstance(n, ast.FunctionDef) and n.name == "match_selected")
+        only = next(n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "only_the_city")
+        installer, glib = mock.Mock(half_typed="Minh"), mock.Mock()
+        names = {"GLib": glib, "self": installer}
+        exec(compile(ast.Module([chosen, only], []), "ubi-timezone.py", "exec"), names)
+        installer.only_the_city = lambda name, word: names["only_the_city"](installer, name, word)
+        installer.tzmap.set_coords.side_effect = lambda *_: setattr(installer, "half_typed", "")  # select_city took it
+        self.assertTrue(names["match_selected"](None, {0: ["Hồ Chí Minh", "", "Việt Nam", "10.75", "106.66"]}, 0))
+        installer.city_entry.get_text.return_value = "Hồ Chí MinhMinh"
+        for call in glib.timeout_add.call_args_list:
+            self.assertFalse(call.args[1](*call.args[2:]), "once")
+        self.assertEqual("Hồ Chí Minh", installer.city_entry.set_text.call_args.args[0])
+        self.assertEqual(2, installer.city_entry.set_text.call_count)
 
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
@@ -292,6 +366,32 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
             self.assertEqual([space["get_string"](name, language) for name in names],
                              ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
                               "_Cancel", "_Quit"])
+
+    # What ubiquity 24.04 and 26.04 have no Vietnamese for, on pages that a person sees.
+    ONLY_ENGLISH = ("wireless_section_label", "no_wireless", "preparing_ud_label", "efi_secureboot_info", "recovery_key_enable",
+                    "recovery_key_warning", "recovery_key_label", "verified_recovery_key_label", "show_recovery_key",
+                    "recovery_key_location_label", "recovery_key_location_warning", "recovery_key_filename",
+                    "save_recovery_key_info")
+
+    def test_the_wifi_page_and_the_recovery_key_are_in_vietnamese(self) -> None:
+        """Who installed in Vietnamese on a laptop without a cable read English on the Wi-Fi page."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        space: dict[str, object] = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": mock.MagicMock()}):
+            exec(compile(self.files()["i18n.py"], "i18n.py", "exec"), space)
+        space["get_translations"] = lambda: {f"ubiquity/text/{name}": {"c": "English"} for name in self.ONLY_ENGLISH}
+        for name in self.ONLY_ENGLISH:
+            for asked in (name, f"ubiquity/text/{name}"):  # by the name of the widget, and by that of the template
+                with self.subTest(asked=asked):
+                    word = space["get_string"](asked, "vi_VN.UTF-8")
+                    self.assertNotEqual(word, "English")
+                    self.assertNotIn("\\", word)
+                    self.assertEqual(space["get_string"](asked, "en_US.UTF-8"), "English")
+        # The page puts the reason in.
+        self.assertIn("${ERRORMSG}", space["get_string"]("ubiquity/text/save_recovery_key_info", "vi"))
+        # These have no template: without a word of ours the page keeps the English of its .ui file.
+        self.assertEqual(space["get_string"]("recovery_mismatch", "vi"), "Hai khóa không giống nhau")
+        self.assertIsNone(space["get_string"]("recovery_mismatch", "en_US.UTF-8"))
 
     def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
         """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
@@ -385,6 +485,59 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                 if name == "ubi-partman.py":  # "/boot" became "/bôt" there, and the installer took it
                     page_self.partition_mount_combo.get_child().set_input_purpose.assert_called_once_with(gtk.InputPurpose.PASSWORD)
 
+    def test_words_that_misled_are_written_anew_in_vietnamese(self) -> None:
+        """Seen on 25 December 2026: "Something else" was "Vài thứ khác", and "Turn off RST" said that it was off already."""
+        package, kept = (self.root / place for place in self.TEMPLATES)
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+            text = package.read_text(encoding="utf-8")
+            self.assertIn("\nDescription-vi.UTF-8: Tự chia ổ đĩa\n", text)
+            self.assertIn("Máy này chỉ có ${SIZE}.", text)
+            self.assertIn("là chỗ chứa CaramOS.\n .\n Hãy chọn một phân vùng, bấm Đổi", text)
+            text = kept.read_text(encoding="utf-8")
+            self.assertIn("Description: Turn off RST\nDescription-vi.utf-8: Hãy tắt RST\n", text)
+            self.assertIn("là chỗ chứa CaramOS.\\n\\nHãy chọn một phân vùng", text)
+            self.assertIn("Description-vi.utf-8: Điểm gắn:\n", text)
+
+    def test_a_sentence_that_the_translators_changed_stops(self) -> None:
+        for place in self.TEMPLATES:
+            with self.subTest(place=place):
+                self.setUp()
+                path = self.root / place
+                path.write_text(path.read_text(encoding="utf-8").replace("Đã tắt RST", "Tắt RST đi"), encoding="utf-8")
+                result = self.run_hook()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(f"[LỖI] {path.name} không có câu: Đã tắt RST", result.stdout)
+
+    def test_a_bios_computer_is_not_asked_for_an_efi_partition(self) -> None:
+        """Own partitions on a BIOS computer, 25 December 2026: "This system will likely not be able to boot"; it did."""
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            check = self.root / self.PLACES["07efi"]
+            text = check.read_text(encoding="utf-8")
+            self.assertEqual(text.count("\nif [ -d /sys/firmware/efi ] && [ -e /var/lib/partman/efi ] && \\\n   [ \"$have_efi\" = no ]; then\n"), 1)
+            self.assertEqual(text.count("/sys/firmware/efi"), 1)
+            self.assertEqual(subprocess.run(["sh", "-n", str(check)], check=False).returncode, 0)
+
+    def test_the_words_about_secure_boot_fit_a_small_screen(self) -> None:
+        """One line without a break made the window 1247 pixels wide in Vietnamese, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            labels = {o.get("id"): o for o in ElementTree.parse(self.root / self.PLACES["stepPrepare.ui"]).iter("object")}
+            widths = [p.text for p in labels["secureboot_label"].findall("property") if p.get("name") == "max_width_chars"]
+            self.assertEqual(widths, ["70"])
+            self.assertIn("secureboot_more_label", labels)
+        self.assertIn("'secureboot_more_label': '<u>Xem thêm</u>'", self.files()["i18n.py"])
+
+    def test_the_strength_of_a_disk_password_can_be_read_on_dark(self) -> None:
+        for _ in range(2):  # a tree that is customised again
+            self.assertEqual(self.run_hook().returncode, 0)
+            for name in ("stepPartCrypto.ui", "stepPrepare.ui"):
+                colours = set(re.findall(r'name="foreground" value="(.*?)"', self.files()[name]))
+                self.assertLessEqual({"#e5484d", "#2a8f5c"}, colours)
+                self.assertFalse(colours & {"#8b8b00000000", "#000064640000"})
+
     def test_going_back_from_the_last_question_can_go_on_again(self) -> None:
         """"Go back" in the box about the disk left "Continue" grey for good, 25 December 2026."""
         self.assertEqual(self.run_hook().returncode, 0)
@@ -396,12 +549,556 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
              {"self": types.SimpleNamespace(frontend=types.SimpleNamespace(allow_go_forward=said.append))})
         self.assertEqual(said, [True])
 
+    def test_no_company_login_is_fetched_and_thrown_away(self) -> None:
+        """With a network the installer put in adcli, realmd and sssd with some twenty packages, and took them out again."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["install.py"])
+        (keep,) = (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "keep_ad_tools")
+        space: dict = {}
+        exec(compile(ast.Module([keep], []), "install.py", "exec"), space)  # install_misc is not here: a call to it is a NameError
+        self.assertIsNone(space["keep_ad_tools"](None))
+
+    def test_our_words_name_the_button_as_it_is_called(self) -> None:
+        self.assertEqual(hook("0250").count('chọn "Tự chia ổ đĩa" để'), 2)
+
+    def test_windows_is_asked_when_its_partition_is_there_again(self) -> None:
+        """"Install alongside" was missing when partman asked while the kernel read the partition table again, 26 December 2026."""
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "udevadm").write_text('#!/bin/sh\necho "udevadm $*" >> "$LOG"\n', encoding="utf-8")
+        (tools / "sleep").write_text('#!/bin/sh\necho "sleep $*" >> "$LOG"\n', encoding="utf-8")
+        (tools / "logger").write_text("#!/bin/sh\n", encoding="utf-8")
+        (tools / "ntfsresize").write_text(
+            '#!/bin/sh\necho "ntfsresize $*" >> "$LOG"\n'
+            '[ "$(grep -c ^ntfsresize "$LOG")" -gt "$FAILS" ] || { echo "ERROR: Failed to check mount state: No such file" >&2; exit 1; }\n'
+            'echo "You might resize at 5000000000 bytes or 5000 MB (freeing 1 MB)."\n', encoding="utf-8")
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        script = re.sub(r"^\. /lib/.*$", "", self.files()["resize.sh"], flags=re.M) + """
+open_dialog () { :; }
+close_dialog () { :; }
+read_line () { minsize=1000 cursize=90000000000 maxsize=90000000000; }
+longint_le () { [ "$1" -le "$2" ]; }
+eval "$(echo 'real () {'; sed '1,/^get_real_device ()/d;/^}/q' "$0")"
+get_real_device () { real; bdev=/dev/sda3; }
+get_ntfs_resize_range && echo "$minsize $cursize"
+"""
+        path = self.root / "ask.sh"
+        path.write_text(script, encoding="utf-8")
+        settle, ask = "udevadm settle --timeout=10", "ntfsresize -f -i /dev/sda3"
+        for fails, said, did in ((0, "7147483648 90000000000\n", [settle, ask]),
+                                 (1, "7147483648 90000000000\n", [settle, ask, "sleep 1", settle, ask]),
+                                 (9, "", [settle, ask, "sleep 1", settle, ask])):  # a drive with a real fault: not offered
+            with self.subTest(fails=fails):
+                log = self.root / "log"
+                log.write_text("", encoding="utf-8")
+                run = subprocess.run(["sh", str(path)], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, cwd=self.root,
+                                     env={"PATH": f"{tools}:{os.environ['PATH']}", "LOG": str(log), "FAILS": str(fails), "dev": "/x"})
+                self.assertEqual((run.stdout, run.returncode), (said, 0 if said else 1), run.stderr)
+                self.assertEqual(log.read_text(encoding="utf-8").splitlines(), did)
+
+    def test_no_way_back_while_the_system_is_copied(self) -> None:
+        """"Back" on the page after the partitions broke an installation that had begun, 26 December 2026."""
+        path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.GTK_UI + self.UNLOCK, encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        names: dict = {"os": types.SimpleNamespace(environ={})}
+        exec(path.read_text(encoding="utf-8"), names)  # pylint: disable=exec-used
+        pages = ["language", "console-setup", "prepare", "partman", "timezone", "usersetup"]
+        back = {}
+        for index, page in enumerate(pages):
+            wizard = types.SimpleNamespace(pagesindex=index, pages=[types.SimpleNamespace(module=types.SimpleNamespace(NAME=name)) for name in pages],
+                                           allow_go_backward=lambda allowed, page=page: back.update({page: allowed}))
+            names["Wizard"].set_page(wizard)
+        self.assertEqual(back, {"language": False, "console-setup": True, "prepare": True, "partman": True,
+                                "timezone": False, "usersetup": False})
+
+    # The parts of gtk_ui.py that the hook changes, the same in ubiquity 24.04 and 26.04.
+    GTK_UI = """class Wizard:
+    def __init__(self):
+        self.language_questions = ('live_installer', 'quit')
+
+    def maybe_start_installing(self):
+        # Start the actual install
+        dbfilter = install.Install(self, db=self.parallel_db)
+        # if self.installing and not self.installing_no_return:
+
+    def disable_screensaver(self):
+        gsettings.set('org.gnome.desktop.screensaver', 'idle-activation-enabled', False)
+"""
+    # set_page, and the end of unlock_environment.
+    UNLOCK = """
+    def set_page(self):
+        if self.pagesindex == 0:
+            self.allow_go_backward(False)
+        elif 'partman' in [page.module.NAME for page in
+                           self.pages[:self.pagesindex - 1]]:
+            # We're past partitioning.  Unless the install fails, there is no
+            # going back.
+            self.allow_go_backward(False)
+        elif 'UBIQUITY_AUTOMATIC' not in os.environ:
+            self.allow_go_backward(True)
+
+    def unlock_environment(self):
+        if not self.oem_user_config:
+            self.quit.show()
+        f = Gdk.WMFunction.RESIZE | Gdk.WMFunction.MAXIMIZE | \\
+            Gdk.WMFunction.MOVE | Gdk.WMFunction.CLOSE
+        if 'UBIQUITY_ONLY' not in os.environ:
+            f |= Gdk.WMFunction.MINIMIZE
+        self.refresh()
+"""
+
+    @staticmethod
+    def journal(version: tuple[int, int] = (1, 1), flags: int = 2, in_use: int = 0, lsn: int = 9,
+                older: tuple[tuple[int, int], int] | None = None) -> bytes:
+        """The start of $LogFile: two restart pages, the second one with a smaller number when older is its version and flags."""
+        def page(number: int, version: tuple[int, int], flags: int) -> bytes:
+            head = struct.pack("<4sHHQIIHhhH", b"RSTR", 30, 9, 0, 4096, 4096, 0x30, version[1], version[0], 0)
+            return (head.ljust(0x30, b"\0") + struct.pack("<QHHHH", number, 1, 0xffff, in_use, flags)).ljust(4096, b"\0")
+        return page(lsn, version, flags) + page(lsn - 1, *(older or (version, flags))) + b"\xff" * 8192
+
+    def windows(self, **files: bytes) -> str:
+        """caramos_windows_state of the patched installer, for a partition with this hiberfil.sys and this journal."""
+        fake = self.root / "fake"
+        shutil.rmtree(fake, ignore_errors=True)
+        fake.mkdir()
+        for name, content in files.items():
+            (fake / name).write_bytes(content)
+        tool = fake / "ntfscat"
+        tool.write_text(f"""#!/bin/sh
+[ "$1 $2" = "-f /dev/sda3" ] || exit 9
+case "$3 $4" in
+    "/hiberfil.sys ") file=hiberfil ;;
+    "-i 2") file=log ;;
+    *) exit 9 ;;
+esac
+[ -e {fake}/$file ] || {{ echo "ERROR: Couldn't open inode" >&2; exit 1; }}
+cat {fake}/$file
+""", encoding="utf-8")
+        tool.chmod(0o755)
+        with mock.patch.dict(os.environ, {"PATH": f"{fake}:{os.environ['PATH']}"}):
+            return self.windows_functions()["caramos_windows_state"]("/dev/sda3")
+
+    def windows_functions(self) -> dict:
+        tree = ast.parse(self.files()["ubi-partman.py"])
+        wanted = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name.startswith("caramos_")]
+        names: dict = {"os": os, "misc": types.SimpleNamespace(raised_privileges=contextlib.nullcontext)}
+        exec(compile(ast.Module(body=wanted, type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+        return names
+
+    def test_whether_windows_is_done_with_its_partition(self) -> None:
+        """The installer shrank a Windows 11 that was only asleep, and it woke up with its old map of the disk, 26 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        big = b"\0" * 3_000_000
+        done = self.journal()
+        for wanted, files in (
+                ("", {"log": done}),  # a drive without hiberfil.sys
+                ("", {"hiberfil": big, "log": done}), ("", {"hiberfil": b"wake" + big, "log": done}),
+                ("", {"log": b"\xff" * 16384}),  # as ntfsresize and mkntfs leave it
+                ("", {"log": self.journal(flags=0, in_use=0xffff)}),
+                ("", {"log": self.journal(older=((2, 0), 0))}),  # only the later page counts
+                ("asleep", {"hiberfil": b"HIBR" + big, "log": done}), ("asleep", {"hiberfil": b"hibr" + big, "log": done}),
+                ("asleep", {"log": self.journal((2, 0))}),  # D: of a Windows that sleeps
+                ("asleep", {"log": self.journal(flags=0)}),  # a power cut
+                ("asleep", {"log": self.journal((2, 0), older=((1, 1), 2))}),
+                ("check", {}), ("check", {"hiberfil": big}), ("check", {"log": done[:4096]}),
+                ("check", {"log": b"\0" * 16384}), ("check", {"log": b"BAAD" + b"\xfe" * 16380})):
+            with self.subTest(wanted=wanted, files={name: content[:4] for name, content in files.items()}):
+                self.assertEqual(self.windows(**files), wanted)
+        with mock.patch.dict(os.environ, {"PATH": str(self.root / "nothing")}):  # no tool at all: no crash
+            self.assertEqual(self.windows_functions()["caramos_windows_state"]("/dev/sda3"), "check")
+
+    def test_the_page_beside_a_sleeping_windows_does_not_go_on(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["ubi-partman.py"]
+        tree = ast.parse(source)
+        (method,) = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "initialize_resize_mode"]
+        gb = 10 ** 9
+
+        def page(state: str, locale: str, fs: str = "ntfs", least: int = 20 * gb) -> tuple[str, bool, bool, list[str]]:
+            """What the page says, whether the divider is there, whether one can go on, and the partitions looked at."""
+            looked: list[str] = []
+            said, shown, onward = [""], [], []
+            names = self.windows_functions()
+            names |= {"re": re, "caramos_windows_state": lambda path: looked.append(path) or state}
+            names["misc"] = types.SimpleNamespace(install_size=lambda: 15 * gb, find_in_os_prober=lambda path: "Windows 11",
+                                                  format_size=lambda size: f"{size / gb:.1f} GB")
+            label = mock.MagicMock(set_text=lambda text: said.__setitem__(0, text), get_text=lambda: said[0])
+            controller = types.SimpleNamespace(get_string=lambda name: "Kéo để chia", allow_go_forward=onward.append, dbfilter=None,
+                                               _wizard=types.SimpleNamespace(locale=locale))
+            box = types.SimpleNamespace(set_current_page=lambda number: None, show=lambda: shown.append(True), hide=lambda: shown.append(False))
+            ui = mock.MagicMock(controller=controller, part_auto_allocate_label=label, partition_container=box,
+                                extra_options={"resize": {"=dev=sda": ("choice", least, 50 * gb, 30 * gb, "/dev/sda3", 64 * gb, fs)}},
+                                get_current_disk_partman_id=lambda: "=dev=sda")
+            exec(compile(ast.Module(body=[method], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+            names["initialize_resize_mode"](ui)
+            return said[0], shown[-1], onward[-1], looked
+
+        self.assertEqual(page("", "vi_VN.UTF-8"), ("Kéo để chia", True, True, ["/dev/sda3"]))
+        self.assertEqual(page("asleep", "vi_VN.UTF-8", fs="ext4"), ("Kéo để chia", True, True, []))  # beside another Linux: not looked at
+        text, *rest = page("asleep", "vi_VN.UTF-8")
+        self.assertEqual(rest, [False, False, ["/dev/sda3"]])
+        for words in ("Windows chưa tắt hẳn", "bấm Khởi động lại (Restart), đừng bấm Tắt máy (Shut down)", "Chưa có gì trên ổ đĩa bị thay đổi."):
+            self.assertIn(words, text)
+        text, *rest = page("asleep", "en_US.UTF-8")
+        self.assertEqual(rest[:2], [False, False])
+        self.assertIn("choose Restart (not Shut down)", text)
+        self.assertIn("Windows cần kiểm tra lại ổ đĩa này", page("check", "vi_VN.UTF-8")[0])
+        text, *rest = page("asleep", "vi_VN.UTF-8", least=60 * gb)  # too little space as well: both are done in Windows, so both are said
+        self.assertEqual(rest[:2], [False, False])
+        self.assertIn("còn quá ít chỗ trống", text)
+        self.assertIn("Windows chưa tắt hẳn", text)
+
+    def test_a_sleeping_windows_is_not_made_smaller_by_hand(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["ubi-partman.py"]
+        self.assertIn("allow_go_forward(True)\n        self.controller.go_forward()\n", source)  # the link to the page of own partitions
+        start = source.index("            # CaramOS: the same for a partition made smaller by hand\n")
+        end = source.index("                self.controller.dbfilter.edit_partition(devpart, **edits)\n", start)
+        body = textwrap.dedent(source[start:end] + "                self.controller.dbfilter.edit_partition(devpart, **edits)\n")
+
+        def edited(state: str, size: str | None, fs: str = "ntfs", ask: object = lambda wizard, stay: True) -> tuple[list[dict], list[str]]:
+            edits: list[dict] = []
+            said: list[str] = []
+            wizard = types.SimpleNamespace(locale="vi_VN.UTF-8", error_dialog=lambda title, text, fatal: said.append(f"{fatal} {text}"))
+            controller = types.SimpleNamespace(_wizard=wizard, get_string=lambda name: name, allow_change_step=lambda allowed: None,
+                                               dbfilter=types.SimpleNamespace(edit_partition=lambda devpart, **new: edits.append(new),
+                                                                              partition_cache={"C": {"parted": {"fs": "BitLocker", "path": "/dev/sda4"}}}))
+            names = self.windows_functions() | {"caramos_windows_state": lambda path: state, "caramos_go_on_beside": ask}
+            exec("def edit(self, devpart, partition, size, method, fmt, mountpoint):\n" + textwrap.indent(body, "    "), names)  # pylint: disable=exec-used
+            names["edit"](types.SimpleNamespace(controller=controller), "x", {"parted": {"fs": fs, "path": "/dev/sda3"}}, size, None, None, "/data")
+            return edits, said
+
+        self.assertEqual(edited("asleep", "30000.0")[0], [])
+        # Another file system: partman writes that at once, with every deletion before it, so a sleeping Windows is asked about here.
+        asked: list[object] = []
+        self.assertEqual(edited("", "30000.0", "fat32", lambda wizard, stay: asked.append(stay)), ([], []))
+        self.assertEqual(asked, [[("/dev/sda4", "BitLocker")]])
+        (text,) = edited("asleep", "30000.0")[1]
+        self.assertTrue(text.startswith("False Windows chưa tắt hẳn nên chưa đổi cỡ phân vùng /dev/sda3 được."), text)
+        for state, size, fs in (("", "30000.0", "ntfs"), ("asleep", None, "ntfs"), ("asleep", "30000.0", "ext4")):
+            edits, said = edited(state, size, fs)
+            self.assertEqual((len(edits), said), (1, []))
+
+    def test_a_sleeping_windows_that_stays_is_asked_about(self) -> None:
+        """It remembers every drive as it was: CaramOS in free space, in place of D: or on another disk is asked about first."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-partman.py"])
+        (method,) = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "plugin_on_next_clicked"]
+        go_on, go_back = "ubiquity/text/continue", "ubiquity/text/go_back"
+
+        def installs(choice: str, answer: str | None = go_back, *, disks: int = 1, erased: str = "=dev=sda", free: bool = False,
+                     asleep: tuple[str, ...] = ("/dev/sda3",), locale: str = "vi_VN.UTF-8",
+                     methods: dict[str, str] | None = None, kind: str = "ntfs") -> tuple[bool, list[str], list[str]]:
+            """Whether "Install now" goes on, the partitions looked at, and what was asked."""
+            looked: list[str] = []
+            asked: list[str] = []
+            names = self.windows_functions()
+
+            def sleeps(path: str) -> bool:
+                looked.append(path)
+                return path in asleep
+
+            names["caramos_windows_sleeps"] = sleeps
+            names["caramos_partition_path"] = lambda partition: partition["parted"]["path"]
+            wizard = types.SimpleNamespace(locale=locale, question_dialog=lambda title, text, options: asked.append(text) or answer)
+            part = types.SimpleNamespace
+            layout = {"=dev=sda": [part(device="/dev/sda1", filesystem="fat32"), part(device="/dev/sda3", filesystem=kind),
+                                   part(device="free", filesystem="free")], "=dev=sdb": [part(device="/dev/sdb1", filesystem="ntfs")]}
+            cache = {path: {"parted": {"path": path, "fs": kind if path == "/dev/sda3" else "ntfs"}} | ({"method": method} if method else {})
+                     for path, method in (methods or {"/dev/sda3": "", "/dev/sdb1": ""}).items()}
+            cache["new"] = {"parted": {"path": "/dev/sda4", "fs": "ext4"}, "method": "format"}
+            cache["free"] = {}
+            ui = mock.MagicMock(extra_options={"use_device": ("x", {f"disk {n}": () for n in range(disks)})} | ({"biggest_free": ()} if free else {}),
+                                disk_layout=layout, should_show_bitlocker_page=lambda: False, get_current_disk_partman_id=lambda: erased)
+            for name in ("reuse_partition", "replace_partition", "resize_use_free", "custom_partitioning", "use_zfs", "use_device", "use_crypto"):
+                getattr(ui, name).get_active.return_value = name == choice
+            ui.current_page = ui.page_advanced if choice == "custom_partitioning" else ui.page_auto if disks > 1 else ui.page_ask
+            ui.recovery_key_location.get_text.return_value = ""
+            ui.controller._wizard = wizard
+            ui.controller.dbfilter.partition_cache = cache
+            exec(compile(ast.Module(body=[method], type_ignores=[]), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+            return not names["plugin_on_next_clicked"](ui), looked, asked
+
+        for choice, how in (("custom_partitioning", {}), ("replace_partition", {}), ("resize_use_free", {"free": True}),
+                            ("use_device", {"disks": 2, "erased": "=dev=sdb"})):
+            with self.subTest(choice=choice):
+                for answer, wanted in ((go_back, False), (None, False), (go_on, True)):
+                    onward, _looked, asked = installs(choice, answer, **how)
+                    self.assertEqual((onward, len(asked)), (wanted, 1))
+                    self.assertIn("Windows trên /dev/sda3 chỉ đang ngủ", asked[0])
+                self.assertIn("The Windows on /dev/sda3 is only asleep", installs(choice, locale="en_US.UTF-8", **how)[2][0])
+                self.assertEqual(installs(choice, asleep=(), **how)[::2], (True, []))  # Windows was restarted: nothing is asked
+                # Nobody can look into BitLocker: the person says how Windows was closed.
+                for answer, wanted in ((go_back, False), (None, False), (go_on, True)):
+                    onward, looked, asked = installs(choice, answer, asleep=(), kind="BitLocker", **how)
+                    self.assertEqual((onward, len(asked), "/dev/sda3" in looked), (wanted, 1, False))
+                    self.assertIn("Ổ /dev/sda3 được khóa bằng BitLocker", asked[0])
+                self.assertIn("/dev/sda3 is locked with BitLocker", installs(choice, asleep=(), kind="BitLocker", locale="en_US.UTF-8", **how)[2][0])
+        # The disk of Windows is erased: only the others are looked at. The only disk to choose is not that of Windows: the USB image may lie on it.
+        self.assertEqual(installs("use_device"), (True, ["/dev/sdb1"], []))
+        self.assertEqual(installs("use_device", kind="BitLocker"), (True, ["/dev/sdb1"], []))
+        self.assertEqual([len(part_) for part_ in installs("use_device", erased="=dev=sdb")[1:]], [1, 1])
+        self.assertEqual(installs("use_device", disks=2), (True, ["/dev/sdb1"], []))
+        # Own partitions: Windows itself is formatted, or used as something else.
+        for method_ in ("format", "swap"):
+            self.assertEqual(installs("custom_partitioning", methods={"/dev/sda3": method_}), (True, [], []))
+
+    def test_the_partition_is_found_by_its_place(self) -> None:
+        """partman counts logical partitions anew after a deletion that is not written yet."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        find = self.windows_functions()["caramos_partition_path"]
+        for name, sectors in (("sda1", 2048), ("sda6", 206848)):
+            (self.root / name).mkdir()
+            (self.root / name / "start").write_text(f"{sectors}\n", encoding="ascii")
+        partition = {"parent": "/dev/sda", "id": f"{206848 * 512}-99999999999", "parted": {"path": "/dev/sda5"}}
+        with mock.patch("glob.glob", lambda pattern: [str(self.root / name / "start") for name in ("sda1", "sda6")]):
+            self.assertEqual(find(partition), "/dev/sda6")
+            self.assertEqual(find(partition | {"id": "1-2"}), "/dev/sda5")
+            self.assertEqual(find({"parted": {"path": "/dev/sda5"}}), "/dev/sda5")
+
+    def test_going_back_from_the_last_question_can_quit_again(self) -> None:
+        """"Quit" and the window's X were gone for good after "Go back" in the last box, 26 December 2026."""
+        path = self.root / "usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(self.GTK_UI + self.UNLOCK, encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(path.read_text(encoding="utf-8").count("self.live_installer.get_window().set_functions(f)"), 1)
+        lines = self.files()["ubi-partman.py"].partition("        # CaramOS: nothing has begun yet, so the person can quit again\n")[2].splitlines()[:4]
+        for installing, wanted in ((True, ["unlocked"]), (False, [])):
+            did: list[str] = []
+            frontend = types.SimpleNamespace(installing=installing, unlock_environment=lambda did=did: did.append("unlocked"))
+            exec(textwrap.dedent("\n".join(lines)), {"self": types.SimpleNamespace(frontend=frontend)})  # pylint: disable=exec-used
+            self.assertEqual((did, frontend.installing), (wanted, False))
+
+    def test_an_image_without_ntfscat_stops(self) -> None:
+        (self.root / "usr/bin/ntfscat").unlink()
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("[LỖI] thiếu ntfscat", result.stdout)
+
+    def partman_page(self, answers: list[bool], *, locale: str = "vi_VN.UTF-8", automatic: bool = False, beforehand: tuple[str, ...] = ()):
+        """The page of the disk as the hook leaves it, with a person who gives these answers. page.log: what happens, in order."""
+        folder = self.root / "partman"
+        source = self.files()["ubi-partman.py"].replace("/var/lib/partman", str(folder))
+        log: list = []
+        part = types.SimpleNamespace
+
+        class Plugin:
+            is_automatic = automatic
+
+            def preseed(self, question, value, seen=True):
+                log.append((question, value))
+
+            def preseed_bool(self, question, value, seen=True):
+                self.preseed(question, "true" if value else "false")
+
+            def preseed_as_c(self, question, value, seen=True):
+                self.preseed(question, value)
+
+            def snoop(self):
+                return []
+
+            def debug(self, *_args):
+                pass
+
+        class Server:
+            def disks(self):
+                return ["=dev=sda"]
+
+            def select_disk(self, disk):
+                self.disk = disk
+
+            def open_dialog(self, *what):
+                log.append((self.disk, *what))
+
+            def close_dialog(self):
+                pass
+
+        def ask(title, text, _options):
+            log.append(("ASKED", title, text))
+            return "ubiquity/text/continue" if answers.pop(0) else "ubiquity/text/go_back"
+
+        ubiquity = types.ModuleType("ubiquity")
+        ubiquity.misc = part(raised_privileges=contextlib.nullcontext, raise_privileges=lambda f: f, os_prober=lambda: ({}, {}),
+                             find_in_os_prober={"/dev/sda1": "Windows"}.get, format_size=lambda size: f"{size / 10 ** 9:.1f} GB")
+        ubiquity.osextras = part(unlink_force=lambda path: log.append(("UNLINK", Path(path).name)))
+        ubiquity.parted_server = part(PartedServer=Server)
+        ubiquity.plugin = part(Plugin=Plugin, PluginUI=object, only_this_page=lambda f: f, InstallPlugin=object)
+        ubiquity.validation = ubiquity.telemetry = part()
+        archdetect = types.ModuleType("ubiquity.install_misc")
+        archdetect.archdetect = lambda: ("amd64", "efi")
+        module = types.ModuleType("ubi_partman")
+        with mock.patch.dict(sys.modules, {"debconf": types.ModuleType("debconf"), "ubiquity": ubiquity,
+                                           "ubiquity.install_misc": archdetect}):
+            exec(compile(source, "ubi-partman.py", "exec"), module.__dict__)  # pylint: disable=exec-used
+        page = module.Page()
+        active = part(get_active=lambda: True)
+        page.log, page.done, page.succeeded, page.auto_state, page.extra_choice = log, False, False, None, "the disk"
+        page.autopartition_question, page.activating_crypto = "partman-auto/init_automatically_partition", False
+        page.caramos_agreed = page.caramos_refused = False
+        page._Page__state = []
+        page.description = page.extended_description = lambda question: question
+        page.frontend = part(question_dialog=ask, locale=locale, installing=True, unlock_environment=lambda: log.append(("UNLOCKED",)))
+        page.db = part(set=lambda *what: None, fget=lambda question, _flag: "true" if question in beforehand else "false")
+        page.ui = part(use_device=active, use_zfs=part(get_active=lambda: False), get_current_disk_partman_id=lambda: "=dev=sda",
+                       disk_layout={"=dev=sda": [part(device="/dev/sda1", filesystem="ntfs")]},
+                       extra_options={"use_device": ("x", {"d": ("/var/lib/partman/devices/=dev=sda", 68719476736)})})
+        page.snoop_menu = lambda _options: []
+        return page
+
+    OURS = ("ASKED", "Xóa hết ổ đĩa này?", "Windows cùng mọi tệp trên ổ (68,7 GB) sẽ mất và không lấy lại được.")
+
+    def test_the_question_comes_before_partman_writes(self) -> None:
+        """With LVM or encryption, or on a disk that has LVM, "Go back" in the last box came when Windows was gone, 26 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        early = ["partman-lvm/device_remove_lvm", "partman-lvm/confirm", "partman-lvm/confirm_nooverwrite"]
+        for question in early:
+            with self.subTest(question=question):
+                page = self.partman_page([True])
+                self.assertTrue(page.run("critical", question))
+                self.assertEqual(page.log, [self.OURS, (question, "true")])
+                # yes is said once: not to the volumes that are found afterwards, and not at the end
+                for later in ("partman-lvm/device_remove_lvm", "partman-lvm/confirm", "partman/confirm"):
+                    self.assertTrue(page.run("critical", later))
+                self.assertEqual([entry for entry in page.log if entry[0] == "ASKED"], [self.OURS])
+                self.assertEqual(page.log[-1], ("partman/confirm", "true"))
+                self.assertTrue(page.done)
+        for language, question, again in (("de_DE.UTF-8", early[0], True), ("de_DE.UTF-8", early[1], False)):
+            # partman's own words about LVM name only its volumes, so the rest of the disk is asked about at the end
+            page = self.partman_page([True, True], locale=language)
+            page.run("critical", question)
+            page.run("critical", "partman/confirm")
+            self.assertEqual([entry[1] for entry in page.log if entry[0] == "ASKED"], [question] + ["partman/confirm"] * again)
+
+    def test_a_disk_without_a_known_system_is_asked_about_too(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        for locale, wanted in (("vi_VN.UTF-8", "Mọi thứ trên ổ (68,7 GB) sẽ mất và không lấy lại được."),
+                               ("en_US.UTF-8", "Everything on this disk (68.7 GB) will be gone for good.")):
+            page = self.partman_page([True], locale=locale)
+            page.ui.disk_layout = {}  # Linux in LVM has no name there
+            page.run("critical", "partman-lvm/confirm")
+            self.assertEqual(page.log[0][2], wanted)
+
+    def test_no_before_partman_writes_leads_back_to_the_page(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        for question in ("partman-lvm/device_remove_lvm", "partman-lvm/confirm"):
+            with self.subTest(question=question):
+                page = self.partman_page([False, True])
+                old = "backup/=dev=sda/1048576-2097151"
+                for place, method in ((old, "keep"), (old.replace("backup", "devices"), "format")):
+                    (self.root / "partman" / place).mkdir(parents=True, exist_ok=True)
+                    (self.root / "partman" / place / "method").write_text(method, encoding="utf-8")
+                (self.root / "partman/devices/=dev=sda/1048576-2097151/format").touch()
+                self.assertTrue(page.run("critical", question))
+                self.assertEqual(page.log, [self.OURS, ("UNLOCKED",), ("=dev=sda", "UNDO"), (question, "false")])
+                self.assertFalse(page.done)
+                left = self.root / "partman/devices/=dev=sda/1048576-2097151"
+                self.assertEqual({path.name: path.read_text("utf-8") for path in left.iterdir()}, {"method": "keep"})
+                # partman asks for the disk again: not the same one for ever, but back
+                self.assertFalse(page.run("critical", "partman-auto/select_disk"))
+                self.assertEqual(len(page.log), 4)
+                page.choices = lambda _question: []
+                with contextlib.suppress(Exception):  # the page itself is not here
+                    page.run("critical", "partman-auto/init_automatically_partition")
+                self.assertTrue(page.run("critical", "partman-auto/select_disk"))
+                page.run("critical", question)  # and the next time it is asked anew
+                self.assertEqual([entry[0] for entry in page.log].count("ASKED"), 2)
+
+    def test_the_last_question_leaves_no_plan_behind(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        page = self.partman_page([False])
+        self.assertTrue(page.run("critical", "partman/confirm"))
+        self.assertEqual(page.log, [("ASKED", "partman/confirm", "partman/confirm"), ("partman/confirm", "false"), ("UNLOCKED",), ("=dev=sda", "UNDO"), ("UNLINK", "initial_auto")])
+
+    def test_no_to_a_smaller_windows_lets_the_person_quit(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        page = self.partman_page([False, True])
+        for answer in ("false", "true"):
+            self.assertTrue(page.run("critical", "partman-partitioning/confirm_resize"))
+            self.assertIn(("partman-partitioning/confirm_resize", answer), page.log)
+        self.assertEqual([entry[0] for entry in page.log].count("UNLOCKED"), 1)
+
+    def test_own_partitions_are_asked_about_before_they_are_written(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        for question, title in (("partman-crypto/confirm", "Mã hóa phân vùng này ngay bây giờ?"),
+                                ("partman-crypto/confirm_nochanges", "Mã hóa phân vùng này ngay bây giờ?"),
+                                ("partman-lvm/device_remove_lvm", "partman-lvm/device_remove_lvm")):
+            with self.subTest(question=question):
+                page = self.partman_page([False, True, True])
+                page.autopartition_question, page.activating_crypto = None, True
+                page.run("critical", question)
+                self.assertFalse(page.activating_crypto)  # or partman would be sent there again at once
+                self.assertEqual([page.log[0][1], *page.log[1:]], [title, ("UNLOCKED",), (question, "false")])  # the other changes stay
+                page.run("critical", question)
+                page.run("critical", "partman/confirm")
+                self.assertEqual([entry[0] for entry in page.log].count("ASKED"), 3)  # what follows is another thing
+
+    def test_a_partition_can_be_encrypted_after_going_back(self) -> None:
+        """It stayed marked as encrypted, so the same choice was no change and OK did nothing, 26 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["ubi-partman.py"]
+        start = "            if method == current_method"
+        self.assertEqual(source.count(start), 1)
+        lines = start + "\n".join(source.partition(start)[2].splitlines()[:2])
+        for method, before, wanted in (("crypto", "crypto", "crypto"), ("ext4", "ext4", None), ("ext4", "crypto", "ext4")):
+            names = {"method": method, "current_method": before}
+            exec(textwrap.dedent(lines), names)  # pylint: disable=exec-used
+            self.assertEqual(names["method"], wanted)
+
+    def test_an_automatic_installation_is_asked_nothing_new(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        for beforehand, asked in ((("partman/confirm",), 0), (("partman/confirm_nooverwrite",), 0), ((), 1)):
+            for guided in ("partman-auto/init_automatically_partition", None):
+                page = self.partman_page([True], automatic=True, beforehand=beforehand)
+                page.autopartition_question = guided
+                self.assertTrue(page.run("critical", "partman-lvm/confirm"))
+                self.assertEqual([entry[0] for entry in page.log].count("ASKED"), asked)
+                self.assertEqual(page.log[-1], ("partman-lvm/confirm", "true"))
+
+    def test_a_stick_made_with_ventoy_is_the_installation_stick(self) -> None:
+        """The live system lies on /dev/mapper/ventoy, and the stick below it was offered as a disk to erase, 26 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        source = self.files()["30parted"]
+        lines = "installation_medium_block=\n\t\twhile read dev mp rest; do" + source.partition(
+            "installation_medium_block=\n\t\twhile read dev mp rest; do")[2].partition("< /proc/mounts")[0]
+        fake = self.root / "live"
+        tools = fake / "tools"
+        for name in ("dev/mapper", "sys/block/sdb/sdb1", "sys/block/sda", "sys/block/sr0", "sys/block/dm-0", "sys/block/loop0/loop", "tools"):
+            (fake / name).mkdir(parents=True)
+        for name in ("sda", "sdb", "sdb1", "sr0", "dm-0", "loop0", "mapper/ventoy"):
+            (fake / "dev" / name).touch()
+        (fake / "sys/block/loop0/loop/backing_file").write_text("/isodevice/caramos.iso\n", encoding="utf-8")
+        (tools / "lsblk").write_text(f'#!/bin/sh\n[ "$3" = {fake}/dev/sr0 ] || printf "%s\\n" "$3 dm" "{fake}/dev/sdb disk"\n', encoding="utf-8")
+        (tools / "findmnt").write_text(f'#!/bin/sh\n[ "$4" = /isodevice/caramos.iso ] && echo {fake}/dev/sdb1\n', encoding="utf-8")
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        for mounted, wanted in (("mapper/ventoy", "sdb"), ("dm-0", "sdb"), ("loop0", "sdb"), ("sdb1", "sdb"), ("sdb", "sdb"), ("sr0", "sr0")):
+            with self.subTest(mounted=mounted):
+                (fake / "mounts").write_text(f"{fake}/dev/sda /media/x ext4 rw 0 0\n{fake}/dev/{mounted} /cdrom iso9660 ro 0 0\n", encoding="utf-8")
+                script = "set -e\nmapdevfs () { :; }\nmounts=\n" + re.sub(r"(?<![\w}])/(?=(dev|sys)/)", f"{fake}/", lines) + \
+                    f'< {fake}/mounts\necho "$installation_medium_block"\n'
+                run = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False,
+                                     env={"PATH": f"{tools}:{os.environ['PATH']}"})
+                self.assertEqual((run.stdout.strip(), run.returncode), (f"{fake}/dev/{wanted}", 0), run.stderr)
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
         for name, line, *mine in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
                            ("im_switch.py", "cfg = read_config()"),
+                           ("ubi-timezone.py", "self.city_entry.connect('changed', queue_entry_changed)"),
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
                            ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
@@ -409,14 +1106,27 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')"),
                            ("ubi-usersetup.py", "self.domain_passwd = builder.get_object('domain_passwd')", self.SHOWN),
                            ("ubi-partman.py", "self.verified_recovery_key.set_visibility(False)", self.SHOWN),
-                           ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY)):
+                           ("ubi-partman.py", "keystore_key = self.ui.get_crypto_keys()", self.EMPTY_KEY),
+                           ("install.py", "install_misc.record_installed(['adcli', 'realmd', 'sssd'])"),
+                           ("07efi", "if [ -e /var/lib/partman/efi ]", "/sys/firmware/efi"),
+                           ("stepPrepare.ui", '<object class="GtkLabel" id="secureboot_label">', "secureboot_more_label"),
+                           ("stepPrepare.ui", '<object class="GtkLabel" id="label1">', "secureboot_more_label"),
+                           ("stepPartCrypto.ui", '<attribute name="foreground"', "#e5484d"),
+                           ("resize.sh", "\tlocal backupdev num"), ("resize.sh", "\t\tif ! do_ntfsresize -f -i $bdev; then"),
+                           ("ubi-partman.py", "class PageBase(plugin.PluginUI):", "# CaramOS: a Windows that is not shut down"),
+                           ("ubi-partman.py", "mountpoint is not None):", "# CaramOS: a Windows that is not shut down"),
+                           ("ubi-partman.py", "self.controller.go_forward()", "# CaramOS: a Windows that is not shut down"),
+                           ("ubi-partman.py", "# Return control to partman, which will call", "# CaramOS: a Windows that is not shut down"),
+                           ("ubi-partman.py", "# Try autopartitioning again.", "# CaramOS: nothing has begun yet"),
+                           ("ubi-partman.py", "question == 'partman-lvm/device_remove_lvm'):", "# CaramOS: asked before partman writes"),
+                           ("30parted", "installation_medium_block=/dev/$(basename $(dirname $i))")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()
                     path = self.root / self.PLACES[name]
                     text = path.read_text(encoding="utf-8")
                     self.assertIn(line, text)
-                    path.write_text(text.replace(line, f"{line}  # newer"), encoding="utf-8")
+                    path.write_text(text.replace(line, line[:-1] + "+" + line[-1]), encoding="utf-8")
                     if change == "missing":
                         path.unlink()
                     result = self.run_hook()
@@ -425,6 +1135,20 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                     if change == "changed":
                         # Patches before this one may have gone into the same file.
                         self.assertNotIn(mine[0] if mine else "CaramOS", path.read_text(encoding="utf-8"))
+
+    def test_only_another_size_is_a_resize(self) -> None:
+        """The box rounds 42408.6 MB to 42409, and the installer asked to write a resize to the disk, 25 December 2026."""
+        for _ in range(2):  # a tree that is customised again
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        source = self.files()["ubi-partman.py"]
+        start = source.index("            if (current_size is not None and size is not None and\n")
+        check = textwrap.dedent("\n".join(source[start:].splitlines()[:3]))
+        for before, after, wanted in (("42408.607744", "42409.0", None), ("42408.607744", "42408.607744", None),
+                                      ("42408.607744", "30000.0", "30000.0"), (None, None, None)):
+            names = {"current_size": before, "size": after}
+            exec(check, names)  # pylint: disable=exec-used
+            self.assertEqual(names["size"], wanted, (before, after))
 
 
 def code(path: Path) -> str:

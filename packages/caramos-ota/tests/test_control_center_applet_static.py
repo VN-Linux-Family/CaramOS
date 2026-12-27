@@ -281,6 +281,42 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         fill = self._method_body("_fillBluetoothList")
         self.assertIn("this._bluetoothRenderSignature = this._bluetoothListSignature();", fill)
 
+    def bluetooth_rows(self, state: dict | None) -> list[str]:
+        """The texts of the open Bluetooth list, drawn by the applet's own method with stand-ins for St."""
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node is unavailable")
+        script = """
+            const rows = [];
+            const _ = text => text;
+            const St = { BoxLayout: class { add_child() {} }, Label: class { constructor(p) { rows.push(p.text); } },
+                         Widget: class {} };
+            const BT_LIST_LIMIT = 8;
+            const createIconRow = (icon, text) => { rows.push(text); return {}; };
+            const applet = { _bluezBackend: { snapshot: () => (%s) }, _parkInlineFocus: () => () => {},
+                             _bluetoothListSignature: () => '' };
+            (function (body) {%s}).call(applet, { destroy_all_children() {}, add_child() {} });
+            process.stdout.write(JSON.stringify(rows));
+        """ % (json.dumps(state), self._method_body("_fillBluetoothList"))
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_bluetooth_list_offers_no_search_while_it_is_off(self) -> None:
+        device = {"name": "Headphones", "battery": None, "connected": False}
+
+        def state(powered: bool, discovering: bool = False, devices=(device,)) -> dict:
+            return {"available": True, "adapter": {"powered": powered, "discovering": discovering}, "devices": devices}
+
+        self.assertEqual(self.bluetooth_rows(state(False)), ["Bluetooth is off", "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows(state(True)),
+                         ["Headphones", "Search for new devices", "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows(state(True, True, ())),
+                         ["Searching for Bluetooth devices…", "No available or connected devices", "Stop searching",
+                          "Bluetooth settings"])
+        self.assertEqual(self.bluetooth_rows({"available": False, "adapter": None, "devices": []}),
+                         ["BlueZ unavailable; open Bluetooth settings", "Bluetooth settings"])
+
     def test_wifi_list_refresh_is_coalesced(self) -> None:
         # Owner 19/12: the Wi-Fi panel was rebuilt on every NetworkManager change while it scanned
         # (12 times in 8 s on the lab PC, about 31 ms of frozen shell each), so the rows under the
@@ -381,6 +417,62 @@ class ControlCenterAppletStaticTests(unittest.TestCase):
         room = self._method_body("_inlineListRoom")
         self.assertIn("get_work_area_for_monitor(", room)
         self.assertIn("POPUP_EDGE_MARGIN", room)
+
+    def _low_screen_runs(self, kind: str, room: int, wanted: int, panel: int) -> dict:
+        """Runs _makeRoom and _rowsBack in node: a popup 496 px high, its power button's row on top, eight rows of 56 px
+        below (one of them hidden all along), 8 px between them, and an open panel PANEL px high."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        methods = []
+        for name in ("_makeRoom", "_rowsBack"):
+            match = re.search(rf"\n    {name}\(([^)]*)\) \{{([\s\S]*?)\n    \}}\n", self.source)
+            self.assertIsNotNone(match, name)
+            methods.append(f"applet.{name} = function ({match.group(1)}) {{{match.group(2)}\n}};")
+        script = (
+            "const INLINE_LIST_MIN_ROOM = 160, global = {ui_scale: 1};\n"
+            "class Actor { constructor(o) { this.visible = true; Object.assign(this, o); }\n"
+            "  get_preferred_height() { return [this.height, this.height]; }\n"
+            "  hide() { this.visible = false; } show() { this.visible = true; }\n"
+            "  destroy() { rows.splice(rows.indexOf(this), 1); } }\n"
+            "const St = {Widget: Actor};\n"
+            "const header = new Actor({height: 40}), panel = new Actor({height: " + str(panel) + ", visible: false});\n"
+            "const rows = [header, panel];\n"
+            "for (let i = 0; i < 8; i++) rows.push(new Actor({height: 56, visible: i !== 6}));\n"
+            "const high = () => rows.filter(r => r.visible).reduce((h, r) => h + r.height + 8, 0);\n"
+            "const box = {get_children: () => [...rows], add_child: r => rows.push(r)};\n"
+            "const applet = {_container: box, _expandedPanel: panel, _anchorRow: header, _rowsAside: [],\n"
+            "  menu: {actor: {get_preferred_height: () => [high(), high()]}},\n"
+            "  _brightnessRow: {actor: rows[4]}, _brightnessReady: true};\n"
+            + "\n".join(methods) + "\n"
+            "const before = high();\n"
+            f"const list = applet._makeRoom({json.dumps(kind)}, before, {wanted}, {room});\n"
+            "panel.show(); const open = high(), seen = rows.map(r => r.visible);\n"
+            "panel.hide(); applet._rowsBack();\n"
+            "console.log(JSON.stringify({list, grown: open - before, seen, closed: high() - before,\n"
+            "  back: rows.map(r => r.visible)}));\n"
+        )
+        return json.loads(subprocess.run([node, "-e", script], check=True, capture_output=True, text=True).stdout)
+
+    def test_the_power_menu_is_whole_on_a_low_screen(self) -> None:
+        # 1280x800 and 1366x768 (24/12): "Suspend" alone could be seen, "Shut down" only after scrolling.
+        did = self._low_screen_runs("power", room=-130, wanted=230, panel=300)
+        self.assertGreaterEqual(did["list"], 230)
+        self.assertEqual(0, did["grown"], "the popup keeps its height, the button its place")
+        self.assertEqual([True, True], did["seen"][:2])
+        self.assertIn(False, did["seen"][2:8])
+        self.assertEqual(0, did["closed"])
+        self.assertEqual([True, False] + [True] * 6 + [False, True], did["back"], "a row hidden before stays hidden")
+
+    def test_a_list_on_a_low_screen_gets_its_least_room_from_the_last_rows(self) -> None:
+        did = self._low_screen_runs("wifi", room=60, wanted=160, panel=300)
+        self.assertEqual(60 + 2 * 64, did["list"])
+        self.assertEqual(2, did["seen"].count(False) - 1)
+
+    def test_a_high_screen_keeps_every_row(self) -> None:
+        for kind in ("power", "wifi"):
+            did = self._low_screen_runs(kind, room=400, wanted=230, panel=300)
+            self.assertEqual((400, 308), (did["list"], did["grown"]))
 
     def test_power_profiles_are_shown_in_fixed_order(self) -> None:
         self.assertIn("const POWER_PROFILE_ORDER = ['performance', 'balanced', 'power-saver'];", self.source)

@@ -167,6 +167,13 @@ class SilentTests(DrivesCase):
         self.assertEqual(["lan", "minh"], [person.name for person in rehearse.people(self.root)])
         self.in_time()
 
+    def test_a_look_that_dies_is_in_the_log(self) -> None:
+        """The accounts count as untried, and the log has to say why."""
+        with (mock.patch.object(drives, "PROGRAM", "raise SystemExit(9)"),
+              self.assertLogs("caramos_convert", "WARNING") as logged):
+            self.assertEqual({}, drives.ask("there", ["/nethome/minh"]))
+        self.assertIn("ended by itself, without 1 of 1", logged.output[0])
+
     def test_nothing_of_the_other_process_stays(self) -> None:
         self.look()
         mine = {line.split()[1] for path in Path("/proc").glob("[0-9]*/status")
@@ -228,6 +235,17 @@ class WordsTests(unittest.TestCase):
                 self.assertIn("minh", closed)
                 self.assertNotEqual(drive, closed)
                 self.assertNotIn("{", drive + closed)
+
+    def test_one_account_is_not_spoken_of_as_several(self) -> None:
+        several = {"vi": ("các tài khoản",), "en": ("These accounts", " their ", "they are checked")}
+        for code in texts.UNTRIED:
+            for lang in texts.LANGUAGES:
+                with self.subTest(code=code, lang=lang):
+                    one, two = (texts.problem(lang, code, names)[0] for names in ("minh", "lan minh"))
+                    self.assertIn("minh", one)
+                    self.assertNotIn("{", one)
+                    self.assertEqual([], [word for word in several[lang] if word in one])
+                    self.assertIn(several[lang][0], two)
 
     def test_the_promise_of_the_trial(self) -> None:
         """It says "every account" only when it is every account."""

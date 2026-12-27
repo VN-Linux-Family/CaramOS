@@ -7,6 +7,7 @@
 # caramos-open-document.desktop opens the file with another app that opens it, or suggests the App Center.
 # Without these lists, .docx, .xlsx, .pptx and OpenDocument files, which are zip files, went to the app of
 # application/zip.
+# A .csv goes to the same suites; without one, to the text editor, as other text files do.
 #
 # These are the system's defaults for each desktop (XDG_CURRENT_DESKTOP X-Cinnamon or XFCE), read before Linux
 # Mint's /usr/share/applications/mimeapps.list. A choice made elsewhere comes first: the user's own (Open With, Set
@@ -35,6 +36,7 @@ application/vnd.ms-excel.template.macroEnabled.12=org.onlyoffice.desktopeditors.
 application/vnd.ms-excel=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-et.desktop;org.libreoffice.LibreOffice.calc.desktop;libreoffice-calc.desktop;caramos-open-document.desktop;
 application/vnd.oasis.opendocument.spreadsheet=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-et.desktop;org.libreoffice.LibreOffice.calc.desktop;libreoffice-calc.desktop;caramos-open-document.desktop;
 application/vnd.oasis.opendocument.spreadsheet-template=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-et.desktop;org.libreoffice.LibreOffice.calc.desktop;libreoffice-calc.desktop;caramos-open-document.desktop;
+text/csv=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-et.desktop;org.libreoffice.LibreOffice.calc.desktop;libreoffice-calc.desktop;
 application/vnd.openxmlformats-officedocument.presentationml.presentation=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;
 application/vnd.openxmlformats-officedocument.presentationml.slideshow=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;
 application/vnd.openxmlformats-officedocument.presentationml.template=org.onlyoffice.desktopeditors.desktop;onlyoffice-desktopeditors.desktop;wps-office-wpp.desktop;org.libreoffice.LibreOffice.impress.desktop;libreoffice-impress.desktop;caramos-open-document.desktop;

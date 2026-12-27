@@ -1,3 +1,22 @@
+caramos-desktop (1.7.0.3-0caramos1) noble; urgency=medium
+
+  * Release CaramOS 1.7.0.3.
+  * The boot screen's question for the passphrase of an encrypted disk has a
+    field, dots and a lock.
+  * Computers installed in Vietnamese from a 1.7 ISO: the system language is
+    vi_VN.UTF-8 and not vi_VN, which old programs read as another encoding.
+  * A .csv opens in the office suite when there is one.
+  * The name of the chosen tab can be read in the light theme.
+  * Xfce: "Show in folder" opens Files; the classic menu says "Cài đặt hệ
+    thống"; no notice "connected" at every login.
+  * An account from the network keeps being taken for an old one on a computer
+    without a graphics driver.
+  * After a purge the App Center's icon goes from the desktops, unless the App
+    Center is still there or the icon starts a program of the person's.
+  * System Reports names Cinnamon's version when the session has not said it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:35:11 +0700
+
 caramos-desktop (1.7.0.2-0caramos1) noble; urgency=medium
 
   * Release CaramOS 1.7.0.2.

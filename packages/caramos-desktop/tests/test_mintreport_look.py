@@ -19,6 +19,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from fakepkg import make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
@@ -41,6 +42,9 @@ VERSION_FILE = "/etc/linuxmint/info"
 SYSTEM_ROW = re.compile(
     r'^ +with open\("/etc/linuxmint/info"\) as f:\n.*?^ +infos\.append\(\(_\("Operating System"\), .*?\n', re.M | re.S
 )
+# Those of the row "Desktop Environment".
+DESKTOP_ROW = re.compile(r'^ +desktop = os\.getenv\("XDG_CURRENT_DESKTOP"\)\n.*?^ +infos\.append\(\(_\("Desktop Environment"\), .*?\n',
+                         re.M | re.S)
 # caramos-ota writes that file with CaramOS's version in the place of Mint's.
 WRITE_VERSION = """\
 import sys
@@ -96,6 +100,23 @@ def operating_system(root: FakeRoot) -> str:
     [(title, value)] = rows
     assert title == "Operating System", title
     return value
+
+
+class DesktopRowTests(unittest.TestCase):
+    def test_the_desktops_version_without_the_sessions_word(self) -> None:
+        """Only what Cinnamon itself starts has CINNAMON_VERSION: from the tray's icon the page said "Cinnamon None"."""
+        [statements] = DESKTOP_ROW.findall(patched(APP).decode("utf-8"))
+        for told, desktop, shown in (("6.6.4", "X-Cinnamon", "Cinnamon 6.6.4"), (None, "X-Cinnamon", "Cinnamon 6.6.3"),
+                                     (None, "XFCE", "XFCE")):
+            with self.subTest(told=told, desktop=desktop):
+                rows: list[tuple[str, str]] = []
+                session = {"XDG_CURRENT_DESKTOP": desktop, "CINNAMON_VERSION": told}
+                asked = mock.Mock(return_value="Cinnamon 6.6.3")
+                exec(compile(textwrap.dedent(statements), APP, "exec"),
+                     {"_": lambda text: text, "infos": rows, "os": SimpleNamespace(getenv=session.get),
+                      "subprocess": SimpleNamespace(getoutput=asked)})
+                self.assertEqual([("Desktop Environment", shown)], rows)
+                self.assertEqual([mock.call("cinnamon --version")] * (shown == "Cinnamon 6.6.3"), asked.mock_calls)
 
 
 class MintreportLookTests(unittest.TestCase):

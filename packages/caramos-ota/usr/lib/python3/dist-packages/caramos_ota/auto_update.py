@@ -1622,6 +1622,35 @@ def keep_handover_packages() -> None:
         log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 
 
+def keep_desktop_packages() -> None:
+    """The daily check: the packages that make this computer CaramOS are marked as manually installed. The ISO and the
+    handover mark them so; after a purge and `apt install caramos-desktop-<edition>` apt marks what came with the
+    metapackage as automatic. The metapackage goes when somebody removes one of its apps, and the next autoremove, Mint
+    Update's too, would then take the desktop, the system's name and caramos-ota away. While a handover is not finished
+    the marks are keep_handover_packages()'s. Nor when the metapackage itself is automatic: nothing needs it and apt never
+    marks it so by itself, somebody did (`apt-mark auto`). Never raises."""
+
+    try:
+        if handover_begun():
+            return
+        handover = _load_handover()
+        edition = handover.edition()
+        names = [handover.COMMON, handover.BRANDING, "caramos-ota",
+                 f"caramos-settings-{edition}", f"caramos-desktop-{edition}"]
+        states = handover._states(names)
+        if any(states.get(name, ("",))[0].strip() != "ii" for name in names):
+            return
+        from .own_apps import auto_installed, mark_manual
+
+        automatic = sorted(auto_installed(names))
+        if names[-1] in automatic:
+            return
+        if automatic and (marked := mark_manual(automatic)):
+            log_info(f"{', '.join(sorted(marked))} marked as manually installed: no autoremove takes them")
+    except (Exception, SystemExit) as error:  # noqa: BLE001 - the next check looks again
+        log_warn(f"CaramOS's packages were not marked as manually installed ({error or type(error).__name__})")
+
+
 def boot_run() -> int:
     """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG or the handover's record is there, before
     anyone can log in). first_repair() first, whatever comes after it."""

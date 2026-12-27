@@ -27,7 +27,7 @@ from caramos_ota.diskspace import megabytes_to_free
 from caramos_ota.i18n import _, localized, ngettext
 from caramos_ota.release import upgrade_unfinished
 
-from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
+from .constants import APT_BUSY, BUSY, CANCELLED, DISK_FULL, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
 
 # The window's icon, the Update Center's own in the icon theme; the CaramOS flower where an older theme lacks it.
@@ -261,12 +261,20 @@ def system_update_texts() -> tuple[str, str]:
     )
 
 
+def waits_for_drivers(why: str) -> str:
+    """The drivers that keep the new kernel away, as a person reads them ("evdi, virtualbox"); "" for another reason."""
+
+    reason, _colon, detail = str(why or "").partition(": ")
+    if reason not in (system_update_plan.DKMS_FAILS, system_update_plan.DKMS_NO_PREBUILT):
+        return ""
+    return ", ".join(module.split("/")[0] for module in detail.split(", "))
+
+
 def system_waits_text(why: str) -> str:
     """Why system fixes wait, under the switches ("" for none): the "waits" of caramos_ota.system_update's state."""
 
     reason, _colon, detail = str(why or "").partition(": ")
-    if reason == system_update_plan.DKMS_FAILS and detail:
-        drivers = ", ".join(module.split("/")[0] for module in detail.split(", "))
+    if drivers := waits_for_drivers(why):
         return _("The new kernel waits until this computer's own drivers work with it: %s. Other fixes still install as "
                  "usual.") % drivers
     if reason == system_update_plan.DKMS_NOT_TRIED:
@@ -356,7 +364,7 @@ def needs_help(reason: str, detail: str) -> bool:
 
 
 def _half_installed(detail: str) -> tuple[date | None, list[str]]:
-    """(the day since when, the packages that dpkg --audit names) of a half-installed wait's detail, "2026-12-24 bluez
+    """(the day since when, the half-installed packages) of a half-installed wait's detail, "2026-12-24 bluez
     cups" (handover_download.others_half_installed); (None, []) for any other form."""
 
     day, _space, names = str(detail or "").partition(" ")
@@ -502,6 +510,11 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
         return _("Another program is installing software"), "\n".join((
             _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
             _("When it has finished, click Try again."),
+        ))
+    if outcome == DISK_FULL:
+        return _("Could not check for updates"), "\n".join((
+            _("The drive is full, so the computer cannot look for new versions."),
+            _("Empty the Trash and delete files you no longer need in Downloads, then click Try again."),
         ))
     if outcome == OFFLINE:
         return _("Could not check for updates"), "\n".join((
@@ -1216,3 +1229,15 @@ def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoU
         buttons = [close]
     close.connect("map", lambda button: button.grab_focus())
     return _page(Gtk, Adw, children, buttons, hint=hint, wide=wide)
+
+
+def build_source_off_page(on_close, on_enable_source, on_source_help=None):
+    """Build the page of a check that could find nothing because the CaramOS update source is off, with the button that
+    turns it on (AutoUpdateSwitch has the same two calls)."""
+
+    Gtk, Adw, _glib = import_gtk()
+    sentence = _label(Gtk, waiting_text(system_auto_update.PPA_DISABLED), "body", center=True)
+    action, = _waiting_actions(Gtk, system_auto_update.PPA_DISABLED, "", on_enable_source=on_enable_source,
+                               on_source_help=on_source_help, sentence=sentence, centred=True)
+    return _status_page(Gtk, Adw, STATUS_ICONS[FAILED], _("Could not check for updates"), sentence,
+                        [_button(Gtk, _("Close"), on_close, pill=True)], under_text=action)

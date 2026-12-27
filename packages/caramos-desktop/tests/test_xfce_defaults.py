@@ -19,6 +19,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -148,6 +149,19 @@ class FilesTests(XfceCase):
             if not path.is_symlink():
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o644, path)
 
+    def test_settings_manager_has_a_vietnamese_name(self) -> None:
+        """The classic menu (Whisker) and the taskbar show the entry itself, and Ubuntu gives it no Vietnamese name."""
+        entry = configparser.ConfigParser(interpolation=None, strict=True)
+        entry.optionxform = str
+        entry.read(self.tree / "usr/share/xfce4/applications/xfce-settings-manager.desktop", encoding="utf-8")
+        entry = entry["Desktop Entry"]
+        names = (Path(__file__).parents[2] / "xfce4-caramos-plugin/src/launcher/ln-names.c").read_text(encoding="utf-8")
+        ours = re.search(r'"xfce-settings-manager\.desktop", "([^"]+)"', names)[1]
+        self.assertEqual(ours, entry["Name[vi]"])
+        self.assertEqual("Settings Manager", entry["Name"])
+        self.assertEqual("xfce4-settings-manager", entry["Exec"])
+        self.assertNotIn("NoDisplay", entry)
+
     def test_wrapped_login_entries(self) -> None:
         for name, (wrapper, expected) in WRAPPED.items():
             with self.subTest(name):
@@ -201,10 +215,11 @@ class FilesTests(XfceCase):
             "plugin-5": "caramos-control-center", "plugin-6": "launcher", "plugin-15": "caramos-show-desktop",
         })
 
-    def test_network_icon_hidden_on_xfce_only(self) -> None:
+    def test_network_quiet_on_xfce_only(self) -> None:
         # test_defaults.py compiles the fragment, and wants Mint's value for each desktop without a row.
         table = rows(DATA / "effective-defaults/60-xfce.tsv")
-        self.assertEqual(table, [("XFCE", "org.gnome.nm-applet", "show-applet", "false")])
+        self.assertEqual(table, [("XFCE", "org.gnome.nm-applet", "show-applet", "false"),
+                                 ("XFCE", "org.gnome.nm-applet", "disable-connected-notifications", "true")])
 
 
 class SessionCase(XfceCase):
@@ -212,7 +227,7 @@ class SessionCase(XfceCase):
 
     def moved(self, text: str, root: Path) -> str:
         """A file of Xsession.d that looks in `root` instead of /."""
-        for folder in ("/usr/share/caramos/", "/etc/xdg"):
+        for folder in ("/usr/share/caramos/", "/etc/xdg", "/usr/libexec/caramos/"):
             text = text.replace(folder, f"{root}{folder}")
         return text
 
@@ -265,6 +280,27 @@ class SnippetTests(SessionCase):
         for folder in folders:
             (root / folder[1:]).mkdir(parents=True)
         return root
+
+    def test_show_in_folder_answers_from_the_start(self) -> None:
+        """caramos-show-in-files runs before Xfce starts Thunar, with the defaults that name the file manager, and
+        nothing waits for it. Not where Linux Mint's look is back."""
+        for shell in self.SHELLS:
+            for look, runs in (("", True), (".config/caramos/mint-look", False)):
+                with self.subTest(shell=shell, look=look):
+                    root = self.system(OURS, "/usr/libexec/caramos", "/home/.config/caramos")
+                    if look:
+                        (root / "home" / look).touch()
+                    program, ran = root / "usr/libexec/caramos/caramos-show-in-files", root / "ran"
+                    program.write_text(f"#!/bin/sh\necho \"$XDG_CONFIG_DIRS\" >'{ran}.new' && mv '{ran}.new' '{ran}'\nexec sleep 1\n")
+                    program.chmod(0o755)
+                    files = self.session_files(root, old_snippet=False)
+                    dirs = self.config_dirs(files, root, *shell, DESKTOP_SESSION="xfce", HOME=str(root / "home"))
+                    until = time.monotonic() + (10 if runs else 0.3)
+                    while not ran.exists() and time.monotonic() < until:
+                        time.sleep(0.02)
+                    self.assertEqual(ran.exists(), runs)
+                    if runs:
+                        self.assertEqual(ran.read_text().strip().replace(str(root), ""), dirs)
 
     def test_order_of_folders(self) -> None:
         both = f"{OLD}:{OURS}:{MINT}:/etc/xdg"

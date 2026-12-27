@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -2863,32 +2864,70 @@ def desktop_css(text):
     return re.sub(r"([^{}]+)\{[^{}]*\}", rule, text)
 
 
+def nemo_desktops():
+    """The process numbers of the account's nemo-desktop: one, none, or two while one leaves."""
+    out = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, text=True, check=False).stdout
+    return {int(pid) for pid in out.split()}
+
+
 def nemo_desktop_running():
-    return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
-                          stdout=subprocess.DEVNULL).returncode == 0
+    return bool(nemo_desktops())
+
+
+def of_the_session(pid):
+    """Whether cinnamon-session started that process (and so starts it again when it leaves)."""
+    try:
+        stat = pathlib.Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        parent = stat.rpartition(")")[2].split()[1]
+        return pathlib.Path(f"/proc/{parent}/comm").read_text(encoding="utf-8").startswith("cinnamon-sess")
+    except (OSError, IndexError):
+        return False
 
 
 def restart_nemo_desktop():
     """nemo-desktop again, to read the look's gtk.css and icon size. "--quit" is asked without waiting on it: a
     nemo-desktop still busy (one started by the switch just before) kept it waiting 10 s. The old one gets 3 s to go,
-    then SIGTERM: a second nemo-desktop exits at once while the old one is still closing, and the old labels stay."""
-    def gone():
-        return subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "nemo-desktop"],
-                              stdout=subprocess.DEVNULL).returncode != 0
-    if not gone():
-        subprocess.Popen(["nemo-desktop", "--quit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
-        end = time.monotonic() + 3
-        while not gone() and time.monotonic() < end:
-            time.sleep(0.05)
-        if not gone():
-            trace("nemo-desktop did not quit: SIGTERM")
-            subprocess.run(["pkill", "-TERM", "-u", str(os.getuid()), "-x", "nemo-desktop"], check=False)
-            end = time.monotonic() + 2
-            while not gone() and time.monotonic() < end:
+    then SIGTERM: a second nemo-desktop exits at once while the old one is still closing, and the old labels stay.
+    cinnamon-session brings its own one back the moment it leaves, once a minute: that one is taken. Ended as if it
+    were the old one, or met by another from here, it left again, and the session gave the desktop up ("respawning
+    too quickly"). A second look within that minute makes it give up all the same: then the one from here is started
+    once more should it end on its own, or the icons would stay away until the next login."""
+    old = nemo_desktops()
+    if old:
+        by_session = any(of_the_session(pid) for pid in old)
+        asked = subprocess.Popen(["nemo-desktop", "--quit"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+
+        def left(seconds):
+            end = time.monotonic() + seconds
+            while old & nemo_desktops() and time.monotonic() < end:
                 time.sleep(0.05)
-    subprocess.Popen(["setsid", "nemo-desktop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+            return not old & nemo_desktops()
+
+        def back():
+            asked.poll()  # "--quit" bears the same name until it is done
+            return nemo_desktops() - old - {asked.pid}
+        if not left(3):
+            trace("nemo-desktop did not quit: SIGTERM")
+            for pid in old & nemo_desktops():
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            left(2)
+        end = time.monotonic() + 1
+        while by_session and time.monotonic() < end:
+            new = back()
+            if new:
+                time.sleep(0.3)  # one that met the old one still closing is gone again by now
+                if new & nemo_desktops():
+                    trace("nemo-desktop is back from the session")
+                    return
+            time.sleep(0.05)
+    # "--quit" ends it with 0, a crash or a signal with something else.
+    subprocess.Popen(["setsid", "sh", "-c", "nemo-desktop || nemo-desktop"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def set_bars(look):

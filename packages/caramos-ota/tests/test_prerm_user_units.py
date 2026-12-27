@@ -80,7 +80,7 @@ class PrermUserUnitTests(unittest.TestCase):
         started = sorted(path.name for path in units if "[Install]" in path.read_text(encoding="utf-8").splitlines())
         self.assertLessEqual({path.name for path in units if path.suffix in (".timer", ".path")}, set(started))
         self.assertEqual(["caramos-sound-level.service"], [name for name in started if name.endswith(".service")])
-        self.assertEqual(6, len(started))
+        self.assertEqual(7, len(started))
         self.run_block()
         self.assertEqual(2, len(self.stops()))
         for line in self.stops():

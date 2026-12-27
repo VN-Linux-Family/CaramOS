@@ -13,9 +13,11 @@ import itertools
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -41,9 +43,9 @@ SCREEN = {
     "caramos.plymouth": "686316b648ba9e8e",
     "animation-0001.png": "71007dfb8990e8e7",
     "throbber-0001.png": "71007dfb8990e8e7",
-    "bullet.png": "a54ddc4b657b5217",
-    "entry.png": "a54ddc4b657b5217",
-    "lock.png": "a54ddc4b657b5217",
+    "bullet.png": "35a1639fc8d2d770",
+    "entry.png": "2496220b2327eaff",
+    "lock.png": "2480452ed7c89d74",
 }
 MENU = "set theme=($root)/boot/grub/themes/caramos/theme.txt\n"
 # "Khế động" of caramos-ota 1.6.0. Its migration 20261210100000, which a package-built system does not run, chose it.
@@ -52,6 +54,27 @@ KHE_FILES = {KHE_SCREEN: "khe\n", f"{THEMES}/caramos-khe/throbber-0001.png": "a 
 # caramos-ota's own file: its helper writes it in our postinst, and only the purge of caramos-ota deletes it.
 RELEASE = "etc/caramos-release"
 UPDATE_GRUB, UPDATE_INITRAMFS = "update-grub", "update-initramfs -u"
+
+
+def strongest_alpha(png: bytes) -> int:
+    """The least transparent pixel of a PNG with 8 bits for each of red, green, blue and alpha: 0 is an empty picture."""
+    chunks, at = {}, 8
+    while at < len(png):
+        size, kind = struct.unpack(">I4s", png[at:at + 8])
+        chunks[kind] = chunks.get(kind, b"") + png[at + 8:at + 8 + size]
+        at += size + 12
+    width, _height, *form = struct.unpack(">IIBBBBB", chunks[b"IHDR"])
+    if form != [8, 6, 0, 0, 0]:
+        raise AssertionError(f"not a plain RGBA picture: {form}")
+    data, line, strongest = zlib.decompress(chunks[b"IDAT"]), bytearray(width * 4), 0
+    for start in range(0, len(data), width * 4 + 1):
+        how, above, line = data[start], line, bytearray(data[start + 1:start + 1 + width * 4])
+        for i in range(len(line)):
+            left, up, corner = (line[i - 4], above[i], above[i - 4]) if i > 3 else (0, above[i], 0)
+            paeth = min((left, up, corner), key=lambda value: abs(left + up - corner - value))
+            line[i] = (line[i] + (0, left, up, (left + up) // 2, paeth)[how]) % 256
+        strongest = max(strongest, *line[3::4])
+    return strongest
 
 
 def sha256(content: bytes) -> str:
@@ -514,6 +537,13 @@ class FragmentTests(BootCase):
         write_files(root, {GRUB_CFG: "#\n"})
         (root / "var/lib").mkdir(parents=True)
         return root
+
+    def test_the_question_for_the_disks_passphrase_can_be_seen(self) -> None:
+        # Wholly transparent until 1.7.0.1: on a computer with an encrypted disk nobody saw a field, or that it took keys.
+        for folder in (PAYLOAD / SPLASH.lstrip("/"), (PACKAGE_DIR.parent / "caramos-ota" / KHE_SCREEN.lstrip("/")).parent):
+            for name in ("entry.png", "bullet.png", "lock.png"):
+                with self.subTest(folder.name, name=name):
+                    self.assertGreater(strongest_alpha((folder / name).read_bytes()), 200)
 
     def test_a_failed_command_is_tried_again(self) -> None:
         both = ["caramos_boot_menu", "caramos_boot_initrd"]

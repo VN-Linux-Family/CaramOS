@@ -59,6 +59,7 @@ BUILT = "Successfully built"
 BUILD_FAILED = frozenset({"Failed to build", "Failed to upload", "Chroot problem", "Cancelled build"})
 COMMIT_LINE = re.compile(r"^[ \t]*\*[ \t]+Commit:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 COMMIT = re.compile(r"[0-9a-f]{40}")
+SERIES_LINK = re.compile(r"https://api\.launchpad\.net/1\.0/ubuntu/[a-z]+")
 SOURCE_FIELD = re.compile(r"([^ ()]+)(?: \(([^ ()]+)\))?")
 
 
@@ -73,6 +74,7 @@ class Entry(NamedTuple):
     version: str
     status: str
     link: str  # the entry on api.launchpad.net (…/+sourcepub/<n>)
+    series: str = ""  # the Ubuntu series it is for; "" when Launchpad did not say
 
 
 State = enum.Enum("State", "ABSENT WAITING FAILED PUBLISHED")
@@ -274,7 +276,10 @@ def sources(ppa: str, source: str, get: Fetch = fetch) -> list[Entry]:
             raise PpaError(f"{url}: an entry with the status {status!r}")
         if not isinstance(self_link, str) or not link.fullmatch(self_link):
             raise PpaError(f"{url}: an entry that is not on this PPA: {self_link!r}")
-        result.append(Entry(version, status, self_link))
+        series = entry.get("distro_series_link")
+        if series is not None and not (isinstance(series, str) and SERIES_LINK.fullmatch(series)):
+            raise PpaError(f"{url}: an entry for the series {series!r}")
+        result.append(Entry(version, status, self_link, series.rpartition("/")[2] if series else ""))
     return result
 
 

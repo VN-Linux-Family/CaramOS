@@ -93,13 +93,15 @@ def _desktop(environ: Mapping[str, str]) -> str:
 
 def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
     """Whether the home holds CaramOS state dated before the handover or the seeding (accounts.reference_date): dconf's
-    user database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
+    user database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them, or the
+    folder of Cinnamon's applets. On a computer without a graphics driver caramos-ota's 96 hook has just written the
+    database of an account from Linux Mint; that folder is made by Cinnamon itself, so no hook before it touches it."""
     reference = reference_date(root)
     if reference is None:
         return False
     config = environ.get("XDG_CONFIG_HOME") or str(home / ".config")
     state = environ.get("XDG_STATE_HOME") or str(home / ".local/state")
-    for path in (Path(config, "dconf/user"), Path(state, "caramos/login-actions.json")):
+    for path in (Path(config, "dconf/user"), Path(state, "caramos/login-actions.json"), Path(config, "cinnamon/spices")):
         try:
             when = datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
         except (OSError, ValueError, OverflowError):

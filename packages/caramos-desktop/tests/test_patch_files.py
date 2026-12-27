@@ -136,7 +136,7 @@ class PatchFilesTest(unittest.TestCase):
         self.assertIn("this.actor.height = 40 * global.ui_scale;", app_group)
 
     def test_one_line_patches_ignore_their_neighbours(self) -> None:
-        """The three patches without context replace single lines (two in app.py), wherever Mint moves them."""
+        """The three patches without context replace single lines (three in app.py), wherever Mint moves them."""
         without_context = [item for item in PATCHED if not re.search(r"^ ", item.patch_file.read_text("utf-8"), re.M)]
         self.assertEqual({item.patch for item in without_context}, {"nemo-menu-spaces", "mintreport-look"})
         self.assertEqual(len(without_context), 3)
@@ -144,7 +144,7 @@ class PatchFilesTest(unittest.TestCase):
             with self.subTest(path=item.path):
                 before, after = item.file.read_bytes().splitlines(True), patched(item).splitlines(True)
                 numbers = [index for index, (old, new) in enumerate(zip(before, after)) if old != new]
-                self.assertEqual(len(numbers), 2 if item.path.endswith("/app.py") else 1)
+                self.assertEqual(len(numbers), 3 if item.path.endswith("/app.py") else 1)
                 for lines in (before, after):
                     for number in reversed(numbers):
                         lines[number - 1] = b"another line above\n"

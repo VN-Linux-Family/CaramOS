@@ -67,6 +67,12 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     the apps of the CaramOS look grow past 32 px too.
   * The search of the Start menu finds CaramOS Looks by "kích thước", "cỡ
     icon", "biểu tượng to" and "icon size".
+  * CaramOS Looks on Xfce: at the first login after an update the bar's
+    drawing is made for the size that the bar has. Where somebody had picked
+    bigger icons than an earlier version could draw, the Start button and the
+    pills shrank. The size picked comes with the next change of look.
+  * Update Center: once a new version goes in it says "Đang tải và cài bản
+    mới…", no longer "a few seconds" for all the minutes that takes.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

@@ -158,15 +158,18 @@ Comment: The names and texts of Linux Mint 27's packages of clockenstein, and th
  https://github.com/xapp-project/clockenstein
 
 Files: series/resolute/patches/calendar-start-service/*
+       series/resolute/patches/clocks-alarm-name/*
        series/resolute/patches/clocks-start-service/*
 Copyright: 2026 Clockenstein contributors
            2026 Vietnam Linux Family (the added lines)
 License: GPL-3
-Comment: The lines with which two programs of Linux Mint 27's packages of clockenstein start their service.
+Comment: The lines with which two programs of Linux Mint 27's packages of clockenstein start their service, and those
+ that give an alarm without a name its Vietnamese title.
  https://github.com/xapp-project/clockenstein
 
 Files: tests/data/mint-27/clockenstein-calendar/*
        tests/data/mint-27/clockenstein-clocks/*
+       tests/data/mint-27/clockenstein-daemon/*
 Copyright: 2026 Clockenstein contributors
 License: GPL-3
 Comment: Unchanged files of Linux Mint 27's packages of clockenstein, which the tests patch.

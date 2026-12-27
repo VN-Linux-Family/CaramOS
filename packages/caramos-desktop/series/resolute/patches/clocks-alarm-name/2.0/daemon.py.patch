@@ -1,0 +1,18 @@
+--- a/usr/share/clockenstein/daemon/daemon.py
++++ b/usr/share/clockenstein/daemon/daemon.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/python3
+ import datetime
++import gettext
+ import os
+ import signal
+ import sys
+@@ -299,7 +300,7 @@
+     def _emit_alarm(self, alarm, trigger):
+         if not self.connection:
+             return
+-        label = alarm.get("label") or "Alarm"
++        label = alarm.get("label") or gettext.dgettext("clockenstein", "Alarm")
+         self.logger.log(f"Emitting Alarm for {alarm['id']}")
+         self.connection.emit_signal(
+             None, BUS_PATH, BUS_INTERFACE, "Alarm",

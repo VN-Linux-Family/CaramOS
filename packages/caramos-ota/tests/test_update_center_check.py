@@ -144,20 +144,42 @@ class CheckOutcomeTests(unittest.TestCase):
     def test_run_check_uses_the_helper_through_pkexec_with_no_arguments(self) -> None:
         process = mock.Mock(returncode=0)
         process.communicate.return_value = ("No CaramOS OTA updates are available.\n", None)
-        with mock.patch.object(app.subprocess, "Popen", return_value=process) as popen:
+        with mock.patch.object(app, "engine_version", return_value="1"), \
+                mock.patch.object(app.subprocess, "Popen", return_value=process) as popen:
             self.assertEqual((CHECKED, "No CaramOS OTA updates are available."), app.run_check())
         self.assertEqual(["pkexec", CHECK_HELPER], popen.call_args.args[0])
+
+    def looked_at(self, versions: list[str], seconds: list[float]) -> tuple[mock.Mock, mock.Mock]:
+        """run_check() with a check that ends after the looks: the version of caramos-ota before it and at each look, and
+        the clock at its start and at each look."""
+
+        process, slow = mock.Mock(returncode=0), mock.Mock()
+        waits = [subprocess.TimeoutExpired(["pkexec"], app.INSTALL_LOOK_SECONDS)] * (len(seconds) - 1)
+        process.communicate.side_effect = [*waits, ("All done.\n", None)]
+        with mock.patch.object(app.subprocess, "Popen", return_value=process), \
+                mock.patch.object(app, "engine_version", side_effect=versions), \
+                mock.patch.object(app, "now", side_effect=seconds):
+            self.assertEqual((CHECKED, "All done."), app.run_check(slow))
+        process.kill.assert_not_called()   # root's process: stopping it halfway could leave a package half installed
+        return process, slow
 
     def test_a_check_that_takes_long_is_waited_for(self) -> None:
         """It goes on as root, whatever this window does (R12): say so once, then find its end."""
 
-        process, slow = mock.Mock(returncode=0), mock.Mock()
-        process.communicate.side_effect = [subprocess.TimeoutExpired(["pkexec"], 300), ("All done.\n", None)]
-        with mock.patch.object(app.subprocess, "Popen", return_value=process):
-            self.assertEqual((CHECKED, "All done."), app.run_check(slow))
+        process, slow = self.looked_at(["1", "1"], [0, 5, app.CHECK_TIMEOUT_SECONDS])
         slow.assert_called_once_with()
-        self.assertEqual([mock.call(timeout=app.CHECK_TIMEOUT_SECONDS), mock.call()], process.communicate.mock_calls)
-        process.kill.assert_not_called()   # root's process: stopping it halfway could leave a package half installed
+        self.assertEqual([mock.call(timeout=app.INSTALL_LOOK_SECONDS)] * 2 + [mock.call(timeout=None)],
+                         process.communicate.mock_calls)
+
+    def test_a_check_that_installs_says_so_once(self) -> None:
+        """26/12/2026: "a few seconds" stood there for four minutes while the packages of the desktop went in. The helper
+        gives its output only at the end, so the installed version is asked."""
+
+        process, slow = self.looked_at(["2.0.0~test3", "2.0.0~test3", "2.0.0~test4"], [0, 5, 10])
+        slow.assert_called_once_with()
+        self.assertEqual(mock.call(timeout=None), process.communicate.mock_calls[-1])
+        _process, slow = self.looked_at(["1", "1", "1"], [0, 5, 10])
+        slow.assert_not_called()
 
     def test_no_check_on_a_live_usb_or_a_frozen_system_drive(self) -> None:
         auto = app.system_auto_update

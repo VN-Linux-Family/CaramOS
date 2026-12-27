@@ -677,17 +677,16 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1147
 msgid ""
-"This usually takes a few seconds. If the Update Center itself has a new "
-"version, that is installed first, which takes about a minute."
+"This usually takes a few seconds. When there is something new to install, it "
+"takes a few minutes."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1156
-msgid "Still installing"
+msgid "Installing the new version…"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1157
-msgid ""
-"There is more to download and install than usual, so this takes a while."
+msgid "This can take a few minutes."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1158

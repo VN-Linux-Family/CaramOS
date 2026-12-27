@@ -159,22 +159,33 @@ IFS=$OLD_IFS
 [ -z "$SOURCE" ] || cp "$S/../exclude.list" "$T/$FOLDER/" 2>/dev/null
 
 if [ ! -e "$T/boot/caramos-before/go" ]; then
-  say "Bạn muốn đưa máy về CaramOS 1.7 như trước khi nâng? Việc này mất khoảng 10 đến 30 phút.
-Giữ nguyên: thư mục riêng của mọi người, tài khoản, mật khẩu, mạng, các ổ đĩa.
-Không còn: ứng dụng, máy in và cài đặt chung thêm từ khi lên CaramOS 2.
-Gõ  co  rồi bấm Enter để bắt đầu. Đổi ý thì chỉ bấm Enter, máy khởi động lại như cũ.
+  # No line is longer than 64 letters: the console breaks a longer one in the middle of a word.
+  say "Bạn muốn đưa máy về CaramOS 1.7 như trước khi nâng?
+Việc này mất khoảng 10 đến 30 phút.
+Giữ nguyên: thư mục riêng của mọi người, tài khoản, mật khẩu,
+mạng, các ổ đĩa.
+Không còn: ứng dụng, máy in và cài đặt chung thêm từ khi lên
+CaramOS 2.
+Gõ \"co\" rồi bấm Enter để bắt đầu.
+Đổi ý thì chỉ bấm Enter, máy khởi động lại như cũ.
 " \
-    "Take this computer back to CaramOS 1.7, as it was before the upgrade? It takes about 10 to 30 minutes.
-You keep: everybody's files, accounts, passwords, networks, drives.
-You lose: programs, printers and system settings that were added since CaramOS 2.
-Type  yes  and press Enter to begin. Press only Enter to change nothing and restart."
+    "Take this computer back to CaramOS 1.7, as it was before the
+upgrade? It takes about 10 to 30 minutes.
+You keep: everybody's files, accounts, passwords, networks,
+drives.
+You lose: programs, printers and system settings that were added
+since CaramOS 2.
+Type \"yes\" and press Enter to begin.
+Press only Enter to change nothing and restart."
   read -r answer
   case $answer in co|CO|Co|có|yes|YES|Yes) ;; *) again 1; exit 0;; esac
 fi
 
 while :; do
-  say "Đang quay về CaramOS 1.7. Bạn đừng tắt máy; lỡ mất điện thì lần bật sau máy làm tiếp." \
-    "Going back to CaramOS 1.7. Do not switch the computer off; after a power cut the next start goes on."
+  say "Đang quay về CaramOS 1.7. Bạn đừng tắt máy.
+Lỡ mất điện thì lần bật sau máy làm tiếp." \
+    "Going back to CaramOS 1.7. Do not switch the computer off.
+After a power cut the next start goes on."
   chroot "$S" /usr/bin/python3 -IB "/mnt/$FOLDER/back.py" /mnt ${SOURCE:+/}
   status=$?
   [ $status != 0 ] || break

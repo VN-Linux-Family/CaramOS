@@ -84,6 +84,17 @@ class ScriptTests(unittest.TestCase):
         self.assertTrue(self.went(log), self.said)
         self.assertIn("reboot", log)
 
+    def test_the_question_fits_the_console(self) -> None:
+        """Seen on a machine: "phú" and "t." in two lines, and nothing round the word that is to be typed. A screen of 1024 pixels
+        has 64 of the large letters in a line."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        said = [match for match in re.findall(r'say "((?:[^"\\]|\\.)*)"[^"]*"((?:[^"\\]|\\.)*)"', text)
+                if match[0].startswith(("Bạn muốn đưa máy", "Đang quay về"))]
+        self.assertEqual(len(said), 2)
+        lines = [line.replace('\\"', '"') for both in said for part in both for line in part.splitlines()]
+        self.assertEqual([line for line in lines if len(line) > 64], [])
+        self.assertTrue(any('"co"' in line for line in lines) and any('"yes"' in line for line in lines), lines)
+
     def test_the_letters_of_the_console(self) -> None:
         """Seen on a machine: black diamonds in the place of ạ, ế and ộ. The font of before had none of them."""
         log = self.start(self.drive("aaaa", "boot/caramos-before/go", *self.copy()))

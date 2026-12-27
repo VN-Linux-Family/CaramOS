@@ -29,7 +29,7 @@ class Bar:
         self.apply, self.engine, self.xfce = vendored("apply"), vendored("engine"), vendored("xfce")
         self.home = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-pins-")))
         home = pathlib.Path.home()
-        for module in (self.engine, self.apply, self.xfce, vendored("wallimg")):
+        for module in (self.engine, self.apply, self.xfce, vendored("wallimg"), vendored("autodark")):
             for name, value in list(vars(module).items()):
                 if isinstance(value, pathlib.Path) and value.is_relative_to(home) and not value.is_relative_to(
                         self.engine.HERE):

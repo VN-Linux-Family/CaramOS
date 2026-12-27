@@ -11,7 +11,7 @@ from typing import Any
 
 from gi.repository import GLib
 
-from .. import HELPER
+from .. import HELPER, client
 from ..i18n import _
 
 Done = Callable[[bool, dict[str, Any]], None]
@@ -51,3 +51,37 @@ def in_thread(work: Callable[[], Any], done: Callable[[Any, Exception | None], N
         GLib.idle_add(done, result, None)
 
     threading.Thread(target=run, daemon=True).start()
+
+
+_let_in = False
+
+
+def answers_row(again: Callable[[], None], tell: Callable[[str], None]) -> Any:
+    """For a search that found nothing while the firewall is on: a row that lets the answers in, then searches again. None
+    when the firewall is off or lets them in already. It was opened only once the machine had joined, which needs a search
+    that finds something."""
+
+    from . import common
+
+    if _let_in or not client.firewall_on():
+        return None
+
+    def done(ok: bool, answer: dict[str, Any]) -> None:
+        global _let_in
+        if ok:
+            _let_in = True
+            again()
+        else:
+            button.set_sensitive(True)
+            tell(answer.get("error", _("The firewall did not change.")))
+
+    def let_in() -> None:
+        button.set_sensitive(False)
+        run_helper(["let-answers-in"], done)
+
+    row = common.row(_("No admin machine answered"),
+                     _("Your machine's firewall is on and may be blocking the answer. Allow it, and the search starts "
+                       "again. This needs the administrator's password."))
+    button = common.button(_("Allow"), let_in)
+    row.add_suffix(button)
+    return row

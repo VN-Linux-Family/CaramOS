@@ -41,6 +41,14 @@ msgstr "Gồm cả thư mục _con"
 msgid "Re_name as \"%s\""
 msgstr "Đổi _tên thành \"%s\""
 
+msgid ""
+"Samba needs to be installed with user sharing enabled, appropriate firewall "
+"rules need to be added and your user account needs to join the 'sambashare' "
+"group."
+msgstr ""
+"Muốn chia sẻ thư mục thì máy cần cài Samba, mở tường lửa cho Samba và thêm "
+"tài khoản của bạn vào nhóm “sambashare”."
+
 msgid "Select _encoding:"
 msgstr "Chọn _bảng mã:"
 

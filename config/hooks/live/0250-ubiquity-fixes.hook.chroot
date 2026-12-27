@@ -1558,9 +1558,19 @@ def caramos_names(names):
 
 
 def caramos_erase_words(ui, wizard, early=False):
-    \"\"\"Title and text of the last question when a whole disk with a system on it is erased; None: those of the installer.
-    early: also for a disk on which no system was found.\"\"\"
+    \"\"\"Title and text of the last question when a whole disk with a system on it is erased, or one system is replaced; None:
+    those of the installer. early: also for a disk on which no system was found.\"\"\"
     lang = caramos_language(wizard)
+    if lang and not early and ui.replace_partition.get_active():
+        # Offered only for one partition whose name is known (caramos_can_replace); the installer says "partition #3".
+        path = ''.join(ui.extra_options.get('replace_paths', []))
+        system = path and misc.find_in_os_prober(path)
+        if not system:
+            return None
+        if lang == 'vi':
+            return ('Xóa %s?' % system,
+                    '%s cùng mọi tệp trong đó (phân vùng %s) sẽ mất và không lấy lại được.' % (system, path))
+        return 'Erase %s?' % system, '%s and every file in it (partition %s) will be gone for good.' % (system, path)
     if not lang or not (ui.use_device.get_active() or ui.use_zfs.get_active()):
         return None
     disk = ui.get_current_disk_partman_id()

@@ -277,6 +277,10 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                                    "What is not saved will be lost."), "paragraph"))
         add_button(_("Log out"), "logout", "destructive-action")
         state["focus"] = add_button(_("Stay logged in"), "stay")
+        escape = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)  # as in any question: it did nothing here
+        escape.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("Escape"),
+                                         action=Gtk.CallbackAction.new(lambda *_what: answer("stay") is None)))
+        window.add_controller(escape)
     elif kind == "consent":
         admin = options["admin"] or _("The company's IT")
         window.set_title(_("Remote help"))

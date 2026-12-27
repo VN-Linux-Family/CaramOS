@@ -363,7 +363,7 @@ class LogTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         root = Path(folder.name)
         postinst = (Path(__file__).resolve().parents[1] / "debian/postinst").read_text(encoding="utf-8")
-        part = postinst[postinst.index("        # What apt said is for root"):postinst.index("        # Enable and start the daily")]
+        part = postinst[postinst.index("        # What the updates said is for root"):postinst.index("        # Enable and start the daily")]
         result = root / "var/lib/caramos-ota/auto-update.json"
         logs = [root / "var/log/caramos-ota" / name for name in ("2026-12-25.log", "2026-12-24.log.1.gz")]
         for path in (result, *logs):

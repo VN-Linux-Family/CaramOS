@@ -211,6 +211,12 @@ def _absorbed(view: UpgradeView, here: Iterable[str], then: dict[str, Known]) ->
     return found
 
 
+def of_others(view: UpgradeView, names: Iterable[str]) -> set[str]:
+    """Those that came from a source that the person added, as the computer's own lists say."""
+    now = view.known(list(names), here=True)
+    return {name for name, known in now.items() if _of_others_alone(view, name, known)}
+
+
 def _hosts(known: Known) -> set[str]:
     return {address.partition("://")[2].partition("/")[0] for address in known.addresses}
 

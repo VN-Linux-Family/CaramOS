@@ -18,7 +18,8 @@ What it has found is one line each. The first word is one of finish.CODES, or
     changed           the computer was never the same before and after (stages.py)
     apt WORDS         the packages did not come through
     clash NAME        a new package has a file of an old one that is still there, and does not say that it replaces it: dpkg
-                      stops. NAME is a program that somebody installed and that needs the old one (_brought_by)
+                      stops. NAME is a program that somebody installed and that needs the old one (_brought_by). Or NAME is of
+                      a source that the person added, and its new version does not install. It can come back afterwards
     grub WORDS        the menu of the boot could not be written
     system PATH       a file that belongs to no package would be lost, and it cannot be put aside
     place NAME PATH   the upgrade would write in the home of an account
@@ -299,7 +300,9 @@ def _failed(upgraded: View, said: dict, computer: View | None = None) -> list[Fi
         states = upgraded.states()
         broken = [name for name in sorted(install.unclean(states)) if states[name][1].startswith("half-")]
         if broken:
-            return [Finding("package", name) for name in broken[:LINES]]
+            # An app of another maker can be taken away and come back afterwards. Proton VPN's script wants a systemd that runs.
+            others = packages_module.of_others(_view(computer.root), broken) if computer is not None else set()
+            return [Finding("clash" if name in others else "package", name) for name in broken[:LINES]]
     if said["code"] == "room":
         return [Finding("room")]
     code = said["code"] if said["code"] in steps.CODES else "apt"

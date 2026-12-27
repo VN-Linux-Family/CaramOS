@@ -25,6 +25,9 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     not work with the new kernel yet.
   * For an app that came as a file, such as Zoom or WPS Office, the page says
     to install it again from App Center if it does not open any more.
+  * An app of another maker whose new version does not install in the trial
+    run, such as Proton VPN, is named with what to do: remove it, upgrade,
+    and install it again.
   * No lines about a missing support.sh in the terminal and in the log.
   * The way back writes Vietnamese on the console with letters that have all
     their marks, larger on a large screen.

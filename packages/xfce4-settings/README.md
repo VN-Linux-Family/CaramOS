@@ -23,6 +23,10 @@ cách đọc thứ hai ngày 6/11/2026 (libxfce4ui 73db5028) nhưng chưa đưa 
 với đúng bản sửa đó của Xfce. Thêm một chỗ của CaramOS: chương trình hỏi bảng nhớ tạm rồi tắt ngay thì xfsettingsd không
 tắt theo (tắt là mất chủ đề, phông chữ và phím tắt cho tới khi phiên mở lại nó). Khi Ubuntu có libxfce4ui chứa 73db5028 thì bỏ bản vá này.
 
+`debian/patches/caramos-mirror-a-smaller-display.patch` (`dialogs/display-settings/main.c`): cắm máy chiếu nhỏ hơn màn hình thì
+máy chiếu chỉ hiện góc trên bên trái, và cửa sổ nhỏ "Màn hình" đã chọn sẵn "Chiếu giống nhau", nên bấm vào đó không
+có gì xảy ra. Giờ bấm là hai màn hình có cùng một cỡ. `make test` thử bằng Xorg với hai màn hình giả.
+
 `debian/patches/caramos-vietnamese-entries.patch` (`po/vi.po`): tên, mô tả và từ tìm kiếm tiếng Việt cho các mục trong menu
 (Màn hình, Giao diện, Ứng dụng mặc định...). Mục menu lấy chữ lúc dựng gói nên phải nằm ở đây; chữ trong các cửa sổ
 vẫn ở `packages/caramos-desktop/series/resolute/po/xfce4-settings`, và `debian/rules` không cài `vi.po` này để hai bản
@@ -40,7 +44,7 @@ không che nhau.
 
 - **Gói gốc:** gói nguồn `xfce4-settings` 4.20.1-1ubuntu2 của Ubuntu 26.04 (resolute) trên Launchpad. `Makefile` ghim
   SHA-256 của `.orig.tar.bz2` và `.debian.tar.xz`.
-- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm ba bản vá, một dòng trong `debian/rules` và một mục changelog.
+- **`debian/`:** đúng `debian/` của Ubuntu (hai bản vá giữ nguyên), thêm bốn bản vá, một dòng trong `debian/rules` và một mục changelog.
   `make ubuntu-diff` cho xem khác biệt.
 - Giấy phép: GPL-2+ (như xfce4-settings, xem `debian/copyright`).
 

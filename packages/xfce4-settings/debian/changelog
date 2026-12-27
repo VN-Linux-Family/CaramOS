@@ -1,3 +1,13 @@
+xfce4-settings (4.20.1-1ubuntu2+caramos2) resolute; urgency=medium
+
+  * Display settings, the small window that comes when a display is plugged
+    in: "mirror" works with a projector smaller than the screen. It was the
+    chosen button already, while the projector showed the upper left corner
+    only, and a press did nothing.
+    (debian/patches/caramos-mirror-a-smaller-display.patch)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 12:36:00 +0700
+
 xfce4-settings (4.20.1-1ubuntu2+caramos1) resolute; urgency=medium
 
   * Display settings: "1.25" typed as the scale is 1.25 again in languages

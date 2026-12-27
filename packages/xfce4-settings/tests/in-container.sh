@@ -7,7 +7,8 @@ export DEBIAN_FRONTEND=noninteractive
 rm -f /etc/dpkg/dpkg.cfg.d/excludes
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends xfce4-settings python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 at-spi2-core \
-  python3-xlib procps glycin-loaders xvfb xauth x11-xserver-utils xfconf dbus dbus-x11 locales >/dev/null
+  python3-xlib procps glycin-loaders xvfb xauth x11-xserver-utils xfconf dbus dbus-x11 locales xserver-xorg-core \
+  xserver-xorg-video-dummy >/dev/null
 sed -i 's/^# *vi_VN UTF-8/vi_VN UTF-8/' /etc/locale.gen && locale-gen >/dev/null
 export LC_ALL=vi_VN.UTF-8
 
@@ -15,6 +16,14 @@ scale_field() { xvfb-run -a python3 -B /tests/scale_field.py /usr/bin/xfce4-disp
 countdown() {
   xvfb-run -a env GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
     timeout 90 python3 -B /tests/countdown.py /usr/bin/xfce4-display-settings
+}
+mirror_two_displays() {
+  Xorg :77 -config /tests/two-displays.conf -noreset -nolisten tcp -logfile /tmp/two-displays.log >/dev/null 2>&1 &
+  server=$!; sleep 3; found=0
+  DISPLAY=:77 GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
+    timeout 60 python3 -B /tests/mirror_two_displays.py /usr/bin/xfce4-display-settings || found=$?
+  kill $server; wait $server || true
+  return $found
 }
 clipboard() {
   xvfb-run -a dbus-run-session -- sh -c 'xfsettingsd --replace >/tmp/xfsettingsd.log 2>&1 & sleep 2
@@ -46,6 +55,11 @@ if [ "$status" != 1 ]; then
   echo "The countdown over an old Default: status $status with Ubuntu's build, where 1 (the fault) was expected" >&2
   exit 1
 fi
+status=0; mirror_two_displays || status=$?
+if [ "$status" != 1 ]; then
+  echo "Mirror on a smaller display: status $status with Ubuntu's build, where 1 (nothing happens) was expected" >&2
+  exit 1
+fi
 if kept_pictures; then
   echo "Ubuntu's xfsettingsd keeps the pictures too: is the patch still needed?" >&2
   exit 1
@@ -63,6 +77,7 @@ dpkg -i "/debs/xfce4-settings_${version}_"*.deb "/debs/xfce4-helpers_${version}_
 echo "== Ours: $(dpkg-query -W xfce4-settings)"
 scale_field
 countdown
+mirror_two_displays
 kept_pictures
 readers_that_vanish
 vietnamese_entries

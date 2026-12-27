@@ -13,6 +13,9 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     its data in a new form by itself, and the trial run took that for files
     of a person. A database that is gone after the trial run still stops the
     upgrade. No page asks anybody any more to move the files of a program.
+  * After a power cut the database servers start only when the upgrade is
+    done. The old MySQL held the databases, and the new one could not be set
+    up however often it was tried.
   * No lines about a missing support.sh in the terminal and in the log.
   * The way back writes Vietnamese on the console with letters that have all
     their marks, larger on a large screen.

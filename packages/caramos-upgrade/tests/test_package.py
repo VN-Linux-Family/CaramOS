@@ -163,6 +163,14 @@ class PackageTests(unittest.TestCase):
         unit = (self.root / UNITS / "caramos-upgrade-resume.service").read_text(encoding="utf-8").splitlines()
         self.assertIn("ExecStartPost=-/usr/bin/systemctl --no-block start caramos-upgrade-finish.timer", unit)
 
+    def test_the_databases_wait_for_the_end(self) -> None:
+        """After a power cut the upgrade goes on in an ordinary start. The old MySQL came up beside it and held the databases, and the
+        script of the new one failed over the lock at every try (seen on a real computer)."""
+        from caramos_upgrade import wayback
+        unit = (self.root / UNITS / "caramos-upgrade-resume.service").read_text(encoding="utf-8").splitlines()
+        waits = {name for line in unit if line.startswith("Before=") for name in line.removeprefix("Before=").split()}
+        self.assertLessEqual({"display-manager.service", *wayback.SERVERS}, waits)
+
     def test_what_it_leaves(self) -> None:
         """The start of the computer takes away the copy of a rehearsal that was cut, and a purge the whole folder."""
         rule = (self.root / "usr/lib/tmpfiles.d/caramos-upgrade.conf").read_text(encoding="utf-8").splitlines()[-1]

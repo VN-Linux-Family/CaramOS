@@ -66,3 +66,5 @@ files:/etc/systemd/zram-generator.conf.d/00-caramos.conf  # the same: a link to 
 files:/usr/lib/caramos  # 17: the folder of the user steps
 files:/usr/share/caramos/user-steps/0002-cinnamon-bar-height.py  # 1.7.0.3: the user step that raises a bar of 32 pixels (1.0.12) to 48
 files:/usr/share/caramos/user-steps/0003-xfce-screenshot-area.py  # 1.7.0.3: the user step that points Super+Shift+S of an Xfce account at caramos-screenshot-area
+files:/usr/share/caramos/user-steps/0004-xfce-screenshot-area-again.py  # 1.7.0.4: the user step for the accounts where the first form of 0003 took the shortcut away
+files:/usr/share/caramos/user-steps/0005-all-no-mint-welcome.py  # 1.7.0.4: the user step that keeps Mint's welcome window away from accounts of CaramOS 1.0

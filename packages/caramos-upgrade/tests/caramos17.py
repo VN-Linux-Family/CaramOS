@@ -165,6 +165,9 @@ class Caramos17(Machine):
             (self.root / place).unlink(missing_ok=True)
             (self.root / place).symlink_to(f"{'../' * place.count('/')}usr/share/caramos/{name}")
             self.write(f"/usr/share/caramos/{name}", "CODENAME=zena\nDISTRIB_CODENAME=zena\n")
+        # As on every computer, the files of the release's name are of packages.
+        self.write("/var/lib/dpkg/info/names-of-the-release.list", "/.\n/usr/lib/os-release\n"
+                   "/usr/share/caramos/lsb-release\n/usr/share/caramos/info\n")
         for name, text in PROGRAMS.items():
             self.program(name, text)
         return self
@@ -178,15 +181,34 @@ class Caramos17(Machine):
     def environment(self) -> dict[str, str]:
         return {"PATH": f"{self.root.parent}/bin:{PATH}", "TMPDIR": str(self.root / "tmp"), "LC_ALL": "C.UTF-8"}
 
-    def task(self, view: UpgradeView | None = None) -> rehearse.Task:
-        """What the look finds here, with every file in the cache."""
+    def task(self, view: UpgradeView | None = None, more: tuple[str, ...] = ()) -> rehearse.Task:
+        """What the look finds here, with every file in the cache. `more`: names that the upgrade is asked for as well."""
         view = view or self.view()
         view.point_at_target()
         view.update()
         names, missing = view.wanted(self.edition)
         assert not missing, missing
+        names = [*names, *more]
         view.bring(names, 1, lambda *_: None)
         return rehearse.Task(names, [], finish.Before.of(view, self.edition, view.plan(names)))
+
+    def forget(self, name: str) -> None:
+        """dpkg has taken it away already when the power goes."""
+        status = self.root / "var/lib/dpkg/status"
+        status.write_text("\n\n".join(one for one in status.read_text(encoding="utf-8").split("\n\n") if not one.startswith(f"Package: {name}\n")),
+                          encoding="utf-8")
+
+    def wants_what_goes(self) -> rehearse.Task:
+        """The next version of `app` recommends a driver that the plan takes away, so nobody downloads the driver's own."""
+        self.installed("app")
+        self.installed("driver")
+        self.new[UBUNTU].add("app", "2", recommends="driver")
+        self.new[UBUNTU].add("driver", "2")
+        self.publish()
+        task = self.task(more=("driver-",))
+        assert task.before.removals == ["driver"], task.before
+        assert not list(self.view().archives.glob("driver_*"))
+        return task
 
     def twin(self, base: Path) -> Caramos17:
         """A second computer that is the same, with servers of its own."""

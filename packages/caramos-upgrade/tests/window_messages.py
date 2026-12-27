@@ -28,7 +28,7 @@ NO_WAY = SimpleNamespace(kind="none", needs_bytes=9_000_000_000, free_bytes=4_00
 LOOKED = {"edition": "cinnamon", "installs": 366, "upgrades": 1807, "removals": REMOVED, "download": 2_330_000_000,
           "growth": 1_810_000_000}
 NOTES = ["kept /etc/samba/smb.conf", "lost-app lan org.gnome.Calendar.desktop", "lost-app lan org.gnome.baobab.desktop",
-         "lost-setting lan /org/x", "closed minh"]
+         "lost-setting lan /org/x", "closed minh", "saved /etc/hosts.mine"]
 REPLACED = [{"vi": "Lịch", "en": "Calendar"}, {"vi": "Terminal", "en": "Terminal"}]
 
 
@@ -44,6 +44,7 @@ ARMED = messages.armed(report(numbers={"upgrade": 421}), NAMES, COPY)
 TOLD = {"type": "result", "ok": True, "code": "upgraded", "detail": "", "notes": [], "replaced": REPLACED, "grub_failed": False,
         "off": ["https://download.docker.com/linux/ubuntu"]}
 UPGRADED = messages.upgraded(TOLD, COPY)
+OTHER = {**OFFER, "code": "other-offer", "different": {"removals": ["libfoo1", "vlc"], "off": ["https://download.docker.com/linux/ubuntu"]}}
 OFFER_PROBLEMS = messages.offer(report(problems=PROBLEMS), NAMES, COPY)
 START = "start"
 # name, messages, and the button that is pressed after the first ("start") or after the last message.
@@ -63,6 +64,7 @@ PAGES: list[tuple[str, list[dict], str]] = [
     ("offer-no-timeshift", [messages.offer(report(), NAMES, None)], ""),
     ("fetch", [OFFER, messages.progress("fetch", 812, 2330)], START),
     ("rehearse", [OFFER, messages.progress("rehearse", 41, 100)], START),
+    ("rehearse-packages", [OFFER, {**messages.progress("rehearse", 41, 100), "packages": [412, 120, 1741]}], START),
     ("snapshot", [OFFER, messages.progress("snapshot", 63, 100)], START),
     ("wait-in-the-middle", [OFFER, messages.progress("wait", 72, 100)], START),
     ("armed", [ARMED], ""),
@@ -83,11 +85,15 @@ PAGES: list[tuple[str, list[dict], str]] = [
     ("half", [messages.result("half", way={"kind": "copy"})], ""),
     ("half-stuck", [messages.result("half", by_itself=False, way={"kind": "copy"}, detail="dpkg: error processing package vlc")], ""),
     ("half-no-way", [messages.result("half", by_itself=False)], ""),
+    ("half-blocked", [messages.result("half", by_itself=False, way={"kind": "copy"}, blocked=["vlc"], detail="apt\nit would take away vlc")], ""),
+    ("lost-files", [messages.result("lost-files", way={"kind": "copy"})], ""),
     ("upgraded", [UPGRADED], ""),
     ("upgraded-grub", [{**UPGRADED, "off": [], "grub_failed": True}], ""),
     ("back", [UPGRADED], "back"),
-    ("upgraded-notes", [{**UPGRADED, "off": [], "notes": ["kernel 6.8.0-155-generic", "waiting 12", "ota x", "session lan"]}], ""),
-    ("other-offer", [{**OFFER, "code": "other-offer"}], ""),
+    ("upgraded-notes", [{**UPGRADED, "off": [], "notes": ["kernel 6.8.0-155-generic", "waiting 12", "ota x", "session lan",
+                                                        "saved /etc/hosts.mine", "saved /usr/lib/x/y"]}], ""),
+    ("other-offer", [OTHER], ""),
+    ("other-offer-unknown", [{**OFFER, "code": "other-offer"}], ""),
     *((code, [messages.result(code)], "") for code in ("damaged", "weak", "interrupted", "other-update", "closed", "no-way-back")),
     ("problems", [{**messages.result("problems"), "problems": OFFER_PROBLEMS["problems"], "names": NAMES}], ""),
     ("dpkg-broken", [messages.result("dpkg-broken", detail="dpkg-query: error: parsing file '/var/lib/dpkg/status'")], ""),

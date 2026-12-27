@@ -410,7 +410,7 @@ class SourceTests(CheckCase):
         self.assertIn("dkms", [code for code, _ in self.found()])
         self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-29ubuntu1")
         self.machine.publish()
-        self.assertEqual(self.found(), [("dkms-kernel", "broadcom-sta-dkms")])
+        self.assertEqual(self.found(), [("dkms-kernel", "bcmwl-kernel-source")])
         self.machine.new[PPA].add("broadcom-sta-dkms", "6.30.223.271-33caramos1")
         self.machine.publish()
         result = self.examine()
@@ -734,6 +734,14 @@ class PackageTests(CheckCase):
         for name in packages.FOR_THE_WAY:
             self.machine.installed(name)
         self.assertEqual(self.found(), [("behind", "caramos-ky-so")])
+
+    def test_what_the_app_center_makes_here_stays(self) -> None:
+        """The small packages of LINE, Tailscale and Waydroid: built on this computer, so no source has them."""
+        for name in ("caramos-line", "caramos-tailscale", "caramos-waydroid"):
+            self.machine.installed(name)
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertEqual(result.simulation.removals, ())
 
     def test_newer_than_what_the_new_release_has(self) -> None:
         """From a source that somebody has switched off since."""

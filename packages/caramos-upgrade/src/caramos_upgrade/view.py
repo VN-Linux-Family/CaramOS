@@ -5,17 +5,19 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from caramos_convert import view as convert_view
+from caramos_convert.journal import sync_folder
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
-from . import computer, drivers, kernel, mint, sources, support
+from . import calendars, computer, drivers, kernel, mint, sources, support
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -39,6 +41,22 @@ VEYON = re.compile(r"veyon-[a-z]+")
 # The kernel ends apt when this program ends, also when nothing here could do it any more. An apt that goes on alone would
 # hold the locks of the view, and the next look would find nothing.
 WITH_US = ("setpriv", "--pdeathsig", "KILL")
+# After a cut apt sees nothing but the files of the download, each in the one version that the plan has. From the lists of the
+# whole release it would take what the half-way state seems to want: a library that the plan takes away and that nobody has
+# downloaded, and without a network no try ever came to its end. The person's pins have done their part in the plan.
+# The solver is that of the apt of 24.04, which has made the plan. The other one, of 26.04, finds no way out of some of the
+# states that a cut leaves (8 of 112 that were tried).
+HERE = """\
+Dir::Etc::SourceParts "{work}/here/sources.list.d";
+Dir::Etc::Preferences "/dev/null";
+Dir::Etc::PreferencesParts "{work}/here/preferences.d";
+Dir::State::Lists "{work}/here/lists";
+Dir::Cache::pkgcache "here/pkgcache.bin";
+Dir::Cache::srcpkgcache "here/srcpkgcache.bin";
+APT::Install-Recommends "false";
+APT::Solver "internal";
+APT::Sandbox::User "root";
+"""
 # apt writes its cache of the computer's own lists only when it has a place for it.
 NO_CACHE = ("-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=")
 
@@ -191,13 +209,16 @@ class UpgradeView(View):
         # Nothing on a computer needs Veyon but the person, and apt would rather take it away than bring the libraries of a
         # new version. By its name it stays.
         extras = ["mint-meta-codecs", *mint.additions(edition), *drivers.comes(here), *(name for name in here if VEYON.fullmatch(name))]
+        # The new calendar does not have the appointments of the old one.
+        if calendar := calendars.OLD in here and calendars.in_use(self.root):
+            extras = [calendars.OLD, *(name for name in extras if name != calendars.NEW)]
         # Not candidates(): that knows a package too that only this computer has.
         known = {name for name, one in self.known([*needed, *extras, "base-files", support.COMMON]).items() if one.offered()}
         if absent := [name for name in extras if name not in known]:
             log.warning("no source has these additions of Mint's: %s", " ".join(absent))
         # Mint takes programs away that CaramOS 2 still brings (baobab): those stay.
         ours = self.candidates([f"caramos-desktop-{edition}"]).get(f"caramos-desktop-{edition}", {}).get("Recommends", "")
-        kept = {part.split()[0] for part in re.split("[,|]", ours) if part.strip()}
+        kept = {part.split()[0] for part in re.split("[,|]", ours) if part.strip()} | ({calendars.OLD} if calendar else set())
         gone = [*(name for name in mint.removals(edition) if name not in kept), *table["must_be_absent"], *kernel.goes(here),
                 *self.replaced_drivers(here, known)]
         goes = [f"{name}-" for name in gone if name in here]
@@ -280,6 +301,26 @@ class UpgradeView(View):
                     path.unlink()
         return wrong
 
+    def not_there(self, files: Iterable[str]) -> list[str]:
+        """The files of an upgrade whose packages are not installed yet."""
+        states, versions = self.states(), self.versions()
+        return [file for file in files if (package := package_of(file))
+                and (states.get(package[0], ("", ""))[1], versions.get(package[0])) != ("installed", package[1])]
+
+    def still_to_come(self, files: dict[str, File]) -> list[str]:
+        """Of an upgrade that was cut, the files that it still needs and that are gone or damaged."""
+        return self.not_here({file: files[file] for file in self.not_there(files)})
+
+    def bring_again(self, files: dict[str, File], wrong: Sequence[str]) -> tuple[list[str], str]:
+        """Those of still_to_come() once more, with a network and by their numbers. The ones that did not come, and apt's words."""
+        words = ""
+        for file in wrong:
+            (self.archives / file).unlink(missing_ok=True)
+        if asked := [f"{name}={version}" for name, version in filter(None, map(package_of, wrong))]:
+            words = self._run(self._look("download", *asked), self.archives).stderr
+        self.sync()
+        return self.not_here({file: files[file] for file in wrong}), words
+
     def bring(self, names: Sequence[str], total: int, progress: Callable[[int, int], None]) -> None:
         """Download what is not here yet, `total` bytes. What has come stays when it fails (ViewError), also the part of a
         file, and the next call goes on from there."""
@@ -290,21 +331,85 @@ class UpgradeView(View):
         self._configure()
         return ["apt-get", "-c", str(self.work / "apt.conf"), *UPGRADE, "--no-download", "-y", *names]
 
+    def only_the_files(self) -> set[str]:
+        """The files of the download as the one source of apt (HERE), and the names of the packages in them. Before the first
+        package of the upgrade: from then on the programs that this takes can be half there. ViewError when it cannot be done."""
+        self._configure()
+        here, ready = self.work / "here", self.work / "here.conf"
+        ready.unlink(missing_ok=True)
+        shutil.rmtree(here, ignore_errors=True)
+        for folder in ("sources.list.d", "preferences.d", "lists/partial"):
+            (here / folder).mkdir(parents=True)
+        (here / "apt.conf").write_text(HERE.format(work=self.work), encoding="utf-8")
+        (here / "sources.list.d/here.list").write_text(f"deb [trusted=yes] copy:{self.work} here/\n", encoding="utf-8")
+        found: dict[str, str] = {}
+        there = {path.name for path in self.archives.glob("*.deb")}
+        asked = [f"{name}={version}" for name, version in filter(None, map(package_of, sorted(there)))]
+        shown = self._run(self._look("show", *asked, program="apt-cache")) if asked else None
+        for stanza in shown.stdout.split("\n\n") if shown else ():
+            fields = dict(re.findall(r"^(Package|Version|Architecture): (\S+)$", stanza, re.MULTILINE))
+            if len(fields) == 3:
+                file = f"{fields['Package']}_{fields['Version'].replace(':', '%3a')}_{fields['Architecture']}.deb"
+                if file in there:
+                    found[file] = re.sub(r"^Filename: .*$", f"Filename: archives/{file}", stanza.strip("\n"), flags=re.MULTILINE)
+        if lost := sorted(there - set(found)):
+            raise ViewError(f"no list has {', '.join(lost[:5])}" if shown is None or not shown.stderr else convert_view._words(shown))
+        (here / "Packages").write_text("\n\n".join(found.values()) + "\n", encoding="utf-8")
+        done = self._run(["apt-get", "-c", str(self.work / "apt.conf"), "-c", str(here / "apt.conf"), "update"])
+        if done.returncode or not list((here / "lists").glob("*Packages*")):
+            raise ViewError(convert_view._words(done))
+        self.sync()
+        # Last of all, for this file says that the rest is whole. After a cut before it, all of it is made anew.
+        os.replace(here / "apt.conf", ready)
+        sync_folder(self.work)
+        return self.in_the_files()
+
+    def in_the_files(self) -> set[str]:
+        """The names of those packages, as apt has them. Empty when only_the_files() has not come to its end."""
+        if not (self.work / "here.conf").exists():
+            return set()
+        try:
+            text = (self.work / "here/Packages").read_text(encoding="utf-8")
+        except OSError:
+            return set()
+        pairs = re.findall(r"^Package: (\S+)$(?:\n.+)*?\nArchitecture: (\S+)$", text, re.MULTILINE)
+        return {name if architecture in ("all", "amd64") else f"{name}:{architecture}" for name, architecture in pairs}
+
+    def _here(self) -> list[str]:
+        """The settings for a call of apt after a cut."""
+        self._configure()
+        return ["-c", str(self.work / "apt.conf"), *(["-c", str(self.work / "here.conf")] if (self.work / "here.conf").exists() else [])]
+
     def repair_command(self) -> list[str]:
         """What is half there after a failed upgrade is made whole, from the same files."""
-        return ["apt-get", "-c", str(self.work / "apt.conf"), "-f", "install", "--no-download", "-y"]
+        return ["apt-get", *self._here(), "-f", "install", "--no-download", "-y"]
 
-    def add_command(self, names: Sequence[str]) -> list[str]:
-        """These as well, from the same files, and nothing goes for them."""
-        return ["apt-get", "-c", str(self.work / "apt.conf"), "install", "--no-download", "--no-remove", "-y", *names]
+    def torn(self) -> list[str]:
+        """The files of the packages that dpkg wants to have unpacked once more, because the power went while it put their files in
+        place. apt leaves such a package alone when its version is the new one already, and nothing would ever put it right."""
+        versions = self.versions()
+        files = {pair: str(path) for path in sorted(self.archives.glob("*.deb")) if (pair := package_of(path.name))}
+        torn = sorted(name for name, (_, state) in self.states().items() if state in ("half-installed", "reinstreq"))
+        return [files[name, versions[name]] for name in torn if (name, versions.get(name, "")) in files]
+
+    def rest_command(self, names: Sequence[str]) -> list[str]:
+        """The rest of an upgrade that was cut, from the same files. `names` are all that comes and goes, so that nothing is left
+        for apt to find: what a package only recommends it brings with a new version of that package alone. `-f`: also from a
+        state that repair_command() could only put right by taking away more than the person has read about."""
+        return ["apt-get", *self._here(), "-f", *UPGRADE, "--no-install-recommends", "--no-download", "-y", *names]
+
+    def heirs(self) -> set[str]:
+        """What the empty packages with an old name lead to, as `network-manager-gnome` to `network-manager-applet`."""
+        empty = [name for name, section in self._query("${Section}").items() if section and section[0].endswith("oldlibs")]
+        return {name for package in empty for name in self.needs(package)}
 
     def auto_command(self, names: Sequence[str]) -> list[str]:
         """Nobody has asked for these by name: they may go with what needs them."""
         return ["apt-mark", "-c", str(self.work / "apt.conf"), "auto", *names]
 
-    def repair_takes(self) -> tuple[str, ...]:
-        """The packages that this repair would take away."""
-        return convert_view._changes(self._run([*self.repair_command(), "-s", *convert_view.NO_LOCK]).stdout).removals
+    def takes(self, command: Sequence[str]) -> tuple[str, ...]:
+        """The packages that this command would take away."""
+        return convert_view._changes(self._run([*command, "-s", *convert_view.NO_LOCK]).stdout).removals
 
     def own_faults(self) -> list[str]:
         """What the computer's own apt, with its own sources and settings, cannot live with. Every later `apt update` would
@@ -335,6 +440,14 @@ class UpgradeView(View):
             elif offers and (match := re.match(r"\s+-?\d+ ([a-z][a-z0-9+.-]*:\S+) ", line)):
                 offers[-1][2].add(without_credentials(match[1]).rstrip("/"))
         return found
+
+
+def package_of(file: str) -> tuple[str, str] | None:
+    """The name of the package, as apt has it, and its version, from the name of its file in the cache."""
+    if len(words := file.removesuffix(".deb").split("_")) != 3:
+        return None
+    name, version, architecture = words
+    return name if architecture in ("all", "amd64") else f"{name}:{architecture}", version.replace("%3a", ":")
 
 
 def _is_right(path: Path, file: File) -> bool:

@@ -25,7 +25,7 @@ from caramos_convert import locks
 from caramos_convert.journal import STATE, replace_file
 from caramos_convert.view import CARAMOS, OWN, _changes, whose
 
-from . import arm, cuts, endings, finish, journal, steps, system, wayback
+from . import arm, aside, cuts, endings, finish, journal, steps, system, wayback
 from .finish import SESSIONS
 from .journal import Journal
 from .view import WORK, UpgradeView
@@ -55,6 +55,7 @@ def accept(view: UpgradeView, made: Journal, found: list[str]) -> None:
         notes.append("grub-disk")
     if names := keep_sessions(root, made):
         notes.append(f"session {' '.join(names)}")
+    notes += [f"saved {name}" for name in aside.different(root, made.saved)]
     for note in notes:
         log.warning("to be told: %s", note)
     endings.keep(root, endings.result("upgraded", notes=notes, **{

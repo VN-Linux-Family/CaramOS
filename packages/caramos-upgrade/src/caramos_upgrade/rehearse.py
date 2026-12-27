@@ -17,11 +17,13 @@ What it has found is one line each. The first word is one of finish.CODES, or
     copy WORDS        there is no copy: nothing could be tried
     changed           the computer was never the same before and after (stages.py)
     apt WORDS         the packages did not come through
+    clash NAME        a new package has a file of an old one that is still there, and does not say that it replaces it: dpkg
+                      stops. NAME is a program that somebody installed and that needs the old one (_brought_by)
     grub WORDS        the menu of the boot could not be written
-    system PATH       a file that belongs to no package would be lost
+    system PATH       a file that belongs to no package would be lost, and it cannot be put aside
     place NAME PATH   the upgrade would write in the home of an account
     account NAME WORDS   its settings cannot be read, or are not what they were
-    rewritten PATH    a file that belongs to no package gets other content, and nobody keeps the old one
+    rewritten PATH    a file that belongs to no package gets other content, and it cannot be put aside (aside.can_keep)
     untried EDITION   no whole rehearsal of this edition has passed yet (UNTRIED); the look says so before the download
 
 These stop the upgrade. The person only has to know of these (NOTES):
@@ -32,11 +34,22 @@ These stop the upgrade. The person only has to know of these (NOTES):
                       what this account has used, and will not find any more
     kept PATH         a settings file of the system stays as it is, because it is not the one of its package any more, and the
                       new one lies beside it
+    saved PATH        a file that belongs to no package, and that somebody may have made or changed, gets other content or goes. It is
+                      put aside before the upgrade (aside.py)
+
+What the trial run is for here is to name the files of a person. No list of names can have everything that the scripts of all
+packages write: Ubuntu's Wine alone stopped every computer that had it. So a file never stops the upgrade when it can be put
+aside, and nothing at all is said of one that a script of a package has made (_by_a_script), nor of a link in /etc to a file of
+a package, as phpenmod makes 20 for each program with PHP: nobody's work is in it. Where that is a mistake, a person
+reads of a file that is not theirs, or finds an own one that they had put in the place of a script's only in the copy for the
+way back, for 30 days. A computer that cannot go up over it is the worse mistake.
 """
 
 from __future__ import annotations
 
+import contextlib
 import errno
+import fnmatch
 import hashlib
 import json
 import logging
@@ -46,8 +59,9 @@ import shutil
 import stat
 import subprocess
 import sys
+import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,16 +71,17 @@ from caramos_convert.rehearse import PYTHON, Person, Tell
 from caramos_convert.trial import Copy
 from caramos_convert.view import View
 
-from . import account, cuts, finish, steps
+from . import account, aside, cuts, finish, steps
+from . import packages as packages_module
 from .computer import HOMES
 from .finding import LOST_BY, Finding
-from .view import WORK, UpgradeView
+from .view import WORK, UpgradeView, package_of
 
 log = logging.getLogger("caramos_upgrade")
 
-STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "place", "account", "rewritten", "untried")
+STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "clash", "grub", "system", "place", "account", "rewritten", "untried")
 LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
-NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept")
+NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept", "saved")
 # These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
 UNTRIED: tuple[str, ...] = ()
 FOLDER = WORK.relative_to("/") / "rehearsal"
@@ -86,6 +101,10 @@ CHECKED = 90
 SESSIONS = ("usr/share/xsessions", "usr/share/wayland-sessions", "usr/local/share/xsessions")
 SESSION = re.compile(r"^(?:X?Session)=(\S+)", re.MULTILINE)
 KEPT = re.compile(r".+\.(?:dpkg-dist|ucf-dist)")
+# dpkg, when a new package has a file of an installed one and does not say Replaces (libopenmpi40 of 26.04 and libopenmpi3t64):
+#  trying to overwrite '/usr/lib/x86_64-linux-gnu/libmpi.so.40', which is also in package libopenmpi3t64:amd64 (4.1.6-7ubuntu2)
+# Of a package for all architectures it says `libold 1`.
+CLASH = re.compile(r"trying to overwrite '.*', which is also in package ([^\s:]+)(?::(\S+))?(?: |$)")
 
 
 @dataclass
@@ -112,8 +131,9 @@ class Task:
 
 
 # -- outside -----------------------------------------------------------------------------------------------------------
-def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Result:
-    """`say` gets how much is done of how much, at least twice a second; an exception from it ends the rehearsal."""
+def run(view: UpgradeView, task: Task, *, say: Callable[..., None]) -> Result:
+    """`say` gets how much is done of how much, at least twice a second, and `packages` as _follow() has them; an exception
+    from it ends the rehearsal."""
     started = time.monotonic()
     if not clean(view.root):
         return Result([str(Finding("copy", "an earlier one still stands"))])
@@ -163,9 +183,12 @@ def main(words: list[str]) -> None:
     out = open(os.dup(1), "w", encoding="utf-8")
     os.dup2(2, 1)
 
+    one_at_a_time = threading.Lock()
+
     def tell(**message: object) -> None:
-        out.write(json.dumps(message) + "\n")
-        out.flush()
+        with one_at_a_time:
+            out.write(json.dumps(message) + "\n")
+            out.flush()
 
     handler = convert_rehearse._ToTheEngine(tell)
     for name in ("caramos_convert", "caramos_upgrade"):
@@ -242,7 +265,7 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
         log.info("the boot loader, in the copy only: %s", call)
     if said["code"]:
         log.error("the copy did not become CaramOS 2: %s\n%s", said["code"], said["detail"])
-        return [*map(str, _failed(upgraded, said)), *meter.end(_written(copy))]
+        return [*map(str, _failed(upgraded, said, computer)), *meter.end(_written(copy))]
     found = [Finding.read(line) for line in _finished(copy, spec)]
     meter(done=CHECKED)
     meter.part("finish")
@@ -265,8 +288,15 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
     return [*map(str, dict.fromkeys(found)), *meter.end(_written(copy))]
 
 
-def _failed(upgraded: View, said: dict) -> list[Finding]:
-    """Why the upgrade did not come to its end: the packages that are half there, or what apt said."""
+def _failed(upgraded: View, said: dict, computer: View | None = None) -> list[Finding]:
+    """Why the upgrade did not come to its end: two packages with the same file, the packages that are half there, or what apt
+    said. `computer` is the one before the upgrade, whose programs the person knows."""
+    if said["code"] == "apt" and computer is not None:
+        old = {match[1] if match[2] in (None, "all", "amd64") else f"{match[1]}:{match[2]}"
+               for match in map(CLASH.search, said["detail"].splitlines()) if match}
+        if old:
+            log.error("a new package has a file of %s and does not replace it", ", ".join(sorted(old)))
+            return [Finding("clash", name) for name in _brought_by(computer, old)[:LINES]]
     if said["code"] == "apt":
         states = upgraded.states()
         broken = [name for name in sorted(install.unclean(states)) if states[name][1].startswith("half-")]
@@ -276,6 +306,28 @@ def _failed(upgraded: View, said: dict) -> list[Finding]:
         return [Finding("room")]
     code = said["code"] if said["code"] in steps.CODES else "apt"
     return [Finding(code, convert_rehearse._last_line(said["detail"]) or said["code"])]
+
+
+def _brought_by(computer: View, old: Collection[str]) -> list[str]:
+    """The programs that somebody installed and that need these packages, also through others: Octave, and not the library
+    that it brought. Those with an entry in the menu when there are any, and the packages themselves when nobody asked for
+    anything that needs them."""
+    states = computer.states()
+    there = {name for name, (_, state) in states.items() if state == "installed"}
+    needed: dict[str, set[str]] = {}
+    for name, words in computer._query("${Depends}, ${Pre-Depends}, ${Recommends}").items():
+        for part in re.split("[,|]", " ".join(words)):
+            if part.split():
+                needed.setdefault(part.split()[0].removesuffix(":any"), set()).add(name)
+    found, todo = set(old), list(old)
+    while todo:
+        for name in needed.get(todo.pop(), ()):
+            if name in there and name not in found:
+                found.add(name)
+                todo.append(name)
+    chosen = packages_module._chosen(computer.root, found - set(old))
+    # A tool of the command line that came along (openmpi-bin) says less than the program in the menu.
+    return sorted(packages_module._in_the_menu(computer.root, chosen) or chosen) or sorted(old)
 
 
 def _finished(copy: Copy, spec: dict) -> list[str]:
@@ -301,14 +353,34 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
     log.info("the system: %s; packages: %s", convert_rehearse._numbers(counted), len(came))
     touched = [path for path in touched if not USUAL.fullmatch(str(path)) and not _of_cups(copy.real, path)]
+    taken = _taken(copy.real, outside, known.files)
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
     notes = _notes_of_ucf(copy.real)
-    other = [path for path in touched if path not in lost and not MADE_ANEW.fullmatch(str(path))
-             and not (str(path) in notes and _as_it_came(copy.real, path, notes))]
+    other = [path for path in (*touched, *taken) if path not in lost and not MADE_ANEW.fullmatch(str(path))
+             and not (str(path) in notes and _as_it_came(copy.real, path, notes)) and not _is_the_same(copy.real, copy.root, path)]
+    # Those of PHP go to files that only ucf knows.
+    links = {path for path in lost if path.is_relative_to("/etc")
+             and ((target := changes._target(copy.real, str(path))) in known.files or target in notes)}
+    if links:
+        log.info("links to files of packages that go: %s", " ".join(map(str, sorted(links))))
+        lost = [path for path in lost if path not in links]
+    made = _by_a_script([copy.real, copy.root], [*lost, *other])
+    if made:
+        log.info("written by the scripts of packages: %s", " ".join(map(str, made)))
+    lost, other = ([path for path in paths if path not in made] for paths in (lost, other))
+    if not aside.can_keep(copy.real, [*lost, *other]) and not set(taken).isdisjoint(other):
+        # They went without a word until 1.7.0.4, and the copy for the way back has them: no reason to refuse a computer.
+        log.warning("files of nobody in the places of new packages, not put aside: %s", " ".join(path for path in map(str, other) if Path(path) in taken))
+        other = [path for path in other if path not in taken]
+    if aside.can_keep(copy.real, [*lost, *other]):
+        saved, lost, other = sorted([*lost, *other]), [], []
+    else:
+        saved = []
     kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name)
                   and not _of_the_installer(copy.real, change.path.with_suffix("")))
     return [*(Finding("system", texts.printable(str(path))) for path in lost[:LINES]),
             *(Finding("rewritten", texts.printable(str(path))) for path in other[:LINES]),
+            *(Finding("saved", str(path)) for path in saved),
             *(Finding("kept", texts.printable(str(path.with_suffix("")))) for path in kept[:LINES])]
 
 
@@ -316,8 +388,105 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[Findin
 # every computer: tzdata has the time zone in /etc/localtime alone, and Mint's codecs are installed with the upgrade.
 USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)|/etc/timezone|/usr/share/applications/mint-meta-codecs\.desktop")
 # What packages write anew from their own files, on a fresh computer too. It is only not worth a word: one that goes stops.
-MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/[^/]+\.gz|/etc/locale\.gen|/etc/profile|/root/\.(?:profile|bashrc)"
-                       r"|/usr/lib/cups/backend/[^/]+")
+# base-files and kmod write only over a file that is still as they made it, `.dpkg-old` is what a script keeps of the time
+# before, and /root/.cache is what programs of root can make again.
+MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/(?:[^/]+\.gz|[^/]+\.acm|cached_[^/]+(?<!\.sh))|/etc/locale\.gen|/etc/profile"
+                       r"|/etc/modules|/etc/.+\.dpkg-old|/root/\.(?:profile|bashrc|cache/.+)|/usr/lib/cups/backend/[^/]+"
+                       r"|/usr/share/fonts/X11/[^/]+/(?:encodings\.dir|fonts\.alias)|/usr/share/emacs/site-lisp/.+\.elc")
+# setupcon writes these three from the settings of the keyboard and of the console. What it puts between the lines of its
+# template depends on the moment: without a console, as in an update, there is one call of kbd_mode, and else one for each
+# (seen on every computer that had an update of console-setup).
+OF_THE_CONSOLE = re.compile(r"/etc/console-setup/cached_setup_(?:keyboard|font|terminal)\.sh")
+CONSOLE_LINE = re.compile(r"\s*(?:kbd_mode '-[aksu]'|loadkeys '/(?:etc/console-setup|usr/share)/[^']+'"
+                          r"|setfont(?: '-\w'| '/(?:etc/console-setup|usr/share)/[^']+')+|printf '\\033%%[@G]')"
+                          r"(?: [<>] '?/dev/(?:null|tty\d*)'?)?\s*|\s*")
+# Settings `NAME=value` that the scripts of their packages write anew with the same values: with quotes or without, in the
+# order of the package, and those of the language in /etc/locale.conf with a link at the old place.
+OF_VALUES = re.compile(r"/etc/default/(?:keyboard|console-setup|locale)|/etc/locale\.conf")
+
+
+# Here nobody but packages and their scripts puts a file (/usr/local is the place for everybody else).
+OF_PACKAGES = Path("/usr")
+SCRIPTS = ("preinst", "postinst", "prerm", "postrm", "config")
+# A name with a wildcard, as libwine writes its `zlib*.dll`. One that begins with the wildcard fits everything and says nothing.
+WITH_WILDCARD = re.compile(r"(?<![\w.+*?-])[\w.+-]{3,}[*?][\w.+*?-]*")
+
+
+def _taken(real: Path, outside: Sequence[changes.Change], files: Collection[str]) -> list[Path]:
+    """Files that no package had, in places where a new one has a file: dpkg writes over them and says nothing. A link to a file
+    of a package is nobody's work, as ldconfig makes them."""
+    here = [change for change in outside if change.kind == changes.CHANGED and not change.folder and changes.merged(str(change.path)) in files]
+    before = changes.owners(real, real, ()).files if here else frozenset()
+    return [change.path for change in here if (path := changes.merged(str(change.path))) not in before
+            and not any(pattern.match(path) for pattern in changes.WRITTEN_BY_PROGRAMS)
+            and changes._target(real, str(change.path)) not in files]
+
+
+def _by_a_script(roots: Sequence[Path], paths: Sequence[Path]) -> set[Path]:
+    """Those below /usr that a script of a package of these computers names, by the name of the file or with a wildcard in it: it
+    has made them, and makes them anew. In /etc that says nothing, for there a script names the very files that people change."""
+    asked = [path for path in paths if path.is_relative_to(OF_PACKAGES) and not path.is_relative_to("/usr/local")]
+    if not asked:
+        return set()
+    names = {path: re.compile(rf"(?<![\w.+-]){re.escape(path.name)}(?![\w+-])") for path in asked}
+    found: set[Path] = set()
+    for root in roots:
+        for file in (path for kind in SCRIPTS for path in (root / "var/lib/dpkg/info").glob(f"*.{kind}")):
+            try:
+                text = file.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            patterns = set(WITH_WILDCARD.findall(text))
+            found.update(path for path in asked if path not in found and (
+                names[path].search(text) or any(fnmatch.fnmatchcase(path.name, pattern) for pattern in patterns)))
+    return found
+
+
+def _is_the_same(before: Path, after: Path, path: Path) -> bool:
+    """Whether a file of the computer says after the upgrade what it said before: nobody has lost anything by it."""
+    old, new = _content(before, path), _content(after, path)
+    if old is None:
+        # Gone from the computer since the copy was made, or no file at all.
+        return False
+    if old == new:
+        return True
+    if new is None:
+        return False
+    if OF_THE_CONSOLE.fullmatch(str(path)):
+        there = set(new.splitlines())
+        return all(line in there or CONSOLE_LINE.fullmatch(line) for line in old.splitlines())
+    if OF_VALUES.fullmatch(str(path)):
+        values, now = _assigned(old), _assigned(new)
+        # vi_VN becomes vi_VN.UTF-8, as in finish.look(): the same locale by its full name.
+        return values is not None and now is not None and all(now.get(key, "") in (value, f"{value}.UTF-8" if value else "") for key, value in values.items())
+    return False
+
+
+def _content(root: Path, path: Path) -> str | None:
+    """Of a file of that computer, also through a link, whose target is a path there."""
+    for _ in range(8):
+        file = root / path.relative_to("/")
+        try:
+            if file.is_symlink():
+                path = Path(os.path.normpath(path.parent / file.readlink()))
+                continue
+            return file.read_bytes().decode("utf-8", "surrogateescape") if file.is_file() else None
+        except OSError:
+            return None
+    return None
+
+
+def _assigned(text: str) -> dict[str, str] | None:
+    """The settings in it. None when it has something else, which somebody has written."""
+    found = {}
+    for line in text.splitlines():
+        name, equal, value = line.strip().partition("=")
+        if name.startswith("#") or not name and not equal:
+            continue
+        if not equal or not name.isidentifier():
+            return None
+        found[name] = value.strip().strip("\"'")
+    return found
 
 
 # cups' own list of the printers, for old programs. cups-bsd takes the link away with each of its versions, and cups-daemon makes
@@ -438,9 +607,54 @@ def _view(root: Path) -> UpgradeView:
 
 def packages(root: Path, spec: dict, tell: Tell) -> dict:
     """The upgrade itself, as the computer will do it."""
-    outcome = steps.run(_view(root), spec["names"], spec["off"], spec["before"]["removals"], lambda percent: tell(done=percent),
-                        moved=spec.get("moved", {}), added=spec["before"].get("added", ()), repair=spec.get("repair", False))
+    view = _view(root)
+    with _followed(root, {pair for path in view.archives.glob("*.deb") if (pair := package_of(path.name))}, tell):
+        outcome = steps.run(view, spec["names"], spec["off"], spec["before"]["removals"], lambda percent: tell(done=percent),
+                            moved=spec.get("moved", {}), added=spec["before"].get("added", ()), repair=spec.get("repair", False))
     return {"code": outcome.code, "detail": outcome.detail}
+
+
+# What dpkg writes down of every package: `2026-12-26 18:30:01 status unpacked vlc:amd64 3.0.23-1`.
+STATUS = re.compile(r"^\S+ \S+ status (unpacked|installed) (\S+) (\S+)$")
+FOLLOW_SECONDS = 1.0
+
+
+@contextlib.contextmanager
+def _followed(root: Path, comes: Collection[tuple[str, str]], tell: Tell) -> Iterator[None]:
+    """Tell how many of the packages that come are unpacked and set up, from dpkg's own notes. The percent of apt is no measure
+    of the time: on an old hard disk it stands still for minutes while hundreds of packages are unpacked."""
+    log_file, done, ended = root / "var/log/dpkg.log", {"unpacked": set(), "installed": set()}, threading.Event()
+    begin = log_file.stat().st_size if log_file.exists() else 0
+
+    def follow() -> None:
+        place, rest, last = begin, "", None
+        while True:
+            over = ended.wait(FOLLOW_SECONDS)
+            with contextlib.suppress(OSError):
+                with log_file.open("rb") as file:
+                    file.seek(place)
+                    new = file.read()
+                place += len(new)
+                *lines, rest = (rest + new.decode("utf-8", "replace")).split("\n")
+                for match in filter(None, map(STATUS.match, lines)):
+                    if (pair := (re.sub(":(?:amd64|all)$", "", match[2]), match[3])) in comes:
+                        done[match[1]].add(pair)
+            unpacked, ready = len(done["unpacked"]), len(done["installed"])
+            if (unpacked, ready) != last and unpacked and comes:
+                last = unpacked, ready
+                # Most of the time goes into writing the files. The rest of the bar is the kernel and the menu.
+                tell(done=90 * (2 * unpacked + ready) // (3 * len(comes)), packages=[unpacked, ready, len(comes)])
+            if over:
+                break
+        tell(packages=[])
+
+    follower = threading.Thread(target=follow, daemon=True)
+    follower.start()
+    try:
+        yield
+    finally:
+        ended.set()
+        follower.join()
 
 
 def checked(root: Path, spec: dict) -> list[str]:

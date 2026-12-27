@@ -87,6 +87,23 @@ class ReminderTests(unittest.TestCase):
             [page] = self.login()
             self.assertEqual((page["code"], page["later"]), ("armed", True))
 
+    def test_how_long_it_takes(self) -> None:
+        """The page at the login says the time that the page before it has said, and only while the computer is armed."""
+        endings.keep(self.root, endings.result("armed", minutes=85))
+        self.assertEqual(self.login(), [])
+        (self.root / "system-update").symlink_to(WORK)
+        self.assertEqual([page["minutes"] for page in self.login()], [85])
+        endings.keep(self.root, endings.result("upgraded", minutes=85))
+        self.assertEqual([page["minutes"] for page in self.login()], [0])
+
+    def test_a_preparation_that_was_cut(self) -> None:
+        """Not while it goes on, and then once."""
+        endings.keep(self.root, endings.result("gone"))
+        for status, codes in ((0, []), (3, ["gone"]), (3, [])):
+            with mock.patch.object(reminder.subprocess, "run", return_value=mock.Mock(returncode=status)) as run:
+                self.assertEqual([page["code"] for page in self.login()], codes)
+            self.assertIn("is-active", run.call_args.args[0])
+
     def test_half_at_every_login(self) -> None:
         journal.write(self.root, journal.Journal(journal.OFFLINE, "cinnamon", ["x"], [], {}, starts=3))
         self.copy.mkdir(parents=True)

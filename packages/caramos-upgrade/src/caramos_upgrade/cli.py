@@ -41,13 +41,15 @@ from typing import TextIO
 
 from caramos_convert.checks import busy
 from caramos_convert.texts import answer, language
-from caramos_convert.view import ViewError
+from caramos_convert.view import ViewError, without_credentials
 
-from . import arm, computer, endings, journal, only_one, rehearse, reminder, stages, wayback
-from . import messages
+from . import arm, computer, endings, fetch, journal, only_one, rehearse, reminder, stages, wayback
+from . import messages, pages
 from . import report as written
 from . import support, texts
-from .view import WORK, UpgradeView
+from .view import WORK, File, UpgradeView
+
+log = logging.getLogger("caramos_upgrade")
 
 CAN, CANNOT, NOT_DOWNLOADED, RUNNING, FOUND, STOPPED = 0, 3, 4, 5, 6, 130
 RUN = Path("run/caramos-upgrade")
@@ -69,7 +71,7 @@ class Progress:
     def __init__(self, lang: str, out: TextIO) -> None:
         self.lang, self.out, self.stage, self.tenth = lang, out, "", 0
 
-    def __call__(self, stage: str, done: int, whole: int) -> None:
+    def __call__(self, stage: str, done: int, whole: int, **_: object) -> None:
         if stage != self.stage:
             self.stage, self.tenth = stage, 0
             words = endings.WORDS[self.lang].get(f"stage-{stage}") or texts.word(self.lang, f"stage-{stage}")
@@ -145,16 +147,20 @@ def upgrade(root: Path, lang: str, out: TextIO, inp: TextIO, arch: str, yes: boo
         say(texts.word(lang, "pupil") if is_pupil(root) else endings.ENDS[lang]["closed"])
         return CANNOT
     try:
+        before = None
         while True:
             looked = stages.run(view, edition, until=stages.LOOK, metered=metered, say=Progress(lang, out))
             if code := _said(lang, say, looked):
                 return code
+            if before and (new := pages.different(lang, looked.beyond(before), messages.known(root, looked))):
+                say("", *new)
             if not yes and not _yes(lang, "start", out, inp):
                 return CAN
             report = stages.upgrade(view, edition, metered=metered, say=Progress(lang, out), agreed=looked, told=told(root, looked))
             if report.end[:1] != ["other-offer"] or yes:
                 break
             say("", endings.ENDS[lang]["other-offer"], "")
+            before = looked
         if report.end and report.end[0] in endings.ENDS[lang]:
             why = [wayback.words(arm.wayback.choose(root), lang)] if report.end[0] == "no-way-back" else report.end[1].splitlines()
             say("", endings.ENDS[lang][report.end[0]], *(f"    {line}" for line in why))
@@ -283,12 +289,36 @@ def go_back(root: Path, lang: str, say: Callable[..., None], yes: bool, out: Tex
     return wayback.main(["--restart"], root)
 
 
-def go_on(root: Path, lang: str, say: Callable[..., None]) -> int:
-    """After three starts the upgrade does nothing by itself any more. This is the person's word that it may."""
+def _does_not_come(root: Path, made: journal.Journal) -> str:
+    """The start has no network. What it still needs and what is gone from the disk has to come now. Why it does not:
+    `fetch-offline`, or `lost-files` when the repository has other versions since and only the way back is left."""
+    view, files = UpgradeView(root, root / WORK.relative_to("/")), {name: File(*words) for name, words in made.files.items()}
+    try:
+        lacks = view.still_to_come(files)
+        missing, words = view.bring_again(files, lacks) if lacks else ([], "")
+    except ViewError:
+        log.exception("whether every file is here")
+        return ""
+    if not missing:
+        return ""
+    log.error("it cannot go on without these files: %s\n%s", " ".join(missing), without_credentials(words))
+    return "lost-files" if fetch.GONE.search(words) and not fetch.NETWORK.search(words) else "fetch-offline"
+
+
+def go_on(root: Path, lang: str, say: Callable[..., None], missing: Callable[[str], None] = lambda _code: None) -> int:
+    """After three starts the upgrade does nothing by itself any more. This is the person's word that it may. `missing` gets
+    the reason of NOT_DOWNLOADED."""
     made = journal.read(root)
     if made is None or made.stage == journal.ARM or not made.edition:
         say(endings.word(lang, "nothing-armed" if made is None else "armed" if made.stage == journal.ARM else "goes-on"))
         return CANNOT
+    if made.stage != journal.FINISH and (why := _does_not_come(root, made)):
+        if why == "lost-files":
+            say(endings.word(lang, why if arm.wayback.exists(root) else f"{why}-no-way"))
+        else:
+            say(texts.end(lang, why))
+        missing(why)
+        return NOT_DOWNLOADED
     arm.wayback.stay(root)
     if made.stage == journal.BACK:
         made.stage = journal.OFFLINE

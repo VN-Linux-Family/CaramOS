@@ -70,7 +70,7 @@ class Before:
     packages: list[str] = field(default_factory=list)
     # What the look said would go.
     removals: list[str] = field(default_factory=list)
-    # What it said would come: a package that only is recommended is easily lost in a repair (steps.lost).
+    # What it said would come: a package that only is recommended is easily lost after a cut (steps._rest).
     added: list[str] = field(default_factory=list)
     # A kernel module -> the names of its files.
     modules: dict[str, list[str]] = field(default_factory=dict)

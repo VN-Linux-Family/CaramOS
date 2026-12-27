@@ -50,8 +50,19 @@ fi
 
 if ! find_python; then
     echo 'caramos-upgrade: no Python works; dpkg and apt go first' >&2
-    dpkg --force-confdef --force-confold --configure -a
-    apt-get -c "$root$work/apt.conf" -f install --no-download --no-remove -y
+    # As steps.py: what dpkg wants to have unpacked once more, apt can leave alone for ever (view.torn).
+    # Twice: python3-minimal waits for python3.14-minimal to be configured.
+    for again in 1 2; do
+        dpkg-query -W -f '${db:Status-Eflag} ${Package}_${Version}_${Architecture}.deb\n' | while read -r flag file; do
+            file=$root$work/archives/$(echo "$file" | sed 's/:/%3a/g')
+            [ "$flag" = ok ] || [ ! -f "$file" ] || dpkg --force-confdef --force-confold --unpack "$file" < /dev/null
+        done
+        dpkg --force-confdef --force-confold --configure -a
+    done
+    # As steps.py: apt sees the files of the download and nothing else (view.only_the_files), for there is no network here.
+    here=
+    [ ! -s "$root$work/here.conf" ] || here="$root$work/here.conf"
+    apt-get -c "$root$work/apt.conf" ${here:+-c "$here"} -f install --no-download --no-remove -y
     dpkg --force-confdef --force-confold --configure -a
     if ! find_python; then
         # A login without a desktop is better than none: the person, or who helps them, can go on from there.

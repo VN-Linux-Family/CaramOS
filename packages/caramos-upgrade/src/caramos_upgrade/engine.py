@@ -4,9 +4,11 @@ this program is root's. The dialogue is that of caramos-convert (dialogue.py): m
 
     {"type": "looking"}
     {"type": "offer", "edition", ...}     all of stages.Report; `can` is whether "Bắt đầu" may be pressed, `code` why it is
-                                          asked once more (`other-offer`). Answers: start (with "metered": true when the
+                                          asked once more (`other-offer`), and `different` what is new
+                                          then (Report.beyond). Answers: start (with "metered": true when the
                                           person takes a network that costs), later, check
-    {"type": "progress", "stage", "done", "total": 100}   fetch, rehearse, snapshot, arm. Answer: stop
+    {"type": "progress", "stage", "done", "total": 100}   fetch, rehearse, snapshot, arm. Answer: stop. In the trial run `packages`
+                                          says how many are unpacked and set up, and of how many
     {"type": "result", "code": "armed", "report", "way"}   everything is ready. Answers: restart, later (the next start upgrades, whenever it
                                           comes), disarm (not after all)
     {"type": "result", "ok", "code", "detail", "notes", "report"}   nothing has changed. A code of endings.py, of fetch.py, of
@@ -24,7 +26,7 @@ import dataclasses
 import logging
 import subprocess
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from caramos_convert import cli as convert_cli
@@ -33,7 +35,7 @@ from caramos_convert.checks import busy
 from caramos_convert.engine import inhibitor
 from caramos_convert.view import ViewError
 
-from . import arm, cli, endings, journal, only_one, pages, stages, support
+from . import arm, cli, endings, journal, messages, only_one, pages, stages, support
 from .offline import STARTS, _language, start_log
 from .view import WORK, UpgradeView
 
@@ -82,34 +84,44 @@ class Engine:
     def run(self) -> int:
         if not self.talk.open():
             return cli.CANNOT
-        again = ""
+        again, before = "", None
         while True:
             made = journal.read(self.root)
             if made is not None:
                 if made.stage == journal.ARM:
                     return self._restart()
                 half = endings.result("half", by_itself=made.stage != journal.BACK and made.starts < STARTS,
-                                      way=endings.way(arm.wayback.exists(self.root)))
-                if self.talk.ask("offline", half, "retry") is not None:
-                    return cli.go_on(self.root, "vi", log.info)
-                return cli.RUNNING
+                                      way=endings.way(arm.wayback.exists(self.root)), blocked=endings.blocked(self.root))
+                if self.talk.ask("offline", half, "retry") is None:
+                    return cli.RUNNING
+                self.talk.say("offline", {"type": "looking"})
+                missing: list[str] = []
+                if (code := cli.go_on(self.root, "vi", log.info, missing.append)) != cli.NOT_DOWNLOADED:
+                    return code
+                if self.talk.ask("offline", endings.result(missing[0], way=half["way"]), "retry") is None:
+                    return cli.RUNNING
+                continue
             looked = self._guarded(self._look)
             if isinstance(looked, stages.Report):
-                offer = {"type": "offer", "code": again, "can": looked.looked_well and not looked.untried, **dataclasses.asdict(looked)}
+                offer = {"type": "offer", "code": again, "can": looked.looked_well and not looked.untried, **dataclasses.asdict(looked),
+                         "different": looked.beyond(before) if before else {}}
                 given = self.talk.ask("ask", offer, "start", "later", "check")
                 if given is None or given["answer"] == "later":
                     cli._tidy(self.view)
                     (self.root / STATUS).unlink(missing_ok=True)
                     return cli.CAN
-                again = ""
+                again, before = "", None
                 if given["answer"] == "check" or not offer["can"]:
                     continue
                 self.done = 0
+                # Should the power go in the next hour, the next login says that this was not finished.
+                self._keep(endings.result("gone"))
                 ended = self._guarded(self._upgrade, looked, given.get("metered") is True)
+                (self.root / endings.RESULT).unlink(missing_ok=True)
                 if ended is None:
                     return self._restart()
                 if ended["code"] == "other-offer":
-                    again = "other-offer"
+                    again, before = "other-offer", looked
                     continue
             else:
                 ended = looked
@@ -170,7 +182,7 @@ class Engine:
         code, detail = [*report.end, "", ""][:2] if report.end else ("rehearsal" if report.looked_well else "problems", "")
         return endings.result(code, detail, way=report.way) | {"report": dataclasses.asdict(report)}
 
-    def _progress(self, stage: str, done: int, whole: int) -> None:
+    def _progress(self, stage: str, done: int, whole: int, packages: Sequence[int] = ()) -> None:
         """One bar for the whole that never goes back."""
         if self.talk.stop_asked():
             raise StopAsked
@@ -180,7 +192,7 @@ class Engine:
                 self.said = {}
         first, last = SPANS[stage]
         self.done = max(self.done, first + (last - first) * done // whole if whole else first)
-        message = {"type": "progress", "stage": stage, "done": self.done, "total": 100}
+        message = {"type": "progress", "stage": stage, "done": self.done, "total": 100, **({"packages": list(packages)} if packages else {})}
         if message != self.said:
             self.said = message
             self.talk.say(stage, message)
@@ -189,6 +201,8 @@ class Engine:
         """Armed. The next start upgrades, whenever it comes, unless the person presses the button that calls it off."""
         report = stages.last_report(self.view) or stages.Report()
         message = endings.result("armed", way=report.way) | {"report": dataclasses.asdict(report)}
+        # The next login says the same time as this page.
+        self._keep(endings.result("armed", minutes=messages.minutes(report)))
         given = self.talk.ask("ask", message, "restart", "later", "disarm") if self.talk.open() else None
         if given and given["answer"] == "restart":
             subprocess.run(["systemctl", "--no-block", "reboot"], check=False)
@@ -198,7 +212,7 @@ class Engine:
         return cli.CAN
 
     def _keep(self, ended: dict) -> None:
-        """For the next login: nobody has seen it."""
+        """For the next login."""
         try:
             endings.keep(self.root, {name: value for name, value in ended.items() if name != "report"})
         except OSError:

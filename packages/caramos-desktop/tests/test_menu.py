@@ -26,6 +26,7 @@ from urllib.parse import quote
 from fakepkg import make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_tools
 from test_divert import frozen_points
+from test_user_steps import UID, USER, RunnerCase
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 APP_CENTER = PACKAGE_DIR.parent / "caramos-app-center"
@@ -558,6 +559,39 @@ class NewHomeTests(DebCase):
         self.assertEqual(shipped.read_text(encoding="utf-8"), original.read_text(encoding="utf-8"),
                          f"copy {original} to payload/{PACKAGE}/etc/skel/Desktop/ (mode 0755)")
         self.assertEqual(stat.S_IMODE(shipped.stat().st_mode), 0o755)
+
+
+class WelcomeStepTests(RunnerCase):
+    """0005-all-no-mint-welcome: accounts of CaramOS 1.0 have no such file, and on CaramOS 2 each login greeted them with
+    "Linux Mint"."""
+
+    STEP = PACKAGE_DIR / "payload" / PACKAGE / "usr/share/caramos/user-steps/0005-all-no-mint-welcome.py"
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copy2(self.STEP, self.steps / self.STEP.name)
+        self.write_accounts(baseline={"cinnamon": 0, "xfce": 0}, listed={str(UID): {"user": USER, "mode": "handover"}})
+        self.handover_done()
+        self.flag = self.home / ".linuxmint/mintwelcome/norun.flag"
+
+    def test_an_old_account_gets_the_file_once(self) -> None:
+        for desktop in ("cinnamon", "xfce"):
+            with self.subTest(desktop):
+                self.stamp_path.unlink(missing_ok=True)
+                shutil.rmtree(self.home / ".linuxmint", ignore_errors=True)
+                self.login(desktop)
+                self.assertEqual(self.flag.read_bytes(), b"")
+
+    def test_who_wants_the_window_keeps_it(self) -> None:
+        """Mint's program takes the file away for "show at startup" and leaves the folder."""
+        self.flag.parent.mkdir(parents=True)
+        self.login("cinnamon")
+        self.assertFalse(self.flag.exists())
+
+    def test_an_account_with_mints_look_keeps_mints_window(self) -> None:
+        self.home_file(".config/caramos/mint-look", "")
+        self.login("cinnamon")
+        self.assertFalse(self.flag.exists())
 
 
 if __name__ == "__main__":

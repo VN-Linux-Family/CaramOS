@@ -95,5 +95,5 @@ def _trial(lang: str, report: Report, names: texts.Names | None) -> list[str]:
 
 def _kind(lang: str, code: str, given: list[Finding], names: texts.Names | None) -> list[str]:
     sentence, words = texts.found(lang, code, given, names=names)
-    ours = code in ("account", "place", "kept", "rewritten", "system")
+    ours = code in ("account", "place", "kept", "rewritten", "saved", "system")
     return [f"- {sentence}", *([f"    {line}" for line in words] if ours else _words(lang, words))]

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import errno
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,6 +38,10 @@ class StartTests(unittest.TestCase):
         self.assertIn("(0%), đừng tắt máy.", said[0])
         self.assertIn("(99%)", said[-1])
         self.assertTrue(self.computer.calls("grub-editenv"))
+        # The line of systemd-fsckd goes, once and before ours comes.
+        lines = self.computer.calls("plymouth")
+        [hidden] = [at for at, line in enumerate(lines) if line.startswith(f"plymouth hide-message --text={offline.CHECK}")]
+        self.assertLess(hidden, next(at for at, line in enumerate(lines) if "display-message" in line))
         self.assertEqual(self.computer.boot(), LOGIN)
         self.assertIsNone(self.computer.journal())
         self.assertTrue(self.computer.is_new())
@@ -45,6 +51,43 @@ class StartTests(unittest.TestCase):
             self.assertEqual(finish.look(self.computer.view(), finish.Before(edition="cinnamon")), [])
         self.assertFalse((self.computer.root / offline.SERVICES).exists())
         self.assertEqual(self.computer.boot(), LOGIN)
+
+    def keeping(self, *names: str) -> None:
+        self.computer.armed()
+        made = self.computer.journal()
+        made.saved = list(names)
+        journal.write(self.computer.root, made)
+
+    def test_the_files_of_the_person_are_put_aside(self) -> None:
+        """What the upgrade writes anew lies in the folder as it was, and the login names it. One that stayed is not named."""
+        for name in ("/etc/mine.conf", "/etc/same.conf"):
+            self.computer.write(name, "mine")
+        self.scripted("echo new > $DPKG_ROOT/etc/mine.conf")
+        self.keeping("/etc/mine.conf", "/etc/same.conf", "/etc/gone-by-then")
+        self.computer.until_login()
+        self.assertEqual(self.computer.told()["notes"], ["saved /etc/mine.conf"])
+        self.assertEqual(self.computer.read("/etc/mine.conf"), "new\n")
+        self.assertEqual(self.computer.read("/var/backups/caramos-1.7/etc/mine.conf"), "mine")
+
+    def test_a_file_that_cannot_be_put_aside(self) -> None:
+        self.computer.write("/var/backups", "no folder")
+        self.computer.write("/etc/mine.conf", "mine")
+        self.keeping("/etc/mine.conf")
+        self.assertEqual(self.computer.boot(), RESTART)
+        self.assertEqual((self.computer.told()["code"], self.computer.journal()), ("internal", None))
+        self.assertEqual(self.computer.boot(), LOGIN)
+        self.assertFalse(self.computer.is_new())
+
+    def test_no_room_to_put_them_aside(self) -> None:
+        """The person reads of the full disk, and not that the program has an error."""
+        self.computer.write("/etc/mine.conf", "mine")
+        self.keeping("/etc/mine.conf")
+        start = offline.Start(self.computer.root, offline=True)
+        with mock.patch.dict("os.environ", self.computer.around()), mock.patch.object(start, "_speaks_against", return_value=None), \
+                mock.patch.object(offline.aside, "keep", side_effect=OSError(errno.ENOSPC, "No space left on device")):
+            self.assertEqual(start.run(), offline.RESTART)
+        self.assertEqual((self.computer.told()["code"], self.computer.journal()), ("room", None))
+        self.assertFalse(self.computer.is_new())
 
     def test_no_service_starts_meanwhile(self) -> None:
         self.scripted("cp $DPKG_ROOT/usr/sbin/policy-rc.d $DPKG_ROOT/etc/seen")
@@ -117,6 +160,27 @@ class StartTests(unittest.TestCase):
         self.assertIn("CaramOS 2", self.computer.read("/run/issue.d/caramos-upgrade.issue"))
         self.assertEqual(self.computer.journal().starts, offline.STARTS)
 
+    def test_a_program_that_came_after_the_cut(self) -> None:
+        """Somebody logs in between and installs a program that needs what the upgrade cannot leave: the next login names it. A
+        package that was there before is never named, for nobody should be told to take that away."""
+        for there_before in (False, True):
+            with self.subTest(there_before=there_before):
+                self.computer = Computer(self.tmp / f"before-{there_before}").whole()
+                self.scripted("exit 3")
+                if there_before:
+                    self.computer.installed("tool")
+                self.computer.armed()
+                self.assertEqual([self.computer.boot() for _ in range(3)], [RESTART, RESTART, LOGIN], self.computer.output())
+                self.assertEqual(self.computer.told()["blocked"], [])
+                if there_before:
+                    self.computer.forget("tool")
+                self.computer.installed("tool", depends="nowhere")
+                (self.computer.root.parent / "key").write_text("1", encoding="utf-8")
+                self.assertEqual([self.computer.boot() for _ in range(3)], [RESTART, RESTART, LOGIN], self.computer.output())
+                told = self.computer.told()
+                self.assertIn("it would take away tool", told["detail"])
+                self.assertEqual((told["by_itself"], told["blocked"]), (False, [] if there_before else ["tool"]))
+
     def test_going_on_after_the_question(self) -> None:
         self.scripted("[ -e $DPKG_ROOT/etc/cured ]")
         self.computer.armed()
@@ -157,6 +221,45 @@ class StartTests(unittest.TestCase):
                 (self.computer.root / "var/lib/caramos-upgrade/before-2.0").mkdir(parents=True, exist_ok=True)
                 self.assertEqual(self.computer.boot(), LOGIN)
                 self.assertIn("--keys=2", self.computer.calls("plymouth watch-keystroke")[-1])
+
+    def test_a_file_that_is_gone(self) -> None:
+        """No try without it can end well, so only the way back is offered. Another file that nobody needs any more is none."""
+        self.scripted("exit 3")
+        self.computer.armed()
+        for _ in range(3):
+            self.computer.boot()
+        archives = self.computer.view().archives
+        for name, asked in (("caramos-ota_*", "--keys=12"), ("app_*", "--keys=2")):
+            [file] = archives.glob(name)
+            file.unlink()
+            before = len(self.computer.calls("plymouth watch-keystroke"))
+            self.assertEqual(self.computer.boot(), LOGIN)
+            questions = self.computer.calls("plymouth watch-keystroke")[before:]
+            self.assertTrue(questions and all(f"{asked} " in f"{line} " for line in questions), questions)
+            # Switching it on once more would not help then: the words on the text consoles say what does.
+            self.assertEqual("--go-on" in self.computer.read("/run/issue.d/caramos-upgrade.issue"), asked == "--keys=2")
+
+    def test_the_number_goes_on_after_a_cut(self) -> None:
+        """From 0 again it would look as if everything were done once more."""
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        self.computer.armed()
+        self.computer.boot(cut_at="before-repair")
+        before = len(self.computer.calls("plymouth display-message"))
+        self.assertEqual(self.computer.boot(), RESTART, self.computer.output())
+        shown = [int(match[1]) for line in self.computer.calls("plymouth display-message")[before:] if (match := re.search(r"\((\d+)%\)", line))]
+        self.assertGreater(shown[0], 20)
+        self.assertEqual(shown, sorted(shown))
+        self.assertLessEqual(shown[-1], 99)
+
+    def test_the_status_is_written_anew(self) -> None:
+        """`dpkg --configure -a` writes the file anew each time, also when it has nothing to do."""
+        self.computer.armed()
+        status = self.computer.root / "var/lib/dpkg/status"
+        text = status.read_text(encoding="utf-8")
+        status.unlink()
+        status.write_text("\n\n".join(reversed(text.strip("\n").split("\n\n"))) + "\n\n", encoding="utf-8")
+        self.assertEqual(self.computer.boot(), RESTART, self.computer.output())
+        self.assertTrue(self.computer.is_new())
 
     def test_the_first_start_is_not_well(self) -> None:
         """What was whole before the restart is not any more: the packages are worked on again, and not without an end."""
@@ -207,6 +310,28 @@ class StartTests(unittest.TestCase):
         (self.computer.root / "usr/bin/python3.12").symlink_to(target)
         self.assertEqual(self.computer.boot(), LOGIN)
         self.assertEqual(self.computer.told()["code"], "interrupted")
+
+    def test_apt_goes_first_with_the_files_that_are_here(self) -> None:
+        """No Python works, and there is no network: apt must not want what only the lists of the whole release have."""
+        self.computer.armed()
+        self.computer.boot(cut_at="before-apt")
+        work = self.computer.view().work
+        self.assertTrue((work / "here/Packages").exists(), self.computer.output())
+        python = self.computer.root / "usr/bin/python3"
+        python.unlink()
+        python.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        python.chmod(0o755)
+        for name in ("apt-get", "dpkg"):
+            # A script of a package can read what it is given: the names of the other torn packages are not for it.
+            self.computer.program(name, f'#!/bin/sh\necho "{name} $*" >> "$QA_COMPUTER/calls"\ncat > /dev/null\n')
+        # Python itself was cut in two: apt would leave it alone (test_steps.py, ..._is_unpacked_once_more).
+        for file in ("python3_1%3a3.14_all.deb", "rsync_3_all.deb"):
+            (work / "archives" / file).touch()
+        self.computer.program("dpkg-query", "#!/bin/sh\necho 'ok fcitx5_5.1.19_all.deb'\necho 'reinstreq python3_1:3.14_all.deb'\necho 'reinstreq gone_1_all.deb'\necho 'reinstreq rsync_3_all.deb'\n")
+        self.computer.boot()
+        self.assertEqual([call for call in self.computer.calls("dpkg") if "--unpack" in call],
+                         [f"dpkg --force-confdef --force-confold --unpack {work}/archives/{file}" for file in ("python3_1%3a3.14_all.deb", "rsync_3_all.deb")] * 2)
+        self.assertEqual(self.computer.calls("apt-get"), [f"apt-get -c {work}/apt.conf -c {work}/here.conf -f install --no-download --no-remove -y"])
 
     # -- the first start, and with a network
     def test_what_is_told(self) -> None:
@@ -269,7 +394,7 @@ class WordsTests(unittest.TestCase):
         """Plymouth shows a letter with a hook above as a box. The text consoles have a font of their own."""
         for lang, words in endings.BOOT.items():
             for key, text in words.items():
-                if key != "issue":
+                if not key.startswith("issue"):
                     self.assertNotRegex(text, "[ảẳẩẻểỉỏổởủửỷẢẲẨẺỂỈỎỔỞỦỬỶ]", (lang, key))
 
     def test_both_languages(self) -> None:

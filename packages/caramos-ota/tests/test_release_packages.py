@@ -554,6 +554,17 @@ class ToolTests(unittest.TestCase):
             "packages/deep/sub", "packages/normal", "packages/two", "packages/two/4.11", "packages/ubuntu-patched",
             "packages/unreleased"])
 
+    def test_the_way_up_is_in_no_list(self) -> None:
+        """caramos-upgrade goes to the PPA, but only a click installs it: no release and no test build names it."""
+
+        self.tree.package("caramos-upgrade", "caramos-upgrade", "0.1.0")
+        self.tree.package("normal", "normal", "1.2.3")
+        self.assertEqual({"normal": "1.2.3"}, self.tool.repository_versions(self.tree.top, {}))
+        self.assertIn("packages/caramos-upgrade", [folder.path for folder in self.tool.package_folders(self.tree.top)])
+        self.make_index(("caramos-upgrade", "0.1.0"), ("normal", "1.2.3"))
+        self.assertEqual(0, self.run_tool("--write", "--packages-file", str(self.packages_file))[0])
+        self.assertNotIn("caramos-upgrade", self.list_file.read_text(encoding="utf-8"))
+
     def test_a_bad_changelog_is_an_error(self) -> None:
         self.tree.write("packages/broken/debian/changelog", "broken\n")
         self.tree.write("packages/broken/debian/control", control("broken", "broken"))

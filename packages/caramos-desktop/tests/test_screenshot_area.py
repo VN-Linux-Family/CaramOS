@@ -15,6 +15,7 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 PAYLOAD = PACKAGE_DIR / "payload"
 PROGRAM = PAYLOAD / "caramos-settings-common/usr/bin/caramos-screenshot-area"
 STEP = PAYLOAD / "caramos-settings-common/usr/share/caramos/user-steps/0003-xfce-screenshot-area.py"
+AGAIN = STEP.with_name("0004-xfce-screenshot-area-again.py")
 XFCE = PAYLOAD / ("caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/"
                   "xfce4-keyboard-shortcuts.xml")
 
@@ -83,10 +84,12 @@ class ProgramTests(unittest.TestCase):
 
 class XfceAccountTests(RunnerCase):
     SHORTCUT = "&lt;Shift&gt;&lt;Super&gt;s"
+    now = re.escape(f'name="{SHORTCUT}" type="string" value="{PROGRAM.name}"')
 
     def setUp(self) -> None:
         super().setUp()
-        shutil.copy2(STEP, self.steps / STEP.name)
+        for step in (STEP, AGAIN):
+            shutil.copy2(step, self.steps / step.name)
         table = self.root / "usr/share/caramos/adoption/old-defaults.json"
         table.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(PACKAGE_DIR / "data/old-defaults.json", table)
@@ -94,18 +97,32 @@ class XfceAccountTests(RunnerCase):
                             listed={str(UID): {"user": USER, "mode": "handover"}})
         self.handover_done()
 
-    def after_login(self, command: str) -> str:
+    def after_login(self, command: str, *, log: str = "", copied: bool = True) -> str:
+        """`command`: "" for an account that has none there. `log`: a line of an earlier login."""
+        shortcut = f'<property name="{self.SHORTCUT}" type="string" value="{command}"/>' if command else ""
+        copy = '<property name="override" type="bool" value="true"/>' if copied else ""
+        self.stamp_path.parent.mkdir(parents=True, exist_ok=True)
+        (self.stamp_path.parent / "user-steps.log").write_text(log, encoding="utf-8")
         text = ('<channel name="xfce4-keyboard-shortcuts" version="1.0"><property name="commands" type="empty">'
                 '<property name="custom" type="empty">'
-                f'<property name="{self.SHORTCUT}" type="string" value="{command}"/></property></property></channel>')
+                f'{copy}{shortcut}</property></property></channel>')
         path = self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml", text)
         self.stamp_path.unlink(missing_ok=True)
         self.login("xfce")
         return path.read_text(encoding="utf-8")
 
-    def test_only_the_command_of_before_goes(self) -> None:
-        self.assertNotIn(self.SHORTCUT, self.after_login("flameshot gui"))
+    def test_only_the_command_of_before_is_changed(self) -> None:
+        """Xfce runs nothing for a shortcut that the account's own copy does not have, so the new command has to be there."""
+        self.assertRegex(self.after_login("flameshot gui"), self.now)
         self.assertIn('value="lab-screenshot"', self.after_login("lab-screenshot"))
+
+    def test_an_account_that_lost_it(self) -> None:
+        """The first form of the step took the command away and left a line. Without the line the person did it."""
+        line = "x follow: reset xfconf xfce4-keyboard-shortcuts /commands/custom/<Shift><Super>s\n"
+        self.assertRegex(self.after_login("", log=line), self.now)
+        self.assertNotIn(self.SHORTCUT, self.after_login(""))
+        self.assertNotIn(self.SHORTCUT, self.after_login("", log=line, copied=False))
+        self.assertIn('value="mine"', self.after_login("mine", log=line))
 
     def test_the_default_that_shows_then(self) -> None:
         text = XFCE.read_text(encoding="utf-8")

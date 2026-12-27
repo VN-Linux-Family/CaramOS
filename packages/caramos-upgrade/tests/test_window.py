@@ -15,7 +15,6 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_convert.window import RESTART
 from caramos_upgrade import finding, messages, pages, rehearse, texts
 from window_messages import ARMED, COPY, NAMES, NO_WAY, NOTES, OFFER, OTHER, PAGES, TOLD, UPGRADED, report
 
@@ -287,7 +286,7 @@ class WindowTests(unittest.TestCase):
         one = self.make(ARMED)
         one.end_of_pipe()
         one.press("restart-upgrade")
-        self.assertEqual(self.ran, [list(RESTART)], "the desktop asks about unsaved work")
+        self.assertEqual(self.ran, [list(window.base.RESTART)])
 
     def test_the_program_dies(self) -> None:
         """Before a result, at whatever page: the person reads what became of the computer, and can go on."""

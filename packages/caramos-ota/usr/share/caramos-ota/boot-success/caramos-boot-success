@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Tell GRUB this boot went well, once someone has been on the desktop for a minute.
 
 GRUB marks each boot as unfinished (recordfail=1 in /boot/grub/grubenv) and shows its menu, for 30 seconds, after

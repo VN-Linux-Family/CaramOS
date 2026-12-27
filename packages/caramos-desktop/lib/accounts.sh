@@ -1,5 +1,5 @@
 # The people of the computer, for a script that has work to do in their homes. Root reads and writes nothing in a home:
-# the work runs as the account (timeout, runuser), which may follow its own links.
+# the work runs as the account (setsid, timeout, runuser), away from the terminal of dpkg, and may follow its own links.
 
 # caramos_people: print name:uid:home of every account of a person (uid 1000 to 59999, with a shell) whose home is
 # there. One that is not mounted, or encrypted while its owner is logged out, is passed over. The home comes last: it

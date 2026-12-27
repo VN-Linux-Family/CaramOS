@@ -190,7 +190,7 @@ PROGRAM
                 continue
             fi
             # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
-            if timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$run" \
+            if setsid -w timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$run" \
                 "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus" systemd-run --user --quiet --collect --no-block \
                 --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" --setenv="CARAMOS_HOME=$DPKG_ROOT$home" \
                 --setenv="CARAMOS_UID=$uid" --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
@@ -201,7 +201,7 @@ PROGRAM
             fi
         fi
         status=0
-        timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_HOME=$DPKG_ROOT$home" "CARAMOS_UID=$uid" \
+        setsid -w timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_HOME=$DPKG_ROOT$home" "CARAMOS_UID=$uid" \
             "CARAMOS_DPKG=$DPKG_ADMINDIR" CARAMOS_WHEN=now sh -c "$program" < /dev/null || status=$?
         case $status in
             0) ;;

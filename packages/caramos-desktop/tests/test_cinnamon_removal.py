@@ -374,7 +374,7 @@ icon-theme='Tela-circle-light'
     def test_nothing_waits_without_an_end(self) -> None:
         calls = [line for line in FRAGMENT.read_text(encoding="utf-8").splitlines()
                  if "runuser -u" in line and not line.startswith("#")]
-        self.assertTrue(calls and all("timeout -k 5 30 runuser -u" in line for line in calls), calls)
+        self.assertTrue(calls and all("setsid -w timeout -k 5 30 runuser -u" in line for line in calls), calls)
 
 
 class OpenSessionTests(RemovalCase):

@@ -201,6 +201,7 @@ class CheckingControllerTests(unittest.TestCase):
             mock.patch.object(app, "build_busy_page", side_effect=lambda *a, **k: FakePage("busy")),
             mock.patch.object(app, "build_check_failed_page", side_effect=self.failed_page),
             mock.patch.object(app.threading, "Thread", FakeThread),
+            mock.patch.object(app.system_auto_update, "apt_busy", return_value=False),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
             mock.patch.object(app.auto_update_ui, "waiting_reason", return_value=""),
             mock.patch.object(app.auto_update_ui, "source_is_off", return_value=False, create=True),
@@ -270,6 +271,19 @@ class CheckingControllerTests(unittest.TestCase):
         self.assertEqual("busy", self.stack.visible)
         self.assertTrue(controller.checking)
         self.assertEqual((CHECKED, "", True), result, "the other one may have brought a newer updater")
+        self.assertEqual(controller.on_check_done, done)
+
+    def test_the_daily_system_update_is_named_while_the_check_waits_for_it(self) -> None:
+        """Ubuntu's fixes were being installed: the window said "Checking for updates…, a few seconds" for three minutes."""
+
+        controller = self.controller()
+        with mock.patch.object(app, "run_check", return_value=(CHECKED, "")), \
+                mock.patch.object(app.system_auto_update, "apt_busy", return_value=True), \
+                mock.patch.object(app, "engine_version", return_value="1.7.0.4-0caramos1"):
+            controller._do_check()
+        (busy, nothing), (done, _result) = self.glib.idle
+        self.assertFalse(busy(*nothing))
+        self.assertEqual("busy", self.stack.visible)
         self.assertEqual(controller.on_check_done, done)
 
     def test_nothing_new_after_the_check_says_up_to_date(self) -> None:

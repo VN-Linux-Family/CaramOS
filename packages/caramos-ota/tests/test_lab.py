@@ -3,14 +3,23 @@ stays awake for Veyon, the Veyon Server check, the packaging."""
 
 from __future__ import annotations
 
+import base64
 import configparser
+import dataclasses
+import hashlib
 import json
 import os
+import re
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ElementTree
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -25,14 +34,23 @@ KEY = b"-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA
 
 
 class CodeTests(unittest.TestCase):
-    def test_code_is_six_digits_of_the_key(self) -> None:
-        code = pairing.pairing_code(KEY)
-        self.assertRegex(code, r"^\d{6}$")
-        self.assertEqual(code, pairing.pairing_code(KEY))
-        self.assertNotEqual(code, pairing.pairing_code(KEY + b"\n"))
-        self.assertEqual(f"{code[:3]} {code[3:]}", pairing.spaced(code))
-        self.assertTrue(pairing.check_code(KEY, pairing.spaced(code)))
-        self.assertFalse(pairing.check_code(KEY, "000000" if code != "000000" else "111111"))
+    def test_each_page_has_a_code_of_its_own(self) -> None:
+        codes = {pairing.new_code() for _number in range(50)}
+        self.assertGreater(len(codes), 40)
+        for code in codes:
+            self.assertRegex(code, r"\A\d{6}\Z")
+        self.assertEqual("012 345", pairing.spaced("012345"))
+        self.assertEqual("012345", pairing.clean_code(" 012 345\n"))
+
+    def test_the_number_that_the_daily_count_uses_stays_what_it_was(self) -> None:
+        self.assertEqual("180868", pairing.key_number(KEY), "rooms set up before keep their group in the count")
+
+    def test_the_group(self) -> None:
+        self.assertEqual(3072, pairing.PRIME.bit_length())
+        self.assertEqual("30a45e27c3a0a6f9", hashlib.sha256(b"%x" % pairing.PRIME).hexdigest()[:16])
+        self.assertEqual(1, pow(2, (pairing.PRIME - 1) // 2, pairing.PRIME))
+        for text in ("0", "1", f"{pairing.PRIME - 1:x}", f"{pairing.PRIME:x}", "", "-2", "0x5", "5\n", "A", "f" * 769):
+            self.assertIsNone(pairing._power(text, 5), text[:20])
 
     def test_validators(self) -> None:
         self.assertTrue(pairing.valid_hostname("may-hs-01"))
@@ -44,6 +62,11 @@ class CodeTests(unittest.TestCase):
         self.assertFalse(pairing.valid_ip("192.168.1.300"))
         self.assertTrue(pairing.valid_mac("52:54:00:12:34:56"))
         self.assertFalse(pairing.valid_mac("00:00:00:00:00:00"))
+        self.assertTrue(pairing.valid_room("Phòng máy 1"))
+        for check, good in ((pairing.valid_hostname, "may-hs-01"), (pairing.valid_mac, "52:54:00:12:34:56"),
+                            (helper.addresses.valid_mac, "52:54:00:12:34:56"), (pairing.valid_room, "P1")):
+            self.assertTrue(check(good))
+            self.assertFalse(check(good + "\n"), f"{good} and an end of line")
         self.assertFalse(pairing.valid_mac("52:54:00:12:34"))
         self.assertTrue(pairing.valid_room("Phòng máy 1"))
         self.assertTrue(pairing.valid_room("Lab-A"))
@@ -72,21 +95,230 @@ class CodeTests(unittest.TestCase):
 class LanTests(unittest.TestCase):
     """The teacher's server and the student's side talking over the loopback network."""
 
-    def test_discover_download_and_register(self) -> None:
-        registered: list[pairing.Student] = []
-        server = pairing.TeacherServer("maygv", "Phòng máy 1", VEYON, KEY, registered.append, udp_port=0,
-                                       http_port=0, bind="127.0.0.1").start()
+    def serve(self, on_register=lambda student: None, **more) -> pairing.TeacherServer:
+        server = pairing.TeacherServer("maygv", "Phòng máy 1", VEYON, KEY, on_register, udp_port=0, http_port=0,
+                                       **{"bind": "127.0.0.1", **more}).start()
         self.addCleanup(server.stop)
-        teachers = pairing.discover(timeout=1.0, port=server.udp_port, targets=["127.0.0.1"])
-        self.assertEqual([pairing.Teacher("127.0.0.1", "maygv", "Phòng máy 1", VEYON, server.http_port)], teachers)
-        key = pairing.fetch_key(teachers[0])
-        self.assertEqual(KEY, key)
-        self.assertTrue(pairing.check_code(key, server.code))
-        pairing.register(teachers[0], pairing.Student("may-hs-01", "127.0.0.1", "52:54:00:12:34:56"))
-        self.assertEqual([pairing.Student("may-hs-01", "127.0.0.1", "52:54:00:12:34:56")], registered)
-        with self.assertRaises(pairing.PairingError, msg="an address that is not the sender's"):
-            pairing.register(teachers[0], pairing.Student("may-hs-02", "192.168.1.9", "52:54:00:12:34:57"))
+        return server
+
+    def found(self, server: pairing.TeacherServer) -> pairing.Teacher:
+        [teacher] = pairing.discover(timeout=0.4, port=server.udp_port, targets=["127.0.0.1"])
+        return teacher
+
+    def refused(self, *args) -> str:
+        with self.assertRaises(pairing.PairingError) as caught:
+            pairing.pair(*args)
+        return caught.exception.reason
+
+    def test_discover_pair_and_register(self) -> None:
+        registered: list[pairing.Student] = []
+        server = self.serve(registered.append)
+        teacher = self.found(server)
+        self.assertEqual(("127.0.0.1", "maygv", "Phòng máy 1", VEYON, server.http_port, 2),
+                         (teacher.host, teacher.name, teacher.room, teacher.backend, teacher.port, teacher.pairing))
+        paired = pairing.pair(teacher, pairing.spaced(server.code))
+        self.assertEqual(KEY, paired.key)
+        student = pairing.Student("may-hs-01", "127.0.0.1", "52:54:00:12:34:56")
+        pairing.register(teacher, paired, student)
+        self.assertEqual([student], registered)
+        for told, other in ((paired, pairing.Student("may-hs-02", "192.168.1.9", "52:54:00:12:34:57")),
+                            (pairing.Paired(KEY, paired.session, b"another"), student),
+                            (pairing.Paired(KEY, "0" * 32, paired.secret), student)):
+            with self.assertRaises(pairing.PairingError):
+                pairing.register(teacher, told, other)
+        self.assertEqual(1, len(registered), "only a paired computer, with the address it has")
+
+    def test_each_opening_has_a_code_of_its_own(self) -> None:
+        servers = [self.serve() for _number in range(3)]
+        self.assertGreater(len({server.code for server in servers}), 1, "three pages, one key")
+        self.assertNotEqual({pairing.key_number(KEY)}, {server.code for server in servers})
+
+    def test_nothing_is_given_without_the_code(self) -> None:
+        server = self.serve()
+        teacher = self.found(server)
+        wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        self.assertEqual("code", self.refused(teacher, wrong))
+        self.assertEqual(1, server.failures)
+        for path in ("/caramos-lab/v1/key", "/caramos-lab/v2/start", "/"):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(f"http://127.0.0.1:{server.http_port}{path}", timeout=5)
+        self.assertEqual({}, server.paired)
+
+    def test_another_computer_cannot_answer_for_the_teachers(self) -> None:
+        """It says all that the teacher's says, and has a key of its own, but not the code that was typed."""
+
+        server, other = self.serve(), self.serve()
+        other.key = KEY.replace(b"test", b"mine")
+        other.code = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        self.assertEqual("code", self.refused(self.found(other), server.code))
+        # One that takes any proof has none of its own to give.
+        real = other._finish
+        other._finish = lambda message, address: {"key": base64.b64encode(other.key).decode(), "proof": "0" * 64}
+        self.assertEqual("code", self.refused(self.found(other), server.code))
+        # One that has the code, and whose key is changed on the way.
+        other.code = server.code
+        other._finish = lambda message, address: {**real(message, address),
+                                                  "key": base64.b64encode(KEY).decode()}
+        self.assertEqual("code", self.refused(self.found(other), server.code))
+
+    def test_the_room_and_the_name_are_part_of_the_proof(self) -> None:
+        server = self.serve()
+        teacher = self.found(server)
+        for changed in ({"room": "Phòng máy 2"}, {"name": "maykhac"}, {"backend": EPOPTES}):
+            self.assertEqual("code", self.refused(dataclasses.replace(teacher, **changed), server.code), changed)
+
+    def test_the_page_stops_after_many_wrong_codes(self) -> None:
+        stopped: list[bool] = []
+        server = self.serve(on_stopped=lambda: stopped.append(True))
+        teacher = self.found(server)
+        with mock.patch.object(pairing, "MAX_FAILURES", 3):
+            wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+            self.assertEqual(["code"] * 3, [self.refused(teacher, wrong) for _number in range(3)])
+            self.assertEqual("closed", self.refused(teacher, server.code), "also with the right code from now on")
+        self.assertEqual([True], stopped)
+
+    def test_one_computer_does_not_use_up_the_tries_of_the_class(self) -> None:
+        refused: list[str] = []
+        server = self.serve(on_refused=refused.append)
+        teacher = self.found(server)
+        wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        tries = pairing.FAILURES_PER_ADDRESS
+        self.assertEqual(["code"] * tries, [self.refused(teacher, wrong) for _number in range(tries)])
+        self.assertEqual("computer", self.refused(teacher, server.code), "also with the right code from now on")
+        self.assertEqual((["127.0.0.1"], tries), (refused, server.failures), "told once, and not counted any more")
+        server._begin({"x": "5", "nonce": "0" * 32}, "192.168.1.9", "192.168.1.2")  # the others go on
+
+    def test_one_try_for_each_start_and_few_starts_at_once(self) -> None:
+        server = self.serve()
+        begun = server._begin({"x": "5", "nonce": "0" * 32}, "127.0.0.1", "127.0.0.1")
+        told = {"session": begun["session"], "proof": "0" * 64}
+        for reason in ("code", ""):
+            with self.assertRaises(pairing.PairingError) as caught:
+                server._finish(told, "127.0.0.1")
+            self.assertEqual(reason, caught.exception.reason)
+        for _number in range(pairing.STARTED_PER_ADDRESS):
+            server._begin({"x": "5", "nonce": "0" * 32}, "127.0.0.1", "127.0.0.1")
+        with self.assertRaises(pairing.PairingError):
+            server._begin({"x": "5", "nonce": "0" * 32}, "127.0.0.1", "127.0.0.1")
+        server._begin({"x": "5", "nonce": "0" * 32}, "127.0.0.2", "127.0.0.1")
+        for message in ({}, {"x": "1", "nonce": "0" * 32}, {"x": 5, "nonce": "0" * 32}, {"x": "5", "nonce": "0"}):
+            with self.assertRaises(pairing.PairingError):
+                server._begin(message, "127.0.0.3", "127.0.0.1")
+
+    def test_a_whole_class_at_once(self) -> None:
+        server = self.serve()
+        teacher = self.found(server)
+        with ThreadPoolExecutor(45) as pool:
+            keys = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60).key, range(45)))
+        self.assertEqual([KEY] * 45, keys)
+
+    def test_a_class_behind_one_address_pairs(self) -> None:
+        """A router between the class and the teacher's computer: all come from its address, which none of them has."""
+
+        registered: list[pairing.Student] = []
+        server = self.serve(registered.append)
+        teacher = self.found(server)
+        wrong = f"{(int(server.code) + 1) % 1_000_000:06d}"
+        with mock.patch.object(system, "local_ip", lambda *_args: "192.168.77.20"):
+            for _number in range(pairing.FAILURES_PER_ADDRESS - 1):  # some of them mistype
+                self.assertEqual("code", self.refused(teacher, wrong))
+            with ThreadPoolExecutor(45) as pool:
+                paired = list(pool.map(lambda _number: pairing.pair(teacher, server.code, timeout=60), range(45)))
+        self.assertEqual([KEY] * 45, [one.key for one in paired])
+        # Veyon could not reach them there: they are not put into its room, and take nobody's place.
+        for number, one in enumerate(paired):
+            with self.assertRaises(pairing.PairingError):
+                pairing.register(teacher, one, pairing.Student(f"pc-{number}", "192.168.77.20", f"52:54:00:00:00:{number:02x}"))
+        here = pairing.Student("pc", "127.0.0.1", "52:54:00:00:01:00")
+        pairing.register(teacher, paired[0], here)
+        self.assertEqual([here], registered)
+
+    def test_connections_that_say_nothing_do_not_keep_the_others_out(self) -> None:
+        server = self.serve()
+        silent = []
+        for _number in range(pairing.CONNECTIONS_PER_ADDRESS + 12):
+            silent.append(socket.create_connection(("127.0.0.1", server.http_port), 5, source_address=("127.0.0.9", 0)))
+            self.addCleanup(silent[-1].close)
+        teacher = self.found(server)
+        self.assertEqual(KEY, pairing.pair(teacher, server.code).key)
+        self.assertEqual(pairing.CONNECTIONS_PER_ADDRESS, list(server._http._open.values()).count("127.0.0.9"))
+        for connection in silent:
+            connection.close()
+        for _wait in range(50):
+            if not server._http._open:
+                break
+            time.sleep(0.1)
+        self.assertEqual({}, server._http._open, "the places come back")
+
+    def test_one_paired_computer_does_not_fill_the_room(self) -> None:
+        registered: list[pairing.Student] = []
+        server = self.serve(registered.append)
+        teacher = self.found(server)
+        paired = pairing.pair(teacher, server.code)
+        students = [pairing.Student(f"pc-{number}", "127.0.0.1", f"52:54:00:00:00:{number:02x}") for number in range(1, 10)]
+        for student in students[:pairing.REGISTERED_PER_ADDRESS]:
+            pairing.register(teacher, paired, student)
+        with self.assertRaises(pairing.PairingError):
+            pairing.register(teacher, paired, students[-1])
+        self.assertEqual(students[:pairing.REGISTERED_PER_ADDRESS], registered)
+
+    def test_a_class_that_presses_at_one_moment_waits_in_the_queue(self) -> None:
+        self.assertGreaterEqual(self.serve()._http.request_queue_size, 64)
+
+    def test_the_proxy_of_the_school_is_not_asked(self) -> None:
+        server = self.serve()
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "no_proxy": ""}):
+            self.assertEqual(KEY, pairing.pair(self.found(server), server.code).key)
+
+    def test_the_secret_covers_the_numbers_and_not_their_sign(self) -> None:
+        self.assertEqual(pairing._power("5", 7), pairing._power(f"{pairing.PRIME - 5:x}", 7))
+        secrets = {pairing._secret(9, "about", x, y) for x, y in (("1", "2"), ("1", "3"), ("12", ""), ("2", "1"))}
+        self.assertEqual(4, len(secrets))
+
+    def test_a_page_opened_again_knows_who_was_still_installing(self) -> None:
+        registered: list[pairing.Student] = []
+        known: dict[str, bytes] = {}
+        first = self.serve(paired=known)
+        paired = pairing.pair(self.found(first), first.code)
+        second = self.serve(registered.append, paired=known)
+        pairing.register(self.found(second), paired, pairing.Student("hs", "127.0.0.1", "52:54:00:12:34:56"))
         self.assertEqual(1, len(registered))
+
+    def test_an_older_students_computer_is_told_to_update(self) -> None:
+        older: list[str] = []
+        server = self.serve(on_older=older.append, older_room="Hãy cập nhật CaramOS trên máy này trước")
+        self.found(server)
+        self.assertEqual([], older, "a computer like this one is not older")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(5)
+            sock.sendto(b'{"magic": "CARAMOS-LAB/1", "type": "discover"}', ("127.0.0.1", server.udp_port))
+            told = json.loads(sock.recv(2048))
+        # What its window lists: the room, which must pass its own check of a room.
+        self.assertEqual("Hãy cập nhật CaramOS trên máy này trước", told["room"])
+        self.assertEqual({"magic", "type", "name", "room", "backend", "port", "pairing", "page"}, set(told))
+        for _wait in range(50):
+            if older:
+                break
+            time.sleep(0.1)
+        self.assertEqual(["127.0.0.1"], older)
+
+    def test_an_older_teachers_computer_is_not_paired_with(self) -> None:
+        told = {"magic": "CARAMOS-LAB/1", "type": "teacher", "name": "maygv", "room": "P1", "backend": VEYON, "port": 47012}
+        teacher = pairing.parse_announcement(json.dumps(told).encode(), "192.168.1.2")
+        self.assertEqual(1, teacher.pairing)
+        with mock.patch.object(pairing, "_ask", side_effect=AssertionError("it was asked")):
+            self.assertEqual("older", self.refused(teacher, "123456"))
+
+    def test_two_that_call_themselves_the_same(self) -> None:
+        one = pairing.Teacher("192.168.1.2", "gv1", "P1", VEYON, page="a")
+        other_room = pairing.Teacher("192.168.1.3", "gv2", "P2", VEYON, page="b")
+        its_wifi = pairing.Teacher("192.168.1.4", "gv1", "P1", VEYON, page="a")
+        same_image = pairing.Teacher("192.168.1.6", "gv1", "P6", VEYON, page="d")
+        self.assertIsNone(pairing.same_named(one, [one, other_room, its_wifi, same_image]))
+        for other in (pairing.Teacher("192.168.1.5", "gv5", "P1", VEYON, page="c"),
+                      pairing.Teacher("192.168.1.5", "gv5", "P1", VEYON, pairing=1)):
+            self.assertEqual(other, pairing.same_named(one, [one, other_room, other]))
+            self.assertEqual(one, pairing.same_named(other, [one, other_room, other]))
 
     def test_nobody_answers_when_no_pairing_page_is_open(self) -> None:
         self.assertEqual([], pairing.discover(timeout=0.5, port=1, targets=["127.0.0.1"]))
@@ -101,7 +333,7 @@ class LanTests(unittest.TestCase):
         here = [{"local": "127.0.0.1", "prefixlen": 24, "scope": "global"}]
         with mock.patch.object(pairing, "ipv4_addresses", return_value=here):
             teachers = pairing.discover(timeout=1.2, port=server.udp_port)
-        self.assertEqual([pairing.Teacher("127.0.0.5", "maygv", "Phòng máy 1", VEYON, server.http_port)], teachers)
+        self.assertEqual([("127.0.0.5", "maygv", server.http_port)], [(one.host, one.name, one.port) for one in teachers])
 
     def test_the_addresses_searched(self) -> None:
         addresses = [
@@ -169,6 +401,7 @@ class HelperTests(unittest.TestCase):
             mock.patch.object(helper, "STATE_FILE", self.root / "state.json"),
             mock.patch.object(helper, "LAB_OVERRIDE", self.root / "schemas/70_caramos-lab.gschema.override"),
             mock.patch.object(helper, "EPOPTES_DEFAULT", self.root / "epoptes-client"),
+            mock.patch.object(helper, "KEY_COPY_DIR", tmp.name),
             mock.patch.object(helper, "PRIVATE_KEY", self.root / "private.key"),
             mock.patch.object(system, "VEYON_PUBLIC_KEY", public),
             mock.patch.object(system, "EPOPTES_CERT", cert),
@@ -207,7 +440,7 @@ class HelperTests(unittest.TestCase):
                          "the room, with the teacher's computer in it by name")
         state = json.loads((self.root / "state.json").read_text(encoding="utf-8"))
         self.assertEqual({"role": TEACHER, "backend": VEYON, "room": "Phòng máy 1", "user": "cogiao",
-                          "code": pairing.pairing_code(KEY)}, {k: v for k, v in state.items() if k != "updated"})
+                          "code": pairing.key_number(KEY)}, {k: v for k, v in state.items() if k != "updated"})
         self.assertIn("side-pane-view='tree'", (self.root / "schemas/70_caramos-lab.gschema.override").read_text())
         self.assertEqual("done", self.events[-1]["event"])
 
@@ -250,11 +483,23 @@ class HelperTests(unittest.TestCase):
     def test_veyon_student(self) -> None:
         key = self.root / "teacher.pem"
         key.write_bytes(KEY)
-        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", key)
+        imported: list[tuple[bytes, int]] = []
+
+        def run(command, **kwargs):
+            if command[1:3] == ["authkeys", "delete"]:
+                key.write_bytes(b"-----BEGIN PUBLIC KEY-----\nanother\n")    # the window's file changes meanwhile
+            if command[1:3] == ["authkeys", "import"]:
+                file = Path(command[4])
+                imported.append((file.read_bytes(), file.parent.stat().st_mode & 0o777))
+            return self.fake(command, **kwargs)
+
+        with mock.patch.object(helper, "run", run):
+            helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", key)
+        self.assertEqual([(KEY, 0o700)], imported, "the key that was checked, from a folder of root's own")
+        self.assertEqual([], list(self.root.glob("caramos-lab-*")))
         calls = self.veyon_calls()
-        self.assertIn(["authkeys", "import", "giaovien/public", str(key)], calls)
         self.assertLess(calls.index(["authkeys", "delete", "giaovien/public"]),
-                        calls.index(["authkeys", "import", "giaovien/public", str(key)]))
+                        [call[:2] for call in calls].index(["authkeys", "import"]))
         self.assertIn(["apt", "veyon-service", "libqca-qt5-2-plugins"], self.fake.calls)
         self.assertIn(["systemctl", "enable", "--now", "caramos-lab-veyon-check.timer"], self.fake.calls)
         state = json.loads((self.root / "state.json").read_text(encoding="utf-8"))
@@ -299,7 +544,122 @@ class HelperTests(unittest.TestCase):
         self.assertGreater(self.fake.calls.index(["systemctl", "disable", "--now", "veyon.service"]), last_config,
                            "veyon-cli enables veyon.service again when it saves its configuration")
 
+    def test_a_computer_that_changes_the_software_stops_the_one_before(self) -> None:
+        key, cert = self.root / "teacher.key", self.root / "teacher.crt"
+        key.write_bytes(KEY)
+        cert.write_bytes(KEY.replace(b"PUBLIC KEY", b"CERTIFICATE"))
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", key)
+        stop = ["systemctl", "disable", "--now", "veyon.service"]
+        self.assertNotIn(stop, self.fake.calls)
+        helper.student(EPOPTES, "Phòng máy 2", "192.168.1.3", "maygv2", cert)
+        self.assertIn(stop, self.fake.calls, "the teacher of the room before does not go on seeing this screen")
+        self.assertIn(["authkeys", "delete", f"{helper.KEY_NAME}/public"], self.veyon_calls())
+        self.assertIn("SERVER=192.168.1.3", (self.root / "epoptes-client").read_text(encoding="utf-8"))
+        self.assertTrue((self.root / "schemas/70_caramos-lab.gschema.override").exists())
+        self.assertEqual(EPOPTES, system.read_state(self.root / "state.json")["backend"])
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", key)
+        self.assertFalse((self.root / "epoptes-client").exists())
+        self.assertEqual(1, self.fake.calls.count(stop), "Veyon stays on in the room that uses it")
+
+    def in_an_epoptes_room(self, cert: bytes = KEY.replace(b"PUBLIC KEY", b"CERTIFICATE"), host: str = "192.168.1.3") -> None:
+        file = self.root / "teacher.crt"
+        file.write_bytes(cert)
+        helper.epoptes_student(host, cert)
+        helper.write_state({"role": STUDENT, "backend": EPOPTES, "room": "Phòng máy 2"})
+
+    def sessions_ended(self) -> int:
+        ended = [call for call in self.fake.calls if call[0] == "pkill"]
+        self.assertEqual([["pkill", name, "-f", pattern] for name, pattern in helper.EPOPTES_SESSION]
+                         * (len(ended) // len(helper.EPOPTES_SESSION)), ended, "the shell goes before its connection")
+        return len(ended) // len(helper.EPOPTES_SESSION)
+
+    def test_epoptes_ends_in_the_open_sessions_too(self) -> None:
+        """Its service is one client, each account's session has another, and that one went on until the logout."""
+
+        self.in_an_epoptes_room()
+        self.fake.calls.clear()
+        self.in_an_epoptes_room()
+        self.assertEqual(0, self.sessions_ended(), "paired again with the same teacher: the screen stays")
+        self.in_an_epoptes_room(host="192.168.1.4")
+        self.assertEqual(1, self.sessions_ended(), "another teacher's computer")
+        helper.leave()
+        self.assertEqual(2, self.sessions_ended())
+        self.assertFalse(system.EPOPTES_CERT.exists(), "the teacher's certificate goes with the room")
+        self.assertFalse((self.root / "epoptes-client").exists())
+
+    def test_what_epoptes_runs_in_a_session(self) -> None:
+        """The command lines of Epoptes 23.08 on a student's computer."""
+
+        lines = ("epoptes-client", "socat -T 60 openssl-connect:192.168.1.2:789,cafile=/etc/epoptes/server.crt,openssl-no-sni",
+                 "x11vnc -q -nopw -noshm -24to32 -viewonly -connect_or_exit 192.168.1.2:5500",
+                 "/usr/bin/python3 ./lock_screen.py ", "xtigervncviewer -shared -viewonly -passwd /dev/stdin 192.168.1.2:5900")
+        self.assertEqual(["-QUIT"] + ["-TERM"] * 4, [name for name, _pattern in helper.EPOPTES_SESSION])
+        for (_name, pattern), line in zip(helper.EPOPTES_SESSION, lines, strict=True):
+            self.assertEqual([line], [other for other in lines if re.search(pattern, other)])
+            for own in ("nano epoptes-client", "x11vnc -forever", "xtigervncviewer 192.168.1.7", "python3 lock_screen.py"):
+                self.assertIsNone(re.search(pattern, own), own)
+
+    def test_leaving_stops_what_a_change_cut_short_left_behind(self) -> None:
+        stop_veyon = ["systemctl", "disable", "--now", "veyon.service"]
+        # From Epoptes to Veyon: Veyon was set up, the power went, the state still says Epoptes.
+        self.in_an_epoptes_room()
+        helper.veyon_student(KEY)
+        helper.leave()
+        self.assertIn(stop_veyon, self.fake.calls)
+        self.assertIn(["authkeys", "delete", f"{helper.KEY_NAME}/public"], self.veyon_calls()[-2:])
+        self.assertFalse((self.root / "epoptes-client").exists())
+        # From Veyon to Epoptes.
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", self.root / "teacher.crt")
+        helper.epoptes_student("192.168.1.3", KEY)
+        self.fake.calls.clear()
+        helper.leave()
+        self.assertIn(["systemctl", "disable", "--now", "epoptes-client.service"], self.fake.calls)
+        self.assertIn(stop_veyon, self.fake.calls)
+        self.assertFalse((self.root / "epoptes-client").exists())
+
+    def test_a_teachers_computer_keeps_its_own_key(self) -> None:
+        """Set up with Veyon, the power went before the state said so. Nobody else has that key: Veyon stops, no more."""
+
+        helper.teacher(EPOPTES, "Phòng máy 2")
+        helper.PRIVATE_KEY.write_bytes(b"private")
+        self.fake.calls.clear()
+        helper.leave()
+        self.assertIn(["systemctl", "disable", "--now", "veyon.service"], self.fake.calls)
+        self.assertEqual([], self.veyon_calls())
+
+    def test_a_teachers_key_without_its_public_half_is_made_anew(self) -> None:
+        def run(command, **kwargs):
+            if command[1:3] == ["authkeys", "create"]:
+                system.VEYON_PUBLIC_KEY.write_bytes(KEY)
+            return self.fake(command, **kwargs)
+
+        helper.PRIVATE_KEY.write_bytes(b"private")
+        system.VEYON_PUBLIC_KEY.unlink()
+        with mock.patch.object(helper, "run", run):
+            helper.teacher(VEYON, "Phòng máy 1")
+        self.assertEqual([["authkeys", "delete", "giaovien/private"], ["authkeys", "create", "giaovien"]],
+                         self.veyon_calls()[:2])
+
+    def test_an_epoptes_of_somebody_else_is_left_alone(self) -> None:
+        (self.root / "epoptes-client").write_text("SERVER=server\n", encoding="utf-8")
+        helper.student(VEYON, "Phòng máy 1", "192.168.1.2", "maygv", self.root / "server.crt")
+        helper.leave()
+        self.assertEqual(0, self.sessions_ended())
+        self.assertTrue((self.root / "epoptes-client").exists())
+
+    def test_a_students_computer_that_becomes_the_teachers_gets_a_certificate_of_its_own(self) -> None:
+        def run(command, **kwargs):
+            if command[0] == "dpkg-reconfigure":
+                system.EPOPTES_CERT.write_bytes(KEY)
+            return self.fake(command, **kwargs)
+
+        self.in_an_epoptes_room()
+        helper.leave()
+        with mock.patch.object(helper, "run", run):
+            self.assertEqual(KEY, helper.epoptes_teacher("cogiao"))
+
     def test_epoptes_has_no_veyon_check(self) -> None:
+        system.VEYON_PUBLIC_KEY.unlink()  # this computer never had Veyon
         helper.teacher(EPOPTES, "Phòng máy 2")
         self.assertNotIn("caramos-lab-veyon-check.timer", [call[-1] for call in self.fake.calls])
 
@@ -730,6 +1090,35 @@ class WindowTests(unittest.TestCase):
         self.assertEqual([_("Pair again"), _("Leave the computer lab")], self.result["student"]["rows"])
         self.assertEqual("student-code", self.result["student_code"]["tag"])
         self.assertEqual([_("Pair")], self.result["student_code"]["main"])
+
+    def test_a_teachers_computer_that_cannot_be_paired_with(self) -> None:
+        for page, title in (("student_older", _("The teacher's computer needs an update")),
+                            ("student_newer", _("This computer needs an update")),
+                            ("student_two", _("Two teachers' computers look the same"))):
+            found = self.result[page]
+            self.assertEqual("student-find", found["tag"], "no code is asked for")
+            self.assertEqual(title, found["status"][0][0])
+            self.assertEqual([_("Search again")], found["main"])
+        for address in ("192.168.1.2", "192.168.1.3"):
+            self.assertIn(address, self.result["student_two"]["status"][0][1])
+
+    def test_the_pairing_page(self) -> None:
+        shown = self.result["pairing"]
+        self.assertIn("012 345", shown["open"])
+        self.assertTrue([text for text in shown["open"] if "192.168.1.30, 192.168.1.31" in text], shown["open"])
+        self.assertTrue([text for text in shown["open"] if "192.168.1.32" in text], "the computer that is refused")
+        older = {key: [text for text in shown[key] if "CaramOS" in text and "192.168.1.3" in text]
+                 for key in ("one_updated", "both_updated")}
+        self.assertEqual(1, len(older["one_updated"]), shown["one_updated"])
+        self.assertIn("192.168.1.31", older["one_updated"][0])
+        self.assertNotIn("192.168.1.30", older["one_updated"][0], "it was updated and is paired now")
+        self.assertEqual([], older["both_updated"], "no computer is left that has to be updated")
+        self.assertNotIn("012 345", shown["stopped"], "a code that no longer works is not shown")
+        self.assertIn(_("The code was mistyped too many times, so pairing has stopped. Go back and open this page again "
+                        "for a new code."), shown["stopped"])
+
+    def test_the_room_that_an_older_computer_lists(self) -> None:
+        self.assertEqual({"en": True, "vi": True}, self.result["older_room"], "at most 40 letters in each language")
 
     def test_nothing_found_offers_the_teachers_address(self) -> None:
         none = self.result["student_none"]

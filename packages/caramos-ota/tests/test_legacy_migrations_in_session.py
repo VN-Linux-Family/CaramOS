@@ -233,7 +233,7 @@ class PinsTests(Deferred):
         # A login step runs as the user, never as root (the package build runs the tests as root).
         with mock.patch.object(pins, "_effective_stock_pins", return_value=list(pins.TARGET_PINNED_APPS)), \
                 mock.patch.object(pins.os, "geteuid", return_value=1000), \
-                mock.patch.object(pins.shutil, "chown") as chown:
+                mock.patch.object(pins.os, "fchown") as chown:
             pins.LOGIN_ACTIONS["pins-and-desktop"](session)
         chown.assert_not_called()
         self.assertFalse(self.shortcut.exists())

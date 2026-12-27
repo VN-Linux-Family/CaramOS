@@ -29,6 +29,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -36,7 +37,7 @@ from caramos_ota.constants import APT_NONINTERACTIVE_OPTIONS, NONINTERACTIVE_ENV
 
 from . import BACKENDS, EPOPTES, STATE_DIR, STUDENT, TEACHER, VEYON
 from . import addresses, system
-from .pairing import PairingError, Student, pairing_code, parse_registration, valid_hostname, valid_ip, valid_room
+from .pairing import MAX_KEY, PairingError, Student, key_number, parse_registration, valid_hostname, valid_ip, valid_room
 
 KEY_NAME = "giaovien"
 PRIVATE_KEY = Path(f"/etc/veyon/keys/private/{KEY_NAME}/key")
@@ -64,8 +65,17 @@ LAB_DEFAULTS = """# CaramOS Phòng máy: defaults of a lab computer, written by 
 side-pane-view='tree'
 """
 EPOPTES_DEFAULT = Path("/etc/default/epoptes-client")
+EPOPTES_MARK = "# CaramOS Phòng máy (caramos-lab-helper)"
+# What epoptes-client runs in each account's session besides its service, from /etc/xdg/autostart: the shell that takes the
+# teacher's commands, the connection, the screen while the teacher watches it, the lock that only the teacher opens, and the
+# teacher's screen. The shell goes first: it starts itself again when its connection ends, but not at SIGQUIT (Epoptes' own
+# way, client-functions). What it started in the background ignores SIGQUIT (seen with the lock on a lab machine).
+EPOPTES_SESSION = (("-QUIT", "^epoptes-client$"), ("-TERM", "^socat .*cafile=/etc/epoptes/server.crt"),
+                   ("-TERM", "^x11vnc .*-connect_or_exit "), ("-TERM", r"python3 \./lock_screen\.py"),
+                   ("-TERM", "viewer -shared -viewonly .*-passwd /dev/stdin"))
 VEYON_CHECK_TIMER = "caramos-lab-veyon-check.timer"
 STATE_FILE = Path(STATE_DIR) / "state.json"
+KEY_COPY_DIR = "/run"
 
 
 class HelperError(Exception):
@@ -216,6 +226,9 @@ def add_computer(room: str, student: Student, host: str | None = None) -> None:
 
 
 def veyon_teacher(room: str, user: str) -> bytes:
+    if PRIVATE_KEY.exists() and not system.VEYON_PUBLIC_KEY.exists():
+        veyon("authkeys", "delete", f"{KEY_NAME}/private", check=False)  # half a pair: students get the other half
+        PRIVATE_KEY.unlink(missing_ok=True)
     if not PRIVATE_KEY.exists():
         veyon("authkeys", "create", KEY_NAME)
     # Veyon Master runs as the teacher: only their group may read the private key.
@@ -239,9 +252,13 @@ def veyon_teacher(room: str, user: str) -> bytes:
     return system.VEYON_PUBLIC_KEY.read_bytes()
 
 
-def veyon_student(key_file: Path) -> None:
+def veyon_student(key: bytes) -> None:
     veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
-    veyon("authkeys", "import", f"{KEY_NAME}/public", str(key_file))
+    # veyon-cli takes a file only: one of root's own, with what was read and checked once.
+    with tempfile.TemporaryDirectory(prefix="caramos-lab-", dir=KEY_COPY_DIR) as folder:
+        copy = Path(folder) / "key.pem"
+        copy.write_bytes(key)
+        veyon("authkeys", "import", f"{KEY_NAME}/public", str(copy))
     veyon("config", "set", "Authentication/Method", "1")
     run(["systemctl", "enable", "--now", "veyon.service"])
     run(["systemctl", "restart", "veyon.service"], check=False, quiet=True)
@@ -253,19 +270,76 @@ def veyon_student(key_file: Path) -> None:
 
 def epoptes_teacher(user: str) -> bytes:
     run(["gpasswd", "-a", user, "epoptes"])
+    if not system.EPOPTES_CERT.exists():
+        # Taken away when this computer left a room as a student's: its package makes a new pair.
+        run(["dpkg-reconfigure", "--frontend=noninteractive", "epoptes"], quiet=True)
     run(["systemctl", "enable", "--now", "epoptes.service"])
     return system.EPOPTES_CERT.read_bytes()
 
 
-def epoptes_student(teacher_host: str, cert_file: Path) -> None:
-    EPOPTES_DEFAULT.write_text(f"# CaramOS Phòng máy (caramos-lab-helper): the teacher's computer.\nSERVER={teacher_host}\n",
-                               encoding="utf-8")
+def epoptes_student(teacher_host: str, certificate: bytes) -> None:
+    default = f"{EPOPTES_MARK}: the teacher's computer.\nSERVER={teacher_host}\n".encode("utf-8")
+    another = (read(EPOPTES_DEFAULT), read(system.EPOPTES_CERT)) != (default, certificate)
+    EPOPTES_DEFAULT.write_bytes(default)
     os.chmod(EPOPTES_DEFAULT, 0o644)
     system.EPOPTES_CERT.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(cert_file, system.EPOPTES_CERT)
+    system.EPOPTES_CERT.write_bytes(certificate)
     os.chmod(system.EPOPTES_CERT, 0o644)
+    if another:  # paired again with the same teacher, the screens stay where they are
+        end_epoptes_sessions()
     run(["systemctl", "enable", "epoptes-client.service"])
     run(["systemctl", "restart", "epoptes-client.service"], check=False, quiet=True)
+
+
+def end_epoptes_sessions() -> None:
+    for signal_name, pattern in EPOPTES_SESSION:
+        run(["pkill", signal_name, "-f", pattern], check=False, quiet=True)
+
+
+def read(path: Path) -> bytes:
+    try:
+        return path.read_bytes()
+    except OSError:
+        return b""
+
+
+def stop_veyon(role: str | None) -> None:
+    """role: None when the state does not say that this computer is in a room with Veyon."""
+
+    run(["systemctl", "disable", "--now", VEYON_CHECK_TIMER], check=False, quiet=True)
+    if role is not None or not PRIVATE_KEY.exists():  # else a teacher's computer with its own key, which nobody else has
+        veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
+        if role == TEACHER:
+            veyon("authkeys", "delete", f"{KEY_NAME}/private", check=False)
+            addresses.forget()
+        veyon("config", "set", "Authentication/Method", "0", check=False)
+    # Last: veyon-cli saving its configuration enables veyon.service again (Service/Autostart, checked in a VM),
+    # which left Veyon Server starting at every boot of a computer that had left the lab.
+    run(["systemctl", "disable", "--now", "veyon.service"], check=False, quiet=True)
+
+
+def stop_epoptes(role: str | None) -> None:
+    if role == TEACHER:
+        run(["systemctl", "disable", "--now", "epoptes.service"], check=False, quiet=True)
+        return
+    run(["systemctl", "disable", "--now", "epoptes-client.service"], check=False, quiet=True)
+    end_epoptes_sessions()
+    # Without the teacher's certificate the client does not start at the next login either.
+    system.EPOPTES_CERT.unlink(missing_ok=True)
+    EPOPTES_DEFAULT.unlink(missing_ok=True)
+
+
+def stop_software(keep: str | None = None) -> None:
+    """The software of the room that this computer is in stops, and its teacher's key goes; so does what lies here beside
+    it, from a change that a power cut ended halfway or from CaramOS up to 1.7.0.2, which left the one before running.
+    keep: the software of the room that this computer changes to, once that one is set up."""
+
+    state = system.read_state(STATE_FILE)
+    backend, role = state.get("backend"), state.get("role")
+    if keep != VEYON and (backend == VEYON or system.VEYON_PUBLIC_KEY.exists()):
+        stop_veyon(role if backend == VEYON else None)
+    if keep != EPOPTES and (backend == EPOPTES or read(EPOPTES_DEFAULT).startswith(EPOPTES_MARK.encode("utf-8"))):
+        stop_epoptes(role if backend == EPOPTES else STUDENT)
 
 
 # ---- commands -------------------------------------------------------------------------------------------------
@@ -277,28 +351,31 @@ def teacher(backend: str, room: str) -> None:
     apt_install(PACKAGES[(backend, TEACHER)])
     emit("step", text="configure")
     key = veyon_teacher(room, user) if backend == VEYON else epoptes_teacher(user)
+    stop_software(keep=backend)
     ufw_allow(PORTS[(backend, TEACHER)])
     write_lab_defaults()
-    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": pairing_code(key)})
-    emit("done", code=pairing_code(key))
+    write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": key_number(key)})
+    emit("done")
 
 
 def student(backend: str, room: str, teacher_host: str, teacher_name: str, key_file: Path) -> None:
-    key = key_file.read_bytes()
-    if len(key) > 64 * 1024 or b"-----BEGIN " not in key:
+    with open(key_file, "rb") as stream:
+        key = stream.read(MAX_KEY + 1)
+    if len(key) > MAX_KEY or b"-----BEGIN " not in key:
         raise HelperError("the key file is not a PEM key or certificate")
     emit("step", text="install")
     apt_install(PACKAGES[(backend, STUDENT)])
     emit("step", text="configure")
     if backend == VEYON:
-        veyon_student(key_file)
+        veyon_student(key)
     else:
-        epoptes_student(teacher_host, key_file)
+        epoptes_student(teacher_host, key)
+    stop_software(keep=backend)
     ufw_allow(PORTS[(backend, STUDENT)])
     write_lab_defaults()
     write_state({"role": STUDENT, "backend": backend, "room": room,
-                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": pairing_code(key)})
-    emit("done", code=pairing_code(key))
+                 "teacher": {"host": teacher_host, "name": teacher_name}, "code": key_number(key)})
+    emit("done")
 
 
 def add_computers(room: str, lines) -> None:
@@ -321,24 +398,7 @@ def add_computers(room: str, lines) -> None:
 
 
 def leave() -> None:
-    state = system.read_state(STATE_FILE)
-    backend = state.get("backend")
-    if backend == VEYON:
-        run(["systemctl", "disable", "--now", VEYON_CHECK_TIMER], check=False, quiet=True)
-        veyon("authkeys", "delete", f"{KEY_NAME}/public", check=False)
-        if state.get("role") == TEACHER:
-            veyon("authkeys", "delete", f"{KEY_NAME}/private", check=False)
-            addresses.forget()
-        veyon("config", "set", "Authentication/Method", "0", check=False)
-        # Last: veyon-cli saving its configuration enables veyon.service again (Service/Autostart, checked in a VM),
-        # which left Veyon Server starting at every boot of a computer that had left the lab.
-        run(["systemctl", "disable", "--now", "veyon.service"], check=False, quiet=True)
-    elif backend == EPOPTES:
-        if state.get("role") == STUDENT:
-            run(["systemctl", "disable", "--now", "epoptes-client.service"], check=False, quiet=True)
-            EPOPTES_DEFAULT.unlink(missing_ok=True)
-        else:
-            run(["systemctl", "disable", "--now", "epoptes.service"], check=False, quiet=True)
+    stop_software()
     remove_lab_defaults()
     STATE_FILE.unlink(missing_ok=True)
     emit("done")

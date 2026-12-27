@@ -64,14 +64,6 @@ class PinTests(unittest.TestCase):
         self.assertRegex(pin.sha256, r"^[0-9a-f]{64}$")
         self.assertEqual("https://github.com/VN-Linux-Family/zalo-for-linux/releases/download/26.10.11/"
                          "Zalo-26.10.11%2BZaDark-26.2.1-412e35f-x86_64.AppImage", pin.download_url())
-        self.assertTrue(pin.rebuilt_pattern.fullmatch(pin.asset))
-        self.assertTrue(pin.rebuilt_pattern.fullmatch(REBUILT_NAME))
-        self.assertTrue(pin.rebuilt_pattern.fullmatch("Zalo-26.10.11+ZaDark-26.2.1-285ba91-x86_64.AppImage"))
-        for other in ("Zalo-26.10.11-Original-412e35f-x86_64.AppImage",
-                      "Zalo-26.10.11+ZaDark-26.2.1-412e35f-aarch64.AppImage",
-                      "Zalo-26.10.11+ZaDark-26.2.1-412e35f-x86_64.AppImage.zsync",
-                      "Zalo-26.10.10+ZaDark-26.2.1-e80931a-Full-x86_64.AppImage"):
-            self.assertFalse(pin.rebuilt_pattern.fullmatch(other), other)
 
     def test_actions(self) -> None:
         cases = [
@@ -234,13 +226,17 @@ class FinishPendingTests(ZaloTestCase):
         self.assertEqual([], self.github.requests)
         self.assertTrue(self.pending.exists())
 
-    def test_uses_the_rebuilt_asset_of_the_tag_when_the_pinned_one_is_gone(self) -> None:
-        rebuilt_url = PIN.download_url(REBUILT_NAME)
+    def test_a_build_that_is_not_the_pinned_one_is_not_installed(self) -> None:
+        """The tag was built again, and the pinned file is gone: whatever GitHub says of the new one, Zalo stays."""
+
+        rebuilt_url = PIN.download_url().replace("412e35f", "abc1234")
         release = {"assets": [{"name": REBUILT_NAME, "size": len(REBUILT), "digest": f"sha256:{sha(REBUILT)}",
                                "browser_download_url": rebuilt_url}]}
         self.github.responses = {self.api_url: json.dumps(release).encode(), rebuilt_url: REBUILT}
-        self.assertEqual("installed", self.finish())
-        self.assert_installed(REBUILT, REBUILT_NAME)
+        self.assertEqual("failed", self.finish())
+        self.assertEqual(FULL, self.appimage.read_bytes())
+        self.assertTrue(self.pending.exists())
+        self.assertEqual({PIN.download_url()}, set(self.github.requests))
 
     def test_zalo_removed_or_replaced_meanwhile_is_left_alone(self) -> None:
         self.appimage.unlink()

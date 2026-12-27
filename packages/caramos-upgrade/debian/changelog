@@ -31,5 +31,7 @@ caramos-upgrade (0.1.0) noble; urgency=medium
     minute without a sign the window says that an old computer takes longer.
   * A repair that changes no package does not call off an upgrade that waits
     for the restart.
+  * What it finds on the computer is shown in the window and in `--report`,
+    and its state file is root's.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

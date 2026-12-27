@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import os
 import pwd
-import shutil
+import stat
 import subprocess
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 FROM_VERSION = "1.0.7"
@@ -194,13 +195,12 @@ def _update_dconf_defaults(context: MigrationContext, apps: list[str]) -> None:
         context.log("pinned app defaults already up to date")
 
 
-def _copy_desktop_launcher(target_dir: Path) -> bool:
+def _copy_desktop_launcher(base: Path, relative: str, owner: tuple[int, int] | None) -> bool:
     if not MINTINSTALL_DESKTOP.exists():
         return False
-    target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / "mintinstall.desktop"
-    shutil.copy2(MINTINSTALL_DESKTOP, target)
-    target.chmod(0o755)
+    info = MINTINSTALL_DESKTOP.stat()
+    with home_files.file_in(base, f"{relative}/mintinstall.desktop", make=owner or True) as file:
+        file.write(MINTINSTALL_DESKTOP.read_bytes(), 0o755, owner, (info.st_atime_ns, info.st_mtime_ns))
     return True
 
 
@@ -223,24 +223,24 @@ def _find_grouped_window_list_instances(env: dict[str, str]) -> list[str]:
     return instances or ["1"]
 
 
-def _write_spice_config(user: str, uid: int, env: dict[str, str], apps: list[str]) -> None:
-    home = Path(pwd.getpwuid(uid).pw_dir)
-    config_dir = home / ".config" / "cinnamon" / "spices" / GROUPED_WINDOW_LIST_UUID
-    config_dir.mkdir(parents=True, exist_ok=True)
-
+def _write_spice_config(home: Path, owner: tuple[int, int], env: dict[str, str], apps: list[str]) -> None:
+    config_dir = f".config/cinnamon/spices/{GROUPED_WINDOW_LIST_UUID}"
     for instance in _find_grouped_window_list_instances(env):
-        path = config_dir / f"{instance}.json"
-        data = {}
-        if path.exists():
+        if "/" in instance:    # the applet's number, which becomes the name of a file
+            continue
+        with home_files.file_in(home, f"{config_dir}/{instance}.json", make=owner) as file:
             try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
+                data = json.loads(file.read() or b"{}")
+            except ValueError:
                 data = {}
-        data["pinned-apps"] = {"value": apps}
-        path.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
-        shutil.chown(path, user=user, group=user)
-
-    shutil.chown(config_dir, user=user, group=user)
+            if not isinstance(data, dict):
+                data = {}
+            data["pinned-apps"] = {"value": apps}
+            before = file.info()
+            file.write(json.dumps(data, indent=4, ensure_ascii=False) + "\n",
+                       stat.S_IMODE(before.st_mode) if before is not None else 0o644, owner)
+            if os.geteuid() == 0:
+                os.fchown(file.folder, *owner)
 
 
 def _pin_for_live_user(context: MigrationContext, user: str, uid: int, home: Path, apps: list[str]) -> None:
@@ -248,14 +248,16 @@ def _pin_for_live_user(context: MigrationContext, user: str, uid: int, home: Pat
     if env is None:
         return
 
-    _write_spice_config(user, uid, env, apps)
-    context.log(f"updated grouped-window-list pinned apps for live user: {user}")
-
-    desktop_dir = home / "Desktop"
-    if _copy_desktop_launcher(desktop_dir):
-        shutil.chown(desktop_dir / "mintinstall.desktop", user=user, group=user)
-        _run_as_user(user, env, ["gio", "set", str(desktop_dir / "mintinstall.desktop"), "metadata::trusted", "true"])
-        context.log(f"pinned Software Manager to desktop for live user: {user}")
+    owner = (uid, pwd.getpwuid(uid).pw_gid)
+    try:
+        _write_spice_config(home, owner, env, apps)
+        context.log(f"updated grouped-window-list pinned apps for live user: {user}")
+        if _copy_desktop_launcher(home, "Desktop", owner):
+            _run_as_user(user, env, ["gio", "set", str(home / "Desktop/mintinstall.desktop"), "metadata::trusted", "true"])
+            context.log(f"pinned Software Manager to desktop for live user: {user}")
+    except home_files.NotUsable as exc:
+        context.log(f"warning: {user} keeps their pins and Desktop: {exc}")
+        return
 
     _reload_cinnamon_applets(context, user, env)
     _restore_nemo_desktop(context, user, env)
@@ -273,7 +275,7 @@ def run(context: MigrationContext) -> None:
 
     apps = _available_pinned_apps(context)
     _update_dconf_defaults(context, apps)
-    if _copy_desktop_launcher(Path("/etc/skel/Desktop")):
+    if _copy_desktop_launcher(Path("/etc/skel"), "Desktop", None):
         context.log("pinned Software Manager to default desktop skeleton")
     else:
         context.log("warning: /usr/share/applications/mintinstall.desktop not found")

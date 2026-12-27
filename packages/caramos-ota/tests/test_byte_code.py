@@ -55,6 +55,21 @@ class ProgramsOfRootTests(unittest.TestCase):
                               "caramos-lab-veyon-check", "caramos-look-system-helper", "caramos-auto-update-helper",
                               "caramos-enable-source-helper"}, looked_at)
 
+    def test_programs_take_modules_from_the_system_alone(self) -> None:
+        """-I: not from the folder they are started in, nor from what a person has installed for their own programs."""
+
+        looks = ROOT / "usr/share/caramos-ota/customize"   # its files are started with `python3 -I`, or by the programs here
+        found = 0
+        for path in (ROOT / "usr").rglob("*"):
+            if path.is_file() and looks not in path.parents:
+                with path.open("rb") as program:
+                    first = program.readline(200)
+                if first.startswith(b"#!") and b"python" in first:
+                    found += 1
+                    with self.subTest(program=str(path.relative_to(ROOT))):
+                        self.assertRegex(first, rb"^#!/usr/bin/python3 -I[BSu]*\n$")
+        self.assertGreaterEqual(found, 35)
+
     def test_modules_run_by_name(self) -> None:
         """`python3 -m caramos_...`: the package itself is imported before the module could say anything."""
 

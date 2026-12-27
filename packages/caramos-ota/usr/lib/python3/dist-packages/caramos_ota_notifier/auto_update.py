@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from caramos_ota import auto_update, ppa_source, rollout, system_update
+from caramos_ota.constants import LOG_DIR
 from caramos_ota.i18n import _, ngettext
 
 from .constants import CANCELLED, FAILED, NO_AGENT, NO_AGENT_MARKERS, PKEXEC_COMMAND, PKEXEC_REFUSED, STATE_FILE
@@ -768,4 +769,6 @@ def failure_detail(result: dict[str, Any]) -> str:
 
     header = f"Automatic update (caramos-ota --auto-upgrade), {result.get('started_at', '?')} to " \
              f"{result.get('finished_at', '?')}, exit code {result.get('exit_code', '?')}"
-    return f"{header}\n\n{str(result.get('output') or '').strip()}"
+    if "output" not in result:
+        return f"{header}\n\nWhat the update said is for the administrators of this computer: {LOG_DIR}"
+    return f"{header}\n\n{str(result['output'] or '').strip()}"

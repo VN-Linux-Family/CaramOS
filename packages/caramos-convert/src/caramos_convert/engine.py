@@ -26,6 +26,7 @@ import logging
 import os
 import select
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -245,7 +246,7 @@ class Engine:
         """Nothing was changed, and nothing stays but the package."""
         log.info("not now")
         shutil.rmtree(self.view.work, ignore_errors=True)
-        (self.root / cli.STATUS).unlink(missing_ok=True)
+        cli.remove_status(self.root)
         return cli.NOT_FINISHED
 
     def _show(self, outcome: dict) -> bool:
@@ -697,6 +698,7 @@ def start_log(root: Path) -> None:
     handlers: list[logging.Handler] = [logging.StreamHandler(), Memory()]
     try:
         (root / LOG).parent.mkdir(parents=True, exist_ok=True)
+        _for_administrators(root / LOG)
         handlers.append(logging.FileHandler(root / LOG, encoding="utf-8"))
     except OSError as error:
         print(f"{LOG}: {error}", file=sys.stderr)
@@ -705,6 +707,19 @@ def start_log(root: Path) -> None:
         log.addHandler(handler)
     log.setLevel(logging.INFO)
     log.propagate = False
+
+
+def _for_administrators(path: Path) -> None:
+    """apt names the software and the sources of the person: not for every account."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT, 0o640)
+    try:
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            os.fchmod(fd, 0o640)
+            shutil.chown(fd, group="adm")
+    except (OSError, LookupError):
+        pass   # no such group, or not root: then it is root's alone
+    finally:
+        os.close(fd)
 
 
 class Memory(logging.Handler):

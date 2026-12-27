@@ -1,3 +1,17 @@
+caramos-business (0.4.6) UNRELEASED; urgency=medium
+
+  * Chọn ảnh cho công ty: ứng dụng chỉ nhận ảnh mà người chọn xem được.
+    (A picture for the company has to be one that the person who chooses it
+    can open.)
+  * Các chương trình của gói chạy gọn trong phần của hệ thống. (The programs
+    of the package keep to what the system brings.)
+  * Thông báo công ty sắp tắt hay khởi động lại máy hiện ra lúc bạn đang
+    gõ: phím Enter không còn tắt máy ngay. (When the company's notice before a
+    shutdown or a restart comes while somebody is typing, Enter postpones it
+    or does nothing. It no longer shuts down at once.)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 15:30:00 +0700
+
 caramos-business (0.4.4) noble; urgency=medium
 
   * In an English session the pages Software licences and Security report

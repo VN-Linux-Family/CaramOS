@@ -55,8 +55,8 @@ def ota(root: Path, timeout: float = 600) -> Iterator[None]:
         path.parent.mkdir(parents=True)
         path.parent.chmod(0o755)
     try:
-        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o644)
-        os.fchmod(descriptor, 0o644)
+        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+        os.fchmod(descriptor, 0o600)
         os.write(descriptor, MADE)
         os.fsync(descriptor)
     except FileExistsError:

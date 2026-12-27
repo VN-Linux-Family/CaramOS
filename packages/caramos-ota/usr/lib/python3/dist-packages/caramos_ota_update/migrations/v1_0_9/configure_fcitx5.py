@@ -7,6 +7,7 @@ import pwd
 import subprocess
 from pathlib import Path
 
+from caramos_ota_update import home_files
 from caramos_ota_update.context import MigrationContext
 
 FROM_VERSION = "1.0.8"
@@ -165,13 +166,9 @@ def _write_file(path: Path, content: str, mode: int = 0o644) -> None:
     path.chmod(mode)
 
 
-def _chown_tree(path: Path, uid: int, gid: int) -> None:
-    if not path.exists():
-        return
-    os.chown(path, uid, gid)
-    if path.is_dir():
-        for child in path.rglob("*"):
-            os.chown(child, uid, gid)
+def _write_in_home(home: Path, relative: str, content: str, owner: tuple[int, int]) -> None:
+    with home_files.file_in(home, relative, make=owner) as file:
+        file.write(content, 0o644, owner)
 
 
 def _session_environment(user: str, uid: int, home: Path) -> dict[str, str] | None:
@@ -257,16 +254,17 @@ def _apply_to_user(context: MigrationContext, uid: int) -> None:
         return
 
     home = Path(user_info.pw_dir)
-    fcitx_dir = home / ".config" / "fcitx5"
-    env_dir = home / ".config" / "environment.d"
-
-    _write_file(fcitx_dir / "config", FCITX5_CONFIG)
-    _write_file(fcitx_dir / "profile", FCITX5_PROFILE_CONFIG)
-    _write_file(fcitx_dir / "conf" / "lotus.conf", LOTUS_CONFIG)
-    _write_file(env_dir / "90-fcitx5-lotus.conf", ENVIRONMENT_CONFIG)
-
-    _chown_tree(fcitx_dir, user_info.pw_uid, user_info.pw_gid)
-    _chown_tree(env_dir, user_info.pw_uid, user_info.pw_gid)
+    owner = (user_info.pw_uid, user_info.pw_gid)
+    try:
+        _write_in_home(home, ".config/fcitx5/config", FCITX5_CONFIG, owner)
+        _write_in_home(home, ".config/fcitx5/profile", FCITX5_PROFILE_CONFIG, owner)
+        _write_in_home(home, ".config/fcitx5/conf/lotus.conf", LOTUS_CONFIG, owner)
+        _write_in_home(home, ".config/environment.d/90-fcitx5-lotus.conf", ENVIRONMENT_CONFIG, owner)
+        home_files.own_tree(home, ".config/fcitx5", owner)
+        home_files.own_tree(home, ".config/environment.d", owner)
+    except home_files.NotUsable as exc:
+        context.log(f"warning: {user_info.pw_name} keeps their Fcitx5 settings: {exc}")
+        return
     _refresh_live_session(context, user_info.pw_name, user_info.pw_uid, home)
     context.log(f"updated Fcitx5 Lotus defaults for user: {user_info.pw_name}")
 

@@ -9,6 +9,15 @@ xfce4-caramos-plugin (2.25.1) noble; urgency=medium
     typed comes first, then those whose name begins so. In the Windows Start
     the settings stand above the apps when the name typed is there: "trợ năng"
     and Enter opened another app.
+  * Control Center: a notice says when the disk is almost full (less than 5 %
+    and less than 1 GB free, as on Cinnamon), with buttons that show what
+    takes the space and open the Trash. Xfce said nothing until a program
+    could not save.
+  * The Start menus and Launchpad with Vietnamese typing on: Ctrl+A and
+    another word replaces the old one; the search looked for both together. A
+    right click no longer doubles the word being typed.
+  * "The icon could not be put on the desktop" gives its reason in the
+    language of the session, not in English.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 00:20:00 +0700
 

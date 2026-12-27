@@ -5,9 +5,12 @@
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
+#include <string.h>
 #include <libxfce4util/libxfce4util.h>
 
 #include "ln-desktop.h"
+#undef _ /* libxfce4util has one for its own domain */
+#include "ln-i18n.h"
 #include "ln-names.h"
 
 char *
@@ -84,6 +87,17 @@ ln_desktop_add (const char *path, GError **error)
   return TRUE;
 }
 
+const char *
+ln_desktop_failed_reason (const GError *error)
+{
+  if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NO_SPACE))
+    return _("The disk is full.");
+  if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_PERMISSION_DENIED)
+      || g_error_matches (error, G_IO_ERROR, G_IO_ERROR_READ_ONLY))
+    return _("Your Desktop folder does not allow new files.");
+  return _("The icon could not be written.");
+}
+
 LnMenuKey
 ln_menu_key (GPtrArray *items, int *chosen, guint keyval)
 {
@@ -157,16 +171,57 @@ ln_button_first_click (GtkWidget *button)
   g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
 }
 
+/* The input method hands the word it held over once more after its reset, a moment later, as it runs in a process of its
+ * own: "tinhtinh". That one is left out; what is typed is not touched. */
+#define TAKEN_WORD "ln-taken-word"
+#define TAKEN_UNTIL "ln-taken-until"
+
+static void
+on_insert_after_take (GtkEditable *entry, const char *text, int length, int *position, gpointer user_data)
+{
+  const char *word = g_object_get_data (G_OBJECT (entry), TAKEN_WORD);
+  gint64 *until = g_object_get_data (G_OBJECT (entry), TAKEN_UNTIL);
+  gsize size = length < 0 ? strlen (text) : (gsize) length;
+
+  if (word == NULL || until == NULL)
+    return;
+  if (g_get_monotonic_time () < *until && strlen (word) == size && strncmp (word, text, size) == 0)
+    g_signal_stop_emission_by_name (entry, "insert-text");
+  g_object_set_data (G_OBJECT (entry), TAKEN_WORD, NULL);
+}
+
 void
 ln_entry_take_word (GtkEntry *entry, char **preedit)
 {
   g_autofree char *text = NULL;
+  g_autofree char *word = NULL;
+  gint64 *until;
 
   if (*preedit == NULL || (*preedit)[0] == '\0')
     return;
   text = g_strconcat (gtk_entry_get_text (entry), *preedit, NULL);
   gtk_entry_reset_im_context (entry);
-  g_clear_pointer (preedit, g_free);
+  word = g_steal_pointer (preedit);
+  g_object_set_data (G_OBJECT (entry), TAKEN_WORD, NULL);
   gtk_entry_set_text (entry, text);
   gtk_editable_set_position (GTK_EDITABLE (entry), -1);
+  if (g_object_get_data (G_OBJECT (entry), TAKEN_UNTIL) == NULL)
+    g_signal_connect (entry, "insert-text", G_CALLBACK (on_insert_after_take), NULL);
+  until = g_new (gint64, 1);
+  *until = g_get_monotonic_time () + G_USEC_PER_SEC / 2;
+  g_object_set_data_full (G_OBJECT (entry), TAKEN_UNTIL, until, g_free);
+  g_object_set_data_full (G_OBJECT (entry), TAKEN_WORD, g_steal_pointer (&word), g_free);
+}
+
+static void
+on_preedit_replaces (GtkEntry *entry, const char *preedit, gpointer user_data)
+{
+  if (preedit != NULL && preedit[0] != '\0')
+    gtk_editable_delete_selection (GTK_EDITABLE (entry));
+}
+
+void
+ln_entry_replaces_selection (GtkEntry *entry)
+{
+  g_signal_connect (entry, "preedit-changed", G_CALLBACK (on_preedit_replaces), NULL);
 }

@@ -1435,7 +1435,7 @@ on_desktop_clicked (GtkButton *button, gpointer user_data)
     }
   g_message ("launcher: %s", error->message);
   {
-    const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+    const char *argv[] = { LN_DESKTOP_FAILED, ln_desktop_failed_reason (error), NULL };
 
     run_command (w, argv);
   }
@@ -2621,6 +2621,7 @@ ln_window_new (void)
   gtk_box_pack_start (GTK_BOX (w->card), top, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->card), line_new ("caramos-ln-top-line"), FALSE, FALSE, 0);
   g_signal_connect (w->entry, "changed", G_CALLBACK (on_changed), w);
+  ln_entry_replaces_selection (GTK_ENTRY (w->entry));
   g_signal_connect (w->entry, "preedit-changed", G_CALLBACK (on_preedit), w);
 
   w->scroll = styled (gtk_scrolled_window_new (NULL, NULL), "caramos-ln-scroll");

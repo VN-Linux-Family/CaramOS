@@ -1163,7 +1163,7 @@ on_fly_desktop (GtkButton *button, gpointer user_data)
   close_flyout (user_data);
   if (!ln_desktop_add (path, &error))
     {
-      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+      const char *argv[] = { LN_DESKTOP_FAILED, ln_desktop_failed_reason (error), NULL };
 
       g_message ("launcher: %s", error->message);
       run (user_data, argv);
@@ -2019,6 +2019,7 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (ws->card), top, FALSE, FALSE, 0);
   g_signal_connect (ws->entry, "changed", G_CALLBACK (on_changed), ws);
+  ln_entry_replaces_selection (GTK_ENTRY (ws->entry));
   g_signal_connect (ws->entry, "preedit-changed", G_CALLBACK (on_preedit), ws);
 
   ws->body = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-body");

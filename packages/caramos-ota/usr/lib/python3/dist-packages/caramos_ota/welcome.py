@@ -208,7 +208,8 @@ def _window_class():
                 self.stack.add_named(self.pane, "machine")
             if "look" in self.pages:
                 self.chooser = firstrun.ChooserPage(on_change=self._sync, pic_size=(pic_width, pic_height))
-                self.stack.add_named(self.chooser, "look")
+                # With a bigger text the cards are taller than a small screen: they scroll, the buttons below stay in sight.
+                self.stack.add_named(Gtk.ScrolledWindow(child=self.chooser, hscrollbar_policy=Gtk.PolicyType.NEVER), "look")
 
             self.marks = {}
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -216,9 +217,12 @@ def _window_class():
             bottom = Gtk.Box(spacing=8, halign=Gtk.Align.END, margin_end=24, margin_bottom=20, margin_top=8)
             self.back_button = Gtk.Button(label=_("Back"))
             self.back_button.connect("clicked", self._back)
+            self.later_button = Gtk.Button(label=_("Later"))
+            self.later_button.connect("clicked", self._later)
             self.next_button = Gtk.Button(css_classes=["suggested-action"], width_request=96)
             self.next_button.connect("clicked", self._next)
             bottom.append(self.back_button)
+            bottom.append(self.later_button)
             bottom.append(self.next_button)
             view = Adw.ToolbarView(content=content)
             top = Adw.HeaderBar(css_classes=["flat"])
@@ -276,7 +280,12 @@ def _window_class():
             if not hasattr(self, "next_button"):
                 return
             name = self.page_name()
-            self.next_button.set_label(_("Next") if not self._last() or "apps" in self.todo else _("Finish"))
+            # The page of a look that waits for a yes speaks of these two buttons, by the names in CaramOS Looks.
+            offer = name == "look" and self.chooser.offer
+            self.next_button.set_label(firstrun.tr("Xong") if offer else
+                                       _("Next") if not self._last() or "apps" in self.todo else _("Finish"))
+            self.later_button.set_visible(offer)
+            self.later_button.set_sensitive(not self.chooser.closing if offer else False)
             if name == "machine":
                 ok = self.saved and not self.pane.busy
             else:
@@ -306,10 +315,15 @@ def _window_class():
                 self.at += 1
                 self._show_page()
             elif self.page_name() == "look":
+                self.chooser.accept()
                 self.chooser.finish(lambda: self._leave(by_next=True))
                 self._sync()
             else:
                 self._leave(by_next=True)
+
+        def _later(self, _button) -> None:
+            """The look on the screen stays; whatever comes after the look still comes."""
+            self._leave(by_next=True)
 
         def _on_close_request(self, _window) -> bool:
             if self.leaving:

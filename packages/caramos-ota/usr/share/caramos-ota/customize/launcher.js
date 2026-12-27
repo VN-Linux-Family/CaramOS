@@ -1293,6 +1293,10 @@ var Launcher = class Launcher {
     }
 
     _notePreedit(text) {
+        // What is selected goes with the first letter held, as it does without an input method: Clutter leaves it until
+        // the word is handed over, and both were searched for together (Ctrl+A, then another word).
+        const box = this.search.clutter_text;
+        if (text && !this._preedit && box.get_selection()) box.delete_selection();
         this._preedit = text;
         this.search.hint_text = text ? '' : HINT;
     }

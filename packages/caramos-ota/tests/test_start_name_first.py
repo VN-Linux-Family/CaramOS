@@ -74,6 +74,8 @@ class NameFirstTests(unittest.TestCase):
             target.parent.mkdir()
             shutil.copy(DESKTOP / f"vendor/spices/files/{MENU}/5.8/caramosSearch.js", target)
             for patch in sorted((DESKTOP / f"series/resolute/vendor/spices/patches/{MENU}").glob("*.patch")):
+                if "caramosSearch.js" not in patch.read_text(encoding="utf-8"):
+                    continue  # for another file of the menu
                 subprocess.run(["patch", "-p1", "--fuzz=0", "--quiet", f"--directory={folder}", f"--input={patch}"], check=True)
             self.check(target)
 

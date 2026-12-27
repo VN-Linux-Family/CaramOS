@@ -25,6 +25,7 @@ APT_BUSY = "apt-busy"
 # The update ran, and part of it has to wait (a step whose turn has not come, a held package, a source turned off):
 # caramos-ota ended with EXIT_PENDING. Nothing went wrong, so no failure page, no help button.
 PENDING = "pending"
+OPENED = "opened"         # the program of the upgrade came, and its window opened with the same password (upgrade_offer.get)
 CHECKED = "checked"       # a check for new versions worked (app.run_check)
 OFFLINE = "offline"       # a check could not reach the CaramOS update server
 DISK_FULL = "disk-full"   # a check found no room on the drive for what it had to write

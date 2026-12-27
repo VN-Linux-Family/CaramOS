@@ -61,6 +61,11 @@ class PlainTests(CheckCase):
         self.assertEqual(result.simulation.removals, ())
         self.assertGreater(result.simulation.download_bytes, 0)
 
+    def test_nobody_asks_the_script_of_caramos_convert(self) -> None:
+        """This package does not have support.sh: every question to it was a line with an error in the terminal and in the log."""
+        with mock.patch("caramos_convert.support.ask", side_effect=AssertionError("asked support.sh")):
+            self.assertEqual(self.examine().problems, [])
+
     def test_xfce(self) -> None:
         machine = Caramos17(self.tmp / "xfce", "xfce")
         self.assertEqual(checks.examine(machine.view(), "xfce").problems, [])

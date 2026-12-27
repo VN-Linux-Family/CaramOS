@@ -17,9 +17,18 @@ countdown() {
   xvfb-run -a env GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
     timeout 90 python3 -B /tests/countdown.py /usr/bin/xfce4-display-settings
 }
+# 77: Xorg does not start here, as in a container that lets it have no display. The other tests need only Xvfb.
 mirror_two_displays() {
   Xorg :77 -config /tests/two-displays.conf -noreset -nolisten tcp -logfile /tmp/two-displays.log >/dev/null 2>&1 &
-  server=$!; sleep 3; found=0
+  server=$!; found=77
+  for _ in $(seq 20); do
+    if DISPLAY=:77 xrandr >/dev/null 2>&1; then found=0; break; fi
+    sleep 1
+  done
+  if [ "$found" = 77 ]; then
+    kill $server 2>/dev/null || true; wait $server || true
+    return 77
+  fi
   DISPLAY=:77 GTK_MODULES=gail:atk-bridge LC_ALL=C.UTF-8 dbus-run-session -- \
     timeout 60 python3 -B /tests/mirror_two_displays.py /usr/bin/xfce4-display-settings || found=$?
   kill $server; wait $server || true
@@ -56,7 +65,12 @@ if [ "$status" != 1 ]; then
   exit 1
 fi
 status=0; mirror_two_displays || status=$?
-if [ "$status" != 1 ]; then
+two_displays=yes
+if [ "$status" = 77 ]; then
+  two_displays=no
+  echo "SKIPPED, mirror on a smaller display: Xorg with two displays does not start here" >&2
+  grep '(EE)' /tmp/two-displays.log >&2 || true
+elif [ "$status" != 1 ]; then
   echo "Mirror on a smaller display: status $status with Ubuntu's build, where 1 (nothing happens) was expected" >&2
   exit 1
 fi
@@ -77,7 +91,7 @@ dpkg -i "/debs/xfce4-settings_${version}_"*.deb "/debs/xfce4-helpers_${version}_
 echo "== Ours: $(dpkg-query -W xfce4-settings)"
 scale_field
 countdown
-mirror_two_displays
+if [ "$two_displays" = yes ]; then mirror_two_displays; fi
 kept_pictures
 readers_that_vanish
 vietnamese_entries

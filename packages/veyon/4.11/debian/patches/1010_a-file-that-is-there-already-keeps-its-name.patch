@@ -1,0 +1,52 @@
+Description: A file sent to a student's computer that has one of that name is kept beside it
+ A student's computer that had a file of the same name refused the new one
+ ("Could not receive file ... as it already exists"). Veyon Master cannot be
+ told so: it showed the file as sent at 100 %, and the student's computer said
+ "Received file" too (seen in a CaramOS test lab, 2026-12-26).
+ .
+ The new file now gets a free name beside the old one, "name (2).ext", as file
+ managers do, so it is delivered and both messages are true. Overwriting, when
+ the teacher asks for it, is as before.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+--- a/plugins/filetransfer/FileTransferPlugin.cpp
++++ b/plugins/filetransfer/FileTransferPlugin.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <QApplication>
+ #include <QDesktopServices>
++#include <QDir>
+ #include <QEventLoop>
+ #include <QFileDialog>
+ #include <QFileInfo>
+@@ -674,6 +675,28 @@ bool FileTransferPlugin::handleDistributeFilesMessage(const FeatureMessage& mess
+ 			}
+ 		}
+ 		m_currentFile.setFileName(m_currentFileName);
++		if ((m_currentFile.exists() || QFileInfo(m_currentFileName).isSymLink()) &&
++			message.argument(Argument::OverwriteExistingFile).toBool() == false)
++		{
++			// Both files are kept: the new one gets a free name. Veyon Master cannot be told that a file was not
++			// received, so it showed it as sent, and the student's computer said "received" too.
++			const QFileInfo existing(m_currentFileName);
++			const auto suffix = existing.suffix();
++			const auto base = suffix.isEmpty() ? existing.fileName() : existing.completeBaseName();
++			for (int number = 2; number < 1000; ++number)
++			{
++				const auto candidate = existing.dir().filePath(
++					suffix.isEmpty() ? QStringLiteral("%1 (%2)").arg(base, QString::number(number))
++									 : QStringLiteral("%1 (%2).%3").arg(base, QString::number(number), suffix));
++				const QFileInfo free(candidate);
++				if (free.exists() == false && free.isSymLink() == false)
++				{
++					m_currentFileName = candidate;
++					m_currentFile.setFileName(m_currentFileName);
++					break;
++				}
++			}
++		}
+ 		if (m_currentFile.exists() && message.argument(Argument::OverwriteExistingFile).toBool() == false)
+ 		{
+ 			QMessageBox::critical(nullptr, tr("File transfer"),

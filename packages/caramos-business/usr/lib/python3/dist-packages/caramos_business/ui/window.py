@@ -107,7 +107,7 @@ class RolePage(Adw.Bin):
     def choose_employee(self) -> None:
         from .employee import EmployeeView
 
-        self.window.toasts.set_child(EmployeeView(self.window))
+        self.window.toasts.set_child(EmployeeView(self.window, back=self.window.show_page))
 
     def take_over(self) -> None:
         TakeOverDialog(self.window).present(self.window)

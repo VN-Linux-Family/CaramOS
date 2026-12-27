@@ -3,10 +3,24 @@ caramos-business (0.4.9) noble; urgency=medium
   * "Log out" from the company with unsaved work in a program: the desktop
     asks. Cinnamon waited for that program for ever and showed nothing; Xfce
     lost the work.
-  * 0.4.7 and 0.4.8 are the numbers of two versions that wait on other
-    branches.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 11:40:00 +0700
+
+caramos-business (0.4.8) noble; urgency=medium
+
+  * The first setup: the page "Máy nhân viên" has a way back to the first
+    question, an arrow at the top left and Alt+Left. Before, the window had
+    to be closed and opened again.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 00:50:00 +0700
+
+caramos-business (0.4.7) noble; urgency=medium
+
+  * The restart after leaving a company goes through the session, as the
+    menu's Restart does: programs can still ask about unsaved work.
+  * 0.4.6 is the number of a version for CaramOS 1.7.0.4.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 21:30:00 +0700
 
 caramos-business (0.4.5) noble; urgency=medium
 

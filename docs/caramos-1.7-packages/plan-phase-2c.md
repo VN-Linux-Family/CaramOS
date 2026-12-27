@@ -711,9 +711,10 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /usr/share/caramos/firefox/policies.json	ship	same path, new in 1.7: the entries	11+
 /usr/bin/mint-remove-application{,.distrib}	replace	/usr/libexec/caramos/mint-remove-application	12
 /usr/local/share/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	moved	/usr/share/{cinnamon,cinnamon2d,xfce4}/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	12
-/usr/share/{cinnamon,cinnamon2d}/applications/**	ship	same path, six hidden entries	12
+/usr/share/{cinnamon,cinnamon2d}/applications/**	ship	same path, six hidden entries; from 2.0 also Input method, found by more words	12
 /usr/share/cinnamon2d	ship	same path, the folder of the line above	12
 /usr/share/xfce4/applications/mintwelcome.desktop	ship	same path, new in 1.7: the sixth hidden entry on Xfce	12+
+/usr/share/xfce4/applications/mintlocale-im.desktop	ship	same path, new in 2.0: Input method found by the words people know (unikey, ibus), on Cinnamon by the row above	12+
 /usr/local/libexec/{caramos-blueman-applet,caramos-evolution-alarm-notify}	moved	/usr/libexec/caramos/{caramos-blueman-applet,caramos-evolution-alarm-notify}	12
 /usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	drop	no other place for it; about 2 MiB while Flameshot runs	12
 /usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}/**	ship	same path, without their sources of translations	12

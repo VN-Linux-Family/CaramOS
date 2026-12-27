@@ -19,6 +19,11 @@ Copyright: 2017 Linux Mint
 License: GPL-3+
 Comment: The login entry of Linux Mint's package mintreport, changed. https://github.com/linuxmint/mintreport
 
+Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/polkit-gnome-authentication-agent-1.desktop
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: Two keys that take the place of those of the login entry of the package policykit-1-gnome.
+
 Files: payload/caramos-settings-xfce/usr/share/caramos/xfce/autostart/org.gnome.Evolution-alarm-notify.desktop
 Copyright: 1999-2004 Ximian, Inc.
            1999-2008, 2011 Novell, Inc.

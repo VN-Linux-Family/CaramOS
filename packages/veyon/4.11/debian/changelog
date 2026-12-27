@@ -1,3 +1,21 @@
+veyon (4.11.7+repack1-0caramos4) noble; urgency=medium
+
+  * debian/patches: add 1010_a-file-that-is-there-already-keeps-its-name.patch.
+    A student's computer that had a file of the same name refused the new
+    one, while Veyon Master showed it as sent and the student's computer said
+    it was received. The new file now gets a free name beside the old one.
+  * debian/patches: add 1011_messages-as-desktop-notifications.patch. The
+    messages on a student's computer come as notifications of the desktop;
+    on Cinnamon Qt's balloon had white text on cream and could not be read.
+  * debian/patches: add 1012_login-types-the-password-for-the-account-shown.patch.
+    "Log in" from Veyon Master typed the name into the password box of the
+    login screen and ended in the choice of the session. It now types the
+    password for the account that the login screen shows.
+  * debian/patches: add 1013_vietnamese-for-qt-s-own-buttons.patch: Yes, No,
+    Cancel, Close and OK in Vietnamese in every window of Veyon.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 01:00:00 +0700
+
 veyon (4.11.7+repack1-0caramos3) noble; urgency=medium
 
   * debian/patches: add 1007_all-computers-only-when-more-than-one.patch.

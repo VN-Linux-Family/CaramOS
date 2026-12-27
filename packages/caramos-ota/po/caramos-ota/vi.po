@@ -4033,6 +4033,10 @@ msgstr "Máy đã ghép nối"
 msgid "No computer yet."
 msgstr "Chưa có máy nào."
 
+#: usr/share/caramos-ota/lab/caramos_lab/app.py:658
+msgid "The students' computers that paired are not in the room yet, because the password was not given."
+msgstr "Các máy học sinh đã ghép nối chưa vào được phòng vì chưa nhập đúng mật khẩu."
+
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:571
 msgid "Keep this page open while the students pair."
 msgstr "Giữ trang này mở trong lúc các máy học sinh ghép nối."

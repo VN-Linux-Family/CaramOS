@@ -53,6 +53,7 @@ class SeriesWordsTests(unittest.TestCase):
         self.assertEqual("_Cài đặt", self.catalog("captain")["_Install"])
         self.assertEqual("Đăng _xuất…", self.catalog("xfce4-panel")["Log _Out..."])
         self.assertEqual("Thu _nhỏ", self.catalog("cinnamon")["Mi_nimize"])
+        self.assertEqual("Khóa màn hình", self.catalog("cinnamon")["Lock Screen"])   # Mint's: "Khoá Màn hình"
         self.assertEqual("Trình dòng lệnh", self.catalog("xfce4-terminal")["Terminal"])
         self.assertEqual("Tìm ứng dụng", self.catalog("xfce4-appfinder")["Application Finder"])
         self.assertEqual("Không tạo được tệp nén", self.catalog("thunar-archive-plugin")["Failed to create archive"])

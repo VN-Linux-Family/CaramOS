@@ -153,9 +153,14 @@ def ask_about_the_kernel() -> None:
 
     drivers = ui.waits_for_drivers(str(system_update.load_state().get("waits") or ""))
     message = _("My computer is still on an old kernel because of this driver: %s. What can I do?") % drivers
+    argv = [problem.HELP_COMMAND, "--message", message]
+    if os.environ.get("INVOCATION_ID"):
+        # Started by systemd (caramos-ota-reboot-notice.service): the window gets its own scope, or systemd stops it
+        # together with the service as soon as this program ends, which is right after the click.
+        argv = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", *argv]
     try:
-        subprocess.Popen([problem.HELP_COMMAND, "--message", message], start_new_session=True, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.Popen(argv, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
     except OSError:
         pass
 

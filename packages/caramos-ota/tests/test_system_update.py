@@ -875,7 +875,7 @@ class BusyTests(RunTestCase):
                 fcntl.flock(upgrade, fcntl.LOCK_EX)
                 self.assertEqual(su.run(), 75)
                 self.assertEqual(self.runner.installs(), [])
-                self.assertTrue(self.logged("caramos-upgrade is at work"))
+                self.assertTrue(self.logged("the next CaramOS is being prepared"))
             self.assertEqual(su.run(), 0)    # the file stays, the lock is gone
         self.assertEqual(self.runner.installs(), [["curl"]])
 

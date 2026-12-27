@@ -54,7 +54,7 @@ const item = (name, uri) => ({get_name: () => name, get_id: () => name, get_app_
 const apps = Array.from({length: 60}, (x, i) => item('app ' + i));
 const homesearch = require(process.argv[2]);
 const search = {fold: s => s, entryFor: app => ({app}), rank: (q, all) => (q === 'none' ? [] : all).map(entry => ({entry, score: 9})),
-                appCenterApps: () => [], appCenterTitle: () => '', WEAK_APP: 0, STRONG_SUGGESTION: 1};
+                settingsFirst: () => false, appCenterApps: () => [], appCenterTitle: () => '', WEAK_APP: 0, STRONG_SUGGESTION: 1};
 const told = [];
 let stopped = 0;
 class HomeSearch {

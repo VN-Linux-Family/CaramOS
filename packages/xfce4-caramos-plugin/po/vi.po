@@ -221,3 +221,29 @@ msgstr "Đã kết nối mạng dây"
 #, c-format
 msgid "Connected to “%s”"
 msgstr "Đã kết nối “%s”"
+
+msgid "The disk is almost full"
+msgstr "Ổ đĩa sắp đầy"
+
+#, c-format
+msgid "Only %s is free on the system drive. Empty the Trash or delete large files you no longer need."
+msgstr "Ổ chứa hệ thống chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn không dùng nữa nhé."
+
+#, c-format
+msgid "Only %s is free on the drive with your files. Empty the Trash or delete large files you no longer need."
+msgstr "Ổ chứa tệp của bạn chỉ còn trống %s. Bạn dọn Thùng rác hoặc xóa bớt tệp lớn không dùng nữa nhé."
+
+msgid "See What Takes Space"
+msgstr "Xem thứ gì chiếm chỗ"
+
+msgid "Open Trash"
+msgstr "Mở Thùng rác"
+
+msgid "The disk is full."
+msgstr "Ổ đĩa đã đầy."
+
+msgid "Your Desktop folder does not allow new files."
+msgstr "Thư mục Màn hình nền đang không cho thêm tệp."
+
+msgid "The icon could not be written."
+msgstr "Máy không ghi được biểu tượng này."

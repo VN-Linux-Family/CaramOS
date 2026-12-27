@@ -1123,7 +1123,7 @@ on_menu_desktop (GtkButton *button, gpointer user_data)
   close_menu (user_data);
   if (!ln_desktop_add (path, &error))
     {
-      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+      const char *argv[] = { LN_DESKTOP_FAILED, ln_desktop_failed_reason (error), NULL };
 
       g_message ("launcher: %s", error->message);
       run (user_data, argv);
@@ -1753,6 +1753,7 @@ ln_pad_new (void (*launch) (const LnApp *app, gpointer data), void (*open_change
   p->search_row = row_new (p->field);
   gtk_fixed_put (GTK_FIXED (p->fixed), p->search_row, 0, 0);
   g_signal_connect (p->entry, "changed", G_CALLBACK (on_changed), p);
+  ln_entry_replaces_selection (GTK_ENTRY (p->entry));
   g_signal_connect (p->entry, "preedit-changed", G_CALLBACK (on_preedit), p);
 
   p->title = styled (gtk_label_new (NULL), "caramos-lp-folder-title");

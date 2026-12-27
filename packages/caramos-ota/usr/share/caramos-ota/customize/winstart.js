@@ -205,8 +205,8 @@ var WinStart = class WinStart {
             const settings = isSetting(app);
             const gen = info && info.get_generic_name ? info.get_generic_name() || '' : '';
             const kw = info && info.get_keywords ? (info.get_keywords() || []).join(' ') : '';
-            pool.push({app, name: app.get_name(), settings,
-                       hay: fold(`${app.get_name()} ${gen} ${kw} ${id}`)});
+            pool.push({app, name: app.get_name(), settings,   // with the words people type for it, as the launcher
+                       hay: fold(`${app.get_name()} ${gen} ${kw} ${id} ${caramosSearch.EXTRA_KEYWORDS[id] || ''}`)});
         }
         pool.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         return pool;
@@ -454,17 +454,21 @@ var WinStart = class WinStart {
         if (more.some(a => a.score >= caramosSearch.STRONG_SUGGESTION))
             ranked = ranked.filter(e => e.score >= caramosSearch.WEAK_APP);
         const apps = ranked.slice(0, 10);
-        const settings = byName(this.pool.filter(e => e.settings && match(e.hay))).slice(0, 6);
+        const settings = byName(this.pool.filter(e => e.settings && match(e.hay)))
+            .sort((a, b) => caramosSearch.nameMatch(typed, b.name) - caramosSearch.nameMatch(typed, a.name)).slice(0, 6);
         // Files: the recent ones that match at once, then those of the home folder (homesearch.js) when typing pauses.
         if (!this._recentFiles) this._recentFiles = recentFiles(60);
         this._files.search(q);
         this._recentFound = homesearch.recentItems(this._recentFiles, words);
         const list = this._resultList = this._list();
         const app = e => this._appRow(e.app);
+        const showSettings = () => this._group(list, tr('Cài đặt', 'Settings'), settings, app);
+        const settingsFirst = caramosSearch.settingsFirst(typed, apps, settings);
+        if (settingsFirst) showSettings();
         this._group(list, tr('Ứng dụng', 'Apps'), apps, app);
         this._group(list, caramosSearch.appCenterTitle(more), more,
                     a => this._row(a.create_icon_texture(this.rowIcon), a.get_name(), () => this._launchApp(a)));
-        this._group(list, tr('Cài đặt', 'Settings'), settings, app);
+        if (!settingsFirst) showSettings();
         this._none = null;
         if (!this.rows.length) {
             this._none = new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')});
@@ -534,8 +538,9 @@ var WinStart = class WinStart {
     }
 
     _tile(app) {
+        // From the top: in the middle of its cell, a tile with a name of one line had its icon lower than its neighbours.
         const button = new St.Button({style_class: 'caramos-ws-tile', reactive: true, track_hover: true,
-                                      width: this.cellW, height: this.cellH});
+                                      y_align: St.Align.START, width: this.cellW, height: this.cellH});
         const box = new St.BoxLayout({vertical: true, style_class: 'caramos-ws-tile-box'});
         button._icon = app.create_icon_texture(this.pinIcon);
         box.add(button._icon, {x_fill: false, x_align: St.Align.MIDDLE, y_fill: false});

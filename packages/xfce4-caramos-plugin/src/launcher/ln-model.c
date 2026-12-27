@@ -489,17 +489,60 @@ id_begins (const LnApp *app, const GPtrArray *word)
   return FALSE;
 }
 
-GPtrArray *
-ln_model_search (LnModel *model, const char *query)
+/* The words of QUERY, each with its spellings. */
+static GPtrArray *
+query_words (const char *query)
 {
   g_auto (GStrv) parts = g_strsplit_set (query != NULL ? query : "", " \t\n", -1);
-  g_autoptr (GPtrArray) words = g_ptr_array_new_with_free_func ((GDestroyNotify) g_ptr_array_unref);
-  GPtrArray *rank[8];
-  GPtrArray *found = g_ptr_array_new ();
+  GPtrArray *words = g_ptr_array_new_with_free_func ((GDestroyNotify) g_ptr_array_unref);
 
   for (guint i = 0; parts[i] != NULL; i++)
     if (parts[i][0] != '\0')
       g_ptr_array_add (words, spellings (parts[i]));
+  return words;
+}
+
+/* TEXT, a name without its spaces, from the word I on: 2 it is these words, 1 it begins with them, 0 neither. */
+static int
+text_match (const char *text, const GPtrArray *words, guint i)
+{
+  const GPtrArray *word;
+  int best = 0;
+
+  if (i == words->len)
+    return text[0] == '\0' ? 2 : 1;
+  word = words->pdata[i];
+  for (guint s = 0; s < word->len; s++)
+    if (g_str_has_prefix (text, word->pdata[s]))
+      best = MAX (best, text_match (text + strlen (word->pdata[s]), words, i + 1));
+  return best;
+}
+
+static int
+name_match (const LnApp *app, const GPtrArray *words)
+{
+  g_autofree char *name = no_spaces (app->folded), *own = no_spaces (app->folded_own);
+
+  if (words->len == 0)
+    return 0;
+  return MAX (text_match (name, words, 0), app->folded_own != NULL ? text_match (own, words, 0) : 0);
+}
+
+int
+ln_model_name_match (const LnApp *app, const char *query)
+{
+  g_autoptr (GPtrArray) words = query_words (query);
+
+  return name_match (app, words);
+}
+
+GPtrArray *
+ln_model_search (LnModel *model, const char *query)
+{
+  g_autoptr (GPtrArray) words = query_words (query);
+  GPtrArray *rank[12];
+  GPtrArray *found = g_ptr_array_new ();
+
   if (words->len == 0)
     return found;
   for (guint r = 0; r < G_N_ELEMENTS (rank); r++)
@@ -513,12 +556,15 @@ ln_model_search (LnModel *model, const char *query)
         all = has_word (app, words->pdata[w]);
       if (all)
         {
-          /* The name first, then the file's, then a word that begins as typed, then the rest; apps before settings in
-           * each. */
-          guint r = name_begins (app, words->pdata[0])   ? 0
-                    : id_begins (app, words->pdata[0])   ? 2
-                    : word_begins (app, words->pdata[0]) ? 4
-                                                         : 6;
+          /* The name typed, then those that begin with all of it, then with its first word, then the file's, then a word
+           * that begins as typed, then the rest; apps before settings in each. */
+          int name = name_match (app, words);
+          guint r = name == 2                            ? 0
+                    : name == 1                          ? 2
+                    : name_begins (app, words->pdata[0]) ? 4
+                    : id_begins (app, words->pdata[0])   ? 6
+                    : word_begins (app, words->pdata[0]) ? 8
+                                                         : 10;
 
           g_ptr_array_add (rank[r + (app->settings ? 1 : 0)], app);
         }

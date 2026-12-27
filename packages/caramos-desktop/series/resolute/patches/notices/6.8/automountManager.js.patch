@@ -1,0 +1,40 @@
+--- a/usr/share/cinnamon/js/ui/automountManager.js
++++ b/usr/share/cinnamon/js/ui/automountManager.js
+@@ -6,6 +6,7 @@
+ 
+ const LoginManager = imports.misc.loginManager;
+ const Main = imports.ui.main;
++const MessageTray = imports.ui.messageTray;
+ const CinnamonMountOperation = imports.ui.cinnamonMountOperation;
+ 
+ // GSettings keys
+@@ -18,6 +19,8 @@
+ // cycles, so warn at most once per device within this window.
+ var UNSAFE_REMOVAL_WARNING_TIMEOUT_SECS = 60;
+ 
++let caramosUnsafeNotice = null;  // CaramOS: the one that is there now
++
+ // Reports a device that was unplugged while still mounted. This is delivered as
+ // a notification rather than a modal dialog: the user did not ask for it, so it
+ // belongs with the unmount progress notifications (CinnamonUnmountNotifier)
+@@ -52,7 +55,19 @@
+ 
+     // Not transient: the device is already gone, so the warning is only useful
+     // if it waits in the tray for the user to actually read it.
+-    Main.criticalNotify(_("Device removed unsafely"), body, icon);
++    // CaramOS: as a critical one it stayed until it was closed, one for each time a drive was pulled out, and every later
++    // notice of any program waited unseen behind it. It goes by itself now, after ten seconds where the bar keeps it, and a
++    // newer one takes its place.
++    if (caramosUnsafeNotice)
++        caramosUnsafeNotice.destroy();
++    const notice = Main.createSystemNotification(_("Device removed unsafely"), body, icon,
++        MessageTray.extensionsHandlingNotifications > 0 ? MessageTray.Urgency.CRITICAL : MessageTray.Urgency.HIGH);
++    notice.connect('destroy', () => {
++        if (caramosUnsafeNotice === notice)
++            caramosUnsafeNotice = null;
++    });
++    caramosUnsafeNotice = notice;
++    notice.source.notify(notice);
+ }
+ 
+ var AutomountManager = class {

@@ -1,0 +1,54 @@
+Description: the panel no longer crashes when it quits with its settings open
+ xfce4-panel gives no "free-data" to its plugins then. The dock's groups and
+ windows were destroyed as global objects of the library, the groups first, and
+ each window then took itself out of the menu of a group that was gone.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+--- a/src/Dock.cpp
++++ b/src/Dock.cpp
+@@ -24,7 +24,9 @@
+ namespace Dock
+ {
+ 	GtkWidget* mBox;
+-	Store::KeyStore<std::shared_ptr<AppInfo>, std::shared_ptr<Group>> mGroups;
++	// Never destroyed. When the panel quits with its settings open, "free-data" does not come, and the C++ library destroyed
++	// the groups before the windows that still point at them
++	Store::KeyStore<std::shared_ptr<AppInfo>, std::shared_ptr<Group>>& mGroups = *new Store::KeyStore<std::shared_ptr<AppInfo>, std::shared_ptr<Group>>;
+ 
+ 	int mPanelSize;
+ 	int mIconSize;
+--- a/src/Dock.hpp
++++ b/src/Dock.hpp
+@@ -51,7 +51,7 @@
+ 	void onPanelOrientationChange(GtkOrientation orientation);
+ 
+ 	extern GtkWidget* mBox;
+-	extern Store::KeyStore<std::shared_ptr<AppInfo>, std::shared_ptr<Group>> mGroups;
++	extern Store::KeyStore<std::shared_ptr<AppInfo>, std::shared_ptr<Group>>& mGroups;
+ 
+ 	extern int mPanelSize;
+ 	extern int mIconSize;
+--- a/src/Xfw.cpp
++++ b/src/Xfw.cpp
+@@ -30,7 +30,7 @@
+ {
+ 	XfwScreen* mXfwScreen;
+ 	XfwWorkspaceGroup* mXfwWorkspaceGroup = nullptr;
+-	Store::KeyStore<XfwWindow*, std::shared_ptr<GroupWindow>> mGroupWindows;
++	Store::KeyStore<XfwWindow*, std::shared_ptr<GroupWindow>>& mGroupWindows = *new Store::KeyStore<XfwWindow*, std::shared_ptr<GroupWindow>>; // as Dock::mGroups
+ 	// clang-format off
+ 	std::unordered_set<std::string> mInvalidClassIds = {
+ 		// https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin/-/issues/75
+--- a/src/Xfw.hpp
++++ b/src/Xfw.hpp
+@@ -51,7 +51,7 @@
+ 
+ 	extern XfwScreen* mXfwScreen;
+ 	extern XfwWorkspaceGroup* mXfwWorkspaceGroup;
+-	extern Store::KeyStore<XfwWindow*, std::shared_ptr<GroupWindow>> mGroupWindows;
++	extern Store::KeyStore<XfwWindow*, std::shared_ptr<GroupWindow>>& mGroupWindows;
+ } // namespace Xfw
+ 
+ #endif // XFW_HPP

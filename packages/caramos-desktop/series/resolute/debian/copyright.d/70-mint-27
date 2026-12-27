@@ -1,5 +1,7 @@
 Files: series/resolute/patches/hidden-password-fcitx/*
        series/resolute/patches/modal-dialogs/*
+       series/resolute/patches/notices/*
+       series/resolute/patches/lock-screen-words/*
        series/resolute/patches/calendar-server-quiet/*
        series/resolute/patches/driver-notice/*
        series/resolute/patches/vietnamese-screenshot/*

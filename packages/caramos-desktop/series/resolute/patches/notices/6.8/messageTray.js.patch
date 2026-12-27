@@ -1,0 +1,59 @@
+--- a/usr/share/cinnamon/js/ui/messageTray.js
++++ b/usr/share/cinnamon/js/ui/messageTray.js
+@@ -795,6 +795,33 @@
+         Main.overview.connect('hiding', updateLockState);
+         Main.expo.connect('showing', updateLockState);
+         Main.expo.connect('hiding', updateLockState);
++
++        // CaramOS: a notice that is there when the screen or its scale changes was left half outside the screen.
++        this._caramosPlaceId = 0;
++        Main.layoutManager.connect('monitors-changed', () => this._caramosPlaceAgain());
++        St.ThemeContext.get_for_stage(global.stage).connect('changed', () => this._caramosPlaceAgain());
++    },
++
++    // CaramOS: its place as _showNotification() has it, once the notice has its new size.
++    _caramosPlaceAgain: function () {
++        if (this._caramosPlaceId > 0)
++            return;
++        this._caramosPlaceId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
++            this._caramosPlaceId = 0;
++            if (!this._notification || this._notificationState === State.HIDDEN)
++                return GLib.SOURCE_REMOVE;
++            this._monitor = Main.layoutManager.monitors[this._monitor.index] || Main.layoutManager.primaryMonitor;
++            let table = this._notification._table;
++            let rightPanel = Main.panelManager.getPanel(this._monitor.index, 3);
++            this._notificationBin.x = this._monitor.x + this._monitor.width - table.width -
++                table.get_theme_node().get_length('margin-from-right-edge-of-screen') -
++                (rightPanel ? rightPanel.actor.get_width() : 0);
++            if (!this.bottomPosition) {
++                let topPanel = Main.panelManager.getPanel(this._monitor.index, 0);
++                this._notificationBin.y = this._monitor.y + 10 + (topPanel ? topPanel.actor.get_height() : 0);
++            }
++            return GLib.SOURCE_REMOVE;
++        });
+     },
+ 
+     getResourceScale: function () {
+@@ -941,7 +968,10 @@
+                 this._showNotification();
+             }
+         } else if (this._notificationState === State.SHOWN) {
+-            const isCritical = this._notification && this._notification.urgency === Urgency.CRITICAL;
++            // CaramOS: a critical one goes too when its time is over (NOTIFICATION_CRITICAL_TIMEOUT_WITH_APPLET), as the bar
++            // keeps it. It stayed until it was closed, and every later notice waited unseen behind it.
++            const isCritical = this._notification && this._notification.urgency === Urgency.CRITICAL &&
++                extensionsHandlingNotifications === 0;
+             const notificationExpired = (this._notificationTimeoutId === 0 &&
+                 !isCritical && !this._locked) || this._notificationRemoved;
+ 
+@@ -1115,6 +1145,10 @@
+         this._notificationBin.child = null;
+         let notification = this._notification;
+         if (extensionsHandlingNotifications > 0 && !this._notificationRemoved) {
++            // CaramOS: the bar leaves transient ones out, and the warnings of a full disk and an empty battery are transient:
++            // nobody could find them again after their ten seconds.
++            if (notification.urgency === Urgency.CRITICAL)
++                notification.setTransient(false);
+             this.emit('notify-applet-update', notification);
+         } else {
+             if (notification.isTransient)

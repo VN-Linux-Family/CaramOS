@@ -120,8 +120,8 @@ WORDS: dict[str, dict[str, str]] = {
                     "máy vẫn là Linux Mint như cũ.",
         "continue": "Làm tiếp không cần bản sao lưu",
         "stop": "Dừng lại",
-        "converted-body": "Bạn khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới ở lần đăng nhập "
-                          "đầu tiên sau đó.",
+        "converted-body": "Bạn lưu việc đang làm rồi khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới "
+                          "ở lần đăng nhập đầu tiên sau đó.",
         # Not "the next update brings them": apt installs only what a new version recommends for the first time.
         "left-out": "Riêng {names} chưa cài được, lúc nào cần thì bạn mở terminal và chạy:",
         "restart": "Khởi động lại",
@@ -236,8 +236,8 @@ WORDS: dict[str, dict[str, str]] = {
                     "as it is.",
         "continue": "Go on without a backup",
         "stop": "Stop",
-        "converted-body": "Restart to start using it. Each account gets the new look the first time it logs in after "
-                          "that.",
+        "converted-body": "Save your work, then restart to start using it. Each account gets the new look the first time "
+                          "it logs in after that.",
         "left-out": "Everything is in place except {names}. To add what is missing later, open a terminal and run:",
         "restart": "Restart",
         "restart-later": "Not now",

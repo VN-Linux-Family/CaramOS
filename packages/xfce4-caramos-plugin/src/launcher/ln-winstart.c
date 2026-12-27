@@ -847,8 +847,19 @@ recent_items (LnWinStart *ws)
   return ws->recent;
 }
 
+static void
+app_group (LnWinStart *ws, GtkWidget *list, const char *title, GPtrArray *apps)
+{
+  if (apps->len > 0)
+    group_title (ws, list, title);
+  for (guint i = 0; i < apps->len; i++)
+    app_row (ws, list, apps->pdata[i]);
+}
+
 /* Typing: apps as the launcher finds them, then up to three to get from the App Center, settings, files: the recent
- * ones that match at once, then those of the home folder (ln-files.h) once typing pauses. SELECT: the row chosen. */
+ * ones that match at once, then those of the home folder (ln-files.h) once typing pauses. The settings go above the apps
+ * when a name there fits better ("Trợ năng" itself, not an app with these words among its keywords): Enter opens the
+ * first row. SELECT: the row chosen. */
 static void
 go_search (LnWinStart *ws, const char *query, int select)
 {
@@ -858,7 +869,7 @@ go_search (LnWinStart *ws, const char *query, int select)
   g_autoptr (GPtrArray) matching = g_ptr_array_new ();
   g_autoptr (GPtrArray) files = NULL;
   GPtrArray *recent = recent_items (ws);
-  gboolean strong = FALSE;
+  gboolean strong = FALSE, settings_first;
   GPtrArray *apps = g_ptr_array_new (), *settings = g_ptr_array_new ();
   GtkWidget *list;
 
@@ -887,18 +898,14 @@ go_search (LnWinStart *ws, const char *query, int select)
   list = list_new (ws);
   if (apps->len == 0 && suggested->len == 0 && settings->len == 0 && files->len == 0)
     gtk_box_pack_start (GTK_BOX (list), empty_new (_("No results.")), FALSE, FALSE, 0);
-  if (apps->len > 0)
-    group_title (ws, list, _("Apps"));
-  for (guint i = 0; i < apps->len; i++)
-    app_row (ws, list, apps->pdata[i]);
-  if (suggested->len > 0)
-    group_title (ws, list, _("Get it from the App Center"));
-  for (guint i = 0; i < suggested->len; i++)
-    app_row (ws, list, suggested->pdata[i]);
-  if (settings->len > 0)
-    group_title (ws, list, _("Settings"));
-  for (guint i = 0; i < settings->len; i++)
-    app_row (ws, list, settings->pdata[i]);
+  settings_first = settings->len > 0 && found->pdata[0] == settings->pdata[0]
+                   && ln_model_name_match (settings->pdata[0], query) > 0;
+  if (settings_first)
+    app_group (ws, list, _("Settings"), settings);
+  app_group (ws, list, _("Apps"), apps);
+  app_group (ws, list, _("Get it from the App Center"), suggested);
+  if (!settings_first)
+    app_group (ws, list, _("Settings"), settings);
   if (files->len > 0)
     group_title (ws, list, _("Files"));
   for (guint i = 0; i < files->len; i++)
@@ -1156,7 +1163,7 @@ on_fly_desktop (GtkButton *button, gpointer user_data)
   close_flyout (user_data);
   if (!ln_desktop_add (path, &error))
     {
-      const char *argv[] = { LN_DESKTOP_FAILED, error->message, NULL };
+      const char *argv[] = { LN_DESKTOP_FAILED, ln_desktop_failed_reason (error), NULL };
 
       g_message ("launcher: %s", error->message);
       run (user_data, argv);
@@ -2012,6 +2019,7 @@ ln_winstart_new (void (*launch) (const LnApp *app, gpointer data), void (*open_c
   gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (ws->card), top, FALSE, FALSE, 0);
   g_signal_connect (ws->entry, "changed", G_CALLBACK (on_changed), ws);
+  ln_entry_replaces_selection (GTK_ENTRY (ws->entry));
   g_signal_connect (ws->entry, "preedit-changed", G_CALLBACK (on_preedit), ws);
 
   ws->body = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ws-body");

@@ -656,7 +656,8 @@ test_app_menu (Fixture *f, gconstpointer data)
   g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
   gtk_button_clicked (GTK_BUTTON (ln_pad_get_menu (f->pad)->pdata[0]));
   g_assert_nonnull (ran);
-  g_assert_true (g_str_has_prefix (ran, "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_cmpstr (ran, ==, "notify-send --icon=dialog-error The icon could not be put on the desktop "
+                            "The icon could not be written.");
   g_assert_false (ln_pad_is_open (f->pad));
   g_assert_cmpint (g_unlink (icon), ==, 0);
   g_clear_pointer (&ran, g_free);
@@ -757,6 +758,15 @@ test_first_click (Fixture *f, gconstpointer data)
   g_assert_nonnull (ln_pad_get_folder (f->pad));
 }
 
+/* As an input method does it: at the cursor. */
+static void
+insert (GtkWidget *entry, const char *text)
+{
+  int position = gtk_editable_get_position (GTK_EDITABLE (entry));
+
+  gtk_editable_insert_text (GTK_EDITABLE (entry), text, -1, &position);
+}
+
 /* A right click by mouse while Lotus still holds the word: the box has the word, and the menu stays. */
 static void
 test_menu_takes_word (Fixture *f, gconstpointer data)
@@ -771,9 +781,55 @@ test_menu_takes_word (Fixture *f, gconstpointer data)
   mouse (item (f, 0), GDK_BUTTON_SECONDARY, 5);
   g_assert_nonnull (ln_pad_get_menu (f->pad));
   g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_pad_get_entry (f->pad))), ==, "calc");
+  /* Lotus hands the same word over after the reset: it is there once. What is typed next goes in, that word too. */
+  insert (ln_pad_get_entry (f->pad), "calc");
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_pad_get_entry (f->pad))), ==, "calc");
+  g_assert_nonnull (ln_pad_get_menu (f->pad));
   wait_a_little (400);
   g_assert_nonnull (ln_pad_get_menu (f->pad));
+  insert (ln_pad_get_entry (f->pad), "calc");
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_pad_get_entry (f->pad))), ==, "calccalc");
   account_clear (&a);
+}
+
+/* Ctrl+A and another word with Lotus: only the new word is looked for, though Lotus still holds it. */
+static void
+test_selection_replaced (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_pad_get_entry (f->pad);
+
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (entry), "zzz");
+  ln_pad_flush_search (f->pad);
+  gtk_editable_select_region (GTK_EDITABLE (entry), 0, -1);
+  g_signal_emit_by_name (entry, "preedit-changed", "calc");
+  ln_pad_flush_search (f->pad);
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (entry)), ==, "");
+  g_assert_nonnull (item (f, 0));
+  /* An empty preedit, which comes when a word was handed over, takes nothing away. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "calc");
+  gtk_editable_select_region (GTK_EDITABLE (entry), 0, -1);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (entry)), ==, "calc");
+}
+
+/* The reason of the notice is ours, never GLib's English text with a path in it. */
+static void
+test_reason (void)
+{
+  const struct { int code; const char *text; } reasons[] = {
+    { G_IO_ERROR_NO_SPACE, "The disk is full." },
+    { G_IO_ERROR_PERMISSION_DENIED, "Your Desktop folder does not allow new files." },
+    { G_IO_ERROR_READ_ONLY, "Your Desktop folder does not allow new files." },
+    { G_IO_ERROR_EXISTS, "The icon could not be written." },
+  };
+
+  for (guint i = 0; i < G_N_ELEMENTS (reasons); i++)
+    {
+      g_autoptr (GError) error = g_error_new (G_IO_ERROR, reasons[i].code, "Error opening file “/home/an/x”");
+
+      g_assert_cmpstr (ln_desktop_failed_reason (error), ==, reasons[i].text);
+    }
 }
 
 int
@@ -793,6 +849,7 @@ main (int argc, char **argv)
   g_setenv ("NO_AT_BRIDGE", "1", TRUE);
   have_display = g_getenv ("DISPLAY") != NULL && gtk_init_check (&argc, &argv);
   g_test_init (&argc, &argv, NULL);
+  g_test_add_func ("/launcher-pad/reason", test_reason);
   g_test_add_func ("/launcher-pad/rules", test_rules);
   g_test_add_func ("/launcher-pad/blur-path", test_blur_path);
   g_test_add_func ("/launcher-pad/glass-path", test_glass_path);
@@ -814,6 +871,7 @@ main (int argc, char **argv)
       ADD ("review-menu-keys", test_review_menu_keys);
       ADD ("first-click", test_first_click);
       ADD ("menu-takes-word", test_menu_takes_word);
+      ADD ("selection-replaced", test_selection_replaced);
     }
   status = g_test_run ();
   return status;

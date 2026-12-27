@@ -130,6 +130,14 @@ console.log(JSON.stringify(out));
 """
 
 
+class TileTests(unittest.TestCase):
+    def test_the_icons_of_a_row_stand_at_one_height(self) -> None:
+        """A name takes one line or two: the tile begins at the top of its cell, so the icon does not move with it."""
+        source = (APP / "winstart.js").read_text(encoding="utf-8")
+        tile = source[source.index("    _tile(app) {"):]
+        self.assertRegex(tile[:tile.index("const box")], r"y_align: St\.Align\.START")
+
+
 @unittest.skipUnless(shutil.which("node"), "node is unavailable")
 class IconSizeTests(unittest.TestCase):
     def test_sizes_and_columns(self) -> None:

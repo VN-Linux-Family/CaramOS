@@ -1,0 +1,11 @@
+--- a/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js
++++ b/usr/share/cinnamon/js/ui/screensaver/unlockDialog.js
+@@ -246,7 +246,7 @@
+     }
+ 
+     _onAuthError(authClient, error) {
+-        this._messageLabel.text = error;
++        this._messageLabel.text = _(error);  // CaramOS: the helper has no translations and says it in English
+     }
+ 
+     _onAuthSuccess() {

@@ -423,7 +423,7 @@ class PageTests(WindowCase):
         self.assertFalse(controller.closed)
         self.assertEqual(self.ran, [])
         controller.press("restart")
-        self.assertEqual(self.ran, [["systemctl", "reboot"]])
+        self.assertEqual(self.ran, [list(window.RESTART)])
         controller.press("close")
         self.assertTrue(controller.closed)
 

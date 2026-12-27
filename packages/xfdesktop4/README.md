@@ -41,8 +41,9 @@ xfdesktop 4.20 vẫn để "Create Folder..." ngay trên menu, nên bản vá v�
 (`4.20.1-1ubuntu3+mint27`), không phải của Ubuntu, vì máy 2.x dùng bản của Mint. `series/resolute/` có SHA-256, bản vá đã
 chuyển sang 4.20 (cả Ctrl và lăn chuột), bản dịch tiếng Việt có đủ các chữ mới của 4.20 (`caramos-compile-vietnamese.patch` biên dịch lại nó, vì
 gói của Mint mang sẵn bản đã biên dịch) và `caramos-wallpaper.patch`: ảnh nền dựng sẵn trong chương trình là ảnh của
-CaramOS thay cho ảnh của Mint. `make test` xem bản 4.18; cây nguồn 4.20 thì chạy `tests/test_vietnamese.py <cây nguồn>`.
-Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos3`. Mint ưu tiên kho của mình (700), nên
+CaramOS thay cho ảnh của Mint. `caramos-second-screen-wallpaper.patch`: cắm thêm màn hình lần đầu thì
+màn hình đó dùng luôn ảnh nền của màn hình đang có, không hiện ảnh khác. `make test` xem bản 4.18; cây nguồn 4.20 thì chạy `tests/test_vietnamese.py <cây nguồn>`.
+Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos4`. Mint ưu tiên kho của mình (700), nên
 máy 2.x cần luật ưu tiên của `caramos-desktop` thì mới nhận gói từ PPA.
 
 ## Dùng

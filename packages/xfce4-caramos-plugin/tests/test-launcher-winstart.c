@@ -627,6 +627,30 @@ test_search (Fixture *f, gconstpointer data)
   g_assert_true (ln_winstart_is_open (f->ws));
 }
 
+/* The group of the first row, and that row: Enter opens it. */
+static void
+test_search_settings_first (Fixture *f, gconstpointer data)
+{
+  LnApp *editor = ln_model_lookup (f->model, "editor.desktop");
+
+  /* "giao diện" among the words of an app, for this test only. */
+  g_free (editor->hay);
+  editor->hay = g_strdup ("trinh soan thao giao dien");
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (f->ws)), "giao diện");
+  ln_winstart_flush_search (f->ws);
+  g_assert_cmpuint (ln_winstart_get_rows (f->ws)->len, >=, 2);
+  g_assert_cmpstr (label_text (ln_winstart_get_titles (f->ws)->pdata[0]), ==, "Settings");
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  g_assert_cmpstr (f->launched, ==, "appearance.desktop");
+
+  /* No name fits: the apps first, as before. */
+  open_it (f);
+  gtk_entry_set_text (GTK_ENTRY (ln_winstart_get_entry (f->ws)), "dien");
+  ln_winstart_flush_search (f->ws);
+  g_assert_cmpstr (label_text (ln_winstart_get_titles (f->ws)->pdata[0]), ==, "Apps");
+}
+
 /* Arrows move through the pinned tiles: right one, down a row of 6 (none when there is no tile there); with nothing
  * chosen, Down picks the first tile and Up the last. */
 static void
@@ -1037,6 +1061,7 @@ main (int argc, char **argv)
       ADD ("scroll-keys", test_scroll_keys);
       ADD ("all", test_all);
       ADD ("search", test_search);
+      ADD ("search-settings-first", test_search_settings_first);
       ADD ("keys", test_keys);
       ADD ("recommended", test_recommended);
       ADD ("flyouts", test_flyouts);

@@ -21,6 +21,7 @@
 #include "cc-event-sounds.h"
 #include "cc-i18n.h"
 #include "cc-indicator.h"
+#include "cc-low-disk.h"
 #include "cc-text.h"
 #include "cc-tray-icons.h"
 #include "cc-widgets.h"
@@ -41,6 +42,7 @@ typedef struct
   const char *osd_kind; /* "output", "input", or NULL before the first sound key */
   gint64 osd_until;
   GObject *copied_files;
+  GObject *low_disk;
   CcEventSounds *event_sounds;
   CcTrayIcons *tray_icons;
   char *style_accent; /* what the style sheet was last loaded with */
@@ -229,6 +231,7 @@ on_box_destroyed (GtkWidget *box, gpointer user_data)
   g_clear_object (&cc->tray_icons);
   g_clear_object (&cc->event_sounds);
   g_clear_object (&cc->copied_files);
+  g_clear_object (&cc->low_disk);
   g_signal_handlers_disconnect_by_data (cc->b->appearance, cc);
   g_signal_handlers_disconnect_by_data (cc->b->audio, cc);
   if (cc->calendar != NULL)
@@ -281,6 +284,7 @@ cc_control_center_new (void)
   cc_night_light_apply (cc->b->night_light); /* the backend applies it again when the screens change */
   /* Files copied on the Desktop (xfdesktop) paste in Files (Nemo): ticket H-1204. */
   cc->copied_files = cc_copied_files_fix_new ();
+  cc->low_disk = cc_low_disk_new (); /* Cinnamon has this warning from its settings daemon */
   /* Appearance's "Enable event sounds" loads GTK's sound module, as on Cinnamon: ticket H-1206. */
   cc->event_sounds = cc_event_sounds_new ();
 

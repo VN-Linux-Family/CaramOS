@@ -1,0 +1,45 @@
+Description: Display settings, the small window: "mirror" works when a smaller display was just plugged in
+ xfsettingsd starts a new display at its own size at 0,0. A smaller one, such as a projector, then shows the upper
+ left corner of the first, and the small window has "mirror" chosen already, because it only looks at where the
+ displays start. A press on a radio button that is chosen gives no "toggled", so nothing happened. The press makes a
+ real mirror now, with one size for both, when the sizes differ.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-27
+---
+--- a/dialogs/display-settings/main.c
++++ b/dialogs/display-settings/main.c
+@@ -2067,6 +2067,17 @@
+     }
+ }
+ 
++/* CaramOS: a smaller display that was just plugged in shows the corner of the first one, and "mirror" is already the
++ * chosen button then, as both start at 0,0. A press on a chosen radio button is no "toggled", so nothing happened. */
++static void
++display_settings_minimal_mirror_displays_clicked (GtkToggleButton *button,
++                                                  XfceDisplaySettings *settings)
++{
++    if (gtk_toggle_button_get_active (button)
++        && xfce_display_settings_get_mirrored_state (settings) != MIRRORED_STATE_CLONED)
++        display_settings_minimal_mirror_displays_toggled (button, settings);
++}
++
+ static void
+ display_settings_minimal_extend_displays_toggled (GtkToggleButton *button,
+                                                   XfceDisplaySettings *settings)
+@@ -3290,6 +3301,7 @@
+ 
+     g_signal_handlers_disconnect_by_func (only_display1, display_settings_minimal_only_display_n_toggled, settings);
+     g_signal_handlers_disconnect_by_func (mirror_displays, display_settings_minimal_mirror_displays_toggled, settings);
++    g_signal_handlers_disconnect_by_func (mirror_displays, display_settings_minimal_mirror_displays_clicked, settings);
+     g_signal_handlers_disconnect_by_func (extend_displays, display_settings_minimal_extend_displays_toggled, settings);
+     g_signal_handlers_disconnect_by_func (combobox_extend, display_settings_minimal_combobox_extend_changed, settings);
+     g_signal_handlers_disconnect_by_func (only_display2, display_settings_minimal_only_display_n_toggled, settings);
+@@ -3350,6 +3362,7 @@
+ 
+     g_signal_connect (only_display1, "toggled", G_CALLBACK (display_settings_minimal_only_display_n_toggled), settings);
+     g_signal_connect (mirror_displays, "toggled", G_CALLBACK (display_settings_minimal_mirror_displays_toggled), settings);
++    g_signal_connect (mirror_displays, "clicked", G_CALLBACK (display_settings_minimal_mirror_displays_clicked), settings);
+     g_signal_connect (extend_displays, "toggled", G_CALLBACK (display_settings_minimal_extend_displays_toggled), settings);
+     g_signal_connect (combobox_extend, "changed", G_CALLBACK (display_settings_minimal_combobox_extend_changed), settings);
+     g_signal_connect (only_display2, "toggled", G_CALLBACK (display_settings_minimal_only_display_n_toggled), settings);

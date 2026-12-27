@@ -41,15 +41,22 @@ def po_entries(text):
     return entries
 
 
+LITERAL = r'"(?:[^"\\]|\\.)*"'
+
+
+def marked(name, text):
+    """The strings inside name("..."), also one that is written as several literals on more than one line."""
+    for literals in re.findall(rf"\b{name}\s*\(\s*({LITERAL}(?:\s*{LITERAL})*)\s*\)", text):
+        yield "".join(part[1:-1] for part in re.findall(LITERAL, literals))
+
+
 def source_strings():
     found = set()
     for path in sorted((ROOT / "src" / "launcher").glob("*.[ch]")) + sorted((ROOT / "src" / "appname").glob("*.c")) + \
             sorted((ROOT / "src" / "workspaces").glob("*.c")):
-        text = path.read_text(encoding="utf-8")
-        found.update(re.findall(r'\b_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
+        found.update(marked("_", path.read_text(encoding="utf-8")))
     for path in sorted((ROOT / "src" / "control-center").glob("*.c")):
-        text = path.read_text(encoding="utf-8")
-        found.update(re.findall(r'\bP_\s*\(\s*"((?:[^"\\]|\\.)*)"\s*\)', text))
+        found.update(marked("P_", path.read_text(encoding="utf-8")))
     return found
 
 

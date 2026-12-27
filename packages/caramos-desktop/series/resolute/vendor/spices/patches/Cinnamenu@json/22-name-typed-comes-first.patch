@@ -1,0 +1,55 @@
+An app called exactly what was typed comes first, then those whose name begins so; before, an app opened lately with
+the words among its keywords could stand above it.
+"Trợ năng", the word people know from their telephone, finds the page that Mint calls "Khả năng Truy cập".
+
+--- a/5.8/caramosSearch.js
++++ b/5.8/caramosSearch.js
+@@ -232,6 +232,20 @@
+     return Math.max(...ways.map(([typedWords, worth]) => score(typedWords) * worth));
+ }
+ 
++// How a name stands to what was typed: 2 it is exactly that, 1 it begins with it, 0 neither. Spaces do not count.
++function nameMatch(query, name) {
++    const typed = fold(query).split(SPLIT).join('');
++    const whole = (Array.isArray(name) ? name.join(' ') : fold(name)).split(SPLIT).join('');
++    return typed === '' || !whole.startsWith(typed) ? 0 : whole === typed ? 2 : 1;
++}
++
++// Whether the best of the settings goes above the apps, where they are a group of their own (the Windows Start): Enter
++// opens the first line, and that is the one whose name fits best. apps, settings: [{name}], the best first.
++function settingsFirst(query, apps, settings) {
++    const best = list => Math.max(0, ...list.map(item => nameMatch(query, item.name)));
++    return best(settings) > best(apps);
++}
++
+ // items: [{item, fields, name}]; recent: ids of the apps opened lately, the newest first. The best first.
+ function rank(query, entries, recent = []) {
+     const typedWords = words(query);
+@@ -249,6 +263,8 @@
+         if (position >= 0) {
+             score += RECENT_BONUS * (1 - position / Math.max(recent.length, 1));
+         }
++        // Above everything else the name typed, then the names that begin so, in the language shown or in English.
++        score += Math.max(nameMatch(query, entry.name), nameMatch(query, entry.fields.englishName || ''));
+         results.push({entry, score});
+     }
+     results.sort((a, b) => b.score - a.score || a.entry.name.length - b.entry.name.length ||
+@@ -380,6 +396,7 @@
+     'caramos-app-center.desktop': 'cài ứng dụng, cài phần mềm, cửa hàng, store, microsoft store',
+     'mintsysadm-settings-user.desktop': 'tài khoản, đổi mật khẩu, mật khẩu, user',
+     'cinnamon-settings-power.desktop': 'pin, battery, sạc, tiết kiệm điện',
++    'cinnamon-settings-accessibility.desktop': 'trợ năng, phóng to, đọc màn hình, khuyết tật, accessibility',
+     'blueman-manager.desktop': 'bluetooth, tai nghe không dây, loa không dây',
+     'org.gnome.DiskUtility.desktop': 'usb, ổ cứng, định dạng, format',
+     'cinnamon-settings.desktop': 'control panel, bảng điều khiển, settings',
+@@ -587,8 +604,8 @@
+     return {title: sameProgram ? texts.instead(sameProgram) : texts.section, results};
+ }
+ 
+-const exported = {fold, words, withinOne, wordScore, fieldScore, itemScore, makeFields, rank, textScore, suggest,
+-                  appCenterLink, searchApps, appCenterResults, makeInstalled, THRESHOLD, WEIGHTS, EXTRA_KEYWORDS};
++const exported = {fold, words, withinOne, wordScore, fieldScore, itemScore, makeFields, nameMatch, settingsFirst, rank,
++                  textScore, suggest, appCenterLink, searchApps, appCenterResults, makeInstalled, THRESHOLD, WEIGHTS, EXTRA_KEYWORDS};
+ 
+ if (typeof module !== 'undefined') {
+     module.exports = exported;

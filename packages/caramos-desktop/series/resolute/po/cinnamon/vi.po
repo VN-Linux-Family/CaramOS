@@ -597,3 +597,16 @@ msgstr "cửa sổ, thanh tiêu đề, cạnh, chuyển cửa sổ, danh sách c
 #, c-format
 msgid "“%s” was unplugged before it was safely removed."
 msgstr "“%s” bị rút ra khi chưa được ngắt an toàn."
+
+# The lock screen, in the words of its helper program (patch lock-screen-words).
+msgid "Incorrect password"
+msgstr "Mật khẩu chưa đúng. Bạn thử lại nhé."
+
+msgid "Authentication failed."
+msgstr "Chưa mở khóa được. Bạn kiểm tra lại mật khẩu nhé."
+
+msgid "Not permitted to gain access at this time."
+msgstr "Tài khoản này chưa được phép dùng máy vào lúc này."
+
+msgid "No longer permitted to access the system."
+msgstr "Tài khoản này không còn được phép dùng máy."

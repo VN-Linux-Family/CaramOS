@@ -74,10 +74,14 @@ LnApp *ln_model_lookup (LnModel *model, const char *id);
  * "Đồ họa" -> "do hoa". Free with g_free. */
 char *ln_fold (const char *text);
 
-/* The apps whose search text holds every word of QUERY (folded and split at spaces): names that start with the
- * first word first, apps before settings dialogs, otherwise by name. A new array of borrowed LnApp; empty when
+/* The apps whose search text holds every word of QUERY (folded and split at spaces): the name that is QUERY first, then
+ * those that begin with it, then those that begin with its first word; apps before settings dialogs, otherwise by name. A new array of borrowed LnApp; empty when
  * nothing matches or QUERY is blank. */
 GPtrArray *ln_model_search (LnModel *model, const char *query);
+
+/* How the name of APP, or its own one that a Vietnamese one replaces, stands to QUERY: 2 it is exactly that, 1 it begins
+ * with it, 0 neither. Spaces do not count. */
+int ln_model_name_match (const LnApp *app, const char *query);
 
 /* ---- "Mở gần đây": the apps the launcher opened, the last one first ---- */
 

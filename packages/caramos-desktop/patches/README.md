@@ -23,7 +23,7 @@ them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common`, `cinnamon` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`, `shown-password`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `modal-dialogs`, `vietnamese-screenshot` | GPL-2+ |
+| `cinnamon-common`, `cinnamon` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`, `shown-password`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `modal-dialogs`, `notices`, `lock-screen-words`, `vietnamese-screenshot` | GPL-2+ |
 | `cinnamon-screensaver` | `lock-screen-password` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |

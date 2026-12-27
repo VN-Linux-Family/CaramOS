@@ -735,6 +735,14 @@ class PackageTests(CheckCase):
             self.machine.installed(name)
         self.assertEqual(self.found(), [("behind", "caramos-ky-so")])
 
+    def test_what_the_app_center_makes_here_stays(self) -> None:
+        """The small packages of LINE and Tailscale: built on this computer, so no source has them."""
+        for name in packages.OF_THE_APP_CENTER:
+            self.machine.installed(name)
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertEqual(result.simulation.removals, ())
+
     def test_newer_than_what_the_new_release_has(self) -> None:
         """From a source that somebody has switched off since."""
         self.machine.installed("tool", "5")

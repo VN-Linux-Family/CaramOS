@@ -19,6 +19,9 @@ from .view import Known, UpgradeView
 OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
 # No source has it: caramos-ota brings it from its own releases, the same for both CaramOS, and goes on doing so.
 APP_CENTER = "caramos-app-center"
+# Made on the computer by the App Center, which goes on having them: LINE, and the menu entry of Tailscale. No source has
+# them either, and what they need is in Ubuntu or in a source of their own.
+OF_THE_APP_CENTER = ("caramos-line", "caramos-tailscale")
 # These two are for the way itself: no CaramOS 2 has them.
 FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What was on the computer when it was installed, as dpkg's status then.
@@ -94,7 +97,7 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
             and name not in found.simulation.upgrades and name not in found.simulation.removals]
     old = [name for name in stay if then[name].left_behind()
-           or OURS.fullmatch(name) and name != APP_CENTER and not then[name].addresses]
+           or OURS.fullmatch(name) and name not in (APP_CENTER, *OF_THE_APP_CENTER) and not then[name].addresses]
     behind = [name for name in old if OURS.fullmatch(name) or name in important]
     behind += [name for name in here if name in then and name not in behind and name not in held and then[name].passed_over()]
     if behind:

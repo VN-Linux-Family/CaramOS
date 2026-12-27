@@ -23,6 +23,9 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
     "Screenshot aborted." in English.
   * Super+Shift+S works in Xfce accounts from CaramOS 1.x too: the step for
     those accounts took the old command away and put none in its place.
+  * Super+Shift+S takes pictures also with settings that an account has made
+    in Flameshot on CaramOS 1.x: the new Flameshot refused all of them for one
+    name that it no longer has.
   * Mint's welcome window stays away from accounts that CaramOS 1.0 made.
   * Ctrl+Shift+Esc opens the list of running programs, as on Windows.
   * Cinnamon: the picture of the Start button keeps the size chosen for it;

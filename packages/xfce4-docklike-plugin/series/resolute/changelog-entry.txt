@@ -10,3 +10,5 @@
   * Pinned apps that ask for the administrator's password themselves
     (Exec=pkexec), such as Software Sources, open
     (debian/patches/caramos-start-pkexec-apps.patch).
+  * The panel no longer crashes when it quits with its settings open
+    (debian/patches/caramos-quit-with-settings-open.patch).

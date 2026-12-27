@@ -44,8 +44,9 @@ thanh trong lúc ứng dụng còn mở, rồi đóng ứng dụng. Thanh tác v
 ## CaramOS 2.x (resolute)
 
 Ubuntu 26.04 có sẵn docklike 0.5.1, nhưng cả hai lỗi trên vẫn còn. Gói cho resolute vì vậy là gói của Ubuntu
-(`0.5.1-2`) cộng hai bản vá đã chuyển sang 0.5.1, trong `series/resolute/`. Dựng bằng `make source SERIES=resolute`, số
-`0.5.1-2caramos1`.
+(`0.5.1-2`) cộng hai bản vá đã chuyển sang 0.5.1, trong `series/resolute/`, và `caramos-quit-with-settings-open.patch`:
+panel không còn hỏng khi thoát lúc cửa sổ cài đặt của nó đang mở. Dựng bằng `make source SERIES=resolute`, số
+`0.5.1-2caramos2`.
 
 ## Dùng
 

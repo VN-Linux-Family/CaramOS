@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 20:15+0700\n"
+"POT-Creation-Date: 2026-12-27 22:39+0700\n"
 "PO-Revision-Date: 2026-11-21 01:00+0700\n"
 "Last-Translator: CaramOS\n"
 "Language-Team: Vietnamese\n"
@@ -1432,8 +1432,8 @@ msgstr "Gửi tin nhắn"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:107
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:62
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:274
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:278
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:306
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:313
 msgid "Log out"
 msgstr "Đăng xuất"
 
@@ -1465,7 +1465,7 @@ msgstr "Tắt máy"
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:62
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:328
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:430
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:451
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:486
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:88
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:170
 msgid "Cancel"
@@ -1480,8 +1480,8 @@ msgstr "Cập nhật"
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:109
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:63
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:286
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:321
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:366
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:114
 msgid "Remote help"
 msgstr "Hỗ trợ từ xa"
@@ -2096,7 +2096,8 @@ msgstr "Chuẩn bị một máy, rồi nhân ổ đĩa của máy đó"
 msgid ""
 "Set up one machine as you want it. On it, open CaramOS Business and choose "
 "Prepare a disk image, with an enrolment file. Shut it down and copy its disk "
-"to the others, for example with Clonezilla. Each copy joins the company automatically when it first starts."
+"to the others, for example with Clonezilla. Each copy joins the company "
+"automatically when it first starts."
 msgstr ""
 "Cài đặt một máy theo ý muốn. Trên máy đó, mở CaramOS Doanh nghiệp và chọn "
 "Chuẩn bị tạo ảnh đĩa, kèm một tệp ghép máy. Tắt máy rồi nhân ổ đĩa sang các "
@@ -2318,7 +2319,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/app.py:72
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:144
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:43
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:183
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:216
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:28
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:65
 msgid "CaramOS Business"
@@ -2867,8 +2868,8 @@ msgid "Not everything was taken off"
 msgstr "Chưa gỡ được hết thiết lập của công ty"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:104
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:238
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:485
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:271
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:520
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:136
 msgid "Close"
 msgstr "Đóng"
@@ -2957,8 +2958,8 @@ msgstr "Máy bạn nhận thiết lập của công ty từ máy quản lý đó
 
 #
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:222
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:336
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:338
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:371
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:373
 msgid "Your machine is managed by the company"
 msgstr "Máy bạn do công ty quản lý"
 
@@ -2969,8 +2970,8 @@ msgstr ""
 "được."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:228
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:425
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:438
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:460
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:473
 msgid "Ask IT for help"
 msgstr "Nhờ IT hỗ trợ"
 
@@ -3130,8 +3131,8 @@ msgid ""
 "machine within half a minute, the wallpaper stays as it is. Files on the "
 "server stay there."
 msgstr ""
-"Những gì công ty đặt sẽ được gỡ: thư mục Màn hình nền và Tài liệu trở về máy bạn trong "
-"nửa phút, hình nền giữ như hiện tại. Tệp trên máy chủ vẫn còn ở đó."
+"Những gì công ty đặt sẽ được gỡ: thư mục Màn hình nền và Tài liệu trở về máy "
+"bạn trong nửa phút, hình nền giữ như hiện tại. Tệp trên máy chủ vẫn còn ở đó."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:336
 msgid "Leave"
@@ -3297,7 +3298,7 @@ msgid "No enrolment file found"
 msgstr "Không thấy tệp ghép máy nào"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:476
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:234
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:267
 #, python-format
 msgid "From %s"
 msgstr "Từ %s"
@@ -3469,8 +3470,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/helper.py:85
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:482
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:296
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:298
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:333
 msgid "Allow"
 msgstr "Cho phép"
 
@@ -4006,7 +4007,7 @@ msgid "Everyone logged in sees it in a small window."
 msgstr "Mọi người đang đăng nhập sẽ thấy tin nhắn trong một cửa sổ nhỏ."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:473
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:453
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:488
 msgid "Send"
 msgstr "Gửi"
 
@@ -4388,67 +4389,67 @@ msgstr ""
 msgid "Departments with settings of their own: %s."
 msgstr "Phòng ban có thiết lập riêng: %s."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:226
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:259
 msgid "Message from the company"
 msgstr "Tin nhắn từ công ty"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:236
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:269
 msgid "I have read it"
 msgstr "Đã đọc"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:242
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
 msgid "This machine will shut down in"
 msgstr "Máy sẽ tắt sau"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:242
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
 msgid "This machine will restart in"
 msgstr "Máy sẽ khởi động lại sau"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:243
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
 msgid "You will be logged out in"
 msgstr "Bạn sẽ được đăng xuất sau"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:243
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
 msgid "This machine will go to sleep in"
 msgstr "Máy sẽ ngủ sau"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Shut down now"
 msgstr "Tắt ngay"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Restart now"
 msgstr "Khởi động lại ngay"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Log out now"
 msgstr "Đăng xuất ngay"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:245
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:278
 msgid "Sleep now"
 msgstr "Ngủ ngay"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:251
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:284
 msgid "Save your work now."
 msgstr "Hãy lưu công việc đang làm."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:254
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:287
 #, python-format
 msgid "You can postpone it %d more time."
 msgid_plural "You can postpone it %d more times."
 msgstr[0] "Bạn còn hoãn được %d lần."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:258
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:291
 #, python-format
 msgid "Postpone %d minute"
 msgid_plural "Postpone %d minutes"
 msgstr[0] "Hoãn %d phút"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:307
 msgid "Save your work, then log out"
 msgstr "Lưu việc đang làm rồi đăng xuất"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:308
 msgid ""
 "The company asked this machine to log you out, but an app is busy or has "
 "unsaved work. Anything unsaved will be lost."
@@ -4456,68 +4457,68 @@ msgstr ""
 "Công ty cho máy này đăng xuất, nhưng còn ứng dụng đang bận hoặc có phần chưa "
 "lưu. Đăng xuất bây giờ thì phần chưa lưu sẽ mất."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:279
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:314
 msgid "Stay logged in"
 msgstr "Chưa đăng xuất"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:285
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:320
 msgid "The company's IT"
 msgstr "Bộ phận IT của công ty"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:287
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:322
 #, python-format
 msgid "%s wants to help you remotely"
 msgstr "%s muốn hỗ trợ bạn từ xa"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:288
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
 msgid "They will see your screen but cannot use it."
 msgstr "Họ sẽ thấy màn hình của bạn nhưng không điều khiển được."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:289
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:324
 msgid "They will see your screen and can use the mouse and keyboard."
 msgstr "Họ sẽ thấy màn hình và điều khiển được chuột, bàn phím."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:290
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:325
 msgid "While they help, a small window shows it, with a button to stop."
 msgstr "Trong lúc hỗ trợ, một cửa sổ nhỏ luôn hiện, có nút Dừng."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:293
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:328
 msgid "Refuse"
 msgstr "Từ chối"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:295
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:330
 msgid "Let them only see"
 msgstr "Chỉ cho xem"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:307
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:342
 #, python-format
 msgid "Refuses automatically in %d second."
 msgid_plural "Refuses automatically in %d seconds."
 msgstr[0] "Tự từ chối sau %d giây."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:314
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:349
 msgid "the company's IT"
 msgstr "bộ phận IT của công ty"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:322
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:357
 #, python-format
 msgid "Remote help by %s"
 msgstr "Đang được hỗ trợ từ xa bởi %s"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:358
 msgid "They can see your screen."
 msgstr "Họ đang xem màn hình của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:324
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:359
 msgid "They can see and use your screen."
 msgstr "Họ đang xem và điều khiển máy của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:326
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:361
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:121
 msgid "Stop"
 msgstr "Dừng"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:339
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:374
 #, python-format
 msgid ""
 "The company manages your machine with CaramOS Business, from the machine %s. "
@@ -4526,23 +4527,23 @@ msgstr ""
 "Công ty quản lý máy bạn bằng CaramOS Doanh nghiệp, từ máy %s. Công ty đang "
 "làm những việc sau:"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:347
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:382
 msgid "The company cannot see:"
 msgstr "Công ty không xem được:"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:357
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:364
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:392
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:399
 msgid "I understand"
 msgstr "Đã hiểu"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:360
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:361
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:396
 msgid "Your machine is frozen"
 msgstr "Máy bạn đang đóng băng"
 
 #
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:362
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:397
 msgid ""
 "Your machine undoes every change when it restarts. Save your files on the "
 "shared drive or on a USB drive."
@@ -4550,7 +4551,7 @@ msgstr ""
 "Máy bạn tự xóa mọi thay đổi khi khởi động lại. Hãy lưu tệp vào ổ dùng chung "
 "hoặc USB."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:439
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:474
 msgid ""
 "Write what is wrong in a few words. IT sees it with this machine's name and "
 "your login name, and contacts you."
@@ -4558,15 +4559,15 @@ msgstr ""
 "Ghi vài chữ về việc đang gặp. Bộ phận IT thấy lời nhắn kèm tên máy và tên "
 "đăng nhập của bạn, rồi sẽ liên hệ với bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:443
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:478
 msgid "What is wrong"
 msgstr "Việc đang gặp"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:482
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:517
 msgid "Sent to IT"
 msgstr "Đã gửi cho bộ phận IT"
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:483
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:518
 msgid ""
 "IT will contact you. Keep working, or wait near the machine. Their answers "
 "show in CaramOS Business, under Your requests."
@@ -4574,7 +4575,7 @@ msgstr ""
 "IT sẽ liên hệ với bạn. Bạn cứ làm việc tiếp, hoặc chờ gần máy. Câu trả lời "
 "của IT hiện trong CaramOS Doanh nghiệp, ở mục Yêu cầu của bạn."
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:507
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:542
 #, python-format
 msgid "Could not send: %s"
 msgstr "Không gửi được: %s"
@@ -5272,9 +5273,9 @@ msgid ""
 "server or NAS. Each employee signs in to the server with their own account "
 "the first time."
 msgstr ""
-"Màn hình nền và Tài liệu của mỗi nhân viên là thư mục của họ trên máy chủ hoặc "
-"NAS của công ty. Lần đầu, mỗi nhân viên đăng nhập máy chủ bằng tài khoản của "
-"mình."
+"Màn hình nền và Tài liệu của mỗi nhân viên là thư mục của họ trên máy chủ "
+"hoặc NAS của công ty. Lần đầu, mỗi nhân viên đăng nhập máy chủ bằng tài "
+"khoản của mình."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:227
 #, python-format
@@ -5666,10 +5667,10 @@ msgstr "Bật máy vào giờ đã đặt"
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:806
 msgid ""
-"A machine turns on automatically if it can: before each scheduled shutdown it "
-"sets its own wake-up time, and this machine sends a Wake-on-LAN signal over "
-"the network cable at that time, so it must be on. Some machines need Wake-on-"
-"LAN turned on in their BIOS."
+"A machine turns on automatically if it can: before each scheduled shutdown "
+"it sets its own wake-up time, and this machine sends a Wake-on-LAN signal "
+"over the network cable at that time, so it must be on. Some machines need "
+"Wake-on-LAN turned on in their BIOS."
 msgstr ""
 "Máy tự bật nếu máy hỗ trợ: trước mỗi lần tắt theo lịch, máy tự hẹn giờ bật; "
 "đến giờ, máy quản lý gửi tín hiệu Wake-on-LAN qua dây mạng, nên máy quản lý "
@@ -5933,8 +5934,8 @@ msgid ""
 "Each employee's Desktop and Documents in their own folder on the company's "
 "server or NAS."
 msgstr ""
-"Màn hình nền và Tài liệu của mỗi nhân viên nằm trong thư mục riêng trên máy chủ "
-"hoặc NAS của công ty."
+"Màn hình nền và Tài liệu của mỗi nhân viên nằm trong thư mục riêng trên máy "
+"chủ hoặc NAS của công ty."
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/settings_page.py:30
 msgid "The company's shared folders, ready in every employee's file manager."

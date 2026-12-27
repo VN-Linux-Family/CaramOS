@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 21:38+0700\n"
+"POT-Creation-Date: 2026-12-27 22:40+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1398,8 +1398,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:107
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:62
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:274
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:278
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:306
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:313
 msgid "Log out"
 msgstr ""
 
@@ -1431,7 +1431,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:62
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:328
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:430
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:451
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:486
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:88
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:170
 msgid "Cancel"
@@ -1446,8 +1446,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:109
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:63
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:286
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:321
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:366
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:114
 msgid "Remote help"
 msgstr ""
@@ -2251,7 +2251,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/app.py:72
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:144
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:43
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:183
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:216
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:28
 #: usr/lib/python3/dist-packages/caramos_business/ui/window.py:65
 msgid "CaramOS Business"
@@ -2785,8 +2785,8 @@ msgid "Not everything was taken off"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:104
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:238
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:485
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:271
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:520
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:136
 msgid "Close"
 msgstr ""
@@ -2859,8 +2859,8 @@ msgid "Your machine takes the company's settings from that admin machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:222
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:336
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:338
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:371
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:373
 msgid "Your machine is managed by the company"
 msgstr ""
 
@@ -2869,8 +2869,8 @@ msgid "What the company has turned on here, and what it never sees."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:228
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:425
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:438
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:460
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:473
 msgid "Ask IT for help"
 msgstr ""
 
@@ -3159,7 +3159,7 @@ msgid "No enrolment file found"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:476
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:234
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:267
 #, python-format
 msgid "From %s"
 msgstr ""
@@ -3317,8 +3317,8 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/helper.py:85
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:482
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:296
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:298
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:333
 msgid "Allow"
 msgstr ""
 
@@ -3823,7 +3823,7 @@ msgid "Everyone logged in sees it in a small window."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:473
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:453
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:488
 msgid "Send"
 msgstr ""
 
@@ -4195,184 +4195,184 @@ msgstr ""
 msgid "Departments with settings of their own: %s."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:226
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:259
 msgid "Message from the company"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:236
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:269
 msgid "I have read it"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:242
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
 msgid "This machine will shut down in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:242
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
 msgid "This machine will restart in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:243
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
 msgid "You will be logged out in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:243
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
 msgid "This machine will go to sleep in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Shut down now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Restart now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:244
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:277
 msgid "Log out now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:245
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:278
 msgid "Sleep now"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:251
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:284
 msgid "Save your work now."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:254
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:287
 #, python-format
 msgid "You can postpone it %d more time."
 msgid_plural "You can postpone it %d more times."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:258
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:291
 #, python-format
 msgid "Postpone %d minute"
 msgid_plural "Postpone %d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:275
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:307
 msgid "Save your work, then log out"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:276
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:308
 msgid ""
 "The company asked this machine to log you out, but an app is busy or has "
 "unsaved work. Anything unsaved will be lost."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:279
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:314
 msgid "Stay logged in"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:285
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:320
 msgid "The company's IT"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:287
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:322
 #, python-format
 msgid "%s wants to help you remotely"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:288
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
 msgid "They will see your screen but cannot use it."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:289
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:324
 msgid "They will see your screen and can use the mouse and keyboard."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:290
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:325
 msgid "While they help, a small window shows it, with a button to stop."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:293
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:328
 msgid "Refuse"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:295
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:330
 msgid "Let them only see"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:307
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:342
 #, python-format
 msgid "Refuses automatically in %d second."
 msgid_plural "Refuses automatically in %d seconds."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:314
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:349
 msgid "the company's IT"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:322
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:357
 #, python-format
 msgid "Remote help by %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:323
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:358
 msgid "They can see your screen."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:324
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:359
 msgid "They can see and use your screen."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:326
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:361
 #: usr/lib/python3/dist-packages/caramos_business/ui/remote.py:121
 msgid "Stop"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:339
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:374
 #, python-format
 msgid ""
 "The company manages your machine with CaramOS Business, from the machine %s. "
 "This is what it does:"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:347
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:382
 msgid "The company cannot see:"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:357
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:364
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:392
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:399
 msgid "I understand"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:360
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:361
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:396
 msgid "Your machine is frozen"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:362
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:397
 msgid ""
 "Your machine undoes every change when it restarts. Save your files on the "
 "shared drive or on a USB drive."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:439
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:474
 msgid ""
 "Write what is wrong in a few words. IT sees it with this machine's name and "
 "your login name, and contacts you."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:443
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:478
 msgid "What is wrong"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:482
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:517
 msgid "Sent to IT"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:483
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:518
 msgid ""
 "IT will contact you. Keep working, or wait near the machine. Their answers "
 "show in CaramOS Business, under Your requests."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:507
+#: usr/lib/python3/dist-packages/caramos_business/ui/prompts.py:542
 #, python-format
 msgid "Could not send: %s"
 msgstr ""

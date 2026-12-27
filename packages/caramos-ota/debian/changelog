@@ -109,6 +109,11 @@ caramos-ota (2.0.0-0caramos1) resolute; urgency=medium
     with a name of one line stood lower.
   * A screen that does not tell its name is "Màn hình chưa rõ tên", not
     "Không hiểu màn hình".
+  * CaramOS Looks: the apps a person pinned to the bar stay as they left
+    them, whatever is changed there: a size, a colour or the whole look. A
+    change of the icons' size put the look's own apps back. Pins that nobody
+    touched still go with the look.
+  * Xfce: "cỡ icon" in the Start menu finds CaramOS Looks first, then "Bảng".
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 00:59:11 +0700
 

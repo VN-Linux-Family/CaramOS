@@ -1506,6 +1506,21 @@ def write_rc(path, values):
     path.write_text("[user]\n" + "".join(f"{k}={v}\n" for k, v in values.items()), encoding="utf-8")
 
 
+def pins_now():
+    """The apps pinned to the dock as they are now, as desktop ids; None when docklike's file does not say."""
+    pinned = (read_rc(DOCKLIKE) or docklike_defaults()).get("pinned")
+    return None if pinned is None else pin_ids(pinned)
+
+
+def pins_default():
+    return pin_ids(docklike_defaults().get("pinned"))
+
+
+def pin_ids(pinned):
+    """docklike's "pinned" ("firefox;nemo;") as desktop ids."""
+    return [p if p.endswith(".desktop") else f"{p}.desktop" for p in str(pinned or "").split(";") if p.strip()]
+
+
 def docklike_values(dock):
     """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical", "top"}), or
     CaramOS's own (dock None) with the account's pins kept."""

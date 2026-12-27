@@ -247,6 +247,9 @@ fi
 # thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
 # Chữ đó có khi ra muộn hơn, hoặc trang điền tên khi người dùng chọn gợi ý bằng phím mũi tên. Vì vậy, bất cứ lúc nào chữ vừa gõ
 # đứng hai lần liền nhau ở cuối ô, không có dấu cách ở giữa, thì cũng bỏ bớt một.
+# Gõ tên thành phố thì không bao giờ có danh sách để chọn, và nhấn Enter không có gì xảy ra: GTK chỉ mở danh sách của nó sau một lần nhấn phím, mà bộ gõ giữ
+# phím lại; trang web nó hỏi không còn trả lời gì; danh sách sẵn trong máy thì chỉ có tên nước. Sửa: một danh sách riêng ngay trên ô, tìm trong các thành phố có
+# sẵn trên máy, theo tên thành phố hay tên nước, có dấu hay không dấu, tính cả chữ bộ gõ đang giữ; Enter chọn thành phố đầu tiên. Không hỏi trang web nữa.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -257,6 +260,7 @@ source = path.read_text(encoding="utf-8")
 bangkok = "# CaramOS: Bangkok for an address in Vietnam"
 word = "# CaramOS: a word still being typed"
 twice = "# CaramOS: the word typed last stands there twice"
+cities = "# CaramOS: the list of cities"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -331,6 +335,87 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
         self.city_entry.connect('preedit-changed', self.note_half_typed)
         self.city_entry.connect('changed', self.note_twice)
 """),
+), cities: (
+    ("""            word, self.half_typed = self.half_typed, ''
+            self.city_entry.set_text(loc.human_zone)
+""", """            word, self.half_typed = self.half_typed, ''
+            self.city_chosen = loc.human_zone
+            self.city_popover.popdown()
+            if word:  # without the focus the input method lets go of it: else it is drawn behind the name
+                self.city_entry.get_toplevel().set_focus(None)
+            self.city_entry.set_text(loc.human_zone)
+"""),
+    ("""    def changed(self, entry):
+""", """    def cities(self, text):
+        \"\"\"[(country, place)] for what is typed, with or without accents: those whose city begins with it come first.\"\"\"
+        import unicodedata
+
+        def plain(name):
+            name = unicodedata.normalize('NFD', name.lower().replace('đ', 'd').replace('Đ', 'd'))
+            return ''.join(c for c in name if not unicodedata.combining(c)).strip()
+
+        language = icu.Locale(os.environ.get('LANG', 'en_US').split('.')[0])
+        wanted, found = plain(text), []
+        for loc in self.tzdb.locations:
+            country = icu.Locale('_' + loc.country).getDisplayCountry(language) or loc.human_country
+            city, others = plain(loc.human_zone), [country, loc.human_country]
+            if loc.zone == 'Asia/Ho_Chi_Minh':
+                others += ['Sài Gòn', 'Hà Nội', 'Hanoi', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'Huế']
+            if city.startswith(wanted):
+                found.append((0, city, country, loc))
+            elif ' ' + wanted in ' ' + city or any(plain(other).startswith(wanted) for other in others):
+                found.append((1, city, country, loc))
+        return [(country, loc) for _rank, _city, country, loc in sorted(found, key=lambda row: row[:2])] if wanted else []
+
+    def typed(self):
+        \"\"\"What stands in the box, with the word that the input method still holds.\"\"\"
+        text = self.city_entry.get_text()
+        start, end = self.city_entry.get_selection_bounds() or [self.city_entry.get_position()] * 2
+        return text[:start] + self.half_typed + text[end:] if self.half_typed else text
+
+    def list_cities(self, *_args):
+        \"\"\"A list of our own: GTK opens that of its completion only after a key press, and an input method hides those.\"\"\"
+        self.timeout_id = 0
+        text = self.typed()
+        self.cities_shown = [] if text == self.city_chosen else self.cities(text)[:6]
+        for row in self.city_list.get_children():
+            self.city_list.remove(row)
+        for country, loc in self.cities_shown:
+            label = Gtk.Label(label='%s (%s)' % (loc.human_zone, country), xalign=0, margin=6)
+            row = Gtk.ListBoxRow(can_focus=False)
+            row.add(label)
+            self.city_list.add(row)
+        self.city_list.show_all()
+        if self.cities_shown and self.city_entry.has_focus():
+            self.city_popover.popup()
+        else:
+            self.city_popover.popdown()
+
+    def city_clicked(self, _list, row):
+        self.tzmap.set_timezone(self.cities_shown[row.get_index()][1].zone)
+
+    def enter_pressed(self, entry):
+        text = entry.get_text()
+        found = text != self.city_chosen and self.cities(text)
+        if found:
+            entry.stop_emission_by_name('activate')
+            self.tzmap.set_timezone(found[0][1].zone)
+
+    def changed(self, entry):
+"""),
+    ("""            self.timeout_id = GLib.timeout_add(300, self.changed, entry)
+""", """            self.timeout_id = GLib.timeout_add(300, self.list_cities)
+"""),
+    ("""        self.half_typed = ''
+        self.last_word = ''""", f"""        self.city_chosen, self.cities_shown = '', []  {cities}
+        self.city_list = Gtk.ListBox(can_focus=False, selection_mode=Gtk.SelectionMode.NONE)
+        self.city_list.connect('row-activated', self.city_clicked)
+        self.city_popover = Gtk.Popover(relative_to=self.city_entry, modal=False, position=Gtk.PositionType.TOP)
+        self.city_popover.add(self.city_list)
+        self.city_entry.connect('activate', self.enter_pressed)
+        self.city_entry.connect('preedit-changed', lambda entry, _word: queue_entry_changed(entry))
+        self.half_typed = ''
+        self.last_word = ''"""),
 )}
 for marker, changes in fixes.items():
     if marker in source:

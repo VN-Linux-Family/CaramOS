@@ -190,6 +190,7 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("ubi-timezone.py", "# CaramOS: a word still being typed"),
                              ("ubi-timezone.py", "# CaramOS: the word typed last stands there twice"),
+                             ("ubi-timezone.py", "# CaramOS: the list of cities"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -298,7 +299,7 @@ class InstallerHookTests(unittest.TestCase):
             """GtkEntry with an input method that commits `word` once the text was set."""
 
             text = ""
-            set_position = mock.Mock()
+            set_position = get_toplevel = mock.Mock()
 
             def set_text(self, text: str) -> None:
                 self.text = text
@@ -313,7 +314,7 @@ class InstallerHookTests(unittest.TestCase):
                 glib.reset_mock()
                 installer = names["PageGtk"]()
                 installer.controller, installer.tzdb, installer.city_entry = mock.Mock(), mock.Mock(), Entry()
-                installer.half_typed = ""
+                installer.half_typed, installer.city_popover = "", mock.Mock()
                 installer.tzdb.get_loc.return_value.human_zone = "Ho Chi Minh"
                 if half_typed and hasattr(installer, "note_half_typed"):
                     installer.note_half_typed(installer.city_entry, half_typed)
@@ -369,6 +370,73 @@ class InstallerHookTests(unittest.TestCase):
             self.assertFalse(call.args[1](*call.args[2:]), "once")
         self.assertEqual("Hồ Chí Minh", installer.city_entry.set_text.call_args.args[0])
         self.assertEqual(2, installer.city_entry.set_text.call_count)
+
+    def city_page(self) -> mock.Mock:
+        """The page of the map without its window. What is typed is in `city_entry.text`, the word of the input method in `half_typed`."""
+
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        page.bases, page.body = [], [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name not in ("__init__", "setup_page")]
+        countries = {"VN": "Việt Nam", "JP": "Nhật Bản", "AU": "Úc"}
+        icu = mock.Mock(**{"Locale.side_effect": lambda name: mock.Mock(**{"getDisplayCountry.return_value": countries.get(name[1:])})})
+        names = {"GLib": mock.Mock(), "Gtk": mock.Mock(), "icu": icu, "os": mock.Mock(environ={"LANG": "vi_VN.UTF-8"})}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        installer = names["PageGtk"]()
+        entry = mock.Mock(text="", selected=())
+        entry.has_focus.return_value = True
+        entry.get_text.side_effect = lambda: entry.text
+        entry.get_selection_bounds.side_effect = lambda: entry.selected
+        entry.get_position.side_effect = lambda: len(entry.text)
+        entry.set_text.side_effect = lambda text: setattr(entry, "text", text)
+        places = [mock.Mock(zone=zone, country=country, human_country="-", human_zone=zone.split("/")[1].replace("_", " "))
+                  for zone, country in (("Asia/Ho_Chi_Minh", "VN"), ("Asia/Tokyo", "JP"), ("Australia/Hobart", "AU"))]
+        installer.city_entry, installer.controller = entry, mock.Mock()
+        installer.city_popover, installer.city_list = mock.Mock(), mock.Mock(**{"get_children.return_value": []})
+        installer.tzdb = mock.Mock(locations=places, **{"get_loc.side_effect": lambda zone: next(p for p in places if p.zone == zone)})
+        installer.tzmap = mock.Mock(**{"set_timezone.side_effect": lambda zone: installer.select_city(
+            None, mock.Mock(**{"get_property.return_value": zone}))})
+        installer.half_typed = installer.last_word = installer.city_chosen = ""
+        return installer
+
+    def test_the_list_of_cities_comes_and_without_a_network_too(self) -> None:
+        """No list ever came: GTK opens its own only after a key press, which an input method hides; the site that was asked
+        for cities sends nothing any more, and the installer's own list had countries only."""
+
+        installer = self.city_page()
+        for typed, word, cities in (("tok", "", ["Tokyo"]), ("", "tok", ["Tokyo"]), ("hồ ", "chí", ["Ho Chi Minh"]), ("ho", "", ["Ho Chi Minh", "Hobart"]),
+                                    ("nhat ", "ban", ["Tokyo"]), ("Hà Nội", "", ["Ho Chi Minh"]), ("đà n", "", ["Ho Chi Minh"]),
+                                    ("minh", "", ["Ho Chi Minh"]), ("xyz", "", []), ("", "", [])):
+            with self.subTest(typed=typed, word=word):
+                installer.city_popover.reset_mock()
+                installer.city_entry.text, installer.half_typed = typed, word
+                installer.list_cities()
+                self.assertEqual([place.human_zone for _country, place in installer.cities_shown], cities)
+                (installer.city_popover.popup if cities else installer.city_popover.popdown).assert_called_once_with()
+        installer.city_entry.text, installer.half_typed, installer.city_entry.selected = "Ho Chi Minh", "tok", (0, 11)
+        self.assertEqual("tok", installer.typed(), "the word takes the place of what is selected")
+
+    def test_enter_or_a_click_takes_a_city(self) -> None:
+        installer = self.city_page()
+        entry = installer.city_entry
+        entry.text = "tokyo"
+        installer.enter_pressed(entry)
+        self.assertEqual((installer.timezone, entry.text), ("Asia/Tokyo", "Tokyo"))
+        entry.stop_emission_by_name.assert_called_once_with("activate")
+        installer.city_popover.reset_mock()
+        installer.list_cities()   # the page wrote the name itself: no list for it
+        installer.city_popover.popup.assert_not_called()
+        installer.enter_pressed(entry)   # the city is chosen: Enter does what it always did
+        entry.stop_emission_by_name.assert_called_once()
+        entry.text = "xyz"
+        installer.enter_pressed(entry)
+        self.assertEqual(installer.timezone, "Asia/Tokyo")
+        entry.text, installer.half_typed = "", "ho"
+        installer.list_cities()
+        entry.get_toplevel.return_value.set_focus.side_effect = lambda _none: entry.set_text(entry.text + "ho")
+        installer.city_clicked(None, mock.Mock(**{"get_index.return_value": 1}))
+        entry.get_toplevel.return_value.set_focus.assert_called_once_with(None)
+        self.assertEqual((installer.timezone, entry.text), ("Australia/Hobart", "Hobart"))
 
     # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
     CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }

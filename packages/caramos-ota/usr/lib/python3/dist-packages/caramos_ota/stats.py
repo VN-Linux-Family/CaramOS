@@ -29,11 +29,11 @@ What is sent
       1.7.0.2): another package is, and apt installs nothing until it is repaired. "up-byhand" (from
       1.7.0.2) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
       and CaramOS does not update there (release.moved_by_mint).
-    - series (from 1.7.0.3): the Ubuntu release that the computer stands on, "noble", or "resolute" on one that Mint's
+    - series (from 1.7.0.4): the Ubuntu release that the computer stands on, "noble", or "resolute" on one that Mint's
       tool moved;
-    - up (from 1.7.0.3), only while the site asks for it: what stands in the way of the upgrade to CaramOS 2, codes such
+    - up (from 1.7.0.4), only while the site asks for it: what stands in the way of the upgrade to CaramOS 2, codes such
       as "disk" or "nvidia470" (upgrade_look.py), as the look of today or yesterday found them. An empty list: nothing;
-    - upgrade (from 1.7.0.3), for 30 days after an upgrade to CaramOS 2 ended here: how, in one word ("went-back").
+    - upgrade (from 1.7.0.4), for 30 days after an upgrade to CaramOS 2 ended here: how, in one word ("went-back").
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When

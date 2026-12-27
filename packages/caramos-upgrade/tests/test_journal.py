@@ -19,7 +19,7 @@ class SchemaTests(unittest.TestCase):
     def test_the_schemas_stay(self) -> None:
         """apt may bring a newer caramos-upgrade in the middle of an upgrade: the upgrade itself installs the packages of 2.0,
         and caramos-ota updates it on 2.0 within the 30 days of the way back. A journal of another SCHEMA cannot be read then,
-        and the computer can only go back (journal.read, offline-report section 7); a mark of the way back of another SCHEMA
+        and the computer can only go back (journal.read); a mark of the way back of another SCHEMA
         is no way back at all (wayback.exists, back.py). So neither changes during CaramOS 2: a new field gets a default
         value, and the reading of an old file stays as it is."""
         self.assertEqual((journal.SCHEMA, back.SCHEMA), (1, 1))

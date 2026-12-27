@@ -33,7 +33,7 @@ class InstallerSlidesTest(unittest.TestCase):
         self.assertTrue((SLIDES / "slides/l10n/vi").is_dir())
 
     def test_the_slides_promise_nothing_that_is_not_true(self):
-        """The slide about updates said "miễn nhiễm hoàn toàn với virus" and "Bảo Mật Tuyệt Đối" (final-1703); no system is."""
+        """The slide about updates said "miễn nhiễm hoàn toàn với virus" and "Bảo Mật Tuyệt Đối"; no system is."""
         for path in sorted((SLIDES / "slides").rglob("*.html")):
             text = path.read_text(encoding="utf-8").lower()
             for words in ("miễn nhiễm", "tuyệt đối", "immune", "absolute"):

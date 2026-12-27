@@ -643,7 +643,7 @@ test_set_only_when_changed (void)
   g_object_unref (image);
 }
 
-/* IN-14 of batch 1: a part with a long list (the Wi-Fi networks) on a low screen (1366x768) made the Control Center
+/* A part with a long list (the Wi-Fi networks) on a low screen (1366x768) made the Control Center
  * taller than the screen. The list now gets the room it is given and scrolls, and as much as all its rows otherwise. */
 static void
 test_inline_card_list_takes_the_room_it_is_given (void)

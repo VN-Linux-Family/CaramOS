@@ -58,14 +58,28 @@ def nvidia(root: Path, states: dict[str, tuple[str, str]]) -> int | None:
 
 def lab(root: Path) -> str | None:
     """The part of this computer in a school lab with Veyon, or None. Set up by CaramOS's lab program, or by hand: then
-    the keys tell."""
+    the keys tell. The same rule as caramos-ota's (caramos_ota.upgrade_offer.lab_role), which decides whether the computer
+    may go, so that the window's words agree with it: a lab program's file that cannot be read makes a pupil's computer,
+    and anything in a folder of Veyon's keys counts."""
+    if _lab_program_unreadable(root):
+        return "student"
     software, role = _lab_program(root)
-    if software == "veyon" and role:
-        return role
+    if role:   # a lab with Epoptes is none with Veyon, whatever keys an earlier one left: epoptes() tells it
+        return None if software == "epoptes" else role
     for role, folder in (("teacher", "private"), ("student", "public")):
-        if any((root / VEYON_KEYS / folder).glob("*/key")):
+        if any((root / VEYON_KEYS / folder).glob("*")):
             return role
     return None
+
+
+def _lab_program_unreadable(root: Path) -> bool:
+    """Whether the lab program's file is there but cannot be read as its state."""
+    try:
+        return not isinstance(json.loads((root / LAB).read_text(encoding="utf-8")), dict)
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        return True
 
 
 def epoptes(root: Path) -> str | None:

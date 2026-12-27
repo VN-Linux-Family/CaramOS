@@ -89,7 +89,7 @@ class AgainTests(unittest.TestCase):
                                                          (computer.base / "calls").read_text(encoding="utf-8").splitlines()])
 
     def test_a_script_that_never_ends(self) -> None:
-        """rev-batch-1x: it held the start of the computer for ever. It is ended, with what it started, and the others still
+        """A script that never ends held the start of the computer for ever. It is ended, with what it started, and the others still
         run; both programs, through `inside` too (caramos-upgrade's again.py is this one)."""
         root, work = self.tmp / "root", self.tmp / "work"
         (root / "var/lib/dpkg/info").mkdir(parents=True)

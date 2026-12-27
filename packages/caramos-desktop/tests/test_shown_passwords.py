@@ -12,7 +12,7 @@ Two of Cinnamon's boxes lose both when the person shows the text:
 The patches (patches/shown-password, patches/lock-screen-password) are applied here to the packages' own files of
 tests/data/mint-22.3, and the changed code runs against a stand-in for Gtk that records what the boxes are told:
 GitHub's runners have no GTK of Cinnamon's. That the purpose keeps Lotus out was seen on the public 1.7.0 in the lab
-(plan-small/shown-passwords-report.md of the 1.7.0 work).
+(seen while 1.7.0 was tried).
 """
 
 from __future__ import annotations

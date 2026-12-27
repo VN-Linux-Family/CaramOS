@@ -381,6 +381,10 @@ class PrintQueueWindowTests(unittest.TestCase):
         catalog = (ROOT / "po/system-config-printer/vi_VN.po").read_text(encoding="utf-8")
         for text in ("Refresh job list", "_Refresh", "Show completed jobs", "Show _completed jobs"):
             self.assertRegex(catalog, rf'\nmsgid "{text}"\nmsgstr ".+"\n')
+        # The window of the printers: "Printers - localhost" and "Add" were English (no Vietnamese in the language pack).
+        self.assertIn('\nmsgid "Printers - %s"\nmsgstr "Máy in - %s"\n', catalog)
+        self.assertIn('\nmsgid "Add"\nmsgstr "Thêm"\n', catalog)
+        self.assertIn('\nmsgid "Connect"\nmsgstr "Kết nối"\n', catalog)
 
     def test_the_menu_entry(self) -> None:
         text = DESKTOP_FILE.read_text(encoding="utf-8")

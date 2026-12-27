@@ -24,3 +24,14 @@ msgstr "Hiện cả những lệnh đã in xong"
 
 msgid "Show _completed jobs"
 msgstr "Hiện lệnh đã in _xong"
+
+# The window of the printers (Printers in the menu): its title, its first button, and the button beside "Khởi động dịch
+# vụ" while the printing service is not running. Ubuntu's language pack has no Vietnamese for these.
+msgid "Printers - %s"
+msgstr "Máy in - %s"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Connect"
+msgstr "Kết nối"

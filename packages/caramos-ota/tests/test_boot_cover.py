@@ -65,7 +65,7 @@ class CoverTests(unittest.TestCase):
         self.assertLessEqual(cover.SHARE, 0.1)
 
     def test_the_share_holds_on_a_very_slow_computer_and_one_slow_frame_does_not_count(self):
-        """rev-cover: with a floor of a frame a second, a frame of 2 s came right after the one before (all the
+        """With a floor of a frame a second, a frame of 2 s came right after the one before (all the
         server's time), and one frame of 2 s among quick ones kept the logo at one frame a second for five frames."""
         for cost in (0.1, 0.5, 2.0):
             self.assertGreaterEqual(cover.pace([cost] * 5) * cover.SHARE, cost - 1e-9)
@@ -160,7 +160,7 @@ class LockedScreenTests(unittest.TestCase):
         self.assertEqual(self.xset(""), [])
 
     def test_not_after_a_logout_that_left_programs_behind(self):
-        """rev-batch-1x: logind lists the session that is closing for a while; nobody is logged in."""
+        """After a logout that leaves processes behind, logind lists the session that is closing for a while; nobody is logged in."""
         self.assertEqual(self.xset("c4:user:closing"), [])
         self.assertEqual(self.xset("c5:greeter:online c4:user:closing"), [])
 

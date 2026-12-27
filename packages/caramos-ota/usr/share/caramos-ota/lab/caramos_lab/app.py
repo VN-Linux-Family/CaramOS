@@ -136,7 +136,7 @@ def _remember_room(pid: int, room: list[str] | None, remembered: Path) -> None:
 def open_console(backend: str, *, config: Path = VEYON_CONFIG, proc: Path = Path("/proc"),
                  remembered: Path = MASTER_ROOM) -> str:
     """Veyon Master, or Epoptes with the epoptes group the teacher joined before their next login. A Veyon Master that
-    is open already is not opened a second time (LAB-7 of batch 1): what to tell the teacher then, else ""."""
+    is open already is not opened a second time: what to tell the teacher then, else ""."""
 
     if backend == VEYON:
         found = master_process(proc)

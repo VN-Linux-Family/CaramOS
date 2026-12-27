@@ -182,7 +182,7 @@ class RepairTests(unittest.TestCase):
                     self.assertNotIn("free", self.steps)
 
     def test_a_kernel_finished_by_hand_without_its_driver_is_not_started_next(self) -> None:
-        # UP-3 of batch 1: "RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a" first, then this command.
+        # "RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a" first, then this command.
         self.assertEqual(EXIT_OK, self.repair())
         self.hold.assert_called_once()
         self.hold.reset_mock()

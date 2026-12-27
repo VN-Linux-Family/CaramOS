@@ -15,6 +15,8 @@ from .series import BY_UBUNTU
 # this computer is then CaramOS's own upgrade, not Mint's tool, and every update waits for it.
 UPGRADING = Path("/var/lib/caramos/upgrading")
 UPGRADE_PROGRAM = Path("/usr/bin/caramos-upgrade")
+# Held while one of its programs works or has its window open (caramos_upgrade.only_one).
+UPGRADE_LOCK = Path("/run/caramos-upgrade.lock")
 MINT_FOLDER = Path("/var/lib/linuxmint")
 
 

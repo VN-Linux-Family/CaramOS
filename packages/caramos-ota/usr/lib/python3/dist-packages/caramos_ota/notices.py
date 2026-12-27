@@ -7,7 +7,7 @@ computer and shows each one once to each user (notices_window), in the session's
 
 Meant for this computer: its CaramOS version (VERSION in /etc/caramos-release) within the notice's bounds, its edition
 (Cinnamon or Xfce), and its state when the notice asks for one: an update waiting to be installed, or updates failing
-(the last automatic update failed, or no successful daily check for 3 days on a computer up for 2 hours). From 1.7.0.3
+(the last automatic update failed, or no successful daily check for 3 days on a computer up for 2 hours). From 1.7.0.4
 also what the daily look before an upgrade to CaramOS 2 found (upgrade_look.py): nothing in its way, or something;
 neither on a computer that has not looked. And whether Linux Mint's own tool moved the computer to the next Mint.
 

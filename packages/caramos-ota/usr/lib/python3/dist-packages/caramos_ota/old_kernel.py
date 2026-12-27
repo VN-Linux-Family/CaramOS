@@ -190,7 +190,7 @@ def _only_for_some_kernels(module: str) -> bool:
 def hold(run: Run, *, running: str | None = None) -> bool:
     """With a whole dpkg: the newest kernel is installed, but a driver that the running kernel uses is not built for it.
     So it is after `RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a` by hand, which finishes the kernel without the
-    driver (UP-3 of batch 1). The computer goes on starting the running kernel, as free() has it, until look_again()
+    driver. The computer goes on starting the running kernel, as free() has it, until look_again()
     sees the driver built. Only before the computer was started with the newest kernel: then the driver is not there
     already, and this does not choose another kernel for the person. True when the boot menu was written so."""
 

@@ -120,7 +120,7 @@ class OldKernelTests(unittest.TestCase):
         return old_kernel.hold(self.run_, running=running)
 
     def test_a_kernel_finished_by_hand_without_the_driver_is_not_started_next(self) -> None:
-        """UP-3 of batch 1: RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a finished the kernel without evdi."""
+        """RELEASE_UPGRADE_IN_PROGRESS=1 dpkg --configure -a finished the kernel without evdi."""
 
         with patch.object(old_kernel, "_newest", return_value=NEW):
             self.assertTrue(self.hold())
@@ -136,7 +136,7 @@ class OldKernelTests(unittest.TestCase):
             self.assertEqual("", old_kernel.kept())
 
     def test_the_newest_kernel_started_by_hand_stands(self) -> None:
-        """rev-batch-1x: the driver does not build (its headers are missing), and the person picked the newest kernel
+        """The driver does not build (its headers are missing), and the person picked the newest kernel
         under "Advanced options" once. The old kernel went on starting at every later start; now the choice stands, and
         DKMS's switch stays while the driver does not build."""
 

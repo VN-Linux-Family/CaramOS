@@ -271,7 +271,7 @@ class StartTests(EngineCase):
 
     def test_a_source_that_does_not_answer_after_the_yes(self) -> None:
         """The CaramOS PPA is away at the look after the download: the result with "Thử lại", not the same offer again
-        and again for as long as the server is away (rev-517-tail S4-4)."""
+        and again for as long as the server is away."""
         address = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"
         for code, detail, ends in (("source", address, True), ("offline", "", True), ("disk", "/", False)):
             with self.subTest(code=code):

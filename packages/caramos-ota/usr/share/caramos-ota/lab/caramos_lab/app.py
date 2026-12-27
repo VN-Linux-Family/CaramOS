@@ -258,7 +258,12 @@ def build_window(app):
             self.toasts.set_child(self.nav)
             self.set_content(self.toasts)
             self.server: pairing.TeacherServer | None = None
+            # caramos-lab-helper add-computers: one for the life of the window, so one password (adder_start).
             self.adder: Gio.Subprocess | None = None
+            self.adder_room: str | None = None
+            self.adder_waiting: dict[str, pairing.Student] = {}   # registered, not in Veyon's room yet
+            self.adder_refused = False
+            self.pairing_view: dict | None = None                   # what the open pairing page shows (start_pairing)
             self.software: Gtk.Widget | None = None
             self.epoptes_gone = False
             self.connect("close-request", self.on_close)
@@ -450,6 +455,9 @@ def build_window(app):
             dialog.present()
 
         def left_lab(self, state: dict) -> None:
+            self.adder_stop()
+            self.adder_waiting.clear()
+            self.adder_refused = False
             # This account's screen lock and sleep come back as they were; other accounts get theirs at their next
             # login (caramos-lab --session).
             threading.Thread(target=awake.restore, daemon=True).start()
@@ -643,34 +651,27 @@ def build_window(app):
                 count.set_label(ngettext("{count} computer paired.", "{count} computers paired.",
                                          len(rows)).format(count=len(rows)))
 
+            def show_refused(refused: bool) -> None:
+                adder_problem.set_visible(refused)
+
             if backend == VEYON:
-                # One root process for the whole page: each student is added to Veyon's room as it pairs.
-                self.adder = Gio.Subprocess.new(["pkexec", HELPER, "add-computers", "--room", room],
-                                                Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE)
-                stream = Gio.DataInputStream.new(self.adder.get_stdout_pipe())
-
-                def read(_stream, task) -> None:
-                    try:
-                        line, _length = stream.read_line_finish_utf8(task)
-                    except GLib.Error:
-                        return
-                    if line is None:
-                        return
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        event = {}
-                    if event.get("event") == "added":
-                        show_student(pairing.Student(event["name"], event["ip"], event["mac"]), True)
-                    stream.read_line_async(GLib.PRIORITY_DEFAULT, None, read)
-
-                stream.read_line_async(GLib.PRIORITY_DEFAULT, None, read)
+                adder_problem = Adw.Banner(title=_("The students' computers that paired are not in the room yet, because "
+                                                   "the password was not given."), button_label=_("Try again"),
+                                           revealed=True, visible=False)
+                adder_problem.connect("button-clicked", lambda *_args: self.adder_start(room, again=True))
+                box.prepend(adder_problem)
+                self.pairing_view = {"student": show_student, "refused": show_refused}
+                for student in self.adder_waiting.values():
+                    show_student(student, False)
+                if self.adder_refused:
+                    show_refused(True)
+                else:
+                    self.adder_start(room)
 
             def registered(student: pairing.Student) -> bool:
                 show_student(student, backend != VEYON)
-                if self.adder is not None:
-                    line = json.dumps(student.as_json()) + "\n"
-                    self.adder.get_stdin_pipe().write_bytes(GLib.Bytes.new(line.encode("utf-8")), None)
+                if backend == VEYON:
+                    self.adder_send(room, student)
                 return False
 
             try:
@@ -683,18 +684,103 @@ def build_window(app):
                 count.add_css_class("error")
 
         def stop_pairing(self) -> None:
+            """The page goes: no more students pair. The helper stays (adder_start), with what it is still adding."""
             if self.server is not None:
                 self.server.stop()
                 self.server = None
-            if self.adder is not None:
+            self.pairing_view = None
+
+        # ---- adding the paired students to Veyon's room --------------------------------------------------------
+
+        def adder_start(self, room: str, again: bool = False) -> None:
+            """One caramos-lab-helper add-computers for the life of the window: pkexec asks for the password once, the
+            first time the pairing page opens (the helper opens the firewall's ports for it), not at each visit. Each
+            visit used to start one more, and the questions piled up (lab-20, fault 3). A refused or cancelled password
+            is said on the page, which offers to try again; a later visit does not ask by itself."""
+
+            if self.adder is not None and self.adder_room == room:
+                return
+            if self.adder_refused and not again:
+                return
+            self.adder_stop()
+            self.adder_refused = False
+            if self.pairing_view is not None:
+                self.pairing_view["refused"](False)
+            try:
+                adder = Gio.Subprocess.new(["pkexec", HELPER, "add-computers", "--room", room],
+                                           Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE)
+            except GLib.Error:
+                self.adder_ended(None, room)
+                return
+            self.adder, self.adder_room = adder, room
+            stream = Gio.DataInputStream.new(adder.get_stdout_pipe())
+
+            def read(_stream, task) -> None:
                 try:
-                    self.adder.get_stdin_pipe().close(None)
+                    line, _length = stream.read_line_finish_utf8(task)
+                except GLib.Error:
+                    return
+                if line is None:
+                    return
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    event = {}
+                if event.get("event") == "added":
+                    student = pairing.Student(event["name"], event["ip"], event["mac"])
+                    self.adder_waiting.pop(student.mac, None)
+                    if self.pairing_view is not None:
+                        self.pairing_view["student"](student, True)
+                stream.read_line_async(GLib.PRIORITY_DEFAULT, None, read)
+
+            stream.read_line_async(GLib.PRIORITY_DEFAULT, None, read)
+            adder.wait_async(None, lambda process, task: self.adder_ended(process, room, task))
+            for student in self.adder_waiting.values():
+                self.adder_write(student)
+
+        def adder_ended(self, process: Gio.Subprocess | None, room: str, task=None) -> None:
+            if process is not None:
+                try:
+                    process.wait_finish(task)
                 except GLib.Error:
                     pass
-                self.adder = None
+                if process is not self.adder:
+                    return     # one that adder_stop ended: its successor runs
+            self.adder, self.adder_room = None, None
+            # pkexec: 126 the question was cancelled, 127 the password was refused or nobody could be asked. Any end
+            # with students still waiting means the same to the teacher: they are not in the room.
+            exit_status = process.get_exit_status() if process is not None and process.get_if_exited() else 1
+            if exit_status in (126, 127) or self.adder_waiting:
+                self.adder_refused = True
+                if self.pairing_view is not None:
+                    self.pairing_view["refused"](True)
+
+        def adder_send(self, room: str, student: pairing.Student) -> None:
+            self.adder_waiting[student.mac] = student
+            if self.adder is None or self.adder_room != room:
+                self.adder_start(room)
+            elif self.adder is not None:
+                self.adder_write(student)
+
+        def adder_write(self, student: pairing.Student) -> None:
+            line = json.dumps(student.as_json()) + "\n"
+            try:
+                self.adder.get_stdin_pipe().write_bytes(GLib.Bytes.new(line.encode("utf-8")), None)
+            except GLib.Error:
+                pass       # it has ended: adder_ended tells the page
+
+        def adder_stop(self) -> None:
+            """Its input closes: the helper adds what it has read, then ends."""
+            adder, self.adder, self.adder_room = self.adder, None, None
+            if adder is not None:
+                try:
+                    adder.get_stdin_pipe().close(None)
+                except GLib.Error:
+                    pass
 
         def on_close(self, *_args) -> bool:
             self.stop_pairing()
+            self.adder_stop()
             return False
 
         # ---- student ----------------------------------------------------------------------------------------

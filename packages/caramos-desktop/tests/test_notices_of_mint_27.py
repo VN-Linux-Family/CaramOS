@@ -78,6 +78,20 @@ tray._notificationState = State.HIDDEN; tray._notification = null; tray._monitor
 tray._caramosPlaceAgain(); later.shift()();
 console.log(JSON.stringify(seen));
 """
+# A critical notice that is shown, another one waiting: how often the shown one was told to go.
+QUEUE = """
+const State = { HIDDEN: 0, SHOWN: 2 }, Urgency = { NORMAL: 1, CRITICAL: 3 };
+const extensionsHandlingNotifications = %(keepers)d;
+let hidden = 0;
+const tray = {
+    _notificationState: State.SHOWN, _notification: { urgency: Urgency.CRITICAL }, _notificationTimeoutId: %(timer)d,
+    _notificationQueue: [{ urgency: Urgency.NORMAL }], _locked: false, _notificationRemoved: false, _busy: false,
+    _hideNotification: () => { hidden++; },
+    %(method)s
+};
+tray._updateState();
+console.log(hidden);
+"""
 
 
 def item_of(path: str):
@@ -126,6 +140,17 @@ class ScaleTests(unittest.TestCase):
         self.assertEqual([[3840 - 800 - 40, 90, 3840], [1280 - 400 - 20, 50, 1280]], top)
         # At the bottom Cinnamon sets the height itself at every drawing, from the monitor that the tray remembers.
         self.assertEqual([[3000, 50, 3840], [860, 50, 1280]], run(MOVED % {"bottom": "true", "method": method}))
+
+
+class QueueTests(unittest.TestCase):
+    @unittest.skipUnless(NODE, "needs node")
+    def test_a_critical_notice_does_not_hold_up_the_others(self) -> None:
+        """Its ten seconds are over (_showNotificationCompleted): it goes where a program of the bar keeps it, as the disk
+        warning does; without one it stays, or it would be lost."""
+        method = re.search(r"^    _updateState: function \(\) {.*?^    },", in_use("messageTray.js"), re.S | re.M)[0]
+        for keepers, timer, gone in ((1, 0, 1), (1, 7, 0), (0, 0, 0)):
+            with self.subTest(keepers=keepers, timer=timer):
+                self.assertEqual(gone, run(QUEUE % {"keepers": keepers, "timer": timer, "method": method}))
 
 
 class LockScreenTests(unittest.TestCase):

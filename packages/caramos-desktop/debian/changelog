@@ -37,6 +37,8 @@ caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
   * Cinnamon: "Device removed unsafely" goes by itself like other notices and
     never piles up. It stayed until it was closed, one for each time a drive
     was pulled out, and all later notices waited unseen behind it.
+    An urgent notice of any other program, such as "low disk space", goes
+    after ten seconds too; the bar keeps it.
   * Cinnamon: a notice that is there when the scale or the screen changes
     stays whole on the screen.
   * Cinnamon's lock screen says in Vietnamese that the password was wrong.

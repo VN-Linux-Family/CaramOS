@@ -69,4 +69,4 @@
 /usr/share/clockenstein/daemon/daemon.py	clockenstein-daemon	2.0.9	76abeebdbf4b91a70fae6a909c881f4e	clocks-alarm-name	fa8f65f47252bcc202827546eedfd2f399a6ed7311426ca9bf9b6216db02d6ab
 /usr/libexec/cinnamon/cinnamon-calendar-server.py	cinnamon	6.8.7+mint27	edaf4c204323d2b9e40aab2ea697c0d4	calendar-server-quiet	1112c6461802fa298953e1f5bc8fb5289b96fc046595bf0828e6ad9da2569f06
 /usr/share/cinnamon/js/ui/automountManager.js	cinnamon-common	6.8.7+mint27	568118381f8ed0ef04e27eb1226d54b0	notices	857063d4b97dd427400f67b423231407992a1a51381f4d4b223fee2f825f48f8
-/usr/share/cinnamon/js/ui/messageTray.js	cinnamon-common	6.8.7+mint27	f7cabd00413b2824171af6aa8a44d21a	notices	157dcc6bc0d771df2ac7248e01a2645fadb62fe84cfcc091d005df3ba8ace804
+/usr/share/cinnamon/js/ui/messageTray.js	cinnamon-common	6.8.7+mint27	f7cabd00413b2824171af6aa8a44d21a	notices	8e8866f636a5ad0819545addabe362de2cfef68c494bff9b198026322bbc80d7

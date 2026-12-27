@@ -34,3 +34,15 @@
      },
  
      getResourceScale: function () {
+@@ -941,7 +968,10 @@
+                 this._showNotification();
+             }
+         } else if (this._notificationState === State.SHOWN) {
+-            const isCritical = this._notification && this._notification.urgency === Urgency.CRITICAL;
++            // CaramOS: a critical one goes too when its time is over (NOTIFICATION_CRITICAL_TIMEOUT_WITH_APPLET), as the bar
++            // keeps it. It stayed until it was closed, and every later notice waited unseen behind it.
++            const isCritical = this._notification && this._notification.urgency === Urgency.CRITICAL &&
++                extensionsHandlingNotifications === 0;
+             const notificationExpired = (this._notificationTimeoutId === 0 &&
+                 !isCritical && !this._locked) || this._notificationRemoved;
+ 

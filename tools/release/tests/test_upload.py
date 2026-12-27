@@ -472,6 +472,19 @@ class TestPpaDesktop(Case):
                 self.launchpad.put(ppa.TEST, "caramos-desktop", version, status=status)
                 self.assert_one(2, version)
 
+    def test_a_higher_version_for_another_series(self):
+        """CaramOS 2 is on the same PPA for Ubuntu 26.04: 2.0.0~test1 refused every trial of 1.x."""
+
+        self.launchpad.put(ppa.TEST, "caramos-desktop", "2.0.0~test1-0caramos1", series="resolute", offered=False)
+        self.assert_good()
+        self.launchpad.put(ppa.TEST, "caramos-desktop", "1.7.0~test30-0caramos1", series="noble", offered=False)
+        self.assert_one(2, "1.7.0~test30-0caramos1")
+
+    def test_a_number_is_taken_once_whatever_its_series(self):
+        version = self.job().version
+        self.launchpad.put(ppa.TEST, "caramos-desktop", version, series="resolute", offered=False)
+        self.assert_one(2, version)
+
     def test_not_on_the_branch(self):
         self.github.answers[f"compare/caramos-1.7-packages...{self.head}"] = {"status": "ahead"}
         self.assert_one(3, "caramos-1.7-packages", "main")

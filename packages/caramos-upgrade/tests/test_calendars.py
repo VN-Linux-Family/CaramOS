@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import tempfile
 import unittest
@@ -69,6 +70,25 @@ class CalendarsTests(unittest.TestCase):
         place.unlink()
         os.mkfifo(place)
         self.assertFalse(calendars.in_use(self.root))
+
+    def test_a_file_without_an_end(self) -> None:
+        """An account can make it in a second, and the look at the whole computer reads it."""
+        read = []
+
+        class File(io.FileIO):
+            def read(self, size: int = -1) -> bytes:
+                read.append(size)
+                return super().read(size)
+
+        self.enterContext(mock.patch.object(calendars, "MOST", 4096))
+        for name, wanted in ((f"{SHARE}/system/calendar.ics", True), (f"{CONFIG}/goa-1.0/accounts.conf", False),
+                             (f"{CONFIG}/evolution/sources/0a1b.source", False)):
+            with self.subTest(name=name), mock.patch.object(calendars, "open", lambda file, mode: File(file, "r"), create=True):
+                path = self.write(f"home/lan/{name}", EMPTY)
+                os.truncate(path, 1 << 18)
+                self.assertEqual(calendars.in_use(self.root), wanted, "nobody knows what else is in it: the calendar stays")
+                path.unlink()
+        self.assertEqual(read, [4096] * 3)
 
 
 class WantedTests(unittest.TestCase):

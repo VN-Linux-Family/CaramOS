@@ -49,7 +49,7 @@ def state_text(state: str, detail: str, action: str, steps: list[dict[str, Any]]
         if detail == text.BEFORE_THIS_BOOT:
             return _("It was sent while the machine was off or restarting, so it was not done.")
         return _("It came too late and was not done.")
-    if state == "ignored" and action == "logout" and detail:
+    if state == "ignored" and action == "logout" and text.STILL_WAITS in detail:
         # Somebody has unsaved work: it can still happen, and the machine then says so.
         return _("Not done yet: %s") % detail
     if state == "ignored":

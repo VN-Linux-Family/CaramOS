@@ -889,6 +889,11 @@ class ResultTextTests(unittest.TestCase):
         self.assertEqual("It was sent while the machine was off or restarting, so it was not done.",
                          state_text("expired", text.BEFORE_THIS_BOOT, "lock"))
         self.assertEqual("It came too late and was not done.", state_text("expired", "the command expired at …", "lock"))
+        # A logout that still waits for an answer, and one that the person did not want.
+        waits = f"còn việc chưa lưu, {text.STILL_WAITS}: lan"
+        self.assertEqual(f"Not done yet: {waits}", state_text("ignored", waits, "logout"))
+        self.assertIn(text.STILL_WAITS, (ROOT / "agent/src/relay.rs").read_text(encoding="utf-8"))
+        self.assertEqual("Not done: chưa đăng xuất: lan", state_text("ignored", "chưa đăng xuất: lan", "logout"))
         self.assertEqual("The employee refused.", state_text("refused", "người dùng từ chối", "remote_help"))
         self.assertEqual("Done: chạy 19 giây (control), người dùng dừng",
                          state_text("done", "chạy 19 giây (control), người dùng dừng", "remote_help"))

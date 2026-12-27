@@ -585,8 +585,12 @@ signature of its UTF-8 bytes>"}`, made like the policy. The command:
   because Xfce's window only greys its button out and Xfce does not tell which program it is. The session part answers
   `waiting` first, and the agent sends the result `ignored` "còn việc chưa lưu, máy đang chờ người dùng trả lời: lan".
   When it is over it sends the last one for the same id, which takes the place of the first: `done` "đã đăng xuất: lan"
-  once the login is gone, or `ignored` "chưa đăng xuất: lan" when the person stays. It watches for 12 hours. Cinnamon
-  does not tell that its question was cancelled: there the first result stays until the person logs out.
+  once the login is gone, or `ignored` "chưa đăng xuất: lan" when the person stays. It watches for 12 hours, then
+  our question closes and the last result is "chưa đăng xuất: lan". Cinnamon does not tell that its question was
+  cancelled, and a `cancel` from the company does not close it: there the first result stays until the person logs out
+  or the 12 hours are over. `waiting.json` in the agent's state folder (0600) keeps such a command until the admin has
+  its last result: when the service starts again it watches on, and after a restart of the machine the login is over.
+  A frozen machine forgets it at the restart, like the rest of its state.
 - **Results:** `POST /caramos-business/v1/result` with `{"id", "state": "done" or "failed" or "refused" or "expired"
   or "ignored", "detail" (≤ 300, Vietnamese), "time"}`, one per command per machine, sent again every 30 s until the
   admin answers 200. The admin keeps a result only for a command still in its `commands.json` and answers 200 to the
@@ -893,6 +897,7 @@ machines.
 | `/etc/caramos-business/agent-box.key` | 0600 |
 | `/var/lib/caramos-business/agent/effective.json` | 0644: this machine's effective settings, for the session parts and the window |
 | `/var/lib/caramos-business/agent/commands.json` | 0600: `{"machine_id", "last_seq", "done": [ids]}` |
+| `/var/lib/caramos-business/agent/waiting.json` | 0600: the logouts that wait for somebody (0.4.10); absent when none does |
 | `/var/lib/caramos-business/agent/managed.json` | 0600: what the daemon changed, so it can put it back: the earlier values of our keys in Firefox's policies, queues, rules, profiles, ufw |
 | `/var/lib/caramos-business/agent/clone.json` | 0644, only on a cloned disk: `{"paired_on", "this_machine"}` |
 | `/etc/caramos-business/agent.json` | gains `machine_id_os`, the `/etc/machine-id` at pairing |

@@ -50,7 +50,7 @@ use crate::protocol::{
     SignedNotice, UpdateStep, UserStatus, AGENT_BOX_KEY, AGENT_CONFIG, AGENT_STATE, AGENT_UNIT, CAPABILITIES, INBOX_ROOT,
     MAX_HELP_NOTE, MAX_REQUEST_BODY, MAX_RESULT_DETAIL, RUN_USER,
 };
-use crate::relay::{self, InboxEntry, Outgoing, Pending, Purpose};
+use crate::relay::{self, InboxEntry, Outgoing, Pending, Purpose, WaitingLogout};
 use crate::sections::shared::{self, MaintenanceRecord};
 use crate::sections::{self, apps, browser, firewall, power, printers, snapshots, usb, wifi, Managed, System};
 use crate::settings::{Effective, UsbStorage};
@@ -503,6 +503,10 @@ pub struct Daemon {
     record: Mutex<CommandRecord>,
     outstanding: Mutex<Vec<Pending>>,
     withdraw_later: Mutex<Vec<(u32, String, i64)>>,
+    /// Held while waiting.json is read and written.
+    waiting_file: Mutex<()>,
+    /// This start of the machine, as the kernel names it.
+    boot_id: String,
     results: Mutex<Results>,
     managed: Mutex<Managed>,
     applied: Mutex<BTreeMap<String, String>>,
@@ -568,6 +572,7 @@ pub fn main() -> ExitCode {
         }
         daemon.note_missed_maintenance();
     }
+    daemon.resume_waiting();
     if daemon.maintenance_boot {
         let maintenance = Arc::clone(&daemon);
         thread::Builder::new().name("maintenance".into()).spawn(move || maintenance.maintenance_loop()).expect("a thread");
@@ -705,7 +710,7 @@ pub fn leave(paths: &Paths, system: &System, wait: Duration) -> Left {
     }
 
     let removed_at = SystemTime::now();
-    for path in [store.effective_path(), store.commands_path(), store.approval_path(), store.maintenance_path()] {
+    for path in [store.effective_path(), store.commands_path(), store.waiting_path(), store.approval_path(), store.maintenance_path()] {
         let _ = std::fs::remove_file(path);
     }
     let _ = std::fs::remove_dir_all(store.tickets_dir());
@@ -806,6 +811,7 @@ impl Daemon {
             record: Mutex::new(CommandRecord::load(&store.commands_path())),
             managed: Mutex::new(Managed::load(&store.managed_path())),
             tickets_version: Mutex::new(tickets::stored_version(&store.tickets_dir())),
+            boot_id: std::fs::read_to_string(paths.proc.join("sys/kernel/random/boot_id")).unwrap_or_default().trim().to_string(),
             paths,
             store,
             system,
@@ -814,6 +820,7 @@ impl Daemon {
             current: Mutex::new(None),
             outstanding: Mutex::new(Vec::new()),
             withdraw_later: Mutex::new(Vec::new()),
+            waiting_file: Mutex::new(()),
             results: Mutex::new(Results::default()),
             applied: Mutex::new(BTreeMap::new()),
             health: Mutex::new(None),
@@ -1737,7 +1744,9 @@ impl Daemon {
             return;
         };
         let postpone = answer.answer == "postpone";
-        outstanding[index].answers.insert(uid, answer);
+        if !outstanding[index].take(uid, answer) {
+            return;
+        }
         if let Purpose::PowerWarning { .. } = outstanding[index].purpose {
             if postpone {
                 let pending = outstanding.remove(index);
@@ -1755,10 +1764,59 @@ impl Daemon {
             outstanding[index].deadline = clock::unix_now() + relay::WAITING_LASTS;
             let (state, detail) = outstanding[index].summary();
             let id = outstanding[index].id.clone();
+            self.keep_waiting(&WaitingLogout::of(&outstanding[index], &self.boot_id));
             drop(outstanding);
             log!("command {id}: {} ({detail})", state_name(state));
             self.report(&id, state, &detail);
         }
+    }
+
+    fn waiting_logouts(&self) -> Vec<WaitingLogout> {
+        store::read_limited(&self.store.waiting_path(), 1024 * 1024)
+            .ok()
+            .and_then(|data| serde_json::from_slice(&data).ok())
+            .unwrap_or_default()
+    }
+
+    fn save_waiting(&self, waiting: &[WaitingLogout]) {
+        let path = self.store.waiting_path();
+        let saved = if waiting.is_empty() {
+            std::fs::remove_file(&path)
+        } else {
+            serde_json::to_vec(waiting).map_err(std::io::Error::other).and_then(|data| store::write_atomic(&path, &data, 0o600))
+        };
+        if let Err(error) = saved {
+            log!("cannot write {}: {error}", path.display());
+        }
+    }
+
+    /// Keeps a logout that waits, until its last result has reached the admin.
+    fn keep_waiting(&self, logout: &WaitingLogout) {
+        let _guard = lock(&self.waiting_file);
+        let mut waiting = self.waiting_logouts();
+        waiting.retain(|kept| kept.id != logout.id);
+        waiting.push(logout.clone());
+        self.save_waiting(&waiting);
+    }
+
+    /// The admin has a result of `id`: the last one, unless the command still waits.
+    fn forget_waiting(&self, id: &str) {
+        if lock(&self.outstanding).iter().any(|pending| pending.id == id) || lock(&self.results).queue.iter().any(|result| result.id == id) {
+            return;
+        }
+        let _guard = lock(&self.waiting_file);
+        let mut waiting = self.waiting_logouts();
+        let before = waiting.len();
+        waiting.retain(|kept| kept.id != id);
+        if waiting.len() != before {
+            self.save_waiting(&waiting);
+        }
+    }
+
+    /// At the start: the logouts that waited when the service or the machine stopped.
+    fn resume_waiting(&self) {
+        let waiting = self.waiting_logouts();
+        lock(&self.outstanding).extend(waiting.into_iter().map(|logout| logout.resume(&self.boot_id)));
     }
 
     /// A user postponed the scheduled shutdown: it moves, and the other sessions' countdowns close.
@@ -1836,6 +1894,7 @@ impl Daemon {
             return;
         };
         let mut unsent = Vec::new();
+        let mut sent = Vec::new();
         let mut failed = None;
         for result in queue {
             if failed.is_some() {
@@ -1843,7 +1902,7 @@ impl Daemon {
                 continue;
             }
             match admin.result(&serde_json::to_vec(&result).unwrap_or_default()) {
-                Ok(()) => {}
+                Ok(()) => sent.push(result.id),
                 Err(error) => {
                     if error == FetchError::Gone {
                         self.gone();
@@ -1857,6 +1916,9 @@ impl Daemon {
         results.queue.splice(0..0, unsent);
         results.next_try = failed.as_ref().map(|_| Instant::now() + RESULT_RETRY);
         drop(results);
+        for id in &sent {
+            self.forget_waiting(id);
+        }
         let mut logs = lock(&self.logs);
         match failed {
             Some(error) => logs.results.log(&format!("results: {error}")),
@@ -1884,16 +1946,22 @@ impl Daemon {
             let now = clock::unix_now();
             let waiting = !lock(&self.outstanding).is_empty();
             let alive: Vec<u32> = if waiting { relay::sessions(&self.paths.run_user).iter().map(|session| session.uid).collect() } else { Vec::new() };
+            let logged_in = if waiting { relay::seat_uids(&self.paths.sessions) } else { Vec::new() };
             let over: Vec<Pending> = {
                 let mut outstanding = lock(&self.outstanding);
                 for pending in outstanding.iter_mut() {
-                    pending.keep_alive(&alive);
+                    pending.keep_alive(&alive, &logged_in);
                 }
                 let (over, waiting): (Vec<Pending>, Vec<Pending>) = std::mem::take(&mut *outstanding).into_iter().partition(|pending| pending.complete() || now >= pending.deadline);
                 *outstanding = waiting;
                 over
             };
-            for pending in over {
+            for mut pending in over {
+                // Hours without a word: the question closes, so that no late answer makes the last result wrong.
+                let asked = if pending.cancelled { Vec::new() } else { pending.give_up() };
+                if !asked.is_empty() {
+                    self.deliver_cancel(&asked, &format!("{}-x", pending.id), &pending.id, now + CANCEL_STAYS);
+                }
                 self.finish(pending);
             }
             lock(&self.withdraw_later).retain(|(uid, id, at)| {
@@ -2430,6 +2498,42 @@ mod tests {
         assert_eq!(daemon.unsent_results().pop().unwrap().state, ResultState::Failed);
         daemon.report("00000000-0000-4000-8000-000000000052", ResultState::Done, "đã gửi");
         assert!(daemon.unsent_results().pop().unwrap().steps.is_empty());
+    }
+
+    #[test]
+    fn a_logout_that_waits_outlives_the_service_and_the_machine() {
+        let root = TempDir::new("waiting-logout");
+        let boot = |id: &str| {
+            std::fs::create_dir_all(root.path().join("proc/sys/kernel/random")).unwrap();
+            std::fs::write(root.path().join("proc/sys/kernel/random/boot_id"), format!("{id}\n")).unwrap();
+            std::fs::create_dir_all(root.path().join("state")).unwrap();
+            let daemon = test_daemon(root.path());
+            daemon.resume_waiting();
+            daemon
+        };
+        let id = "00000000-0000-4000-8000-000000000060";
+        let lan = [relay::UserSession { uid: 1000, user: "lan".into() }];
+        let daemon = boot("one");
+        daemon.wait_for(Pending::new(id, Purpose::Countdown { ending: Ending::Logout }, &lan, clock::unix_now() + 40));
+        daemon.answer(1000, relay::Answer { id: id.into(), state: relay::WAITING.into(), detail: String::new(), answer: "timeout".into() });
+        assert_eq!(daemon.unsent_results().pop().unwrap().state, ResultState::Ignored);
+        // The first result went out: the command still waits, and stays on the disk.
+        lock(&daemon.results).queue.clear();
+        daemon.forget_waiting(id);
+
+        let daemon = boot("one");
+        assert!(lock(&daemon.outstanding)[0].waits_for_somebody(), "the service started again in the same login");
+        let daemon = boot("two");
+        let over = lock(&daemon.outstanding).remove(0);
+        assert!(over.complete(), "the machine started again: that login is over");
+        daemon.finish(over);
+        let last = daemon.unsent_results().pop().unwrap();
+        assert_eq!((last.state, last.detail.as_str()), (ResultState::Done, "đã đăng xuất: lan"));
+        daemon.forget_waiting(id);
+        assert_eq!(daemon.waiting_logouts().len(), 1, "the admin does not have the last result yet");
+        lock(&daemon.results).queue.clear();
+        daemon.forget_waiting(id);
+        assert!(!daemon.store.waiting_path().exists());
     }
 
     #[test]

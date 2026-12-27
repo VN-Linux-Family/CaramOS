@@ -333,12 +333,18 @@ fn ask_and_log_out(id: &str, context: &Context, cancel: &AtomicBool) -> Option<A
         return None;
     }
     let given = prompt::ask("unsaved", &[], None, cancel);
-    match after_question(&given) {
+    let next = after_question(&given);
+    // The end of the login closes the question too, and that is no "stay": the reader sees it within a second or two.
+    if next != AfterQuestion::LogOut && !sleep_unless(Duration::from_secs(3), cancel) {
+        return None;
+    }
+    match next {
         AfterQuestion::LogOut => {
             run_logout(context, false);
             None
         }
         AfterQuestion::Stay => Some(reply(id, "refused", "", "stay")),
+        AfterQuestion::Over => None,
         AfterQuestion::Desktop => {
             run_logout(context, true);
             None
@@ -351,6 +357,9 @@ fn ask_and_log_out(id: &str, context: &Context, cancel: &AtomicBool) -> Option<A
 enum AfterQuestion {
     LogOut,
     Stay,
+    /// The question was closed: the company cancelled, the login ended by itself, or nobody answered for too long. The
+    /// daemon knows which.
+    Over,
     /// The question could not be shown: Xfce's own window.
     Desktop,
 }
@@ -358,7 +367,8 @@ enum AfterQuestion {
 fn after_question(given: &Result<String, NoAnswer>) -> AfterQuestion {
     match given {
         Ok(answer) if answer == "logout" => AfterQuestion::LogOut,
-        Ok(_) | Err(NoAnswer::Cancelled) | Err(NoAnswer::Timeout) => AfterQuestion::Stay,
+        Ok(_) => AfterQuestion::Stay,
+        Err(NoAnswer::Cancelled) | Err(NoAnswer::Timeout) => AfterQuestion::Over,
         Err(NoAnswer::Failed(_)) => AfterQuestion::Desktop,
     }
 }
@@ -368,7 +378,8 @@ fn after_question(given: &Result<String, NoAnswer>) -> AfterQuestion {
 fn run_logout(context: &Context, ask: bool) {
     let done = logout_command(context.desktop, ask)
         .is_some_and(|command| process::run(command[0], &command[1..], TOOL_TIMEOUT).is_ok_and(|output| output.success()));
-    if !done {
+    // logind asks nobody: not with unsaved work, also when the desktop's command waits for its own question.
+    if !done && !ask {
         if let Some(session) = &context.session_id {
             let _ = process::run("loginctl", &["terminate-session", session], TOOL_TIMEOUT);
         }
@@ -429,7 +440,7 @@ mod tests {
     fn only_a_yes_logs_out_past_unsaved_work() {
         assert_eq!(after_question(&Ok("logout".into())), AfterQuestion::LogOut);
         assert_eq!(after_question(&Ok("stay".into())), AfterQuestion::Stay);
-        assert_eq!(after_question(&Err(NoAnswer::Cancelled)), AfterQuestion::Stay);
+        assert_eq!(after_question(&Err(NoAnswer::Cancelled)), AfterQuestion::Over);
         assert_eq!(after_question(&Err(NoAnswer::Failed("no window".into()))), AfterQuestion::Desktop);
     }
 

@@ -2,7 +2,9 @@ caramos-business (0.4.10) noble; urgency=medium
 
   * "Log out" from the company with unsaved work in a program: the company
     reads that the machine waits for the person, and reads again when the
-    person has logged out or stays. It was told "logged out" at once.
+    person has logged out or stays. It was told "logged out" at once. It
+    reads the end also when the agent or the machine started again meanwhile,
+    and after 12 hours at the latest.
   * The same on Xfce: a window of ours says to save first and has two
     buttons. Xfce's own window had "Log out" greyed out, gave no reason, and
     Enter put the machine to sleep.

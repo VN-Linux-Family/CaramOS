@@ -132,6 +132,11 @@ pub fn active_uid(sessions_dir: &Path) -> Option<u32> {
     seat0_user_sessions(sessions_dir).into_iter().find_map(|(uid, active)| active.then_some(uid))
 }
 
+/// Everybody with a graphical login on seat0 that is not ending.
+pub fn seat_uids(sessions_dir: &Path) -> Vec<u32> {
+    seat0_user_sessions(sessions_dir).into_iter().map(|(uid, _)| uid).collect()
+}
+
 /// The user of seat0: the active session's, else one whose screen is locked by light-locker (its lock screen is a
 /// greeter session, the user's session stays "online"). Someone is using the machine while there is one.
 pub fn seat_user(sessions_dir: &Path) -> Option<u32> {
@@ -268,6 +273,46 @@ pub const WAITING: &str = "waiting";
 /// How long the daemon watches such a login for its end.
 pub const WAITING_LASTS: i64 = 12 * 3600;
 
+/// A logout that waits for somebody, as it is kept on the disk: the service or the machine can start again meanwhile,
+/// and the company would read "waits" for ever.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingLogout {
+    pub id: String,
+    /// The start of the machine that the logins belong to.
+    pub boot_id: String,
+    pub users: BTreeMap<u32, String>,
+    pub answers: BTreeMap<u32, Answer>,
+    pub deadline: i64,
+}
+
+impl WaitingLogout {
+    pub fn of(pending: &Pending, boot_id: &str) -> WaitingLogout {
+        WaitingLogout {
+            id: pending.id.clone(),
+            boot_id: boot_id.to_string(),
+            users: pending.users.clone(),
+            answers: pending.answers.clone(),
+            deadline: pending.deadline,
+        }
+    }
+
+    /// The command again. In another start of the machine every login of then is over.
+    pub fn resume(self, boot_id: &str) -> Pending {
+        let mut pending = Pending {
+            id: self.id,
+            purpose: Purpose::Countdown { ending: Ending::Logout },
+            users: self.users,
+            answers: self.answers,
+            deadline: self.deadline,
+            cancelled: false,
+        };
+        if self.boot_id != boot_id {
+            pending.keep_alive(&[], &[]);
+        }
+        pending
+    }
+}
+
 /// What a waiting command is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Purpose {
@@ -316,14 +361,36 @@ impl Pending {
 
     /// Only the logins `alive` are there. Who logged out answers nothing more; who was asked about unsaved work and is
     /// gone has logged out.
-    pub fn keep_alive(&mut self, alive: &[u32]) {
+    /// `logged_in` are the logins that logind knows: a session part that crashed is not a login that ended.
+    pub fn keep_alive(&mut self, alive: &[u32], logged_in: &[u32]) {
         let answers = &mut self.answers;
         self.users.retain(|uid, _| alive.contains(uid) || answers.contains_key(uid));
         for (uid, answer) in answers.iter_mut() {
-            if answer.state == WAITING && !alive.contains(uid) {
+            if answer.state == WAITING && !alive.contains(uid) && !logged_in.contains(uid) {
                 answer.state = "done".to_string();
             }
         }
+    }
+
+    /// Takes a user's answer; whether it is news. "Waiting" is an answer to a logout only, and once: a user's program
+    /// must not hold up a restart or a shutdown with it, nor move the end of the watch.
+    pub fn take(&mut self, uid: u32, answer: Answer) -> bool {
+        let logout = self.purpose == Purpose::Countdown { ending: Ending::Logout };
+        if answer.state == WAITING && (!logout || self.answers.contains_key(&uid)) {
+            return false;
+        }
+        self.answers.insert(uid, answer);
+        true
+    }
+
+    /// Nobody watches any longer: who was asked about unsaved work did not log out. The users whose question closes.
+    pub fn give_up(&mut self) -> Vec<u32> {
+        let mut asked = Vec::new();
+        for (uid, answer) in self.answers.iter_mut().filter(|(_, answer)| answer.state == WAITING) {
+            answer.state = "refused".to_string();
+            asked.push(*uid);
+        }
+        asked
     }
 
     fn names_where(&self, wanted: impl Fn(&Answer) -> bool) -> Vec<String> {
@@ -444,16 +511,34 @@ mod tests {
             logout.summary(),
             (ResultState::Ignored, "đã đăng xuất: minh; còn việc chưa lưu, máy đang chờ người dùng trả lời: lan".to_string())
         );
-        logout.keep_alive(&[1001]);
+        logout.keep_alive(&[1001], &[]);
         assert!(!logout.complete());
         let mut stays = logout.clone();
         stays.answers.insert(1001, state("refused"));
         assert!(stays.complete());
         assert_eq!(stays.summary(), (ResultState::Ignored, "đã đăng xuất: minh; chưa đăng xuất: lan".to_string()));
+        // Her session part crashed, and she is still logged in.
+        logout.keep_alive(&[], &[1001]);
+        assert!(!logout.complete());
+        // Saying "waiting" again changes nothing.
+        assert!(!logout.take(1001, state(WAITING)));
+        // The service started again: the same login is watched on. The machine started again: the login is over.
+        let kept = serde_json::to_vec(&WaitingLogout::of(&logout, "boot-1")).unwrap();
+        let kept: WaitingLogout = serde_json::from_slice(&kept).unwrap();
+        assert_eq!(kept.clone().resume("boot-1"), logout);
+        assert_eq!(kept.resume("boot-2").summary(), (ResultState::Done, "đã đăng xuất: minh, lan".to_string()));
+        // Nobody answered in all that time.
+        let mut given_up = logout.clone();
+        assert_eq!(given_up.give_up(), [1001]);
+        assert_eq!(given_up.summary(), (ResultState::Ignored, "đã đăng xuất: minh; chưa đăng xuất: lan".to_string()));
         // Lan saved and logged out.
-        logout.keep_alive(&[]);
+        logout.keep_alive(&[], &[]);
         assert!(logout.complete());
         assert_eq!(logout.summary(), (ResultState::Done, "đã đăng xuất: minh, lan".to_string()));
+        // Only a logout waits: nobody holds up the company's shutdown with that word.
+        let mut shutdown = Pending::new(id, Purpose::Countdown { ending: Ending::Shutdown }, &[session(1000, "minh")], 0);
+        assert!(!shutdown.take(1000, state(WAITING)) && !shutdown.waits_for_somebody());
+        assert!(shutdown.take(1000, state("done")) && shutdown.complete());
         // A login whose session part said nothing was not logged out.
         let silent = Pending::new(id, Purpose::Countdown { ending: Ending::Logout }, &[session(1000, "minh")], 0);
         assert_eq!(silent.summary(), (ResultState::Ignored, "chưa đăng xuất: minh".to_string()));

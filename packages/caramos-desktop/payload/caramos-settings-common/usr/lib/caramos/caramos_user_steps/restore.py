@@ -359,15 +359,15 @@ TEXTS = {
         "root": "This command changes the look of the account that runs it.\n"
                 "Run it as yourself, without sudo.",
         "no_copy": "No Linux Mint settings were kept for this account.",
-        "ask": "Bring the Linux Mint look back to this account?\n\n"
+        "ask": "Bring back the Linux Mint look for this account?\n\n"
                "Wallpaper, taskbar and app settings go back to how they were on Linux Mint.\n"
                "Your documents and the other accounts on this computer stay as they are.\n"
                "The settings you use now are kept in ~/.local/share/caramos/before-mint-look.",
-        "ask_back": "Your old input method comes back too, and Lotus no longer starts by itself.",
-        "ask_auto": "You type the way you did on Linux Mint, and Lotus no longer starts by itself.",
+        "ask_back": "Your old input method comes back too, and Lotus no longer starts automatically.",
+        "ask_auto": "You type as you did on Linux Mint, and Lotus no longer starts automatically.",
         "ask_none": "This account had no input method then, so you keep typing with Lotus.",
         "ask_gone": "Your old input method is no longer installed, so you keep typing with Lotus.",
-        "prompt": "Type y and press Enter to go on, or just press Enter to stop: ",
+        "prompt": "Type y and press Enter to continue, or just press Enter to stop: ",
         "declined": "Nothing was changed.",
         "both_back": "Log out and log in again to get the Mint look and your old input method back.",
         "look_back": "Log out and log in again to get the Mint look back.",

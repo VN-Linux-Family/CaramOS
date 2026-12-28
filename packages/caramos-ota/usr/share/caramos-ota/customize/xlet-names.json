@@ -12,6 +12,6 @@
   "caramos-look@caramos": {
     "name": {"vi": "Giao diện CaramOS", "en": "CaramOS look"},
     "description": {"vi": "CaramOS Looks: nạp tệp CSS các mô-đun giao diện tạo ra (~/.config/caramos/look/cinnamon.css)",
-                    "en": "CaramOS Looks: loads the stylesheet the look modules make (~/.config/caramos/look/cinnamon.css)"}
+                    "en": "CaramOS Looks: loads the stylesheet built from your look (~/.config/caramos/look/cinnamon.css)"}
   }
 }

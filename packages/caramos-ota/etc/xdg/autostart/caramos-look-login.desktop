@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=CaramOS look at login
-Comment=Fit the animations to this computer, and apply the look an administrator set for every account
+Comment=Fits the animations to this computer, and applies the look an administrator set for every account
 Exec=/usr/share/caramos-ota/look-system/caramos-look-login
 Icon=preferences-desktop-theme
 Terminal=false

@@ -1707,8 +1707,9 @@ class CliTests(unittest.TestCase):
         log_error.assert_not_called()
         said = " ".join(str(call.args[0]) for call in printed.call_args_list)
         # The reason, not a promise: a held package or a switched-off source waits for the person (plan 4b, Task 8).
-        self.assertIn("Part of this update waits. Some software is held at its old version", said)
+        self.assertIn("Part of this update is not installed yet. Some software is held at its old version", said)
         self.assertNotIn("tries again by itself", said)
+        self.assertNotIn("try again", said)
         self.assertNotIn("Update complete", said)
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
@@ -1717,7 +1718,8 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(cli.auto_update, "pending_wait", return_value=("", "")), \
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit):
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
-        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        self.assertIn("Part of this update is not installed yet.",
+                      " ".join(str(call.args[0]) for call in printed.call_args_list))
         # state.json that cannot be read or written: the words go, the exit code stays.
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
@@ -1728,7 +1730,8 @@ class CliTests(unittest.TestCase):
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertEqual(11, stopped.exception.code)
-        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        self.assertIn("Part of this update is not installed yet.",
+                      " ".join(str(call.args[0]) for call in printed.call_args_list))
         log_warn.assert_called_once()
 
     def test_an_upgrade_with_a_waiting_step_ends_with_its_code(self) -> None:

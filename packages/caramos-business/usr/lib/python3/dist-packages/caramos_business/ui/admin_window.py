@@ -399,7 +399,7 @@ class AdminView(Adw.Bin):
         self.revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
         bar = Gtk.Box(spacing=12)
         bar.add_css_class("save-bar")
-        self.save_hint = common.label(_("The settings have changes that are not sent yet."))
+        self.save_hint = common.label(_("Some changes have not been sent yet."))
         self.save_hint.set_hexpand(True)
         self.save_hint.set_valign(Gtk.Align.CENTER)
         bar.append(self.save_hint)
@@ -419,7 +419,7 @@ class AdminView(Adw.Bin):
     def saving(self, busy: bool) -> None:
         self.save_button.set_sensitive(not busy)
         self.revert_button.set_sensitive(not busy)
-        self.save_hint.set_label(_("Saving…") if busy else _("The settings have changes that are not sent yet."))
+        self.save_hint.set_label(_("Saving…") if busy else _("Some changes have not been sent yet."))
 
 
 class Page:

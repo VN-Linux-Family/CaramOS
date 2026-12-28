@@ -1,4 +1,4 @@
-// CaramOS look: loads the stylesheet the look modules make, on top of the Cinnamon theme.
+// CaramOS look: loads the stylesheet built from your look, on top of the Cinnamon theme.
 //
 // The engine (engine.py) writes ~/.config/caramos/look/cinnamon.css. This extension loads it, and loads it again when
 // the file changes (inotify, no polling) or when Cinnamon builds a new theme (theme-set drops extra stylesheets).

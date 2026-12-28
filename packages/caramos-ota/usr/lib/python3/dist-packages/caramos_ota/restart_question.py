@@ -22,7 +22,7 @@ def ask() -> bool:
     from gi.repository import Gtk
 
     dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, text=_("Restart the computer?"),
-                               secondary_text=_("An app is busy or has unsaved work. What is not saved will be lost."))
+                               secondary_text=_("An app is busy or has unsaved work. Anything unsaved will be lost."))
     dialog.set_title(_("Restart"))
     dialog.set_icon_name("system-reboot")
     dialog.set_position(Gtk.WindowPosition.CENTER)

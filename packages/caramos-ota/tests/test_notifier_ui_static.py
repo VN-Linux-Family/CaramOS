@@ -153,7 +153,7 @@ class UpdatePageTextTests(unittest.TestCase):
                 self.assertEqual("Chưa cập nhật", said[0])
                 self.assertTrue(said[1].endswith("nên máy chưa cài gì cả."), said[1])
                 self.assertTrue(said[2].endswith("Trung tâm cập nhật sẽ báo để bạn bấm Cập nhật."), said[2])
-                for words in ("tự cập nhật", "Còn một phần", "by itself", "Part of"):
+                for words in ("tự cập nhật", "Còn một phần", "by itself", "automatically", "Part of"):
                     self.assertNotIn(words, " ".join((title, text, *said)))
                 # The switch on, or a wait of a step of the runner: the words of the wait, as before.
                 self.assertEqual("Part of this update has to wait",

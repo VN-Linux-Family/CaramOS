@@ -495,6 +495,29 @@ class PageTests(WindowCase):
         controller.handle({"type": "result", "ok": False, "code": "internal", "detail": "", "way_back": ""})
         self.assertIn("/var/log/caramos-convert.log", self.shown(controller))
 
+    def test_a_release_that_is_halfway_out(self) -> None:
+        """Nothing to fix and nothing broken, before the yes and after it: only a time to come back."""
+        sentence = "CaramOS đang ra bản mới, máy chưa bị thay đổi gì."
+        waits = {"code": "not-out-yet", "detail": "E: apt", "stops": True}
+        controller, sent = self.make()
+        controller.handle({**OFFER, "problems": [waits]})
+        shown = self.shown(controller)
+        self.assertIn("Chưa chuyển được lúc này", shown)
+        self.assertIn(sentence, shown)
+        self.assertNotIn("Cần xử lý trước khi chuyển", shown)
+        self.assertNotIn("start", controller.buttons)
+        controller.press("check")
+        self.assertEqual(sent, [{"answer": "check"}])
+        controller, _ = self.make()
+        controller.handle({**OFFER, "problems": [waits, {"code": "held", "detail": "vlc", "stops": True}]})
+        self.assertIn("Cần xử lý trước khi chuyển", self.shown(controller))
+        controller, _ = self.make()
+        with mock.patch.object(controller, "_status", wraps=controller._status) as status:
+            controller.handle({"type": "result", "ok": False, "code": "not-out-yet", "detail": "E: apt", "way_back": ""})
+        self.assertEqual(status.call_args.args[0], "dialog-information-symbolic")
+        self.assertIn(sentence, self.shown(controller))
+        self.assertIn("retry", controller.buttons)
+
     def test_no_retry_that_nobody_hears(self) -> None:
         """The engine ends after `stopped`; a refusal stays one."""
         for code, detail in (("stopped", ""), ("lmde", "Máy này chạy LMDE.\nThis computer runs LMDE.")):

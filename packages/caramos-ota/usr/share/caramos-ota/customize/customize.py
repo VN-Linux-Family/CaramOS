@@ -32,8 +32,8 @@ import engine  # noqa: E402
 import motion  # noqa: E402
 from words import bare, listing, megabytes, pick, tr  # noqa: E402
 
-# Words (owner 17/12, UX review): one term a thing. "Biểu tượng", never "icon", as CaramOS says it elsewhere; "khoá",
-# "xoá" (the spelling this repo uses most). A value that keeps what is there says where from, the same way in every
+# Words (owner 17/12, UX review): one term a thing. "Biểu tượng", never "icon", as CaramOS says it elsewhere; "khóa",
+# "xóa" (the spelling this repo uses most). A value that keeps what is there says where from, the same way in every
 # module: "Mặc định của máy" (the system's settings: what System Settings has; owner 20/12, "Như trong cài đặt" was
 # not understood), with what it is when the option can tell ("Be Vietnam Pro (mặc định của máy)");
 # "Như kiểu này" (the style picked here has its own: its frame, its tray order); "Như CaramOS", "Như Windows", "Như
@@ -468,7 +468,7 @@ class Window(Adw.ApplicationWindow):
                 .format(listed=listing(engine.missing_names(missing))), timeout=12))
         elif gone:
             self.toasts.add_toast(Adw.Toast(
-                title=tr("Ảnh “{name}” đã bị xoá hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
+                title=tr("Ảnh “{name}” đã bị xóa hoặc chuyển chỗ. Bấm Áp dụng để dùng hình nền của kiểu.")
                 .format(name=gone.name), timeout=10))
         self.sidebar.select_row(self.sidebar.get_row_at_index(0))
         self._sync_buttons()
@@ -2282,19 +2282,19 @@ class Window(Adw.ApplicationWindow):
         def done(code, err):
             if code == 0:
                 self.greeter_declined = None
-                title = tr("Đã đổi màn khoá. Lời nhắn hiện cả ở màn đăng nhập.") if want["message"] else \
-                    tr("Đã đổi màn khoá.")
+                title = tr("Đã đổi màn khóa. Lời nhắn hiện cả ở màn đăng nhập.") if want["message"] else \
+                    tr("Đã đổi màn khóa.")
                 self.toasts.add_toast(Adw.Toast(title=title, timeout=6))
             elif code in PKEXEC_CANCELLED:
                 self.greeter_declined = ask
-                toast = Adw.Toast(title=tr("Màn khoá chưa đổi: cần mật khẩu quản trị"), button_label=tr("Thử lại"),
+                toast = Adw.Toast(title=tr("Màn khóa chưa đổi: cần mật khẩu quản trị"), button_label=tr("Thử lại"),
                                   timeout=8)
                 toast.connect("button-clicked", lambda _t: self._greeter_retry())
                 self.toasts.add_toast(toast)
             else:
-                self._failed(tr("Không đổi được màn khoá"), err)
+                self._failed(tr("Không đổi được màn khóa"), err)
 
-        self._run_engine([], greeter.request(want, size), tr("Đang đổi màn khoá…"), done,
+        self._run_engine([], greeter.request(want, size), tr("Đang đổi màn khóa…"), done,
                          command=system_command("greeter"))
         return False
 
@@ -2413,7 +2413,7 @@ class Window(Adw.ApplicationWindow):
             description=tr("Cho phòng máy và văn phòng: mọi tài khoản dùng chung một giao diện. "
                            "Mỗi việc ở đây cần mật khẩu quản trị."))
         now = Adw.ActionRow(title=tr("Đang đặt"), subtitle=(
-            tr("{name}, có khoá").format(name=self._name_of(look)) if look and locked else self._name_of(look) if look
+            tr("{name}, có khóa").format(name=self._name_of(look)) if look and locked else self._name_of(look) if look
             else tr("Chưa đặt. Mỗi tài khoản tự chọn giao diện của mình.")))
         now.add_prefix(Gtk.Image(icon_name="computer-symbolic"))
         group.add(now)
@@ -2425,7 +2425,7 @@ class Window(Adw.ApplicationWindow):
                              sensitive=not self.dirty and not self.applying)
         set_row.add_suffix(set_btn)
         group.add(set_row)
-        lock_row = Adw.SwitchRow(title=tr("Khoá, không cho đổi"), active=locked,
+        lock_row = Adw.SwitchRow(title=tr("Khóa, không cho đổi"), active=locked,
                                  subtitle=tr("Tài khoản thường không đổi được giao diện trong CaramOS Looks. Nếu đổi "
                                              "ở chỗ khác, lần đăng nhập sau giao diện sẽ trở lại như cũ."))
         group.add(lock_row)
@@ -2434,8 +2434,8 @@ class Window(Adw.ApplicationWindow):
         def lock_changed(row, _pspec):
             if look and row.get_active() != locked:  # set already: the same look, with or without the lock
                 self._set_for_all(engine.SYSTEM_LOOK.read_text(encoding="utf-8"), row.get_active(),
-                                  tr("Đã khoá giao diện cho mọi tài khoản") if row.get_active() else
-                                  tr("Đã bỏ khoá: mỗi tài khoản lại tự đổi được giao diện"))
+                                  tr("Đã khóa giao diện cho mọi tài khoản") if row.get_active() else
+                                  tr("Đã bỏ khóa: mỗi tài khoản lại tự đổi được giao diện"))
         lock_row.connect("notify::active", lock_changed)
         if look:
             clear_row = Adw.ActionRow(title=tr("Thôi dùng chung cho mọi tài khoản"),
@@ -2681,10 +2681,10 @@ class Window(Adw.ApplicationWindow):
 
     def _sets_dialog(self):
         """Bộ đã tải về (design 7.8): each part of a look downloaded for this account, its size, "Có bản mới" with
-        Cập nhật, and Xoá for those no look in use needs."""
+        Cập nhật, and Xóa for those no look in use needs."""
         group = Adw.PreferencesGroup(description=tr(
             "Các bộ biểu tượng, theme, con trỏ và hình nền mà CaramOS Looks đã tải cho tài khoản này. Bộ của giao "
-            "diện đang dùng tự cập nhật mỗi khi mở CaramOS Looks. Bộ đã xoá sẽ được tải lại khi bạn chọn giao diện "
+            "diện đang dùng tự cập nhật mỗi khi mở CaramOS Looks. Bộ đã xóa sẽ được tải lại khi bạn chọn giao diện "
             "cần đến nó."))
         page = Adw.PreferencesPage()
         page.add(group)
@@ -2713,8 +2713,8 @@ class Window(Adw.ApplicationWindow):
                     r.add_suffix(b)
                 if not used:
                     b = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
-                                   tooltip_text=tr("Xoá bộ này"))
-                    b.update_property([Gtk.AccessibleProperty.LABEL], [tr("Xoá bộ {name}").format(name=title)])
+                                   tooltip_text=tr("Xóa bộ này"))
+                    b.update_property([Gtk.AccessibleProperty.LABEL], [tr("Xóa bộ {name}").format(name=title)])
                     b.connect("clicked", lambda _b, keys=keys, title=title, r=r: delete(keys, title, r))
                     r.add_suffix(b)
                 group.add(r)
@@ -2736,7 +2736,7 @@ class Window(Adw.ApplicationWindow):
             others = {k for t, ks, *_ in self._downloaded() if t != title for k in ks} | self._in_use()
             row.set_sensitive(False)
             self._run_sets(lambda: [download.remove(k) for k in keys if k not in others],
-                           tr("Đã xoá {name}").format(name=title), say)
+                           tr("Đã xóa {name}").format(name=title), say)
         fill()
         Adw.Dialog(title=tr("Bộ đã tải về"), content_width=520, content_height=560, child=view).present(self)
 
@@ -2775,7 +2775,7 @@ class Window(Adw.ApplicationWindow):
         repo = "https://github.com/VN-Linux-Family/caramos-looks"
         made = Adw.PreferencesGroup(title=tr("Dự án"))
         link(made, "VN Linux Family", tr("Mã nguồn của CaramOS Looks, giấy phép GPL-3.0"), repo)
-        link(made, tr("Báo lỗi"), tr("Trên GitHub; cũng có thể gửi qua Feedback & Help của CaramOS"), repo + "/issues")
+        link(made, tr("Báo lỗi"), tr("Trên GitHub, hoặc gửi qua Góp ý & hỗ trợ của CaramOS"), repo + "/issues")
         page.add(made)
         thanks = Adw.PreferencesGroup(title=tr("Ghi công"),
                                       description=tr("Các bộ giao diện và biểu tượng lấy từ những dự án này, CaramOS chỉnh "

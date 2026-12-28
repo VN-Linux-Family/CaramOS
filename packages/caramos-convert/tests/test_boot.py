@@ -364,7 +364,7 @@ class UnitTests(unittest.TestCase):
         for name in ("caramos-convert.service", RESUME):
             unit = self.unit(name)
             self.assertEqual((unit["KillMode"], unit["TimeoutStopSec"]), (["mixed"], ["15min"]))
-            self.assertEqual(unit["SuccessExitStatus"], ["3", "4", "5"])
+            self.assertEqual(unit["SuccessExitStatus"], ["3", "4", "5", "6"])
 
     def test_systemd_understands_them(self) -> None:
         """Only the units: that their program is there is a matter of the package (test_package)."""

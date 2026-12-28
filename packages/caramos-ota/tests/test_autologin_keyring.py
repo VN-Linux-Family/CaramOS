@@ -166,7 +166,7 @@ class SetAsideTests(unittest.TestCase):
         # A keyring without a password, and one the person made under another name, stay.
         self.assertTrue((self.dir / "Automatic_login.keyring").exists())
         self.assertTrue((self.dir / "Work.keyring").exists())
-        self.assertIn("Không có gì bị xoá", (aside / "README.txt").read_text(encoding="utf-8"))
+        self.assertIn("Không có gì bị xóa", (aside / "README.txt").read_text(encoding="utf-8"))
         self.assertEqual(0o700, aside.stat().st_mode & 0o777)
         self.assertEqual(2, len(self.messages))
 

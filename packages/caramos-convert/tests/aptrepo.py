@@ -313,6 +313,15 @@ DPkg::Options {{ "--root={self.root}"; "--force-not-root"; "--force-script-chroo
         for repository in self.repositories.values():
             repository.publish()
 
+    def release_halfway_out(self, version: str = "1.7.0.1", *, old: str = "1.7.0", key: str = PPA) -> None:
+        """For some hours at every release: Launchpad has published its caramos-desktop, one version of each package, and
+        still has the caramos-ota before it. Publishes it."""
+        stanzas = self.repositories[key].stanzas
+        for name in [name for name, _ in stanzas if name.startswith("caramos-") and name != "caramos-ota"]:
+            text = stanzas.pop((name, old)).replace(f"= {old}~)", f"= {version}~)").replace(f"(= {old})", f"(= {version})")
+            stanzas[name, old] = text.replace(f"Version: {old}\n", f"Version: {version}\n")
+        self.publish()
+
     def server_gone(self, uri: str) -> None:
         shutil.rmtree(self.net / uri.split("/")[2])
 

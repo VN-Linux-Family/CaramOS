@@ -141,7 +141,7 @@ class PageTextTests(unittest.TestCase):
     def test_the_files_that_were_put_aside(self) -> None:
         notes = [f"saved /etc/{name}" for name in "abcdef"]
         [(said, _, _)] = pages.result("vi", {**TOLD, "off": [], "replaced": [], "notes": notes}).notes
-        self.assertIn("/etc/a, /etc/b, /etc/c, /etc/d và 2 file khác", said)
+        self.assertIn("/etc/a, /etc/b, /etc/c, /etc/d và 2 tệp khác", said)
         self.assertIn("/var/backups/caramos-1.7", said)
 
     def test_notes_of_the_first_start(self) -> None:

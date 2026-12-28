@@ -21,7 +21,7 @@ from caramos_ota import auto_update  # noqa: E402
 ONLY_AUTOMATIC = {auto_update.METERED, auto_update.BATTERY, auto_update.OTA_BUSY, auto_update.FAILED_BEFORE,
                   auto_update.NO_NETWORK, auto_update.TIME_LIMIT, auto_update.GAVE_UP}
 MET = [reason for reason in auto_update.REASONS if reason not in ONLY_AUTOMATIC]
-STAGES = {"en": "in turn", "vi": "từng nhóm máy"}
+STAGES = {"en": "in stages", "vi": "từng nhóm máy"}
 
 
 @unittest.skipIf(shutil.which("msgfmt") is None, "msgfmt not installed")
@@ -91,7 +91,7 @@ class SentenceTests(unittest.TestCase):
                 "                      **({'new_callable': mock.MagicMock})).start()\n"
                 "mock.patch.object(cli, 'repairable_packages', return_value=[]).start()\n"
                 "for reason in ('rollout', 'rollout-unreachable', 'held'): cli.self_update_waits('x', reason)\n")
-        for language, words in (("en", ("in turn", "could not ask", "on hold")),
+        for language, words in (("en", ("in stages", "could not reach", "on hold")),
                                 ("vi", ("từng nhóm máy", "chưa hỏi được", "đang bị khóa"))):
             with self.subTest(language=language):
                 said = self.said(language, code)

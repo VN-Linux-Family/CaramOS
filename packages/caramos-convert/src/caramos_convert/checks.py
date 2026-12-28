@@ -45,6 +45,7 @@ class Problem:
                      itself nothing was read, so the bytes needed are the least: the packages come on top
     file-system      <folder> <kind>, for each one that the rehearsal cannot copy; without a rehearsal nothing begins
     solver           apt's own words
+    not-out-yet      the same, while a release of CaramOS is halfway out: nothing to do but wait
     offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
     live, metered, mint-target, mint-mirror  empty
@@ -263,7 +264,7 @@ def _solution(view: View, edition: str, found: _Found) -> None:
     if removed:
         found.add("removes", " ".join(removed))
     if found.simulation.error and not (changed or removed or explained):
-        found.add("solver", found.simulation.error)
+        found.add("not-out-yet" if view.not_out_yet() else "solver", found.simulation.error)
 
 
 def _live(root: Path) -> bool:

@@ -306,7 +306,7 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
         window.set_title(_("Log out"))
         body.append(common.label(_("Save your work, then log out"), "title-2"))
         body.append(common.label(_("The company asked this machine to log you out, but an app is busy or has unsaved work. "
-                                   "What is not saved will be lost."), "paragraph"))
+                                   "Anything unsaved will be lost."), "paragraph"))
         names = busy_apps()
         if names:
             body.append(common.label(", ".join(names), "heading"))
@@ -339,7 +339,7 @@ def build(kind: str, options: dict[str, Any], application: Any, done: Callable[[
                 state["timer"] = 0
                 answer("refuse")
                 return False
-            countdown.set_label(ngettext("Refused by itself in %d second.", "Refused by itself in %d seconds.",
+            countdown.set_label(ngettext("Refuses automatically in %d second.", "Refuses automatically in %d seconds.",
                                          left_seconds) % left_seconds)
             return True
 

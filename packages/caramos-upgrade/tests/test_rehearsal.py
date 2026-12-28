@@ -20,7 +20,7 @@ from unittest import mock
 
 import cuts as killing
 from aptrepo import workshop
-from caramos17 import UBUNTU, Caramos17
+from caramos17 import FOREIGN, UBUNTU, Caramos17, Repository
 from fakepkg import make_deb
 from test_rehearse import FolderCopy
 
@@ -121,6 +121,18 @@ class LookTests(unittest.TestCase):
         self.scripted("echo it says no >&2; exit 3")
         self.assertEqual(self.look(), ["package app"])
         self.assertTrue(any("it says no" in message.get("log", "") for message in self.told))
+
+    def test_an_app_of_another_maker_that_fails(self) -> None:
+        """Proton VPN's script starts its service itself, which no copy can do. The page says to take it away and to bring it
+        back afterwards, instead of asking for help."""
+        self.machine.source("mine.list", f"deb [trusted=yes] {FOREIGN} noble main\n")
+        self.machine.repository(FOREIGN, "noble").add("vpn")
+        new = self.machine.repositories["foreign new"] = Repository(self.machine.net, FOREIGN, "resolute")
+        new.add("vpn", "2", deb=make_deb(self.tmp, "vpn", version="2", postinst="#!/bin/sh\nexit 1\n"))
+        self.machine.installed("vpn")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.assertEqual(self.look(), ["clash vpn"])
 
     def test_two_packages_with_the_same_file(self) -> None:
         """Ubuntu's libopenmpi40 of 26.04 has a file of libopenmpi3t64 of 24.04 and does not say that it replaces it: dpkg stops.
@@ -307,7 +319,7 @@ class LookTests(unittest.TestCase):
         self.scripted("for f in $DPKG_ROOT/etc/mono/certstore/*; do echo new > $f; done")
         found = self.look()
         self.assertEqual(found, [f"saved /etc/mono/certstore/{number:03}.cer" for number in range(230)])
-        for lang, last in (("vi", "và 210 file khác"), ("en", "and 210 more")):
+        for lang, last in (("vi", "và 210 tệp khác"), ("en", "and 210 more")):
             words = texts.found(lang, "saved", [rehearse.Finding.read(line) for line in found])[1]
             self.assertEqual((len(words), words[0], words[-1]), (21, "/etc/mono/certstore/000.cer", last))
 

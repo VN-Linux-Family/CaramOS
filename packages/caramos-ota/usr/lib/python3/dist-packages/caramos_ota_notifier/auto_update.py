@@ -364,7 +364,7 @@ def notification_texts(result: dict[str, Any]) -> tuple[str, str, str]:
     """(title, body, button) of the notification for a result."""
 
     if result.get("outcome") == auto_update.FAILED:
-        return (_("CaramOS could not update itself"),
+        return (_("CaramOS could not update automatically"),
                 _("Open the Update Center to see what went wrong and to ask for help."), _("View details"))
     if result.get("waiting"):
         # Part of the update installed and needs a restart; the rest waits (caramos_ota.auto_update.install).
@@ -716,7 +716,7 @@ def _for_you_sentence(reason: str, detail: str) -> str:
             return _("The boot partition (/boot) is read-only, so this update cannot be installed.")
         if problem == "full":
             return _("The boot partition (/boot) is too full for this update.")
-        return _("The disk is too full for this update.")
+        return _("The drive is too full for this update.")
     if reason == auto_update.HELD:
         names = ui.held_packages(detail)
         if not names:
@@ -744,8 +744,8 @@ def waiting_notice_texts(update_info: dict[str, Any], reason: str = "", detail: 
         title = _("CaramOS %s cannot install yet") % target if target else _("A CaramOS update cannot install yet")
         return title, sentence, _("See what to do")
     title = _("CaramOS %s is waiting to install") % target if target else _("A CaramOS update is waiting to install")
-    body = _("It installs by itself when the computer can, for example at the next start with a network. Click Update "
-             "now to install it now.")
+    body = _("It installs automatically as soon as it can, for example the next time the computer starts with a "
+             "network connection. Click Update now to install it now.")
     return title, body, _("Update now")
 
 

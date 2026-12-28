@@ -30,7 +30,7 @@ ExecStart=/usr/lib/caramos-convert/engine --boot
 StandardOutput=journal+console
 StandardError=journal
 # The exit codes of caramos-convert for "not finished": nothing here is broken.
-SuccessExitStatus=3 4 5
+SuccessExitStatus=3 4 5 6
 # A shutdown meanwhile: only the engine gets the signal, and lets a running dpkg end.
 KillMode=mixed
 TimeoutStartSec=infinity

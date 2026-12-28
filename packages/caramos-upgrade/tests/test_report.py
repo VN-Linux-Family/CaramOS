@@ -54,7 +54,8 @@ class ReportTests(unittest.TestCase):
 
     def test_the_words_of_a_program(self) -> None:
         said = text("en", stage="rehearse", lines=["apt E: it broke", "package vlc", "package mpv", "account lan dconf: damaged"])
-        self.assertIn("- The new software stopped installing halfway. Open Feedback & Help and send us the details.\n    In the words of the program:\n    E: it broke\n", said)
+        self.assertIn("- The new software stopped installing halfway. Open Feedback & Help and send us the details.\n "
+                      "   The program's own message:\n    E: it broke\n", said)
         self.assertIn("- The new version of some software does not install: vlc, mpv. Open Feedback & Help and write to us.\n", said)
         self.assertIn("    lan: the settings could not be read (dconf: damaged).\n", said)
         self.assertNotIn("The whole upgrade was tried out", said)

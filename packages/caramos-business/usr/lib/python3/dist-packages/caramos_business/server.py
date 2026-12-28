@@ -683,7 +683,7 @@ def make_handler(state: Admin) -> type[BaseHTTPRequestHandler]:
                     admin.close_pairing(state.pairing)
                     LOG.warning("pairing closed after %d wrong codes", MAX_WRONG_CODES)
                     with locked(state.state):
-                        admin.audit("pairing", _("Adding machines stopped by itself after 20 wrong codes."), "",
+                        admin.audit("pairing", _("Adding machines stopped automatically after 20 wrong codes."), "",
                                     state.state, pairing="closed", reason="wrong codes")
                 self.answer(403, {"error": "wrong code"})
                 return
@@ -727,7 +727,7 @@ def make_handler(state: Admin) -> type[BaseHTTPRequestHandler]:
             if outcome == "wrong code" and state.handover.code() is None:
                 LOG.warning("handover closed after %d wrong codes", MAX_WRONG_CODES)
                 with locked(state.state):
-                    admin.audit("handover", _("Handing over stopped by itself after 20 wrong codes."), "",
+                    admin.audit("handover", _("Handing over stopped automatically after 20 wrong codes."), "",
                                 state.state, handover="closed", reason="wrong codes")
             if outcome != "ok":
                 self.answer(403, {"error": "handover closed" if outcome == "closed" else outcome})

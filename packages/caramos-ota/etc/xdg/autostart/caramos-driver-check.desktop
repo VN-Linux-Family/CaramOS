@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=CaramOS Driver Check
-Comment=Check the hardware drivers at login and tell about missing ones
+Comment=Checks the hardware drivers at login and tells you about missing ones
 Exec=/usr/share/caramos-ota/login/caramos-autostart-later 12 /usr/bin/caramos-driver-check --autostart
 Icon=caramos-driver-check
 Terminal=false

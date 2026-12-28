@@ -33,7 +33,7 @@ def class_sentence(name: str) -> str:
     return {"free": _("Open source under a free licence: companies may use it."),
             "freeware": _("Free of charge but closed, under its maker's terms."),
             "commercial": _("Companies need a bought licence."),
-            "unknown": _("Its licence could not be told: check it with its maker.")}[name]
+            "unknown": _("Its licence is not known: check with its maker.")}[name]
 
 
 def export_buttons(page: Page, xlsx: Any, pdf: Any) -> None:
@@ -303,7 +303,7 @@ class SecurityReportPage(Page):
             (_("USB storage blocked or read only"), counted["usb_limited"]),
             (_("Disk encrypted"), counted["encrypted"]),
             (_("Frozen"), counted["frozen"]),
-            (_("Need a look"), counted["with_problems"]),
+            (_("Need attention"), counted["with_problems"]),
         ]
         for title, value in lines:
             row = common.row(title)
@@ -325,7 +325,7 @@ class SecurityReportPage(Page):
             values = entry.get("health") or {}
             problems = self.ctx.problems(item["machine_id"])
             expander = Adw.ExpanderRow(title=item["name"], use_markup=False,
-                                       subtitle=problems[0].text if problems else _("Nothing to look at."))
+                                       subtitle=problems[0].text if problems else _("Nothing needs attention."))
             if problems:
                 expander.add_css_class("problem")
             for title, value in machine_facts(self.ctx, item["machine_id"], values):

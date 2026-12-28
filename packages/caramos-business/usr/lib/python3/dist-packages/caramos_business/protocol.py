@@ -547,7 +547,7 @@ def _shared(value: Any, _files: dict[str, Any]) -> None:
         _require(_days(maintenance.get("days")), _("Choose the days of the maintenance time."))
         _require(valid_time(maintenance.get("time")), _("The maintenance time is not valid."))
         _require(_within(maintenance.get("max_minutes", 60), 15, 240),
-                 _("Maintenance takes 15 to 240 minutes at most."))
+                 _("Set the longest maintenance to between 15 and 240 minutes."))
 
 
 def _snapshots(value: Any, _files: dict[str, Any]) -> None:

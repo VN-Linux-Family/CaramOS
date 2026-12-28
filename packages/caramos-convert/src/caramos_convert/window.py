@@ -608,7 +608,7 @@ class Controller:
                     self._problem(sentence, command, details)
 
         # What stops comes first: on a small screen it is what has to be seen.
-        problems(self.words.word(lang, "problems"), stopping)
+        problems(self.words.word(lang, "wait" if self.words.only_waits(offer) else "problems"), stopping)
         for line in self.words.offer_lines(lang, offer):
             self.body.pack_start(label(runs_markup(line)), False, False, 0)
         problems(self.words.word(lang, "notes"), notes)
@@ -737,7 +737,8 @@ class Controller:
                 self._button("restart", "restart", self._restart)
         else:
             self.page = "failed"
-            self._status("dialog-information-symbolic" if code == "stopped" else "dialog-error-symbolic", title, body)
+            nothing_wrong = code in ("stopped", self.words.WAIT)
+            self._status("dialog-information-symbolic" if nothing_wrong else "dialog-error-symbolic", title, body)
             # The engine ends after `stopped`, and no try changes a refusal.
             if code not in self.words.REFUSALS and (code != "stopped" or self.on_retry is not None):
                 self._button("retry", "check" if code == "rehearsal" else "retry", self._retry, suggested=True)

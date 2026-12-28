@@ -80,8 +80,13 @@ begun() {  # the files are being put back already: back.py has written so at two
 give_up() {
   if begun; then
     say "Chưa làm tiếp được: $1" "Could not go on: $2"
-    say "Việc quay về đang dở, máy chưa dùng được. Thư mục riêng của mọi người vẫn còn nguyên. Bạn xem lại chỗ trên rồi bấm Enter để máy làm tiếp." \
-      "The way back is half done, and the computer cannot be used yet. Everybody's files are safe. See to the point above, then press Enter to go on."
+    say "Việc quay về đang dở, máy chưa dùng được.
+Thư mục riêng của mọi người vẫn còn nguyên.
+Bạn xem lại chỗ trên rồi bấm Enter để máy làm tiếp." \
+      "Going back is only half done.
+The computer cannot be used yet.
+Everybody's files are safe.
+Fix the problem above, then press Enter to continue."
     # The flag stays: the next start has to come here again.
     [ -z "$START" ] || read -r answer || sleep 60
     again 1
@@ -112,8 +117,8 @@ if [ -n "$START" ]; then
 else
   mkdir -p "$T"
   attach "$(field "$ROOT" 1)" "$(field "$ROOT" 3)" "$(field "$ROOT" 2)" "$T" ||
-    give_up "không mở được ổ đĩa của máy. Ổ có mật khẩu thì bạn bấm vào nó trong trình quản lý file trước." \
-      "the disk of the computer cannot be opened. Open an encrypted one in the file manager first."
+    give_up "không mở được ổ đĩa của máy. Ổ có mật khẩu thì bạn bấm vào nó trong trình quản lý tệp trước." \
+      "the computer's disk cannot be opened. If it is encrypted, unlock it in the file manager first."
 fi
 
 drives others
@@ -124,7 +129,9 @@ if [ -n "$SOURCE" ]; then
   kind=$(field "$ROOT" 3); [ -z "$(field "$SOURCE" 2)" ] || kind=btrfs
   attach "$(field "$SOURCE" 1)" "$kind" "$(field "$SOURCE" 2)" $W/source ||
     { mount "/dev/disk/by-uuid/$(field "$SOURCE" 1)" $W/source && MOUNTED="$W/source $MOUNTED"; } ||
-    give_up "không thấy ổ đĩa chứa bản sao lưu của Timeshift. Bạn cắm ổ đó vào rồi thử lại." "the drive with Timeshift's snapshot is not there."
+    give_up "không thấy ổ đĩa chứa bản sao lưu
+của Timeshift. Bạn cắm ổ đó vào rồi thử lại." "the drive with Timeshift's snapshot
+is not there."
   S=$W/source/$(field "$SOURCE" 3)
 fi
 for one in dev proc sys; do
@@ -178,6 +185,8 @@ since CaramOS 2.
 Type \"yes\" and press Enter to begin.
 Press only Enter to change nothing and restart."
   read -r answer
+  # The question shows the word in quotation marks, and some people type them too.
+  for one in \" \'; do answer=${answer#"$one"} answer=${answer%"$one"}; done
   case $answer in co|CO|Co|có|yes|YES|Yes) ;; *) again 1; exit 0;; esac
 fi
 
@@ -185,15 +194,21 @@ while :; do
   say "Đang quay về CaramOS 1.7. Bạn đừng tắt máy.
 Lỡ mất điện thì lần bật sau máy làm tiếp." \
     "Going back to CaramOS 1.7. Do not switch the computer off.
-After a power cut the next start goes on."
+After a power cut it continues at the next start."
   chroot "$S" /usr/bin/python3 -IB "/mnt/$FOLDER/back.py" /mnt ${SOURCE:+/}
   status=$?
   [ $status != 0 ] || break
-  [ $status != 3 ] || give_up "bản sao hệ thống không còn nguyên vẹn." "the copy of the system is not whole."
-  [ $status != 4 ] || give_up "ổ đĩa không đủ chỗ trống. Bạn xóa bớt file lớn trong CaramOS 2 rồi thử lại." \
-    "there is not enough room on the disk. Delete some large files in CaramOS 2 and try again."
-  say "Có lỗi, việc quay về chưa xong. Bạn chụp lại màn hình này để nhắn cho CaramOS, rồi bấm Enter để làm tiếp." \
-    "Something went wrong and the way back is not finished. Take a picture of this screen, then press Enter to go on."
+  [ $status != 3 ] || give_up "bản sao hệ thống không còn nguyên vẹn." "the copy of the system
+is not whole."
+  [ $status != 4 ] || give_up "ổ đĩa không đủ chỗ trống.
+Bạn xóa bớt tệp lớn trong CaramOS 2 rồi thử lại." \
+    "there is not enough room on the disk.
+Delete some large files in CaramOS 2 and try again."
+  say "Có lỗi, việc quay về chưa xong.
+Bạn chụp lại màn hình này để nhắn cho CaramOS,
+rồi bấm Enter để làm tiếp." \
+    "Something went wrong, and going back is not finished.
+Take a picture of this screen, then press Enter to continue."
   read -r answer || sleep 60
 done
 say "Xong. Máy đã về CaramOS 1.7." "Done. This computer has CaramOS 1.7 again."

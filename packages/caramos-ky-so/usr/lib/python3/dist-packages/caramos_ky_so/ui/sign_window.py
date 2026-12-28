@@ -75,7 +75,7 @@ class SignWindow(Adw.ApplicationWindow):
         intro = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         intro.append(label(_("Sign PDF files with a USB token"), "page-title"))
         intro.append(secondary(_("The original stays as it is; the signed copy is saved next to it, with “-da-ky” "
-                                 "added to its name.")))
+                                 "(Vietnamese for “signed”) added to its name.")))
 
         self.files_group = Adw.PreferencesGroup(title=_("Files to sign"))
         add = Gtk.Button(label=_("Add files…"), valign=Gtk.Align.CENTER)
@@ -146,19 +146,20 @@ class SignWindow(Adw.ApplicationWindow):
         row.set_subtitle_lines(0)
         button = Gtk.Button(label=_("Set up"), valign=Gtk.Align.CENTER)
         row.add_suffix(button)
-        done_text = _("Chrome knows the USB token now. Close Chrome and open it again to use it.")
+        done_text = _("Chrome can use the USB token now. Close Chrome and open it again.")
         if browsers.chrome_has():
             row.set_subtitle(done_text)
             button.set_visible(False)
             return row
-        row.set_subtitle(_("Firefox knows the token already. Chrome learns it for your account only, when you click "
-                           "Set up."))
+        row.set_subtitle(_("Firefox can already use the token. For Chrome, click Set up; this covers your account "
+                           "only."))
 
         def finished(result: tuple[bool, str]) -> bool:
             ok, said = result
             button.set_sensitive(not ok)
             button.set_visible(not ok)
-            row.set_subtitle(done_text if ok else _("Chrome could not learn the token: %s") % (said or "modutil"))
+            row.set_subtitle(done_text if ok else
+                             _("Chrome could not be set up for the token: %s") % (said or "modutil"))
             return GLib.SOURCE_REMOVE
 
         def clicked(*_args) -> None:
@@ -412,7 +413,7 @@ class SignWindow(Adw.ApplicationWindow):
         self.tsa_used = tsa_url
         self.busy.set_title(GLib.markup_escape_text(_("Signing…")))
         self.busy.set_description(GLib.markup_escape_text(
-            _("Follow the token's light; do not unplug it.") if not pkcs11.has_pin_pad(token.flags) else
+            _("The token's light will blink; do not unplug it.") if not pkcs11.has_pin_pad(token.flags) else
             _("Type the PIN on the card reader's keypad.")))
         self.stack.set_visible_child_name("busy")
         self.events: list[dict] = []

@@ -150,6 +150,13 @@ def _only_unreadable(found: Found | dict) -> str:
     return "\n".join(f"{problem['code']}: {problem['detail']}".rstrip(": ") for problem in stopping)
 
 
+def _waits(found: Found | dict) -> dict | None:
+    """The result when a release that is halfway out is all that is new since the yes: nothing on the computer is another."""
+    if not isinstance(found, Found) or not texts.only_waits(found.offer):
+        return None
+    return result(texts.WAIT, "\n".join(problem["detail"] for problem in found.offer["problems"] if problem["code"] == texts.WAIT))
+
+
 def _difference(old: Mapping, new: Mapping) -> str:
     """What the offer says now that it did not say when the person agreed to it, one line for each."""
     lines = [f"{problem['code']}: {problem['detail']}".rstrip(": ") for problem in new["problems"] if problem["stops"]]
@@ -202,7 +209,9 @@ class Engine:
                 outcome = found
                 if isinstance(found, Found) and not found.fits(yes):
                     # After a yes the window may be closed, and the person gone.
-                    if self.answer is not None or yes and not self.talk.open():
+                    if yes and (waits := _waits(found)):
+                        outcome = waits
+                    elif self.answer is not None or yes and not self.talk.open():
                         outcome = self._keep({**result("stopped", _difference(old, found.offer)), "changed": True})
                     else:
                         self.stage = "ask"
@@ -298,6 +307,8 @@ class Engine:
             try:
                 stopped = self._download(found)
                 if not stopped:
+                    # A release that begins to come out now would send the person away, with everything here already.
+                    self.view.keep()
                     before = rehearse.state(self.root)
                     stopped = self._rehearse(found)
                     # dpkg writes its status only at its end, so one that is still at work shows by its lock alone.
@@ -321,6 +332,8 @@ class Engine:
                     # say yes to the same thing once more, as often as the server is away. "Thử lại" of the result.
                     log.warning("the sources cannot be read now, so the download ends here: %s", unreadable)
                     return result("fetch-failed", unreadable)
+                if waits := _waits(again):
+                    return waits
                 if not isinstance(again, Found) or not again.fits(yes):
                     return again
                 # A newer version of something has come out since the download began: nobody has tried that one.
@@ -474,6 +487,8 @@ class Engine:
         that by itself. Without a network the work goes on with what is there."""
         self.view.release = support.release(self.root)[0]
         mint_upgrade.use(self.view, MintUpgrade.of(made.upgrade) if made.stage == MINT_STAGE else None)
+        # With the lists of a release that is halfway out no stage could go on, and the computer would stay half converted.
+        self.view.keep()
         with stopping.at_once():
             try:
                 if made.names or self.view.release in series.READY and not sources.older_mint(self.root):

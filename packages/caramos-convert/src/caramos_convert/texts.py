@@ -26,11 +26,13 @@ STATUS_COMMAND = "caramos-convert --status"
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target", "mint-mirror", "file-system", "home", "home-none")
+            "not-out-yet", "mint-target", "mint-mirror", "file-system", "home", "home-none")
 NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen", "home-untried", "wayland")
 # The problems whose detail names the accounts that the rehearsal cannot try.
 UNTRIED = ("home-unseen", "home-untried")
 TIMESHIFT = ("ready", "off", "missing")
+# Nothing is wrong with the computer, and there is nothing to do but wait. The others ask the person for something.
+WAIT = "not-out-yet"
 QUESTIONS = ("snapshot-failed",)
 RESULTS = ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal")
 STAGES = ("look", "ask", "fetch", "rehearse", "snapshot", "mint", "caramos", "finish")
@@ -111,6 +113,7 @@ WORDS: dict[str, dict[str, str]] = {
         "copy": "Chép",
         "copied": "Đã chép",
         "problems": "Cần xử lý trước khi chuyển",
+        "wait": "Chưa chuyển được lúc này",
         "notes": "Bạn nên biết",
         "details": "Chi tiết",
         "progress-title": "Đang chuyển sang CaramOS",
@@ -141,9 +144,9 @@ WORDS: dict[str, dict[str, str]] = {
                       "còn chỗ không, rồi bấm Thử lại.",
         "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, "
                                "xem ổ đĩa còn chỗ không, rồi chạy lại sudo caramos-convert.",
-        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi "
                 "bấm Thử lại.",
-        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi "
                          "chạy lại sudo caramos-convert.",
         "full-half": "Máy vẫn dùng được.",
         "full-by-itself": "Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt.",
@@ -164,6 +167,7 @@ WORDS: dict[str, dict[str, str]] = {
         "ask-continue": "Làm tiếp không cần bản sao lưu? [c/K] ",
         "said-later": "Máy không đổi gì.",
         "no-start": "Máy chưa chuyển được. Xử lý những điều trên rồi chạy lại sudo caramos-convert.",
+        "no-start-wait": "Bạn không phải sửa gì trên máy. Lúc thử lại, bạn chạy sudo caramos-convert.",
         "can-convert": "Máy này chuyển sang CaramOS được.",
         "nothing-yet": "Máy chưa bắt đầu chuyển sang CaramOS.",
         "progress-line": "{stage}: {percent}%",
@@ -181,18 +185,18 @@ WORDS: dict[str, dict[str, str]] = {
         "switch-vi": "Tiếng Việt",
         "switch-en": "English",
         "looking": "Looking at this computer…",
-        "busy": "Other software is being installed. This goes on once that is done.",
+        "busy": "Other software is being installed. This continues once that is done.",
         "offer-title": "Turn this computer into CaramOS",
         "offer-lead": "The Linux Mint on this computer becomes {name}, without a reinstall.",
         "keeps-bold": "Stays as it is:",
         "keeps": " your documents, photos and everything else in your home folder; the apps you have, Flatpaks "
                  "too; software sources you added yourself.",
         "changes-bold": "Changes:",
-        "changes": " the look of every account here (panel, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
+        "changes": " the look of every account here (taskbar, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
                    "and the way updates arrive. The old look settings are put aside, so you can bring them back.",
         "trial-bold": "A trial run comes first:",
         "trial": " once everything is downloaded, the whole change is tried on a copy, for {who}. If all is "
-                 "well, the real one starts by itself. If not, it ends there and you keep Linux Mint as it is.",
+                 "well, the real one starts automatically. If not, it ends there and you keep Linux Mint as it is.",
         "trial-all": "every account",
         "trial-some": "every account except those named under “Good to know”",
         "im-bold": "Typing:",
@@ -227,14 +231,15 @@ WORDS: dict[str, dict[str, str]] = {
         "copy": "Copy",
         "copied": "Copied",
         "problems": "To fix before the change",
+        "wait": "Not possible right now",
         "notes": "Good to know",
         "details": "Details",
         "progress-title": "Converting to CaramOS",
-        "progress-close": "You can close this window; the work goes on, and the window comes back at the end.",
+        "progress-close": "You can close this window; the work continues, and the window comes back when it is done.",
         "ask-title": "The backup could not be made.",
-        "ask-body": "Timeshift reported an error. You can go on without a backup, or stop here and keep Linux Mint "
+        "ask-body": "Timeshift reported an error. You can continue without a backup, or stop here and keep Linux Mint "
                     "as it is.",
-        "continue": "Go on without a backup",
+        "continue": "Continue without a backup",
         "stop": "Stop",
         "converted-body": "Save your work, then restart to start using it. Each account gets the new look the first time "
                           "it logs in after that.",
@@ -255,10 +260,10 @@ WORDS: dict[str, dict[str, str]] = {
                       "internet, check that the disk has room, then press Try again.",
         "half-stuck-terminal": "The computer still works, but several restarts could not finish the job. Connect to "
                                "the internet, check that the disk has room, then run sudo caramos-convert again.",
-        "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then press "
-                "Try again.",
-        "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then "
-                         "run sudo caramos-convert again.",
+        "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the Trash, then "
+                "press Try again.",
+        "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the Trash, "
+                         "then run sudo caramos-convert again.",
         "full-half": "The computer still works.",
         "full-by-itself": "Once there is room, a restart finishes the job too.",
         "retry": "Try again",
@@ -268,15 +273,16 @@ WORDS: dict[str, dict[str, str]] = {
         "again": "press Check again",
         "again-terminal": "run sudo caramos-convert again",
         "again-open": "open Convert to CaramOS from the menu again",
-        "goes-on": "An earlier conversion was not finished. It goes on now.",
-        "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}\n"
+        "goes-on": "An earlier conversion was not finished. It continues now.",
+        "terminal-go-on": "If the connection drops, the conversion continues. To see how far it has got: {command}\n"
                           "Once that command is gone, the computer has been converted: restart it.",
         "login-note": "This computer has been converted to CaramOS. Restart it to start using it: sudo reboot",
         "ask-snapshot": "Make a Timeshift backup before the change? [Y/n] ",
         "ask-start": "Convert this computer to CaramOS now? [y/N] ",
-        "ask-continue": "Go on without a backup? [y/N] ",
+        "ask-continue": "Continue without a backup? [y/N] ",
         "said-later": "Nothing was changed.",
         "no-start": "This computer cannot be converted yet. Fix the points above, then run sudo caramos-convert again.",
+        "no-start-wait": "There is nothing to fix on this computer. To try again, run sudo caramos-convert.",
         "can-convert": "This computer can be converted to CaramOS.",
         "nothing-yet": "No conversion to CaramOS has started on this computer.",
         "progress-line": "{stage}: {percent}%",
@@ -331,6 +337,8 @@ PROBLEMS = {
                   "hoặc giờ trên máy bị sai. Bạn đợi vài phút rồi {again}.",
         "disk": "Ổ chứa {folder} chỉ còn trống {free}, mà cần ít nhất {needed}. Bạn dọn bớt rồi {again}.",
         "solver": "Chưa tính được cách cài CaramOS lên máy này. Lời báo của apt nằm trong phần Chi tiết.",
+        "not-out-yet": "CaramOS đang ra bản mới, máy chưa bị thay đổi gì. Bạn thử lại sau khoảng một giờ, có lúc phải đợi vài "
+                       "tiếng. Sang hôm sau vẫn chưa được thì bạn nhắn cho CaramOS ở trang caramos.vietnamlinuxfamily.net.",
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
         "mint-mirror": "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho khác rồi "
                        "{again}.",
@@ -370,6 +378,9 @@ PROBLEMS = {
         "disk": "The drive of {folder} has {free} free, and at least {needed} is needed. Make room, then "
                 "{again}.",
         "solver": "apt found no way to install CaramOS here. Its own words are under Details.",
+        "not-out-yet": "A new version of CaramOS is on its way out, and nothing on this computer has changed. Try again in "
+                       "about an hour; now and then it takes a few hours. If it still does not work tomorrow, write to "
+                       "CaramOS through caramos.vietnamlinuxfamily.net.",
         "mint-target": "Mint has a release newer than 22.3, and CaramOS 1.7 cannot take a computer there yet.",
         "mint-mirror": "The mirror this computer downloads from does not have Linux Mint 22.3 yet. Choose another mirror "
                        "in Software Sources, then {again}.",
@@ -377,7 +388,7 @@ PROBLEMS = {
                        "changed. Move {folder} to an ext4 partition, then {again}.",
         "foreign-source": "The repository {detail}, which you added, cannot be read. It is left as it is; the "
                           "conversion does not need it.",
-        "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
+        "battery": "The battery is at {detail}%. Please plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
         "wayland": "These accounts log in to a Wayland session: {names}. CaramOS cannot set up its look and Vietnamese "
                    "typing there yet. After the conversion, pick the session without “Wayland” in its name on the login "
@@ -476,25 +487,18 @@ HOME = {
 
 # The same codes when `detail` says something else than usual.
 CLOCK, UNNAMED, UNREADABLE = "offline-clock", "dpkg-broken-unnamed", "dpkg-broken-unreadable"
-NOT_OUT_YET = "solver-not-out-yet"
-# apt's words while a new release is coming out: its packages are on the PPA, and the caramos-ota that they need is not.
-WAITS_FOR_OTA = re.compile(r"Depends: caramos-ota \(>= ")
 VARIANTS = {
     "vi": {
         CLOCK: "Ngày giờ trên máy đang bị chậm nên chưa đọc được kho phần mềm. Bạn chỉnh lại ngày giờ rồi {again}.",
         UNNAMED: "Lần cài phần mềm trước còn dở. Bạn chạy dòng lệnh dưới đây rồi {again}.",
         UNREADABLE: "Danh sách phần mềm của máy đang bị lỗi, dpkg không đọc được. Lời báo của dpkg nằm trong phần Chi "
                     "tiết.",
-        NOT_OUT_YET: "CaramOS đang ra bản mới nên kho phần mềm chưa có đủ gói. Máy chưa bị đổi gì. Bạn đợi vài tiếng rồi "
-                     "{again}.",
     },
     "en": {
         CLOCK: "The date and time of this computer are behind, so the software repositories cannot be read. Set them "
                "right, then {again}.",
         UNNAMED: "An earlier install did not finish. Run the line below, then {again}.",
         UNREADABLE: "The list of installed software is damaged and dpkg cannot read it. Its own words are under Details.",
-        NOT_OUT_YET: "A new version of CaramOS is being published right now, and some of its packages are not there yet. "
-                     "Nothing on this computer has changed. Wait a few hours, then {again}.",
     },
 }
 
@@ -651,7 +655,7 @@ REHEARSAL = {
         "way-back": "Tài khoản {name} đổi được, nhưng chưa trả lại được giao diện Mint.",
         "untried": "Lúc này máy không xem được thư mục riêng của {name} nên không chạy thử cho tài khoản này được.",
         "place": "Việc chuyển sẽ động vào {rest} của tài khoản {name}.",
-        "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một file không thuộc phần mềm nào.",
+        "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một tệp không thuộc phần mềm nào.",
         "copy": "Máy chưa tạo được bản sao để chạy thử.",
         "room": "Ổ đĩa gần hết chỗ giữa lúc chạy thử.",
         "changed": "Phần mềm hoặc tài khoản trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong đã.",
@@ -742,8 +746,6 @@ def _variant(code: str, detail: str) -> str:
             return UNNAMED
         if not all(PACKAGE.fullmatch(name) for name in detail.split()):
             return UNREADABLE
-    if code == "solver" and WAITS_FOR_OTA.search(detail):
-        return NOT_OUT_YET
     return ""
 
 
@@ -784,7 +786,7 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
 
 def problem_details(code: str, detail: str) -> str:
     """What goes under "Chi tiết" of a problem: the words of apt or dpkg."""
-    return detail if code == "solver" or _variant(code, detail) == UNREADABLE else ""
+    return detail if code in ("solver", WAIT) or _variant(code, detail) == UNREADABLE else ""
 
 
 def refusal(lang: str, detail: str) -> str:
@@ -942,6 +944,12 @@ def lead(lang: str, offer: Mapping) -> str:
 
 def stops(offer: Mapping) -> bool:
     return any(item.get("stops") for item in offer.get("problems") or ())
+
+
+def only_waits(offer: Mapping) -> bool:
+    """Whether a release that is halfway out is all that stops this offer."""
+    stopping = {item.get("code") for item in offer.get("problems") or () if item.get("stops")}
+    return stopping == {WAIT}
 
 
 def flat(line: Line) -> str:

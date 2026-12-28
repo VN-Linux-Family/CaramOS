@@ -818,7 +818,7 @@ static void
 test_reason (void)
 {
   const struct { int code; const char *text; } reasons[] = {
-    { G_IO_ERROR_NO_SPACE, "The disk is full." },
+    { G_IO_ERROR_NO_SPACE, "The drive is full." },
     { G_IO_ERROR_PERMISSION_DENIED, "Your Desktop folder does not allow new files." },
     { G_IO_ERROR_READ_ONLY, "Your Desktop folder does not allow new files." },
     { G_IO_ERROR_EXISTS, "The icon could not be written." },

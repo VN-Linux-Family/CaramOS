@@ -88,7 +88,9 @@ class Before:
         lotus = view.candidates([LOTUS]).get(LOTUS, {})
         return cls(edition=edition, packages=sorted(name for name, (_, state) in view.states().items() if state == "installed"),
                    removals=sorted(simulation.removals), added=sorted(simulation.installs),
-                   modules={module.name: sorted(module.files) for module in [*dkms.modules(view.root), *dkms.by_hand(view.root)]},
+                   # Oracle's VirtualBox builds its own at the first start with the new kernel: dkms.look() has let it pass.
+                   modules={module.name: sorted(module.files) for module in [*dkms.modules(view.root), *dkms.by_hand(view.root)]
+                            if not dkms.ORACLE.fullmatch(module.name)},
                    cards=devices.look(view.root), audit=convert_rehearse._audit(view.root), typing=[lotus.get("Version", ""), lotus.get("Depends", "")],
                    settings=settings(view.root))
 

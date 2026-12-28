@@ -57,6 +57,10 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
         {"code": "home-untried", "detail": "minh thao", "stops": False}]}], None),
     ("offer-nobody", [{**OFFER, "problems": [
         {"code": "home-none", "detail": "drive:lan drive:minh", "stops": True}]}], None),
+    # A release that is halfway out: before the yes, and after it.
+    ("offer-not-out-yet", [{**OFFER, "problems": [
+        {"code": "not-out-yet", "detail": "caramos-ota", "stops": True}]}], None),
+    ("not-out-yet", [{"type": "result", "ok": False, "code": "not-out-yet", "detail": "caramos-ota", "way_back": ""}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
     ("rehearse", [OFFER, {"type": "progress", "stage": "rehearse", "done": 412, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),
@@ -80,7 +84,7 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                           "detail": "disk: / 4200000000 1700000000\n+ caramos-extra\nremoves: gdebi"}], "details"),
     ("refused", [{"type": "result", "ok": False, "code": "lmde", "way_back": "",
                   "detail": "Máy này chạy LMDE, bản Linux Mint dựa trên Debian, nên không chuyển thẳng sang CaramOS "
-                            "được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới.\n"
+                            "được. Bạn có thể tải tệp ISO ở caramos.vietnamlinuxfamily.net để cài mới.\n"
                             "This computer runs LMDE, the Debian edition of Linux Mint, so it cannot be converted "
                             "directly. The ISO at caramos.vietnamlinuxfamily.net installs CaramOS anew."}], None),
 ]

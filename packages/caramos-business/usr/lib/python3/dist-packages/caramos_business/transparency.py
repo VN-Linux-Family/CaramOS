@@ -68,7 +68,7 @@ def _power(value: dict[str, Any]) -> str:
                                           "warn": shutdown.get("warn_minutes", 10)})
     wake = value.get("wake")
     if wake:
-        parts.append(_("It turns on by itself at %(time)s (%(days)s).") % {"time": wake["time"],
+        parts.append(_("It turns on automatically at %(time)s (%(days)s).") % {"time": wake["time"],
                                                                           "days": text.days_text(wake["days"])})
     return " ".join(parts) or _("The company manages when the machine turns on and off.")
 

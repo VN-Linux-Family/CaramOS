@@ -36,7 +36,7 @@ WORDS = {
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
         "notes": "Bạn nên biết:",
-        "more-saved": "và {count} file khác",
+        "more-saved": "và {count} tệp khác",
         "details": "Máy báo:",
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
@@ -51,7 +51,7 @@ WORDS = {
         "not-downloaded": "Chưa tải đủ, nên máy chưa chạy thử được.",
         "kept": "Máy chưa đổi gì. Phần đã tải được giữ lại cho lần sau.",
         "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa. "
-                 "Nâng thật sẽ lâu hơn, vì máy phải ghi chắc từng file xuống ổ đĩa.",
+                 "Nâng thật sẽ lâu hơn, vì máy phải ghi chắc từng tệp xuống ổ đĩa.",
         "found": "Chạy thử thấy có chỗ chưa ổn:",
         "accounts": "Từng tài khoản:",
         "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2. Còn một bước chưa thử được là ghi lại chương trình khởi động "
@@ -77,9 +77,9 @@ WORDS = {
         "busy": "Other software is being installed. Wait for it to finish, then try again.",
         "open-elsewhere": "This command is already running somewhere else. Please let that one finish.",
         "need-root": "This needs an administrator: put sudo before the command and run it again.",
-        "pupil": "A student computer can go to CaramOS 2 only while we take volunteers, and once it is on the list: sudo "
-                 "caramos-ota --upgrade-offer on. Run that, then try again. If nothing changes, check the network or try "
-                 "another day.",
+        "pupil": "A student computer can be upgraded to CaramOS 2 only while we take volunteers, and once it is on "
+                 "the list: sudo caramos-ota --upgrade-offer on. Run that, then try again. If nothing changes, check "
+                 "the network or try another day.",
         "again": "run sudo caramos-upgrade --check again",
         "again-window": "press Check again",
         "once-more": "run sudo caramos-upgrade --rehearse again",
@@ -87,8 +87,8 @@ WORDS = {
         "help": "Open Feedback & Help and send us the details.",
         "help-names": "Open Feedback & Help and write to us.",
         "plan": "Packages: {upgrades} upgraded, {installs} new, {removals} removed.",
-        "download": "Download: {download}. The system takes {growth} more afterwards.",
-        "no-growth": "Download: {download}. The system takes no more room afterwards.",
+        "download": "Download: {download}. Afterwards the system takes up {growth} more.",
+        "no-growth": "Download: {download}. Afterwards the system takes up no more space than now.",
         "removes": "To be removed: {names}.",
         "line-of": "{file}, line {number}",
         "way-back": "The way back: a copy of the system is put aside before the upgrade.",
@@ -96,13 +96,13 @@ WORDS = {
         "problems": "To fix before the upgrade:",
         "notes": "Good to know:",
         "more-saved": "and {count} more",
-        "details": "In the words of the program:",
-        "can": "This computer can go to CaramOS 2.",
-        "cannot": "This computer cannot go to CaramOS 2 yet.",
-        "unchanged": "This was only a look; nothing has been changed.",
-        "stage-look": "Looking at this computer… An old one can take about ten minutes.",
+        "details": "The program's own message:",
+        "can": "This computer can be upgraded to CaramOS 2.",
+        "cannot": "This computer cannot be upgraded to CaramOS 2 yet.",
+        "unchanged": "This was only a check; nothing has been changed.",
+        "stage-look": "Looking at this computer… This can take about ten minutes on an old one.",
         "stage-fetch": "Downloading the software of the new release…",
-        "stage-rehearse": "Trying the upgrade out on a copy of this computer. You can go on working…",
+        "stage-rehearse": "Trying the upgrade out on a copy of this computer. You can keep working…",
         "stopped": "Stopped. Nothing has been changed, and what was downloaded is kept for the next time.",
         "no-report": "The upgrade has not been tried out here yet. Run sudo caramos-upgrade --rehearse.",
         "when": "On {time}",
@@ -122,15 +122,16 @@ WORDS = {
         "losing": "{name} will no longer have: {things}.",
         "losing-then": "There is nothing to do before the upgrade. Whatever you still need afterwards can be found in App "
                        "Center.",
-        "followed": "New apps with the same names in the menu take over from {names}. If a pinned one is gone after the "
+        "followed": "New apps with the same names in the menu replace {names}. If a pinned one is gone after the "
                     "upgrade, pin it again from the menu.",
         "other-settings": "{name}: {count} settings would be different.",
         "no-settings": "{name}: the settings could not be read ({why}).",
         "system": "the system",
         "even-metered": "To download over this one all the same, add --even-metered to the command.",
-        "closed": "{name}: the home folder is encrypted and closed now, so nobody could look at it. The data stays as it is.",
-        "away": "{name}: the home folder is on a drive that the trial run cannot read, so nobody could look at it. The data "
-                "stays as it is.",
+        "closed": "{name}: the home folder is encrypted and locked right now, so it could not be checked. The data "
+                  "stays as it is.",
+        "away": "{name}: the home folder is on a drive that the trial run cannot read, so it could not be checked. "
+                "The data stays as it is.",
     },
 }
 
@@ -154,22 +155,23 @@ REFUSALS = {
                 "Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
     },
     "en": {
-        "arch": "The system on this computer is not one for 64-bit Intel or AMD processors, the only kind that CaramOS "
-                "comes for. Please stay on the system that is here.",
+        "arch": "CaramOS is made only for 64-bit Intel and AMD processors, and the system on this computer is not. "
+                "Please keep using the system that is here.",
         "not-caramos": "This computer does not run CaramOS. The command only takes CaramOS 1.x to CaramOS 2.",
         "done": "This computer already runs CaramOS 2. There is nothing left to do.",
-        "byhand": "Linux Mint's own upgrade tool has been at work here, and CaramOS no longer fits the system below it. "
-                  "Please do not run that tool again. Open Feedback & Help and write to us, and we will help you repair it.",
+        "byhand": "Linux Mint's own upgrade tool has been used here, and CaramOS no longer matches the system "
+                  "underneath it. Please do not run that tool again. Open Feedback & Help and write to us, and we "
+                  "will help you repair it.",
         "converting": "The change from Linux Mint to CaramOS is not finished here. Open “Convert to CaramOS” from the menu "
                       "and let it finish first.",
         "handover": "This computer does not have all of CaramOS 1.7 yet. Open the Update Center, install every update, "
                     "restart, then try again.",
         "edition": "CaramOS 2 comes with Cinnamon or Xfce, and this computer has neither. Install one of the two from CaramOS "
                    "first, or stay on what is here.",
-        "mint-older": "The Linux Mint below this CaramOS is older than 22.3, so it cannot go straight to CaramOS 2. Open "
-                      "Feedback & Help and write to us.",
-        "base": "The system below this CaramOS is not the Linux Mint 22.3 of CaramOS 1.7, so it cannot be upgraded this way. "
-                "Open Feedback & Help and write to us.",
+        "mint-older": "The Linux Mint underneath this CaramOS is older than 22.3, so it cannot go straight to CaramOS "
+                      "2. Open Feedback & Help and write to us.",
+        "base": "The system underneath this CaramOS is not the Linux Mint 22.3 of CaramOS 1.7, so it cannot be "
+                "upgraded this way. Open Feedback & Help and write to us.",
     },
 }
 
@@ -182,7 +184,7 @@ PROBLEMS = {
         "file-system": "Thư mục {folder} nằm trên phân vùng {kind}, máy không chạy thử việc nâng cấp trên đó được. Bạn "
                        "chuyển {folder} sang phân vùng ext4 rồi {again}.",
         "cgroup1": "Máy đang được đặt để khởi động theo kiểu cũ của Linux (cgroup v1), CaramOS 2 không chạy được kiểu này. "
-                   "Bạn bỏ {detail} trong cài đặt của GRUB (chương trình khởi động máy, file /etc/default/grub), chạy sudo "
+                   "Bạn bỏ {detail} trong cài đặt của GRUB (chương trình khởi động máy, tệp /etc/default/grub), chạy sudo "
                    "update-grub, khởi động lại rồi {again}.",
         "nvidia470": "Card NVIDIA của máy cần driver {detail}, mà CaramOS 2 không còn driver này. Bạn cứ dùng tiếp "
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
@@ -207,8 +209,9 @@ PROBLEMS = {
         "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy bản mới ở đâu: {names}. Nâng lúc này thì "
                 "thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc cài bản "
                 "dành cho Ubuntu 26.04, rồi {again}.",
-        "dkms-kernel": "CaramOS 2 dùng nhân Linux mới mà các driver này chưa chạy được: {names}. Nếu đó là driver Wi-Fi hay "
-                       "màn hình bạn đang cần, bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029. "
+        "dkms-kernel": "Những thứ này chưa chạy được với nhân Linux mới của CaramOS 2: {names}. Nếu bạn đang cần tới, như "
+                       "driver Wi-Fi, driver màn hình hay máy ảo VirtualBox, thì bạn cứ dùng tiếp CaramOS 1.7, bản này còn "
+                       "được cập nhật tới tháng 4/2029. "
                        "Không dùng tới nữa thì bạn chạy dòng lệnh dưới đây để gỡ, rồi {again}.",
         "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa, nên chưa xem được cài đặt trong đó. Dữ liệu vẫn "
@@ -239,16 +242,19 @@ PROBLEMS = {
                  "kiểu cũ (mysql_native_password, hay gặp ở trang web PHP lâu năm) sẽ không vào được nữa, nên bạn đổi kiểu đăng nhập "
                  "cho các tài khoản đó trước.",
         "mysql-setting": "MySQL 8.4 không còn những cài đặt dưới đây. Chỉ cần sót một dòng là MySQL không khởi động được, và "
-                         "máy không nâng xong:\n{lines}\nBạn mở file bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
+                         "máy không nâng xong:\n{lines}\nBạn mở tệp bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "mariadb": "Nâng xong, MariaDB trên máy là bản 11.8. Bản này đổi dữ liệu sang kiểu mới, MariaDB 10.11 không đọc lại được. Bạn "
                    "chạy dòng lệnh dưới đây trước khi nâng, để cất riêng một bản dữ liệu vào thư mục của bạn.",
+        "mariadb-setting": "MariaDB 11.8 không còn nhận những cài đặt dưới đây. Chỉ cần sót một dòng là sau khi nâng, MariaDB không "
+                           "khởi động được:\n{lines}\nBạn mở tệp bằng quyền quản trị, thêm dấu # vào đầu dòng, lưu lại rồi {again}.",
         "postgresql": "Dữ liệu PostgreSQL {version} trên máy (cụm {cluster}) vẫn nằm yên và vẫn dùng được sau khi nâng, nhưng PostgreSQL "
                       "{version} không được cập nhật nữa. Bạn đừng gỡ nó khi chưa chuyển dữ liệu. Nâng xong, bạn chạy dòng lệnh dưới đây "
                       "để chuyển dữ liệu sang PostgreSQL 18.",
         "foreign-pkg": "Phần mềm lấy từ kho {place} chưa có bản cho CaramOS 2: {names}. Bạn gỡ đi, hoặc chờ kho ra bản mới "
                        "rồi {again}.",
-        "local-pkg": "Phần mềm này không có trong kho nào, thường là do bạn tự cài từ file: {names}. Nâng xong, máy vẫn giữ bản "
-                     "cũ. Nếu không mở được nữa thì bạn tải bản dành cho Ubuntu 26.04 về cài lại.",
+        "local-pkg": "Phần mềm này được cài từ tệp riêng, không kho nào có: {names}. Nâng xong, bản đang có vẫn ở lại máy. Nếu "
+                     "không mở được nữa thì bạn cài lại từ App Center, hoặc tải bản dành cho Ubuntu 26.04 trên trang của phần "
+                     "mềm đó.",
         "held": "Phần mềm này đang bị giữ ở bản cũ nên chưa nâng được: {names}. Bạn chạy dòng lệnh dưới đây để bỏ giữ rồi "
                 "{again}.",
         "missing": "Kho phần mềm chưa có đủ các phần của CaramOS 2: còn thiếu {names}. Lát nữa bạn {again}.",
@@ -259,7 +265,7 @@ PROBLEMS = {
                 "rồi {again}.",
         "boot": "Phân vùng /boot còn trống {free}, mà cần {needed} để chứa nhân Linux mới (phần lõi của hệ thống). Bạn gỡ "
                 "bớt nhân cũ rồi {again}.",
-        "efi": "Phân vùng khởi động /boot/efi còn trống {free}, mà cần {needed}. Trong đó có file khởi động của máy, có khi "
+        "efi": "Phân vùng khởi động /boot/efi còn trống {free}, mà cần {needed}. Trong đó có tệp khởi động của máy, có khi "
                "của cả Windows, nên bạn đừng tự xóa. Mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
         "unmeasured": "Chưa đo được hệ thống trên máy chiếm bao nhiêu chỗ, nên chưa biết ổ đĩa có đủ chỗ cất bản sao không. "
                       "Bạn {again}. Vẫn vậy thì mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
@@ -283,11 +289,11 @@ PROBLEMS = {
         "nvidia470": "The NVIDIA card needs the driver {detail}, which CaramOS 2 no longer has. Please stay on CaramOS "
                      "1.7; it gets updates until April 2029.",
         "veyon-lab": "This is the teacher's computer of a lab with Veyon. Computers on CaramOS 2 and on CaramOS 1.7 work "
-                     "together in one room, so lessons go on as before once this one is upgraded. The students' computers can "
-                     "follow one by one, or stay on CaramOS 1.7. Every computer of the room needs Veyon 4.11: on each one, open App "
-                     "Center and look for Veyon; where the older Veyon 4.7 is installed, install “Veyon 4.11 (new)”. The room, "
-                     "its code and the paired computers stay as they are. Better upgrade outside lessons, since the computer "
-                     "cannot be used while it upgrades.",
+                     "together in one room, so lessons continue as before once this one is upgraded. The students' "
+                     "computers can follow one by one, or stay on CaramOS 1.7. Every computer of the room needs Veyon "
+                     "4.11: on each one, open App Center and look for Veyon; where the older Veyon 4.7 is installed, "
+                     "install “Veyon 4.11 (new)”. The room, its code and the paired computers stay as they are. It is "
+                     "best to upgrade outside lessons, since the computer cannot be used while it upgrades.",
         "veyon-pupil": "This is a student computer of a lab with Veyon. Computers on CaramOS 2 and on CaramOS 1.7 work together "
                        "in one room, so the lab goes one computer at a time and the others keep working. The teacher, or whoever "
                        "looks after the lab, upgrades this one with the administrator password, outside lessons, since the "
@@ -304,15 +310,16 @@ PROBLEMS = {
         "dkms": "These drivers were added to this computer separately, and CaramOS 2 has no new version of them: {names}. "
                 "What needs them, such as Wi-Fi or the graphics card, could stop working. Remove them, or install the "
                 "versions for Ubuntu 26.04, then {again}.",
-        "dkms-kernel": "These drivers do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi or your "
-                       "screen needs one of them, please stay on CaramOS 1.7; it gets updates until April 2029. If nothing "
-                       "needs them any more, remove them with the command below, then {again}.",
+        "dkms-kernel": "These do not work with the new Linux kernel of CaramOS 2 yet: {names}. If your Wi-Fi, your screen or "
+                       "your VirtualBox machines need them, please stay on CaramOS 1.7; it gets updates until April 2029. If "
+                       "nothing needs them any more, remove them with the command below, then {again}.",
         "home": "Some accounts have trouble with their home folder:",
-        "encrypted-home": "The home folders of {names} are encrypted and closed now, so nobody could look at the settings in "
-                          "them. The data stays as it is. To have them looked at first, let the owner log in, then {again}.",
-        "unseen-home": "Nobody could look at the settings of {names}: the home folder is not on this computer now, or a "
-                       "server of an office or a school keeps the account. The data stays as it is. If the folder is on an "
-                       "external drive, plug it in, then {again}.",
+        "encrypted-home": "The home folders of {names} are encrypted and locked right now, so the settings in "
+                          "them could not be checked. The data stays as it is. To have them looked at first, let the "
+                          "owner log in, then {again}.",
+        "unseen-home": "The settings of {names} could not be checked: the home folder is not on this computer now, or "
+                       "a server of an office or a school keeps the account. The data stays as it is. If the folder "
+                       "is on an external drive, plug it in, then {again}.",
         "dpkg-broken": "An earlier install did not finish: {names}. Run the line below, then {again}.",
         "offline": "There is no network. Connect, then {again}.",
         "source": "The repository {place} cannot be read for CaramOS 2. The network may be unsteady, or the repository "
@@ -323,11 +330,11 @@ PROBLEMS = {
         "old-address": "The address of the repository {place} names the old release. Please look on its website for an address "
                        "for Ubuntu 26.04.",
         "new-address": "The repository {place} keeps the new release at another address. The upgrade changes the address for you.",
-        "mixed": "The repository {place} on this computer is that of the new release already: somebody has begun the upgrade by "
-                 "hand. Open Feedback & Help and write to us, and we will help you.",
-        "behind": "This software does not get its version for CaramOS 2: {names}. Either the repository does not have it "
-                  "yet, or somebody has told this computer to keep the old one (in the folder /etc/apt/preferences.d). Look "
-                  "into that, then {again}.",
+        "mixed": "The repository {place} on this computer already points to the new release: somebody has begun the "
+                 "upgrade by hand. Open Feedback & Help and write to us, and we will help you.",
+        "behind": "This software would not be updated to its version for CaramOS 2: {names}. Either the repository "
+                  "does not have it yet, or somebody has told this computer to keep the old one (in the folder "
+                  "/etc/apt/preferences.d). Look into that, then {again}.",
         "stays": "This software stays at the version that is here, because the new repositories have an older one, or "
                  "because somebody has told this computer to keep it: {names}. There is nothing to do before the upgrade. "
                  "What does not open afterwards has to be installed again.",
@@ -340,17 +347,20 @@ PROBLEMS = {
                          "upgrade would not finish:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
         "mariadb": "The upgrade brings MariaDB 11.8, which rewrites your databases in a form that MariaDB 10.11 cannot read. Save a "
                    "copy in your own folder first, with the line below.",
-        "postgresql": "Your databases in PostgreSQL {version} (cluster {cluster}) stay as they are and go on working after the "
-                      "upgrade, but PostgreSQL {version} gets no more updates. Keep it until the data is moved: after the upgrade, "
-                      "the line below moves it to PostgreSQL 18.",
+        "mariadb-setting": "MariaDB 11.8 no longer accepts the settings below. After the upgrade it would not start while one of them "
+                           "is there:\n{lines}\nOpen the file as administrator, put a # at the start of the line, save it, then {again}.",
+        "postgresql": "Your databases in PostgreSQL {version} (cluster {cluster}) stay as they are and keep working "
+                      "after the upgrade, but PostgreSQL {version} gets no more updates. Keep it until the data is "
+                      "moved: after the upgrade, the line below moves it to PostgreSQL 18.",
         "foreign-pkg": "This software from {place} does not exist for CaramOS 2 yet: {names}. Remove it, or wait for "
                        "the repository, then {again}.",
-        "local-pkg": "No repository has this software, which was probably installed from a file: {names}. It keeps its old "
-                     "version. If it does not open any more, download the version for Ubuntu 26.04 and install that.",
+        "local-pkg": "This software came as a single file, and no repository has it: {names}. The version that is here stays "
+                     "after the upgrade. If it no longer opens, install it again from App Center, or get the version for "
+                     "Ubuntu 26.04 from its website.",
         "held": "This software is held at its old version, which stops the upgrade: {names}. Run the line below to "
                 "let it go, then {again}.",
         "missing": "The repositories do not have everything for CaramOS 2 yet. Missing: {names}. Later, {again}.",
-        "removes": "Upgrading now would take away software that you use: {names}. If you no longer need it, remove it and "
+        "removes": "Upgrading now would remove software that you use: {names}. If you no longer need it, remove it and "
                    "{again}. If you do, wait until it comes for CaramOS 2.",
         "solver": "No way to upgrade this computer was found. Open Feedback & Help and write to us, and we will help you.",
         "disk": "The drive of {folder} has {free} free. {needed} is needed for the download, the trial run and the copy of "
@@ -360,8 +370,8 @@ PROBLEMS = {
         "efi": "The start partition /boot/efi has {free} free, and {needed} is needed. It has the files that start this "
                "computer, and often those of Windows, so please do not delete anything there. Open Feedback & Help and "
                "write to us.",
-        "unmeasured": "The size of the system could not be measured, so nobody knows whether a copy of it fits on the disk. "
-                      "Please {again}. If that does not help, open Feedback & Help and write to us.",
+        "unmeasured": "The size of the system could not be measured, so it is not known whether a copy of it fits on "
+                      "the disk. Please {again}. If that does not help, open Feedback & Help and write to us.",
         "no-way": "There is no room for a copy of the system, so there would be no way back. Make room on the disk, or set up "
                   "Timeshift, then {again}.",
         "battery": "The battery is at {detail}%. Please plug in the charger before the upgrade.",
@@ -379,7 +389,7 @@ ENDS = {
         "fetch-offline": "Mất mạng giữa lúc tải. Bạn xem lại mạng rồi {again}, máy tải tiếp phần còn thiếu.",
         "fetch-room": "Ổ đĩa gần đầy nên máy ngừng tải. Bạn dọn bớt rồi {again}.",
         "fetch-renewed": "Kho phần mềm vừa thay gói mới đúng lúc máy đang tải. Lát nữa bạn {again}.",
-        "fetch-damaged": "Có file tải về bị hỏng, tải lại vẫn hỏng. Bạn thử mạng khác rồi {again}.",
+        "fetch-damaged": "Có tệp tải về bị hỏng, tải lại vẫn hỏng. Bạn thử mạng khác rồi {again}.",
         "fetch-failed": "Chưa tải được phần mềm của bản mới. Lát nữa bạn {again}.",
     },
     "en": {
@@ -387,7 +397,7 @@ ENDS = {
         "fetch-offline": "The network went away during the download. Check it, then {again}: only the rest is downloaded.",
         "fetch-room": "The disk is nearly full, so the download stopped. Make room, then {again}.",
         "fetch-renewed": "A repository got newer packages during the download. A little later, {again}.",
-        "fetch-damaged": "Some files arrived damaged, also at the second try. Use another network, then {again}.",
+        "fetch-damaged": "Some files arrived damaged, even at the second try. Use another network, then {again}.",
         "fetch-failed": "The software of the new release could not be downloaded. Later, {again}.",
     },
 }
@@ -398,7 +408,7 @@ FOUND = {
     "vi": {
         "package": "Có phần mềm không cài được bản mới: {names}. {help}",
         "apt": "Việc cài phần mềm của bản mới dừng giữa chừng. {help}",
-        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. File và "
+        "clash": "Chưa nâng được máy vì phần mềm {names}. Bạn gỡ phần mềm này ra rồi {again}, nâng xong thì cài lại trên CaramOS 2. Tệp và "
                  "cài đặt riêng của bạn vẫn còn nguyên.",
         "dpkg": "Cài xong nhưng còn phần mềm chưa ổn. {help}",
         "depends": "Cài xong nhưng có phần mềm thiếu phần nó cần. {help}",
@@ -422,34 +432,34 @@ FOUND = {
         "room": "Ổ đĩa gần đầy giữa lúc chạy thử. Bạn dọn bớt rồi {again}.",
         "copy": "Chưa tạo được bản sao của máy để chạy thử. Bạn khởi động lại máy rồi {again}.",
         "changed": "Phần mềm trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong rồi {again}.",
-        "system": "Nâng cấp sẽ làm mất vài file trên máy mà không phần mềm nào giữ. File nào bạn cần thì chép sang thư mục "
+        "system": "Nâng cấp sẽ làm mất vài tệp trên máy mà không phần mềm nào giữ. Tệp nào bạn cần thì chép sang thư mục "
                   "riêng của bạn trước. {help}",
         "place": "Nâng cấp sẽ động vào thư mục riêng của tài khoản, việc này không được phép xảy ra. {help}",
         "account": "Có tài khoản không giữ được cài đặt. {help}",
         "data": "Bản nâng cấp sẽ đụng tới dữ liệu của {names} trên máy này mà chưa chắc giữ được nguyên vẹn. Bạn đừng chuyển hay xóa "
-                "file nào của {names}, vì phần mềm này đang dùng chúng. Bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật "
+                "tệp nào của {names}, vì phần mềm này đang dùng chúng. Bạn cứ dùng tiếp CaramOS 1.7, bản này còn được cập nhật "
                 "tới tháng 4/2029. {help}",
-        "rewritten": "Nâng cấp sẽ ghi đè vài file trên máy, nội dung đang có trong đó sẽ mất. File nào bạn tự tạo thì chuyển "
+        "rewritten": "Nâng cấp sẽ ghi đè vài tệp trên máy, nội dung đang có trong đó sẽ mất. Tệp nào bạn tự tạo thì chuyển "
                      "sang thư mục khác rồi {again}.",
-        "kept": "Vài file cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
+        "kept": "Vài tệp cài đặt của hệ thống đã được sửa trên máy này, nên máy giữ nguyên bản đang có. Bạn không phải làm "
                 "gì. Phần nào chạy lạ sau khi nâng thì so với bản mới nằm ngay cạnh, tên có đuôi .dpkg-dist hoặc .ucf-dist.",
-        "saved": "Vài file hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
-                 "vào thư mục /var/backups/caramos-1.7. File nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
+        "saved": "Vài tệp hệ thống trên máy này sẽ được thay bằng bản mới. Bạn không phải làm gì: trước khi nâng, máy cất bản đang có "
+                 "vào thư mục /var/backups/caramos-1.7. Tệp nào bạn từng tự sửa thì nâng xong mở ở đó để xem lại.",
     },
     "en": {
         "package": "The new version of some software does not install: {names}. {help}",
         "apt": "The new software stopped installing halfway. {help}",
-        "clash": "{names} cannot go up to CaramOS 2 together with the system. Remove it, {again}, and install it once more on "
-                 "CaramOS 2. Your own files and settings stay.",
+        "clash": "{names} cannot be upgraded to CaramOS 2 together with the system. Remove it, {again}, and install "
+                 "it once more on CaramOS 2. Your own files and settings stay.",
         "dpkg": "Everything was installed, and some software is still not in order. {help}",
         "depends": "Everything was installed, and some software lacks something that it needs. {help}",
-        "removed": "The upgrade takes {names} away, which the first look did not say. If you need this software, do not upgrade "
-                   "yet. {help}",
+        "removed": "The upgrade removes {names}, which the first check did not show. If you need this software, do "
+                   "not upgrade yet. {help}",
         "missing": "After the upgrade {names} would be missing. {help}",
         "unwanted": "After the upgrade {names} would still be here, and should not be. {help}",
         "caramos": "The software of CaramOS 2 did not all arrive. {help}",
         "typing": "The Vietnamese input method did not get its version for CaramOS 2, so typing Vietnamese could fail. {help}",
-        "login": "After the upgrade nobody might be able to log in. {help}",
+        "login": "After the upgrade, it might not be possible to log in. {help}",
         "identity": "After the upgrade the system would still carry its old name. {help}",
         "setting": "After the upgrade the language, the time zone, the keyboard or the name of this computer would not be what you chose. {help}",
         "source": "After the upgrade these repositories would not work with the new release: {names}. {help}",
@@ -464,8 +474,8 @@ FOUND = {
         "room": "The disk was nearly full during the trial run. Make room, then {again}.",
         "copy": "No copy of this computer could be made for the trial run. Restart the computer, then {again}.",
         "changed": "The software here kept changing during the trial run. Wait for other installs to finish, then {again}.",
-        "system": "The upgrade would lose some files on this computer that no software looks after. Copy those that you need to "
-                  "your own folder first. {help}",
+        "system": "The upgrade would lose some files on this computer that belong to no software. Copy those that you "
+                  "need to your own folder first. {help}",
         "place": "The upgrade would write in somebody's home folder, which must never happen. {help}",
         "account": "Some accounts would not keep their settings. {help}",
         "data": "The upgrade would change data of {names} on this computer, and may not keep all of it. Do not move or delete any file "
@@ -519,12 +529,12 @@ VARIANTS = {
         "unreadable": "The list of installed software is damaged, and dpkg cannot read it. {help}",
         "cgroup": "This computer runs with the old control groups (cgroup v1), which CaramOS 2 does not support. Have a "
                   "look at the start options in GRUB, the program that starts the computer, then {again}.",
-        "no-way-drive": "A part of the system is on a drive that cannot be opened at a start, so no copy for the way back can be "
-                        "made. {help}",
+        "no-way-drive": "A part of the system is on a drive that cannot be opened at startup, so no copy for the way "
+                        "back can be made. {help}",
         "efi-missing": "This computer starts from the partition /boot/efi, and the system does not see it now. Restart, "
                        "then {again}. If that does not help, open Feedback & Help and write to us.",
-        "efi-read-only": "Nothing can be written on the start partition /boot/efi. Restart, then {again}. If that does not "
-                         "help, the partition may be damaged: open Feedback & Help and write to us.",
+        "efi-read-only": "Nothing can be written to the start partition /boot/efi. Restart, then {again}. If that "
+                         "does not help, the partition may be damaged: open Feedback & Help and write to us.",
     },
 }
 
@@ -610,7 +620,7 @@ def problem(lang: str, code: str, detail: str, *, names: Names | None = None, wi
         values["names"] = ", ".join(DRIVERS[one][lang].format(name=one) if one in DRIVERS else named(lang, one, names) for one in words)
     elif code == "postgresql":
         values |= {"version": words[0], "cluster": words[1]}
-    elif code == "mysql-setting":
+    elif code in ("mysql-setting", "mariadb-setting"):
         lines = re.findall(r"(?m)^(.+):(\d+) (\S+)$", detail)
         values["lines"] = "\n".join(f"• {word(lang, 'line-of', file=printable(file), number=number)}: {one}" for file, number, one in lines)
     elif code == "dkms":

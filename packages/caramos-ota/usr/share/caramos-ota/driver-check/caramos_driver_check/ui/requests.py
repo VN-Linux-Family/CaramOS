@@ -167,13 +167,13 @@ class RequestsPage(Gtk.Box):
         self.content.append(rows)
 
     def refresh(self) -> None:
-        self.status.set_label(_("Asking VNLF how they are doing…"))
+        self.status.set_label(_("Checking the status of your requests…"))
         threading.Thread(target=lambda: GLib.idle_add(self._refreshed, helpdesk.refresh()), daemon=True).start()
 
     def _refreshed(self, result: helpdesk.Refresh) -> bool:
         self._show(helpdesk.sent_requests())
         if result.checked and result.failed == result.checked:
-            self.status.set_label(_("Could not reach VNLF: this is what it said last time."))
+            self.status.set_label(_("Could not reach VNLF: this is the last known status."))
         elif result.checked:
             self.status.set_label(_("Updated at %s") % datetime.now().strftime("%H:%M"))
         else:

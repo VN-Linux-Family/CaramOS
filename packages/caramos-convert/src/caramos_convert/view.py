@@ -130,7 +130,14 @@ ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*:/[^\s'\"]*")
 LOTUS_HOST = "fcitx5-lotus.pages.dev"
 PPA_HOSTS = ("ppa.launchpadcontent.net", "ppa.launchpad.net")
 PPA_PATH = "/vietnamlinuxfamily/caram-os/ubuntu"
+# How apt names its lists, also those of the test PPA.
+PPA_LISTS = re.compile(r"_vietnamlinuxfamily_caram-os(?:-[a-z]+)?_ubuntu_")
 LOCAL = ("file", "copy", "cdrom")
+# What a release of CaramOS needs of itself: these come out first, and the caramos-ota of their number hours later.
+RELEASE = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-cinnamon",
+           "caramos-settings-xfce", "caramos-branding", "caramos-ota")
+# `caramos-ota (>= 1.7.0.5~)`, between the commas of a Depends.
+NEEDS = re.compile(r"\s*([a-z0-9][a-z0-9+.-]*)(?::any)?(?:\s*\((<<|<=|=|>=|>>)\s*([^\s)]+)\))?\s*")
 
 UNMET = "The following packages have unmet dependencies:\n"
 DISK_SPACE = re.compile(r"^After this operation, ([\d.]+) ([kMGT]?)B (of additional )?disk space will be ", re.MULTILINE)
@@ -198,6 +205,8 @@ class View:
     updated: UpdateResult = field(default_factory=lambda: UpdateResult([], False), init=False)
     # apt's own answer to the last update().
     answer: subprocess.CompletedProcess[str] | None = field(default=None, init=False, repr=False)
+    # The lists of CaramOS's PPA that keep() found: name, content, and the time of the file.
+    kept: dict[str, tuple[bytes, int]] = field(default_factory=dict, init=False, repr=False)
 
     @property
     def sources(self) -> Path:
@@ -250,8 +259,16 @@ class View:
         return asides
 
     def update(self) -> UpdateResult:
-        """Read every source of the view anew. One that does not answer keeps the list it had."""
+        """Read every source of the view anew. One that does not answer keeps the list it had, and so does CaramOS's PPA
+        when a release is halfway out and keep() was called."""
         self.answer = result = self._apt("update")
+        if self.kept and self.not_out_yet():
+            log.warning("a new release is halfway out, so this goes on with the one before it")
+            for name, (data, changed) in self.kept.items():
+                path = self.work / "lists" / name
+                path.write_bytes(data)
+                # By this time apt asks the server whether there is something newer.
+                os.utime(path, ns=(changed, changed))
         known = self.addresses()
         lines = without_credentials(result.stdout + result.stderr).splitlines()
         # A repository without a Release file is asked for its index in one form of compression after the other, all under
@@ -269,6 +286,28 @@ class View:
         offline = bool(servers) and set(servers) <= set(failed)
         self.updated = UpdateResult(failed, offline, clock=any(" is not valid yet " in line for line in lines))
         return self.updated
+
+    def not_out_yet(self) -> list[str]:
+        """The packages of a release of CaramOS that the others of it ask for, and that no source has in that version yet.
+        Launchpad's index has one version of each package, so there is no older set to take instead. A version that is there
+        and that apt may not take, because of a pin of the person's, is no reason to wait: nothing would ever change."""
+        there: dict[str, list[str]] = {}
+        for fields in self._shown("--all-versions", RELEASE):
+            there.setdefault(fields["Package"], []).append(fields["Version"])
+        short: list[str] = []
+        for fields in self.candidates(list(RELEASE)).values():
+            for part in ",".join((fields.get("Pre-Depends", ""), fields.get("Depends", ""))).split(","):
+                match = NEEDS.fullmatch(part)
+                if match and match[1] in RELEASE and match[1] not in short and not _is_met(there.get(match[1], []), match[2], match[3]):
+                    short.append(match[1])
+        return short
+
+    def keep(self) -> None:
+        """From here on a release that comes out only in part does not count: the packages of the one before it are here, or
+        on this computer already. For this object, and only when the set of the lists is whole."""
+        if "caramos-ota" in self.candidates(["caramos-ota"]) and not self.not_out_yet():
+            paths = [path for path in (self.work / "lists").glob("*") if PPA_LISTS.search(path.name) and path.is_file()]
+            self.kept = {path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in paths}
 
     def addresses(self) -> dict[str, set[str]]:
         """The address of each source of the view, without credentials and the / at its end, the longest first, and the
@@ -382,13 +421,17 @@ class View:
 
     def candidates(self, names: list[str]) -> dict[str, dict[str, str]]:
         """The fields of the version that apt would install, for each of the packages that it knows."""
-        shown = self._run(self._look("show", "--no-all-versions", *names, program="apt-cache"))
-        found = {}
-        for stanza in shown.stdout.split("\n\n"):
-            fields = dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
-            if "Package" in fields:
-                found.setdefault(fields["Package"], fields)
+        found: dict[str, dict[str, str]] = {}
+        for fields in self._shown("--no-all-versions", names):
+            found.setdefault(fields["Package"], fields)
         return found
+
+    def _shown(self, which: str, names: Sequence[str]) -> list[dict[str, str]]:
+        """The fields of each version that `apt-cache show` has for the packages."""
+        shown = self._run(self._look("show", which, *names, program="apt-cache"))
+        stanzas = [dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
+                   for stanza in shown.stdout.split("\n\n")]
+        return [fields for fields in stanzas if "Package" in fields]
 
     def states(self) -> dict[str, tuple[str, str]]:
         """What dpkg says of each package: what the person wants (`install`, `hold`) and what it is (`installed`, or
@@ -578,6 +621,14 @@ def package_environment(root: Path) -> dict[str, str]:
 def without_credentials(text: str) -> str:
     """The text without the user name and the password of any address in it."""
     return CREDENTIALS.sub("", text)
+
+
+def _is_met(there: list[str], relation: str | None, version: str | None) -> bool:
+    """Whether one of the versions that are there is enough."""
+    if not relation:
+        return bool(there)
+    return any(subprocess.run(["dpkg", "--compare-versions", one, relation, version], stdin=subprocess.DEVNULL,
+                              capture_output=True, check=False).returncode == 0 for one in there)
 
 
 def _changes(output: str) -> Simulation:

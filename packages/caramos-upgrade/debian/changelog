@@ -6,7 +6,8 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     when a script of that package speaks of the same path.
   * When nothing comes over the network for a minute, the window says so. It
     waits for an hour, and goes on by itself when the network is back.
-  * The number on the screen of the upgrade does not fall after a power cut.
+  * The number on the screen of the upgrade does not fall after a power cut,
+    and a further try no longer stands at 99 % from beginning to end.
     When all of it has to be done once more, that is said, and nobody reads
     of "three tries" any more.
   * A computer with a MySQL or MariaDB server goes up: the new server writes
@@ -15,16 +16,35 @@ caramos-upgrade (0.1.1) noble; urgency=medium
     upgrade. No page asks anybody any more to move the files of a program.
     MariaDB with its data in a folder of one's own stops the upgrade before
     anything changes: its new package would go back to /var/lib/mysql.
+  * Settings that MariaDB 11.8 no longer accepts are named before the
+    upgrade, with the file and the line. With one of them the server would not
+    have started again on CaramOS 2, and nobody would have said so.
   * After a power cut the database servers start only when the upgrade is
     done. The old MySQL held the databases, and the new one could not be set
-    up however often it was tried.
+    up however often it was tried. PostgreSQL waits as well.
+  * These computers go up as well, which had to stay on CaramOS 1.7 for no
+    reason: with Wine of WineHQ, with VirtualBox 7.2 of Oracle, with pgAdmin
+    in a version that gets a newer one, and with an app of another maker that
+    somebody holds at its version. VirtualBox 7.1 stops, by its name: it does
+    not work with the new kernel yet.
+  * For an app that came as a file, such as Zoom or WPS Office, the page says
+    to install it again from App Center if it does not open any more.
+  * An app of another maker whose new version does not install in the trial
+    run, such as Proton VPN, is named with what to do: remove it, upgrade,
+    and install it again.
   * No lines about a missing support.sh in the terminal and in the log.
   * The way back writes Vietnamese on the console with letters that have all
-    their marks, larger on a large screen.
+    their marks, larger on a large screen, and breaks no word at the end of a
+    line. Its question also takes the answer in quotation marks.
   * The page "This computer runs CaramOS 2" has the button "What's new in
     this version".
+  * The English was read through, and the Vietnamese says "tệp" everywhere,
+    no longer "file".
+  * In the hours in which a new CaramOS 2 comes out, it names the package that
+    is still missing and says to try again later. It used to say that no way
+    to upgrade was found, and to write to us.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 14:40:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:18:00 +0700
 
 caramos-upgrade (0.1.0) noble; urgency=medium
 

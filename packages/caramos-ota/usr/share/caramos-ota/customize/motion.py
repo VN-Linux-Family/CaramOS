@@ -160,7 +160,7 @@ def auto_level(m):
 def why(level, reason, m):
     """The line under Tự động in CaramOS Looks (also when another level is picked)."""
     if reason == "driver":
-        return tr("Chọn mức {level}, vì máy chưa chạy driver card đồ hoạ").format(level=NAMES[level])
+        return tr("Chọn mức {level}, vì máy chưa chạy driver card đồ họa").format(level=NAMES[level])
     if reason == "threads":
         if m['threads'] == 1:  # English: one thread, 2 threads
             return tr("Chọn mức {level}, vì CPU chỉ có một luồng").format(level=NAMES[level])
@@ -168,7 +168,7 @@ def why(level, reason, m):
     if reason == "memory":
         return tr("Chọn mức {level}, vì máy có {n} GB RAM").format(
             level=NAMES[level], n=max(1, round(m['memory'] / 1024 ** 2)))
-    return tr("Máy đủ khoẻ để chạy mọi hiệu ứng")
+    return tr("Máy đủ khỏe để chạy mọi hiệu ứng")
 
 
 def load():
@@ -272,7 +272,7 @@ def notice(level):
         body = tr("Máy hơi yếu nên CaramOS đã bỏ bớt hiệu ứng khi mở, đóng và thu nhỏ cửa sổ cho đỡ chậm.")
         other = "keep=" + tr("Để vậy")
     else:
-        body = tr("Máy chưa chạy driver card đồ hoạ nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
+        body = tr("Máy chưa chạy driver card đồ họa nên CaramOS đã tắt hiệu ứng chuyển động cho đỡ giật.")
         other = "driver=" + tr("Kiểm tra driver") if DRIVER_CHECK.exists() else "keep=" + tr("Để vậy")
     try:
         r = run(["notify-send", "--app-name=" + tr("CaramOS Looks"), "--icon=caramos-customize",

@@ -8,7 +8,7 @@
   },
   "description": {
     "vi": "Start, Ứng dụng và Khay là ba khối, khối nào cũng chỉnh được như nhau",
-    "en": "Start, apps and tray: each block set alike"
+    "en": "Start, apps and tray: three blocks, all with the same settings"
   },
   "hidden": true,
   "blocks": [
@@ -158,7 +158,7 @@
           "value": "auto",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -217,7 +217,7 @@
         },
         "why": {
           "vi": "Trên Xfce, thanh dọc chưa đổi được màu viền.",
-          "en": "Xfce can't colour the outline of a bar down the side yet."
+          "en": "Xfce can't colour the outline of a vertical bar yet."
         }
       }
     },
@@ -394,7 +394,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -423,7 +423,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -460,7 +460,7 @@
           "value": "auto",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -505,7 +505,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -539,7 +539,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -690,7 +690,7 @@
           "value": "auto",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -754,7 +754,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -961,7 +961,7 @@
       "type": "color",
       "label": {
         "vi": "Màu nền ứng dụng đang dùng",
-        "en": "Behind the app in use"
+        "en": "Background of the app in use"
       },
       "default": "auto",
       "auto": true,
@@ -978,7 +978,7 @@
       "type": "color",
       "label": {
         "vi": "Màu dấu ứng dụng đang dùng",
-        "en": "Mark of the app in use"
+        "en": "Marker colour of the app in use"
       },
       "default": "auto",
       "auto": true,
@@ -1083,7 +1083,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -1112,7 +1112,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -1144,7 +1144,7 @@
           "value": "auto",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -1189,7 +1189,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -1223,7 +1223,7 @@
         },
         "why": {
           "vi": "Trên Xfce, chỉnh được khi thanh nằm ngang và tắt \"Một thanh liền phía sau các khối\".",
-          "en": "On Xfce this works on a bar along the bottom or the top, with no strip behind the blocks."
+          "en": "On Xfce this works only on a horizontal bar, with “A strip behind the blocks” turned off."
         }
       }
     },
@@ -1280,7 +1280,7 @@
           "value": "one",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -1399,21 +1399,21 @@
           "value": "caramos",
           "label": {
             "vi": "Như CaramOS",
-            "en": "As CaramOS"
+            "en": "Like CaramOS"
           }
         },
         {
           "value": "windows",
           "label": {
             "vi": "Như Windows",
-            "en": "As Windows"
+            "en": "Like Windows"
           }
         },
         {
           "value": "mac",
           "label": {
             "vi": "Như macOS",
-            "en": "As macOS"
+            "en": "Like macOS"
           }
         },
         {

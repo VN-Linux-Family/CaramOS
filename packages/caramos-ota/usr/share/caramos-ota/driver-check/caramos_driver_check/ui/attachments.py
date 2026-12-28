@@ -84,9 +84,9 @@ class AttachmentsBox(Gtk.Box):
                                 "private if you like, then press Enter."), "dim-label", "help-hint"))
         if media.ffmpeg_available():
             self.append(label(_("Screen recording: press Ctrl+Shift+Alt+R to start and again to stop; the video is "
-                                "attached by itself."), "dim-label", "help-hint"))
-        self.append(label(_("Up to 5 files, videos up to 1 minute. They are made smaller before sending, without "
-                            "the place and time photos and videos keep. When you let the community see the "
+                                "attached automatically."), "dim-label", "help-hint"))
+        self.append(label(_("Up to 5 files, videos up to 1 minute. They are made smaller before sending, and "
+                            "the place and time stored in them are removed. If you let the community see the "
                             "request, they are published with it once VNLF has reviewed them."),
                           "dim-label", "help-hint"))
         self.recording = label("", "recording-hint")

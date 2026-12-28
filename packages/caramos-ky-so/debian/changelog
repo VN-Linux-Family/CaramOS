@@ -1,3 +1,14 @@
+caramos-ky-so (0.1.4) noble; urgency=medium
+
+  * Kiểm tra chữ ký PDF knows the new certificates of two remote signing
+    services: FPT (its old one ends on 25/01/2027) and SAVIS TrustCA (its
+    old one ended on 22/12/2026). PDFs signed with the old ones, while they
+    were valid, stay good.
+  * The English about the USB token, Chrome and Firefox was read through, and
+    the Vietnamese says "tệp" everywhere, no longer "file".
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 23:00:00 +0700
+
 caramos-ky-so (0.1.3) noble; urgency=medium
 
   * Firefox knows the USB token: the package adds p11-kit's module, which

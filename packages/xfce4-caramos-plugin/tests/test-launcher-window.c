@@ -1229,7 +1229,7 @@ test_power_menu (Fixture *f, gconstpointer data)
           g_autoptr (GList) items = gtk_container_get_children (GTK_CONTAINER (ln_window_get_menu (f->window)));
 
           gtk_widget_show (g_list_nth_data (items, 1));
-          check_menu (f, "Restart now?\nAn app is busy or has unsaved work. What is not saved will be lost.\nRestart\nCancel");
+          check_menu (f, "Restart now?\nAn app is busy or has unsaved work. Anything unsaved will be lost.\nRestart\nCancel");
           check_menu_inside (f);
           gtk_widget_hide (g_list_nth_data (items, 1));
         }
@@ -1314,7 +1314,7 @@ test_cinnamenu (Fixture *f, gconstpointer data)
   open_it (f);
   buttons = gtk_container_get_children (GTK_CONTAINER (ln_window_get_sidebar (f->window)));
   g_assert_cmpuint (g_list_length (buttons), ==, 2 + f->model->folders->len);
-  g_assert_cmpstr (group_text (buttons->data, &icon), ==, "All applications");
+  g_assert_cmpstr (group_text (buttons->data, &icon), ==, "All apps");
   g_assert_cmpstr (icon, ==, themed ("applications-other"));
   g_assert_true (has_class (buttons->data, "selected"));
   g_assert_cmpstr (group_text (buttons->next->data, &icon), ==, "Recently opened");

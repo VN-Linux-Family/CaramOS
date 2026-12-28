@@ -168,7 +168,7 @@ WHYS = {
         "unmeasured": ("Máy không đo được hệ thống chiếm bao nhiêu chỗ, nên chưa cất được bản sao.",
                        "The size of the system could not be measured, so no copy can be made."),
         "drive": ("Một phần của hệ thống nằm trên ổ đĩa mà lúc khởi động máy không tự mở được, nên chưa cất được bản sao.",
-                  "A part of the system is on a drive that cannot be opened at a start, so no copy can be made."),
+                  "A part of the system is on a drive that cannot be opened at startup, so no copy can be made."),
     },
 }
 # For the button in the Update Center, and what it asks before.
@@ -182,7 +182,7 @@ OFFER = {
            "The computer restarts and brings the system back to what it was before the upgrade, in about 10 to 30 minutes. Do not switch it "
            "off meanwhile.\nYou keep: everybody's files, accounts, passwords, Wi-Fi networks, drives.\n"
            "You lose: programs, printers and system settings that were added since CaramOS 2.",
-           "You can go back for {days} more days. Then the copy goes by itself, and {size} become free."),
+           "You can go back for {days} more days. After that the copy is deleted automatically, which frees {size}."),
 }
 
 

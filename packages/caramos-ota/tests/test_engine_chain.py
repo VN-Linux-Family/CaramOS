@@ -167,7 +167,7 @@ class RolloutTests(Chain):
             self.check(world, R1, waits=(R2, "rollout"), asked=(R2,))
             self.assertEqual([("update",)], world.did)
             self.assertEqual("", world.offered, "its changes come with caramos-ota, not before")
-            self.assertIn("waits. This version goes out to groups of computers in turn.", world.output)
+            self.assertIn("is not installed yet. This version is being sent out to computers in stages.", world.output)
 
             world.landing.rows[R2] = 100
             world.days(1)

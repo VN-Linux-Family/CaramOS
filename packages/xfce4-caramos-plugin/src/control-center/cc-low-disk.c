@@ -141,7 +141,7 @@ tell (CcLowDisk *self, guint64 free, gboolean home)
   g_variant_builder_init (&hints, G_VARIANT_TYPE ("a{sv}"));
   g_dbus_connection_call (self->bus, NOTIFICATIONS, NOTIFICATIONS_PATH, NOTIFICATIONS, "Notify",
                           g_variant_new ("(susssasa{sv}i)", "CaramOS", self->notice, "drive-harddisk",
-                                         P_("The disk is almost full"), text, &actions, &hints, NOTICE_MS),
+                                         P_("The drive is almost full"), text, &actions, &hints, NOTICE_MS),
                           G_VARIANT_TYPE ("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, self->cancellable, on_told, self);
   g_free (text);
 }

@@ -531,7 +531,7 @@ refresh_drives (CcPopup *popup)
 static void
 on_drive_writing (CcDrivesBackend *drives, const char *name, gpointer data)
 {
-  char *summary = g_strdup_printf (_("Writing the last files to %s"), name);
+  char *summary = g_strdup_printf (_("Finishing writing to %s"), name);
 
   cc_notify (_("CaramOS Control Center"), summary, _("Do not unplug it yet."), "drive-removable-media", TRUE);
   g_free (summary);
@@ -1680,7 +1680,7 @@ fill_confirm (CcPopup *popup, const char *action)
       verb = _("Log out");
     }
   append (popup, cc_label_new (question, "caramos-cc-dialog-question", FALSE));
-  unsaved = cc_empty_text (_("An app is busy or has unsaved work. What is not saved will be lost."));
+  unsaved = cc_empty_text (_("An app is busy or has unsaved work. Anything unsaved will be lost."));
   caramos_unsaved_work_watch (unsaved);
   g_signal_connect_swapped (unsaved, "show", G_CALLBACK (make_room), popup); /* or the buttons go below the card */
   append (popup, unsaved);
@@ -1710,7 +1710,7 @@ fill_power (CcPopup *popup)
     const char *action, *icon_name, *text;
     gboolean capable;
   } first[] = {
-    { "suspend", "media-playback-pause-symbolic", _("Suspend"), state->can_suspend },
+    { "suspend", "media-playback-pause-symbolic", _("Sleep"), state->can_suspend },
     { "hibernate", "weather-clear-night-symbolic", _("Hibernate"), state->can_hibernate },
     { "restart", "view-refresh-symbolic", _("Restart…"), state->can_restart },
     { "shutdown", "system-shutdown-symbolic", _("Shut down…"), state->can_shutdown },

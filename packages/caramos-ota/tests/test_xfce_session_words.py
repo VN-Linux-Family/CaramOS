@@ -36,7 +36,7 @@ class XfceSessionWordsTests(unittest.TestCase):
         # Suspend is one word, "Ngủ", in the Control Center and in Xfce's window (Cinnamon's question:
         # test_series_words); "Ngủ đông" is only hibernate (first trial of 2.0: "Ngủ đông" beside "Ngưng").
         text = (ROOT / "po/caramos-control-center/vi.po").read_text(encoding="utf-8")
-        self.assertIn('msgid "Suspend"\nmsgstr "Ngủ"\n', text)
+        self.assertIn('msgid "Sleep"\nmsgstr "Ngủ"\n', text)
         self.assertIn('msgid "Hibernate"\nmsgstr "Ngủ đông"\n', text)
 
 

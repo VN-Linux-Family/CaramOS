@@ -618,7 +618,7 @@ class EngineTests(RunnerTestCase):
                 self.assertEqual(code, self.engine("--upgrade", "--yes", *arguments))
                 self.assertEqual([FIRST, SECOND, THIRD], self.ran())
                 # Whatever the code, who reads the output reads that a part waits, and which one.
-                self.assertIn("Part of this update waits", self.engine_output)
+                self.assertIn("Part of this update is not installed yet", self.engine_output)
                 self.assertIn(f"Waiting: {SECOND}: disk\n", self.output)
                 self.assertNotIn("Update complete", self.engine_output)
                 self.assertEqual([], self.errors)

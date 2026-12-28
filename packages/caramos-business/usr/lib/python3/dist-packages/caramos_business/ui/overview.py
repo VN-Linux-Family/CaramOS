@@ -72,7 +72,7 @@ class OverviewPage(Page):
         for value, title, subtitle, filter_key in (
                 (len(online), _("On"), _("Reported in the last 10 minutes"), "online"),
                 (len(ctx.machines) - len(online), _("Not on"), _("Turned off, or away from the network"), "offline"),
-                (len(trouble), _("Need a look"), _("A full disk, waiting updates, a setting that failed…"),
+                (len(trouble), _("Need attention"), _("A full disk, waiting updates, a setting that failed…"),
                  "problems")):
             row = common.row(title, subtitle, activatable=True)
             count = common.label(str(value), "count", wrap=False)
@@ -170,7 +170,7 @@ class OverviewPage(Page):
         if not found:
             return None
         found.sort(key=lambda item: (item[0].severity, -(item[0].since.timestamp() if item[0].since else 0)))
-        target = common.group(_("Needs a look"))
+        target = common.group(_("Needs attention"))
         for problem, machine_id in found[:MOST_PROBLEMS]:
             row = common.row(self.ctx.machine_name(machine_id), problem.text, activatable=True)
             row.connect("activated", lambda _row, key=machine_id: self.open_machine(key))

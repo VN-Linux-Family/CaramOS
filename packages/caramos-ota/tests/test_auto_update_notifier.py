@@ -117,7 +117,7 @@ class SwitchTests(unittest.TestCase):
         self.assertEqual("", ui.waiting_text(""))
         self.assertEqual("", ui.waiting_text("", "/ 740"))
         self.assertEqual(("Automatic updates",
-                          "New versions of CaramOS install by themselves, and you are told when they are done."),
+                          "New versions of CaramOS install automatically, and a message tells you when they are done."),
                          ui.auto_update_texts())
         self.assertEqual(
             ("Install system fixes automatically",
@@ -181,7 +181,7 @@ class NotificationTests(unittest.TestCase):
                          notifier.notification_texts(result()))
         self.assertEqual("Restart to finish.", notifier.notification_texts(result(restart=True))[1])
         self.assertEqual("CaramOS was updated", notifier.notification_texts(result(to_version="1.4.0"))[0])
-        self.assertEqual(("CaramOS could not update itself",
+        self.assertEqual(("CaramOS could not update automatically",
                           "Open the Update Center to see what went wrong and to ask for help.", "View details"),
                          notifier.notification_texts(result(system.FAILED)))
 
@@ -487,7 +487,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("system_update_texts()", switch)
 
     def test_the_page_of_an_automatic_update(self) -> None:
-        self.assertEqual(("Updated to CaramOS 1.4.1", "CaramOS installed this update by itself.",
+        self.assertEqual(("Updated to CaramOS 1.4.1", "CaramOS installed this update automatically.",
                           "Some changes show after you log in again."), ui.auto_updated_texts(result()))
         self.assertEqual("Restart to finish.", ui.auto_updated_texts(result(restart=True))[2])
         # With Restart on the page, as Driver Check's after a driver.
@@ -769,7 +769,7 @@ class LoginChoiceTests(unittest.TestCase):
         title, body, button = notifier.waiting_notice_texts(UPDATE)
         self.assertEqual("CaramOS 1.4.1 is waiting to install", title)
         self.assertEqual("Update now", button)
-        self.assertIn("by itself", body)
+        self.assertIn("automatically", body)
         with mock.patch.object(notifier, "show_notification") as show:
             self.assertEqual(0, notifier.notify_waiting(UPDATE))
         self.assertIs(notifier.open_update_window, show.call_args.args[3])
@@ -850,10 +850,10 @@ class WaitingForYouTests(unittest.TestCase):
 
     def test_disk_says_how_much(self) -> None:
         self.assertEqual("This update needs about 850 MB more free space. Try emptying the Trash and your Downloads "
-                         "folder; the update then installs by itself after the next check.",
+                         "folder; the update then installs automatically after the next check.",
                          ui.waiting_text(system.DISK, "/ 740"))
         self.assertIn("about 1300 MB", ui.waiting_text(system.DISK, "/home 1200"))
-        general = "It did not update by itself this time: the disk is almost full."
+        general = "It could not update automatically this time: the drive is almost full."
         for detail in ("", "/", "/ 0", "/ -3", "/ many", "740", "/ 7.5"):
             with self.subTest(detail=detail):
                 self.assertEqual(general, ui.waiting_text(system.DISK, detail))
@@ -1149,7 +1149,7 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual(("CaramOS 1.4.1 cannot install yet", "See what to do"), (title, button))
         self.assertEqual("xfce4-whiskermenu-plugin is locked to its current version on this computer, which keeps "
                          "the update from installing.", body)
-        self.assertEqual("The disk is too full for this update.",
+        self.assertEqual("The drive is too full for this update.",
                          notifier.waiting_notice_texts(UPDATE, system.DISK, "/ 740")[1])
         self.assertEqual("The boot partition (/boot) is read-only, so this update cannot be installed.",
                          notifier.waiting_notice_texts(UPDATE, system.DISK, "/boot read-only")[1])

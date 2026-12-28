@@ -235,11 +235,18 @@ show (LnWindow *w)
   flush ();
 }
 
+static gboolean
+set_true (gpointer data)
+{
+  *(gboolean *) data = TRUE;
+  return G_SOURCE_REMOVE;
+}
+
 /* Ctrl and KEYVAL in WIDGET's window, N times, drawn. */
 static void
 ctrl (GtkWidget *widget, guint keyval, int n)
 {
-  gint64 end;
+  gboolean drawn = FALSE;
 
   for (int i = 0; i < n; i++)
     {
@@ -252,8 +259,11 @@ ctrl (GtkWidget *widget, guint keyval, int n)
       gtk_widget_event (widget, event);
       gdk_event_free (event);
     }
-  for (end = g_get_monotonic_time () + 100 * 1000; g_get_monotonic_time () < end;)
-    gtk_main_iteration_do (FALSE);
+  /* The launcher draws with a timer of its own, which is due earlier and goes first: on a busy computer 100 ms by the
+   * clock could be over before the main loop had run at all. */
+  g_timeout_add_full (G_PRIORITY_LOW, 100, set_true, &drawn, NULL);
+  while (!drawn)
+    gtk_main_iteration ();
 }
 
 static void

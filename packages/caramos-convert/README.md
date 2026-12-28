@@ -100,6 +100,12 @@ Trước khi người dùng đồng ý, máy không đổi gì ngoài thư mục
   ổ đĩa thiếu chỗ, pin yếu… Chỉ nói ra, không tự sửa. Riêng danh sách gói đã chiếm khoảng 320 MB, nên chỗ trống được hỏi
   trước tiên: máy sắp đầy ổ thì dừng ở đó, không tải gì về.
 
+Mỗi lần CaramOS ra bản mới, PPA có `caramos-desktop` trước, `caramos-ota` cùng số vài tiếng sau mới có. Trong lúc đó không cài
+được: gói mới đòi `caramos-ota` mới, mà kho của Launchpad chỉ giữ một bản của mỗi gói nên cũng không còn bộ cũ để lấy.
+`View.not_out_yet()` so các gói với nhau để nhận ra việc này, không dựa vào lời của apt. Chương trình báo `not-out-yet`: máy chưa
+đổi gì, lát nữa thử lại. Riêng khi bộ gói cũ đã tải xong thì `View.keep()` giữ danh sách của nó, và việc chuyển đi tiếp với đúng
+những gói đã chạy thử.
+
 Những điều dễ sai khi sửa phần này:
 
 - `apt-get --assume-no` **vẫn cài thật** khi lệnh không kéo theo gói nào khác, nên dung lượng được hỏi bằng `--print-uris`.
@@ -268,6 +274,9 @@ Những điều dễ sai khi sửa phần này:
 - `cli.py` là lệnh `caramos-convert`: hỏi trong terminal, `--check`, `--yes`, `--status`, mục trong menu (`--window`) và
   lời nhắc lúc đăng nhập (`--reminder`). Trả lời đồng ý trong terminal thì việc chuyển vẫn do dịch vụ làm, nên mất kết
   nối ssh không làm hỏng máy.
+  Mã thoát: 0 đã chuyển (hay `--check` thấy chuyển được), 3 có điều phải xử lý hoặc máy không chuyển được, 4 chưa xong,
+  5 đang chạy ở chỗ khác, 6 CaramOS đang ra bản mới, máy chưa đổi gì, chờ rồi thử lại. Thêm mã thì thêm vào
+  `SuccessExitStatus` của cả hai dịch vụ.
 - `tests/render_window.py --out THƯ_MỤC` chụp mọi trang của cửa sổ. Sửa chữ hay giao diện thì chụp lại và xem từng ảnh.
 
 ## Trong gói có gì

@@ -1118,7 +1118,7 @@ static void
 flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_right)
 {
   GtkWidget *fly = fly_new ();
-  GtkWidget *unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. What is not saved will be lost.")),
+  GtkWidget *unsaved = styled (gtk_label_new (_("An app is busy or has unsaved work. Anything unsaved will be lost.")),
                                "caramos-ws-flyout-note");
   GtkAllocation card, a;
   int x = 0, y = 0;
@@ -1268,8 +1268,8 @@ on_user_clicked (GtkButton *button, gpointer user_data)
   LnWinStart *ws = user_data;
   FlyItem items[] = {
     { NULL, _("Change account settings"), account },
-    { NULL, _("Lock the screen"), lock },
-    { NULL, _("Sign out"), sign_out },
+    { NULL, _("Lock screen"), lock },
+    { NULL, _("Log out"), sign_out },
     { NULL, NULL, NULL },
   };
 

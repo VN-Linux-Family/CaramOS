@@ -105,6 +105,7 @@ class PackageTests(unittest.TestCase):
                                    "usr/share/caramos-upgrade/apt/caramos-xfdesktop4.pref",
                                    "usr/share/caramos-upgrade/apt/fcitx5-lotus.list",
                                    "usr/share/caramos-upgrade/way-back.sh", "usr/share/caramos-upgrade/42_caramos_before",
+                                   f"{UNITS}/postgresql@.service.d/caramos-upgrade.conf",
                                    *(f"{UNITS}/{name}" for name in UNIT_FILES), *(f"{UNITS}/{name}" for name in LINKS)})
         self.assertEqual({name for name in self.files if (self.root / name).is_symlink()}, {f"{UNITS}/{name}" for name in LINKS})
         for name in LINKS:
@@ -170,6 +171,9 @@ class PackageTests(unittest.TestCase):
         unit = (self.root / UNITS / "caramos-upgrade-resume.service").read_text(encoding="utf-8").splitlines()
         waits = {name for line in unit if line.startswith("Before=") for name in line.removeprefix("Before=").split()}
         self.assertLessEqual({"display-manager.service", *wayback.SERVERS}, waits)
+        # postgresql.service starts nothing: each cluster is a unit made from this one, and runs before it.
+        more = (self.root / UNITS / "postgresql@.service.d/caramos-upgrade.conf").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(more[more.index("[Unit]"):], ["[Unit]", "After=caramos-upgrade-resume.service"])
 
     def test_what_it_leaves(self) -> None:
         """The start of the computer takes away the copy of a rehearsal that was cut, and a purge the whole folder."""

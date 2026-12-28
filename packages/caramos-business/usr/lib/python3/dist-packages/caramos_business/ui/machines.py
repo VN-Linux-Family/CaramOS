@@ -25,7 +25,7 @@ FILTERS = ("all", "online", "offline", "problems")
 
 
 def filter_titles() -> list[str]:
-    return [_("All machines"), _("On"), _("Not on"), _("Need a look")]
+    return [_("All machines"), _("On"), _("Not on"), _("Need attention")]
 
 
 def machine_sentence(ctx: Context, machine_id: str) -> str:
@@ -84,7 +84,7 @@ class MachinesPage(Page):
     def build(self) -> None:
         self.clear()
         self.pending_group = common.group(_("Waiting for approval"), _(
-            "These machines asked to join. Approve the ones you know; a machine turned away gets nothing."))
+            "These machines asked to join. Approve the ones you know; a machine you reject gets nothing."))
         self.pending_rows = common.Rows(self.pending_group)
         self.body.append(self.pending_group)
         self.inventory_group = common.group()
@@ -167,7 +167,7 @@ class MachinesPage(Page):
             for key in self.ctx.department_ids():
                 scope = f"department:{key}"
                 combo = Adw.ComboRow(title=departments[key].get("name", key), use_markup=False,
-                                     model=Gtk.StringList.new([_("As the company"), _("On"), _("Off")]))
+                                     model=Gtk.StringList.new([_("Same as the company"), _("On"), _("Off")]))
                 combo.set_selected((INHERIT, OWN, OFF).index(draft.mode(scope, "inventory")))
 
                 def chosen(row: Adw.ComboRow, _param: Any, target: str = scope) -> None:
@@ -241,7 +241,7 @@ class MachinesPage(Page):
                 shown_rows.append((machine_id, name, _("Needs pairing again: it was added by an older version."),
                                    _("Pair again"), True, ""))
             elif problems:
-                shown_rows.append((machine_id, name, machine_sentence(self.ctx, machine_id), _("Needs a look"), True,
+                shown_rows.append((machine_id, name, machine_sentence(self.ctx, machine_id), _("Needs attention"), True,
                                    "\n".join(problem.text for problem in problems)))
             else:
                 shown_rows.append((machine_id, name, machine_sentence(self.ctx, machine_id),
@@ -516,7 +516,7 @@ class MachineDetail(Page):
         self.recent_group = common.group(_("Recent actions"))
         self.recent_rows = common.Rows(self.recent_group)
         self.body.append(self.recent_group)
-        self.problems_group = common.group(_("Needs a look"))
+        self.problems_group = common.group(_("Needs attention"))
         self.problem_rows = common.Rows(self.problems_group)
         self.body.append(self.problems_group)
         department = common.group(_("Department"))
@@ -549,11 +549,11 @@ class MachineDetail(Page):
         self.build_asset_form()
         self.inventory_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         self.body.append(self.inventory_box)
-        leave = common.group(_("Take it out of the company"))
+        leave = common.group(_("Remove it from the company"))
         leave.add(common.row(_("The machine is told that the company removed it: it puts back everything as it was "
                                "before pairing, the firewall too, and stops taking the company's settings. To add it "
                                "again, pair it again.")))
-        remove = common.button(_("Take out of the company…"), self.forget, "destructive-action")
+        remove = common.button(_("Remove from the company…"), self.forget, "destructive-action")
         remove.set_halign(Gtk.Align.START)
         remove.set_margin_top(12)
         leave.add(remove)
@@ -716,16 +716,16 @@ class MachineDetail(Page):
                 if ok:
                     self.ctx.reload()
                     self.ctx.view.nav.pop()
-                    self.ctx.toast(_("%s was taken out of the company.") % name)
+                    self.ctx.toast(_("%s was removed from the company.") % name)
                 else:
                     self.ctx.toast(answer.get("error", _("Could not change it.")), 8)
 
             self.ctx.helper(["forget-machine", self.machine_id], done)
 
-        common.confirm(self.ctx.window, _("Take %s out of the company?") % name,
+        common.confirm(self.ctx.window, _("Remove %s from the company?") % name,
                        _("It is told that the company removed it, puts back everything as it was, the firewall too, "
                          "and stops reporting and taking actions. To add it again, pair it again."),
-                       _("Take out"), go, destructive=True)
+                       _("Remove"), go, destructive=True)
 
 
 def inventory_groups(inventory: dict[str, Any]) -> list[Adw.PreferencesGroup]:

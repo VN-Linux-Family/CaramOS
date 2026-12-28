@@ -6,7 +6,7 @@
   options, how the computer starts (UEFI entries, Secure Boot) and its disks, and the warnings and errors of
   this boot (and the end of the previous one, after a freeze and a restart).
 - computer.log, made with it: the edition, the computer's model and board, its PCI and USB devices with their
-  drivers, the print queues, how the screen locks and the computer sleeps, automatic login, the login keyring, and
+  drivers, the print queues, the screen lock and sleep settings, automatic login, the login keyring, and
   the logins and sleeps of this boot and the one before (computer.py).
 - driver-check.log: what each Driver Check scan did and how long it took (note()).
 - printer.log, when the computer has a USB printer or a print queue: the printers, their queues and jobs, and

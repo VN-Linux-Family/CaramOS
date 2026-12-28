@@ -207,7 +207,7 @@
           "value": "caramos",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -233,7 +233,7 @@
       "type": "choice",
       "label": {
         "vi": "Nền bo tròn ở góc phải",
-        "en": "Pills at the right"
+        "en": "Pills on the right"
       },
       "default": "one",
       "xfce": "status-2",
@@ -242,7 +242,7 @@
           "value": "one",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {
@@ -414,7 +414,7 @@
       "type": "switch",
       "label": {
         "vi": "Ẩn thanh tiêu đề khi phóng to cửa sổ",
-        "en": "Hide the title bar of maximised windows"
+        "en": "Hide the title bar of maximized windows"
       },
       "default": false,
       "xfce": "appname-2"
@@ -440,7 +440,7 @@
           "value": "dots",
           "label": {
             "vi": "Ba chấm màu (như macOS)",
-            "en": "Three coloured dots (as macOS)"
+            "en": "Three coloured dots (like macOS)"
           }
         }
       ],

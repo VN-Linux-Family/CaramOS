@@ -40,7 +40,7 @@ class TicketsPage(Page):
     def __init__(self, ctx: Context) -> None:
         super().__init__(ctx, _("Help tickets"), "tickets")
         self.filter = "open"
-        self.header.pack_end(common.button(_("Month report…"), self.month_report))
+        self.header.pack_end(common.button(_("Monthly report…"), self.month_report))
         self.built = False
 
     def build(self) -> None:
@@ -114,12 +114,13 @@ class TicketsPage(Page):
             year, month = months[choice.get_selected()]
             self.save_month(year, month)
 
-        common.form_dialog(self.ctx.window, _("Month report"),
+        common.form_dialog(self.ctx.window, _("Monthly report"),
                            _("The number of tickets by status, the median time to the first answer, and the list, "
                              "as an Excel workbook."), [choice], _("Choose where to save…"), chosen)
 
     def save_month(self, year: int, month: int) -> None:
-        dialog = Gtk.FileDialog(title=_("Save the month report"), initial_name=f"phieu-ho-tro-{year}-{month:02d}.xlsx")
+        dialog = Gtk.FileDialog(title=_("Save the monthly report"),
+                                initial_name=f"phieu-ho-tro-{year}-{month:02d}.xlsx")
 
         def saved(source: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
             try:

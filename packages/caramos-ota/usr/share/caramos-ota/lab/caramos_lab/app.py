@@ -148,7 +148,7 @@ def open_console(backend: str, *, config: Path = VEYON_CONFIG, proc: Path = Path
         if _room_changed(*found, config, remembered):
             return _("Veyon Master was opened before the last student's computer joined, and does not show it yet. Close "
                      "Veyon Master, then open it again here.")
-        return _("Veyon Master is open already: you find it on the taskbar.")
+        return _("Veyon Master is already open: look for it on the taskbar.")
     elif shutil.which("sg"):
         subprocess.Popen(["sg", "epoptes", "-c", "epoptes"], start_new_session=True)
     else:
@@ -473,8 +473,8 @@ def build_window(app):
             if state.get("backend") == EPOPTES and self.epoptes_gone:
                 box.append(label(_("This version of CaramOS no longer has Epoptes, so your lab needs Veyon. Once the "
                                    "teacher's computer has Veyon, choose “Pair again” here.")))
-            note = label(_("While it is in the lab, your computer does not lock, sleep or turn its screen off by "
-                           "itself, so that the teacher always sees it."), "dim-label")
+            note = label(_("While it is in the lab, your computer does not lock, sleep or turn its screen off "
+                           "automatically, so that the teacher always sees it."), "dim-label")
             note.set_margin_top(8)
             box.append(note)
             section(box, _("This computer"))
@@ -482,7 +482,7 @@ def build_window(app):
             group.add(chevron_row(_("Pair again"), _("When the teacher's computer changed or was set up again."),
                                   self.student_find))
             group.add(chevron_row(_("Leave the computer lab"),
-                                  _("{software} stops on your computer, and it locks and sleeps by itself as "
+                                  _("{software} stops on your computer, and it locks and sleeps automatically as "
                                     "before.").format(software=software),
                                   lambda: self.confirm_leave(state)))
             box.append(group)
@@ -524,7 +524,7 @@ def build_window(app):
             threading.Thread(target=awake.restore, daemon=True).start()
             software = backend_name(state.get("backend", VEYON))
             if state.get("role") == STUDENT:
-                description = _("{software} no longer runs on your computer, and it locks and sleeps by itself as "
+                description = _("{software} no longer runs on your computer, and it locks and sleeps automatically as "
                                 "before.").format(software=software)
             else:
                 description = _("{software} no longer runs on your computer. You can set it up again at any "
@@ -640,7 +640,7 @@ def build_window(app):
                        "turn computers off. Works with Veyon on Windows too. Recommended for most labs.")),
                     (epoptes, "Epoptes",
                      _("Lighter, for computers with 2 GB of memory. The students' computers connect to the "
-                       "teacher's by themselves."))):
+                       "teacher's automatically."))):
                 row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(subtitle),
                                     activatable_widget=check)
                 row.set_subtitle_lines(4)
@@ -693,7 +693,7 @@ def build_window(app):
             section(box, _("Paired computers"))
             group = Adw.PreferencesGroup()
             box.append(group)
-            empty = Adw.ActionRow(title=_("No computer yet."))
+            empty = Adw.ActionRow(title=_("No computers yet."))
             empty.add_css_class("dim-label")
             group.add(empty)
             count = label(_("Keep this page open while the students pair."), "dim-label")
@@ -721,7 +721,7 @@ def build_window(app):
 
             if backend == VEYON:
                 adder_problem = Adw.Banner(title=_("The students' computers that paired are not in the room yet, because "
-                                                   "the password was not given."), button_label=_("Try again"),
+                                                   "the password was not entered."), button_label=_("Try again"),
                                            revealed=True, visible=False)
                 adder_problem.connect("button-clicked", lambda *_args: self.adder_start(room, again=True))
                 box.prepend(adder_problem)
@@ -974,7 +974,7 @@ def build_window(app):
                 self.student_cannot(_("The teacher's computer needs an update"),
                                     _("It has an older CaramOS, which pairs in another way. Update CaramOS on the "
                                       "teacher's computer, open its pairing page again, then search again here. "
-                                      "Computers that are in the room already go on working."))
+                                      "Computers that are already in the room keep working."))
                 return
             if teacher.pairing > pairing.PAIRING:
                 self.student_cannot(_("This computer needs an update"),
@@ -1067,7 +1067,7 @@ def build_window(app):
                     status = status_page("emblem-ok-symbolic", _("Your computer is in “{room}”").format(
                         room=teacher.room),
                         _("The teacher can see it now in {software}. While it is in the lab, it does not lock, sleep "
-                          "or turn its screen off by itself.").format(software=software),
+                          "or turn its screen off automatically.").format(software=software),
                         [button(_("Done"), self.show_home, primary=True)])
                 else:
                     status = status_page("dialog-warning-symbolic", _("Not in the room's list yet"),

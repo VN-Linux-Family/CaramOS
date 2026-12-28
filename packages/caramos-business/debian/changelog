@@ -1,3 +1,11 @@
+caramos-business (0.4.11) noble; urgency=medium
+
+  * The English of all windows was read through: one word for one thing, such
+    as "Remove" and "Reject", and "Monthly report" on the button and on its
+    window. The Vietnamese says "Màn hình nền" everywhere.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 27 Dec 2026 22:45:00 +0700
+
 caramos-business (0.4.10) noble; urgency=medium
 
   * "Log out" from the company with unsaved work in a program: the company

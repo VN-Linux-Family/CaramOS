@@ -257,7 +257,7 @@ def reject(machine_id: str) -> dict[str, Any]:
         if entry is None:
             raise HelperError(_("The machine you chose is not waiting for approval any more."))
         name = admin.machine_name({machine_id: entry}, machine_id)
-        audit("reject", _("%s was turned away.") % name, machine_id=machine_id, name=name)
+        audit("reject", _("%s was rejected.") % name, machine_id=machine_id, name=name)
     return {}
 
 
@@ -468,7 +468,7 @@ def forget_machine(machine_id: str) -> dict[str, Any]:
             current = admin.read_policy(ADMIN_STATE)
             if current.get("serial"):
                 save(admin.draft_from_policy(current))  # its membership and sealed secrets go from the policy
-            audit("forget", _("%s was taken out of the company.") % name, machine_id=machine_id, name=name)
+            audit("forget", _("%s was removed from the company.") % name, machine_id=machine_id, name=name)
     return {"removed": removed}
 
 

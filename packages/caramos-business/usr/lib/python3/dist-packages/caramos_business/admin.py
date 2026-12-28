@@ -566,7 +566,7 @@ def forget_machine(machine_id: str, state: Path = ADMIN_STATE, now: datetime.dat
         record = assets.pop(machine_id)
         if isinstance(record, dict) and (record.get("history") or any(record.get(field) for field in ASSET_FIELDS)):
             history = [item for item in record.get("history") or [] if isinstance(item, dict)]
-            history.append({"time": now_iso(now), "event": "note", "by": by, "note": _("Taken out of the company.")})
+            history.append({"time": now_iso(now), "event": "note", "by": by, "note": _("Removed from the company.")})
             assets[f"asset-{uuid.uuid4()}"] = dict(record, machine_id=None, history=history[-MAX_HISTORY:],
                                                    name=machine_name({machine_id: entry}, machine_id))
         write_json(state / ASSETS, assets)

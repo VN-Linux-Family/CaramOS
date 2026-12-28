@@ -248,7 +248,8 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
 def auto_update_texts() -> tuple[str, str]:
     """Title and description of the "Automatic updates" switch."""
 
-    return _("Automatic updates"), _("New versions of CaramOS install by themselves, and you are told when they are done.")
+    return _("Automatic updates"), _("New versions of CaramOS install automatically, and a message tells you when "
+                                     "they are done.")
 
 
 def system_update_texts() -> tuple[str, str]:
@@ -290,7 +291,7 @@ def system_waits_text(why: str) -> str:
         return _("The new kernel needs about %s MB more free space. Try emptying the Trash and your Downloads folder. Other "
                  "fixes still install as usual.") % megabytes_to_free(shortage[1])
     return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
-             "install by themselves.") % megabytes_to_free(shortage[1])
+             "install automatically.") % megabytes_to_free(shortage[1])
 
 
 # What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
@@ -426,7 +427,7 @@ def _disk_text(detail: str) -> str:
     if shortage is None:
         return ""
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
-             "update then installs by itself after the next check.") % megabytes_to_free(shortage[1])
+             "update then installs automatically after the next check.") % megabytes_to_free(shortage[1])
 
 
 def waiting_text(reason: str, detail: str = "") -> str:
@@ -441,31 +442,33 @@ def waiting_text(reason: str, detail: str = "") -> str:
     if reason == system_auto_update.HALF_INSTALLED:
         return _half_installed_text(detail)
     texts = {
-        system_auto_update.METERED: _("It did not update by itself this time: the connection is metered."),
-        system_auto_update.BATTERY: _("It did not update by itself this time: the battery is low and the charger is "
-                                      "not plugged in."),
-        system_auto_update.DISK: _("It did not update by itself this time: the disk is almost full."),
-        system_auto_update.APT_BUSY: _("It did not update by itself this time: another program was installing "
+        system_auto_update.METERED: _("It could not update automatically this time: the connection is metered."),
+        system_auto_update.BATTERY: _("It could not update automatically this time: the battery is low and the "
+                                      "charger is not plugged in."),
+        system_auto_update.DISK: _("It could not update automatically this time: the drive is almost full."),
+        system_auto_update.APT_BUSY: _("It could not update automatically this time: another program was installing "
                                        "software."),
-        system_auto_update.OTA_BUSY: _("It did not update by itself this time: another update was running."),
-        system_auto_update.IN_USE: _("This update changes the desktop, so it installs by itself at the next start, "
-                                     "before the login screen. This happens only once. Click Update to install it "
-                                     "now."),
-        system_auto_update.NO_NETWORK: _("It did not update by itself at the start: there was no network, or the "
-                                         "CaramOS servers could not be reached. It tries again at the next start."),
-        system_auto_update.TIME_LIMIT: _("Part of this update installed at the start; the rest installs at the next "
-                                         "start. Click Update to finish it now."),
-        system_auto_update.GAVE_UP: _("The last three starts did not finish this update. Click Update to install it."),
-        system_auto_update.FAILED_BEFORE: _("The last automatic try did not work. Click Update to try again."),
-        system_auto_update.LIVE: _("The computer runs from a USB stick, so it does not update by itself."),
-        system_auto_update.ROLLOUT: _("This version goes out to groups of computers in turn. Yours updates by itself "
-                                      "when its turn comes."),
-        system_auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not ask the CaramOS site whether its turn has "
-                                                  "come. It asks again tomorrow."),
-        system_auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer tries "
+        system_auto_update.OTA_BUSY: _("It could not update automatically this time: another update was running."),
+        system_auto_update.IN_USE: _("This update changes the desktop, so it installs automatically the next time the "
+                                     "computer starts, before the login screen. This happens only once. Click Update "
+                                     "to install it now."),
+        system_auto_update.NO_NETWORK: _("It could not update automatically at startup: there was no network, or the "
+                                         "CaramOS servers could not be reached. It will try again the next time the "
+                                         "computer starts."),
+        system_auto_update.TIME_LIMIT: _("Part of this update was installed at startup; the rest will install the next "
+                                         "time the computer starts. Click Update to finish it now."),
+        system_auto_update.GAVE_UP: _("This update did not finish in the last three startups. Click Update to install "
+                                      "it."),
+        system_auto_update.FAILED_BEFORE: _("The last automatic update did not work. Click Update to try again."),
+        system_auto_update.LIVE: _("The computer is running from a USB stick, so it does not update automatically."),
+        system_auto_update.ROLLOUT: _("This version is being sent out to computers in stages. Yours will update "
+                                      "automatically when its turn comes."),
+        system_auto_update.ROLLOUT_UNREACHABLE: _("Your computer could not reach the CaramOS site to find out whether "
+                                                  "its turn has come. It will ask again tomorrow."),
+        system_auto_update.NOT_PUBLISHED: _("This version is not ready to download yet. Your computer will try "
                                             "again tomorrow."),
-        system_auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check goes on with "
-                                             "it."),
+        system_auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check will continue "
+                                             "the download."),
         system_auto_update.PPA_DISABLED: _("The CaramOS update source is turned off on this computer, so new "
                                            "versions cannot arrive."),
         system_auto_update.HELD: _("Some software is held at its old version (apt-mark hold), so this update "
@@ -473,7 +476,7 @@ def waiting_text(reason: str, detail: str = "") -> str:
         system_auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this "
                                        "update cannot be installed. Click Ask for help and we will sort it out with "
                                        "you."),
-        system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
+        system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update automatically."),
     }
     return texts.get(reason, "")
 
@@ -496,7 +499,7 @@ def auto_updated_texts(result: dict[str, Any], *, can_restart: bool = False) -> 
     if result.get("waiting"):
         # Part of the update installed; the rest waits (caramos_ota.auto_update.install).
         return _("Part of the CaramOS update is installed"), _("The rest cannot install right now."), hint
-    return done_title(result.get("update") or {}), _("CaramOS installed this update by itself."), hint
+    return done_title(result.get("update") or {}), _("CaramOS installed this update automatically."), hint
 
 
 def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, str]:
@@ -530,7 +533,7 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
         ))
     if outcome == CANCELLED:
         return _("Could not check for updates"), "\n".join((
-            _("This account may not check for updates on this computer."),
+            _("This account is not allowed to check for updates on this computer."),
             _("Ask the computer's administrator to open the Update Center."),
         ))
     advice = (_("Click Ask for help to ask VNLF, with the check's log attached.") if can_ask_for_help
@@ -551,8 +554,8 @@ def moved_texts() -> tuple[str, str]:
 
     if upgrade_unfinished():
         return (_("The upgrade to Linux Mint 27 has not finished"),
-                _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
-                  "not update here for now. To go back, open Timeshift and restore a snapshot from before the "
+                _("Linux Mint's own tool has started moving this computer to Mint 27 but has not finished, so CaramOS "
+                  "updates are paused here for now. To go back, open Timeshift and restore a snapshot from before the "
                   "upgrade. If there is none, write to us in Feedback & Help."))
     return (_("This computer was upgraded to Linux Mint 27"),
             _("CaramOS 1.7 does not support Linux Mint 27, so CaramOS does not update here any more. Your own files are "
@@ -1165,7 +1168,7 @@ def build_still_installing_page(on_close):
     Gtk, Adw, _glib = import_gtk()
     return _status_page(Gtk, Adw, "", _("Installing the new version…"), "\n".join((
         _("This can take a few minutes."),
-        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+        _("This page shows the result as soon as it is done. You can close the window; the work continues."),
         _("Please leave the computer on."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
@@ -1176,7 +1179,7 @@ def build_busy_page(on_close):
     Gtk, Adw, _glib = import_gtk()
     return _status_page(Gtk, Adw, "", _("Another update is running"), "\n".join((
         _("CaramOS is already checking or updating, in another window or in the background."),
-        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+        _("This page shows the result as soon as it is done. You can close the window; the work continues."),
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
@@ -1321,7 +1324,7 @@ def build_upgrade_failed_page(outcome: str, detail: str, on_close, on_retry):
     text = {CANCELLED: _("It needs an administrator's password. Nothing on this computer has changed."),
             BUSY: _("CaramOS is already checking or updating. Try again in a few minutes."),
             APT_BUSY: _("Another program is installing software. When it has finished, click Try again."),
-            PENDING: _("The upgrade is not open for this computer right now. Nothing has changed."),
+            PENDING: _("The upgrade is not available for this computer right now. Nothing has changed."),
             }.get(outcome, _("Nothing on this computer has changed. Check the internet connection, then click Try again."))
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
     if outcome != PENDING:    # another try would only ask for the password again

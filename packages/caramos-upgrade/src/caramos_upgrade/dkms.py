@@ -28,7 +28,12 @@ NOT_BY_HAND = re.compile(r"updates/dkms/|kernel/nvidia-\d")
 # 24/12/2026 with 7.3.0-23; for 7.0 they all build). A newer one passes by itself, from Ubuntu or from the PPA of CaramOS. Whoever changes the kernel tries them
 # again: without this table a computer hears of it from the rehearsal, after more than a gigabyte.
 TOO_NEW = "7.3"
-TOO_OLD = {"broadcom-sta-dkms": "6.30.223.271-29ubuntu1", "evdi-dkms": "1.14.15+dfsg-0ubuntu1", "virtualbox-dkms": "7.2.6-dfsg-4"}
+TOO_OLD = {"broadcom-sta-dkms": "6.30.223.271-29ubuntu1", "evdi-dkms": "1.14.15+dfsg-0ubuntu1", "virtualbox-dkms": "7.2.6-dfsg-4",
+           "virtualbox-7.1": "7.1.18-173720"}
+# Oracle's VirtualBox works without DKMS: its service builds these at a start, for the kernel that runs, and no package has
+# the files. Tried on 27/12/2026 for 7.3.0-23, from its source for 26.04: 7.2.24 builds them, 7.1.18 does not.
+ORACLE = re.compile(r"virtualbox-\d+\.\d+")
+OF_ORACLE = re.compile(r"misc/vbox\w+\.ko")
 
 
 @dataclass(frozen=True)
@@ -70,8 +75,25 @@ def by_hand(root: Path) -> list[Module]:
     # brought can tell them apart.
     if not any(name.startswith(f"{kernel}/kernel/") for name in owned):
         files = [path for path in files if path.relative_to(top).parts[0] != "kernel"]
-    return [Module(_plain(path), "", (kernel,), frozenset({_plain(path)})) for path in files
-            if str(path.relative_to(root / MODULES)) not in owned]
+    alone = [path for path in files if str(path.relative_to(root / MODULES)) not in owned]
+    found = []
+    if package := _of_oracle(root):
+        # One program that a person knows, and not three drivers.
+        its = [path for path in alone if OF_ORACLE.match(str(path.relative_to(top)))]
+        alone = [path for path in alone if path not in its]
+        found = [Module(package, "", (kernel,), frozenset(map(_plain, its)))] if its else []
+    return found + [Module(_plain(path), "", (kernel,), frozenset({_plain(path)})) for path in alone]
+
+
+def _of_oracle(root: Path) -> str:
+    """Oracle's VirtualBox that is installed. One that was removed and not purged keeps its list in dpkg's folder, as 7.0 does
+    when somebody goes on to 7.2: that one is not here."""
+    try:
+        status = (root / "var/lib/dpkg/status").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    here = re.findall(r"^Package: (.+)\nStatus: \S+ ok installed$", status, re.MULTILINE)
+    return next(filter(ORACLE.fullmatch, here), "")
 
 
 def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:
@@ -87,7 +109,7 @@ def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:
         same = series and any((match := SERIES.match(one)) and match[0] == series[0] for one in module.kernels)
         if not (same and _allows(root, module, kernel)):
             alone.append(module)
-    return alone + by_hand(root)
+    return alone + [module for module in by_hand(root) if not (ORACLE.fullmatch(module.name) and module.name in coming)]
 
 
 def too_old(versions: Mapping[str, str], kernel: str) -> set[str]:

@@ -16,7 +16,7 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
+                "solver", "not-out-yet", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
                 "home-unseen", "home-untried", "home-none", "wayland"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
@@ -31,8 +31,7 @@ DETAILS = {
     "home-untried": "lan minh", "wayland": "lan minh", "home-none": "closed:lan drive:minh",
 }
 # The same codes with another kind of detail.
-VARIANTS = (("solver", " caramos-branding : Depends: caramos-ota (>= 1.7.0.1~) but 1.7.0-0caramos1 is to be installed"),
-            ("offline", "clock"), ("dpkg-broken", "dpkg"),
+VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
             ("dpkg-broken", "dpkg-query: error: parsing file '/var/lib/dpkg/status' near line 7:\n duplicate value"))
 # Exact Vietnamese words of the plan.
 EXACT = {
@@ -171,7 +170,7 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(texts.result("vi", "rehearsal", detail), (
             "Chạy thử chưa ổn, máy vẫn là Linux Mint như cũ.",
             "Phần mềm vlc cài không xong. Tài khoản an chưa đổi được giao diện và bộ gõ. Việc chuyển sẽ làm mất hoặc đổi "
-            "/etc/my file, một file không thuộc phần mềm nào. Xử lý xong, bạn bấm Kiểm tra lại."))
+            "/etc/my file, một tệp không thuộc phần mềm nào. Xử lý xong, bạn bấm Kiểm tra lại."))
         self.assertIn("run sudo caramos-convert again", texts.result("en", "rehearsal", detail, terminal=True)[1])
         many = "\n".join(f"place an /home/an/{number}" for number in range(9))
         self.assertIn("Còn 6 điều nữa", texts.result("vi", "rehearsal", many)[1])
@@ -233,7 +232,7 @@ class CodeTests(unittest.TestCase):
         unnamed, command = texts.problem("vi", "dpkg-broken", "dpkg")
         self.assertNotIn(":", unnamed)
         self.assertTrue(command)
-        words = VARIANTS[3][1]
+        words = VARIANTS[2][1]
         unreadable, command = texts.problem("vi", "dpkg-broken", words)
         self.assertNotIn("parsing", unreadable)
         self.assertEqual(command, "")
@@ -243,6 +242,21 @@ class CodeTests(unittest.TestCase):
             {"code": "solver", "detail": "E: x", "stops": True}]})[0][0][2], words)
         self.assertEqual(texts.problem_details("dpkg-broken", "libfoo:i386 bar"), "")
         self.assertEqual(texts.result_details("solver", "E: x"), "E: x")
+
+    def test_a_release_that_is_halfway_out_asks_for_nothing(self) -> None:
+        offer = {"problems": [{"code": "not-out-yet", "detail": "E: x", "stops": True},
+                              {"code": "battery", "detail": "37", "stops": False}]}
+        self.assertTrue(texts.only_waits(offer))
+        self.assertFalse(texts.only_waits({"problems": []}))
+        self.assertFalse(texts.only_waits({"problems": [*offer["problems"], {"code": "held", "detail": "a", "stops": True}]}))
+        for lang, words in (("vi", ("máy chưa bị thay đổi gì", "khoảng một giờ", "Sang hôm sau", "caramos.vietnamlinuxfamily.net")),
+                            ("en", ("nothing on this computer has changed", "an hour", "tomorrow", "caramos.vietnamlinuxfamily.net"))):
+            sentence, command = texts.problem(lang, "not-out-yet", "E: x")
+            for word in words:
+                self.assertIn(word, sentence)
+            self.assertEqual(command, "")
+            self.assertEqual(texts.result(lang, "not-out-yet", "E: x")[1], sentence)
+            self.assertEqual(texts.result_details("not-out-yet", "E: x"), "E: x")
 
     def test_a_terminal_has_no_buttons(self) -> None:
         for code, detail in (("offline", ""), ("source", "https://x"), ("disk", "/ 2 1"), ("dpkg-broken", "a"),
@@ -261,7 +275,7 @@ class CodeTests(unittest.TestCase):
         detail = "Unpacking caramos-artwork ...\ndpkg: error: failed to write (No space left on device)\nE: Sub-process"
         self.assertEqual(texts.result("vi", "half", detail), (
             "Chưa chuyển xong",
-            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
+            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt tệp không cần, đổ thùng rác, rồi bấm Thử lại. "
             "Máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
         stuck = texts.result("vi", "half", detail, by_itself=False)[1]
         self.assertIn("Ổ đĩa hết chỗ", stuck)

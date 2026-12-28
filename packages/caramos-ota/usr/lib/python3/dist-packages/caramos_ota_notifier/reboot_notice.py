@@ -143,8 +143,8 @@ def old_kernel(seen_path: Path | None = None) -> tuple[str, str]:
 def old_kernel_texts(drivers: str) -> tuple[str, str, str]:
     return (_("This computer is still on an old kernel"),
             _("Its kernel has had no security fixes for some months, because the %s driver does not work with the new kernel. "
-              "If you no longer need that driver, remove it, or the app it came with, and the new kernel installs by "
-              "itself. If you do need it, you can go on using the computer, or ask us for help.") % drivers,
+              "If you no longer need that driver, remove it, or the app it came with, and the new kernel installs "
+              "automatically. If you do need it, you can go on using the computer, or ask us for help.") % drivers,
             _("Ask for help"))
 
 

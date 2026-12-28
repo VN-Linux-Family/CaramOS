@@ -114,9 +114,9 @@ WORDS = {
         "upgraded-grub": "Máy vẫn khởi động bình thường, nhưng chương trình khởi động ở đầu ổ đĩa chưa ghi lại được nên vẫn là bản "
                          "cũ, và các bản cập nhật sau của nó cũng sẽ không vào được ổ. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình "
                          "để được giúp.",
-        "upgraded-saved": "Vài file hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
-                          "từng tự sửa file nào thì mở ở đó để xem lại.",
-        "more-files": "{count} file khác",
+        "upgraded-saved": "Vài tệp hệ thống đã được thay bằng bản mới: {names}. Bản cũ nằm trong thư mục /var/backups/caramos-1.7, bạn "
+                          "từng tự sửa tệp nào thì mở ở đó để xem lại.",
+        "more-files": "{count} tệp khác",
         "upgraded-way": "Dùng chưa quen, hoặc có gì không chạy? Bạn về lại CaramOS 1.7 được tới hết ngày {date}.",
         "back": "Về lại CaramOS 1.7…",
         "use": "Dùng tiếp",
@@ -148,7 +148,7 @@ WORDS = {
         "changed": "Phần mềm trên máy vừa thay đổi so với lúc bạn bấm Bắt đầu, nên máy chưa nâng. Bạn bấm Kiểm tra lại để xem lại "
                    "từ đầu.",
         "unbegun-title": "Máy chưa nâng, vẫn là CaramOS 1.7",
-        "damaged": "Có file đã tải về bị hỏng nên máy chưa bắt đầu nâng. Bạn bấm Thử lại, máy tự tải lại file đó.",
+        "damaged": "Có tệp đã tải về bị hỏng nên máy chưa bắt đầu nâng. Bạn bấm Thử lại, máy tự tải lại tệp đó.",
         "weak": "Pin gần hết mà máy chưa cắm sạc, nên máy chưa bắt đầu nâng. Bạn cắm sạc rồi bấm Thử lại.",
         "interrupted": "Máy mất điện trước khi kịp nâng, nên chưa có gì thay đổi. Bạn bấm Thử lại khi nào sẵn sàng.",
         "other-update": "Máy đang chờ khởi động lại để cài một bản cập nhật khác. Bạn khởi động lại, rồi mở lại Lên CaramOS 2 "
@@ -178,10 +178,10 @@ WORDS = {
                       "trong thư mục của bạn vẫn để nguyên.",
         "half-no-way": "Máy đã tự làm tiếp mà vẫn chưa nâng xong. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình, rồi hãy thử lại.",
         "half-blocked": "{names} được cài sau khi việc nâng dừng giữa chừng, nên giờ máy không nâng tiếp được. Bạn gỡ đi rồi thử lại.",
-        "lost-files": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng không được. "
+        "lost-files": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng không được. "
                       "Bạn về lại CaramOS 1.7 để có máy dùng ngay, rồi hôm nào muốn thì nâng lại từ đầu. Tài liệu trong thư mục của "
                       "bạn vẫn để nguyên.",
-        "lost-files-no-way": "Máy còn thiếu vài file để nâng tiếp, mà kho phần mềm không còn những file đó nữa nên thử lại cũng "
+        "lost-files-no-way": "Máy còn thiếu vài tệp để nâng tiếp, mà kho phần mềm không còn những tệp đó nữa nên thử lại cũng "
                              "không được. Bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình nhé.",
         "waiting-title": "Đợi một chút nhé",
         "waiting": "Nếu máy hỏi mật khẩu, bạn nhập mật khẩu quản trị.",
@@ -192,33 +192,33 @@ WORDS = {
         "gone": "Máy vẫn là CaramOS 1.7, chưa đổi gì. Phần đã tải được giữ lại, bạn bấm Thử lại để làm tiếp.",
         "room": "Ổ đĩa không còn đủ chỗ nên máy chưa bắt đầu nâng, và chưa đổi gì.",
         "internal-title": "Chương trình gặp lỗi",
-        "internal": "Bạn mở Góp ý & hỗ trợ và gửi file {path} cho bọn mình.",
+        "internal": "Bạn mở Góp ý & hỗ trợ và gửi tệp {path} cho bọn mình.",
     },
     "en": {
         "app": "Upgrade to CaramOS 2",
         "switch-vi": "Tiếng Việt",
         "switch-en": "English",
         "looking": "Looking at this computer…",
-        "busy": "Other software is being installed. This goes on once that is done.",
+        "busy": "Other software is being installed. This continues once that is done.",
         "offer-title": "Upgrade to CaramOS 2",
         "offer-lead": "No reinstall. Your documents, pictures, passwords and everything else in your folder stay.",
         "new-bold": "What is new",
         "new-1": "Updates until April 2031. CaramOS 1.7 gets them until April 2029.",
         "new-2": "Support for more recent hardware, from a newer Linux kernel, the core of the system.",
         "new-3": "New versions of {desktop} and of the apps that come with it.",
-        "replaced-bold": "New apps take over from:",
+        "replaced-bold": "New apps replace:",
         "replaced": " {names}. Their names in the menu stay the same.",
         "leaves-bold": "Will be removed:",
         "leaves": " {names}. If you miss one of them, look in App Center.",
         "off-bold": "Repositories to be switched off:",
         "off": " {names}. They have nothing for the new release yet. Turn them on again in Software Sources once they do.",
         "download-bold": "Size:",
-        "download": " {download} to download. The system takes {growth} more afterwards.",
-        "no-growth": " {download} to download. The system takes no more room afterwards.",
+        "download": " {download} to download. Afterwards the system takes up {growth} more.",
+        "no-growth": " {download} to download. Afterwards the system takes up no more space than now.",
         "time-bold": "Time:",
-        "time": " after the download the upgrade is tried out on a copy, and you can go on working. If that goes well, you "
-                "restart the computer for the real one. It takes from half an hour to more than an hour, and the computer cannot be "
-                "used meanwhile.",
+        "time": " after the download the upgrade is tried out on a copy, and you can keep working. If that goes well, "
+                "you restart the computer for the real one. It takes from half an hour to more than an hour, and the "
+                "computer cannot be used meanwhile.",
         "way-bold": "The way back:",
         "way-copy": " a copy of the system is put aside before the upgrade. For {days} days you can go back to CaramOS 1.7.",
         "way-timeshift": " a Timeshift snapshot is made before the upgrade. For {days} days you can go back to CaramOS 1.7.",
@@ -234,7 +234,8 @@ WORDS = {
         "more": "{count} other packages",
         "long-looking": "This can take about ten minutes on an old computer. It is still working.",
         "long-rehearse": "On an old computer this step can stand still for about ten minutes before it moves on. It is still working.",
-        "still": "Nothing has arrived for over a minute. Please check the network. The download goes on by itself once it is back.",
+        "still": "Nothing has arrived for over a minute. Please check the network. The download continues by itself "
+                 "once the network is back.",
         "again": "Software on this computer or in its sources has just changed, so the check and the trial run start over. What was "
                  "downloaded is kept.",
         "count": "{unpacked} of {whole} packages unpacked, {ready} set up.",
@@ -255,7 +256,7 @@ WORDS = {
         "notes": "Good to know",
         "details": "Details",
         "progress-title": "Getting ready for CaramOS 2",
-        "progress-close": "You can close this window; the work goes on, and the window comes back at the end.",
+        "progress-close": "You can close this window; the work continues, and the window comes back when it is done.",
         "bar": "Progress",
         "stop": "Stop",
         "stop-asked": "Stopping…",
@@ -266,17 +267,18 @@ WORDS = {
         "armed-title": "This computer is ready for CaramOS 2",
         "armed": "The trial run on a copy went well. Save your open documents, plug in a laptop's charger, then restart. The upgrade takes "
                  "{time}. Please do not switch the computer off meanwhile.",
-        "armed-later-title": "CaramOS 2 will be installed at the next start",
-        "armed-later": "That includes switching the computer off and on again. It cannot be used then, for {time}.",
+        "armed-later-title": "CaramOS 2 will be installed at the next startup",
+        "armed-later": "That includes switching the computer off and on again. The upgrade takes {time}, and the "
+                       "computer cannot be used during that time.",
         "upgraded-title": "This computer runs CaramOS 2",
         "upgraded": "Your documents and everything else in your folder are as they were.",
-        "upgraded-replaced": "New apps have taken over from {names}, with the same names in the menu. If a pinned one is gone, pin it "
-                             "again from the menu.",
+        "upgraded-replaced": "New apps have replaced {names}, with the same names in the menu. If a pinned one is "
+                             "gone, pin it again from the menu.",
         "upgraded-off": "These repositories are switched off, as they have nothing for the new release yet: {names}. Turn them on "
                         "again in Software Sources once they do.",
-        "upgraded-grub": "The computer starts as usual, but the start-up program at the beginning of the disk could not be written "
-                         "again, so it is still the old one, and its later updates will not get there either. Open Feedback & Help "
-                         "and write to us, and we will help you.",
+        "upgraded-grub": "The computer starts as usual, but the startup program at the beginning of the disk could "
+                         "not be written again, so it is still the old one, and its later updates will not get there "
+                         "either. Open Feedback & Help and write to us, and we will help you.",
         "upgraded-saved": "Some system files were replaced: {names}. The old ones are in /var/backups/caramos-1.7, in case you had changed "
                           "one of them yourself.",
         "more-files": "{count} more",
@@ -303,56 +305,64 @@ WORDS = {
         "rehearsal-title": "The trial run did not go well, so nothing was upgraded",
         "rehearsal": "This computer still runs CaramOS 1.7, and nothing has been changed.",
         "fetch-title": "The download is not complete",
-        "refused-title": "This computer cannot go to CaramOS 2 yet",
+        "refused-title": "This computer cannot be upgraded to CaramOS 2 yet",
         "busy-title": "The computer is busy",
         "done-title": "This computer already runs CaramOS 2",
         "stopped-title": "Stopped; this is still CaramOS 1.7",
         "stopped": "What was downloaded is kept for the next time.",
         "changed": "The software on this computer has changed since you pressed Start, so the upgrade did not begin. Press Check again "
-                   "to look at it anew.",
+                   "to look at it again.",
         "unbegun-title": "The upgrade did not begin; this is still CaramOS 1.7",
-        "damaged": "A downloaded file is damaged, so nothing was changed. Press Try again, and it is downloaded anew.",
+        "damaged": "A downloaded file is damaged, so nothing was changed. Press Try again, and it is downloaded again.",
         "weak": "The battery is nearly empty and the charger is not plugged in, so nothing was changed. Plug it in, then press Try "
                 "again.",
         "interrupted": "The power went off before anything was changed. Press Try again when you are ready.",
         "closed-title": "Not this computer's turn yet",
         "closed-pupil-title": "This student computer is not on the list",
-        "closed-pupil": "A student computer can go to CaramOS 2 only while we take volunteers, and once it is on the list. Open a "
-                        "Terminal, run sudo caramos-ota --upgrade-offer on, then press Try again. If nothing changes, check the "
-                        "network or come back another day. This is still CaramOS 1.7 and nothing has changed.",
+        "closed-pupil": "A student computer can be upgraded to CaramOS 2 only while we take volunteers, and once it "
+                        "is on the list. Open a Terminal, run sudo caramos-ota --upgrade-offer on, then press Try "
+                        "again. If nothing changes, check the network or come back another day. This is still CaramOS "
+                        "1.7 and nothing has changed.",
         "closed": "CaramOS 2 is opened to a few computers at a time, or the CaramOS site could not be reached. This is still CaramOS "
                   "1.7 and nothing has changed. Check the network and press Try again, or come back another day.",
-        "other-update": "Another update waits for a restart. Restart the computer, then open Upgrade to CaramOS 2 from the Update Center again.",
+        "other-update": "Another update is waiting for a restart. Restart the computer, then open Upgrade to CaramOS "
+                        "2 from the Update Center again.",
         "note-kernel": "The computer still runs the old Linux kernel. Please restart it once more. If that does not help, open Feedback "
                        "& Help and write to us.",
         "note-waiting": "{number} system updates are not installed yet. They come over the next few days if \"Install system fixes "
                         "automatically\" is on in the Update Center.",
         "note-ours": "Some software of CaramOS is not at its newest version. Open the Update Center to install the rest.",
         "note-lists": "The repositories of the new release could not be read. Check the network, then open the Update Center.",
-        "note-session": "The kind of login that {names} had is gone, so the one of CaramOS is used. There is nothing to do.",
+        "note-session": "The login session that {names} used no longer exists, so the one of CaramOS is used instead. "
+                        "There is nothing to do.",
         "disarmed-title": "Cancelled; this is still CaramOS 1.7",
-        "disarmed": "A restart does not upgrade the computer any more. What was downloaded is kept for the next time.",
+        "disarmed": "Restarting no longer upgrades the computer. What was downloaded is kept for the next time.",
         "snapshot-title": "The copy of the system could not be made",
         "snapshot": "Without it there would be no way back, so the upgrade stopped here and nothing has been changed. See whether the "
                     "disk has room, then press Try again.",
         "half-title": "The upgrade to CaramOS 2 is not finished",
-        "half": "It stopped halfway. Restart the computer, and it finishes the rest by itself.",
-        "half-stuck": "The computer went on by itself and still could not finish. Go back to CaramOS 1.7 to have a working computer right away, or try once more. "
-                      "The documents in your folder stay as they are.",
-        "half-no-way": "The computer went on by itself and still could not finish. Open Feedback & Help and write to us before you try again.",
-        "half-blocked": "The upgrade cannot go on because of {names}, installed after it had stopped halfway. Remove that software, then try again.",
+        "half": "It stopped halfway. Restart the computer, and it finishes the rest automatically.",
+        "half-stuck": "The computer tried to continue by itself and still could not finish. Go back to CaramOS 1.7 to "
+                      "have a working computer right away, or try once more. The documents in your folder stay as "
+                      "they are.",
+        "half-no-way": "The computer tried to continue by itself and still could not finish. Open Feedback & Help and "
+                       "write to us before you try again.",
+        "half-blocked": "The upgrade cannot continue because of {names}, installed after it had stopped halfway. "
+                        "Remove that software, then try again.",
         "lost-files": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying again does "
-                      "not help. Go back to CaramOS 1.7 to have a working computer right away; you can start the upgrade anew any "
-                      "time. Your own files stay as they are.",
+                      "not help. Go back to CaramOS 1.7 to have a working computer right away; you can start the "
+                      "upgrade again at any time. Your own files stay as they are.",
         "lost-files-no-way": "Some files that the upgrade still needs are gone, and the repository no longer has them, so trying "
                              "again does not help. Please open Feedback & Help and write to us.",
         "waiting-title": "One moment",
         "waiting": "If you are asked for a password, type an administrator's password.",
-        "not-disarmed": "It was not cancelled. The next start still upgrades the computer to CaramOS 2.",
+        "not-disarmed": "It was not cancelled. The computer will still be upgraded to CaramOS 2 the next time it "
+                        "starts.",
         "not-back": "Nothing was done: this is still CaramOS 2.",
         "not-back-half": "Nothing was done: the upgrade is still unfinished.",
         "gone-title": "The program stopped halfway",
-        "gone": "This is still CaramOS 1.7, and nothing has been changed. The download is kept: press Try again to go on.",
+        "gone": "This is still CaramOS 1.7, and nothing has been changed. The download is kept: press Try again to "
+                "continue.",
         "room": "The disk no longer has enough room, so the upgrade did not begin and nothing has been changed.",
         "internal-title": "The program ran into an error",
         "internal": "Open Feedback & Help and send us the file {path}.",
@@ -364,10 +374,10 @@ STAGE_WORDS = {
            "rehearse": "Đang chạy thử trên một bản sao. Bạn cứ dùng máy như thường",
            "snapshot": "Đang cất bản sao của hệ thống để có đường quay về", "arm": "Sắp xong", "finish": "Đang dừng lại",
            "wait": "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp"},
-    "en": {"look": "Looking at this computer", "fetch": "Downloading the software of CaramOS 2. You can go on working",
-           "rehearse": "Trying the upgrade out on a copy. You can go on working",
+    "en": {"look": "Looking at this computer", "fetch": "Downloading the software of CaramOS 2. You can keep working",
+           "rehearse": "Trying the upgrade out on a copy. You can keep working",
            "snapshot": "Putting a copy of the system aside, for the way back", "arm": "Almost done", "finish": "Stopping",
-           "wait": "Other software is being installed. This goes on once that is done"},
+           "wait": "Other software is being installed. This continues once that is done"},
 }
 # The notes of the first start on the new release -> the end of their key here.
 NEW_NOTES = {"kernel": "kernel", "waiting": "waiting", "ours": "ours", "lists": "lists", "ota": "ours", "session": "session"}

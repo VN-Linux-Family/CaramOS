@@ -8,7 +8,7 @@
   },
   "description": {
     "vi": "Dock trong như kính, nổi ở giữa mép dưới màn hình, như macOS",
-    "en": "A glass shelf floating at the bottom middle of the screen, as in macOS"
+    "en": "A glass shelf floating at the bottom centre of the screen, as in macOS"
   },
   "layout": {
     "panel": "bottom",
@@ -225,7 +225,7 @@
       "type": "color",
       "label": {
         "vi": "Màu nền ứng dụng đang dùng",
-        "en": "Behind the app in use"
+        "en": "Background of the app in use"
       },
       "default": "auto",
       "auto": true,
@@ -287,7 +287,7 @@
       "type": "color",
       "label": {
         "vi": "Màu dấu ứng dụng đang dùng",
-        "en": "Mark of the app in use"
+        "en": "Marker colour of the app in use"
       },
       "default": "auto",
       "auto": true,
@@ -307,7 +307,7 @@
           "value": "caramos",
           "label": {
             "vi": "Như kiểu này",
-            "en": "As this style"
+            "en": "This style's default"
           }
         },
         {

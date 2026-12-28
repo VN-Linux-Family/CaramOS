@@ -193,6 +193,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-timezone.py", "# CaramOS: the word typed last stands there twice"),
                              ("ubi-timezone.py", "# CaramOS: the list of cities"),
                              ("ubi-timezone.py", "# CaramOS: this city has its Vietnamese marks"),
+                             ("ubi-timezone.py", "# CaramOS: English says nothing about the country"),
+                             ("ubi-partman.py", "# CaramOS: the page stands on what the person chose"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
                              ("i18n.py", "# CaramOS: the question whether to stop"),
@@ -285,6 +287,42 @@ class InstallerHookTests(unittest.TestCase):
                 installer.ui, installer.automatic_page = mock.Mock(), False
                 installer.run("high", "tzsetup/detected")
                 installer.ui.set_timezone.assert_called_once_with(shown)
+
+    def test_english_without_a_network_is_vietnam(self) -> None:
+        """"English" stands for the United States in the installer, so without a network the computer kept New York, 27 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Page")
+        page.body = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name in ("run", "ok_handler", "set_di_country")]
+        names = {"plugin": mock.MagicMock(Plugin=type("Plugin", (), {"run": lambda *a: True, "ok_handler": lambda *a: None}))}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)  # pylint: disable=exec-used
+        first = {"US": "America/New_York", "AU": "Australia/Sydney"}  # countries with several zones, and the first of each
+        places = {"Asia/Ho_Chi_Minh": "VN", "America/Chicago": "US", "America/New_York": "US", "Australia/Sydney": "AU", "Europe/Paris": "FR"}
+        for locale, country, network, chosen, zone in (
+                ("en_US.UTF-8", "US", "", "", "Asia/Ho_Chi_Minh"),
+                ("en_US.UTF-8", "US", "", "America/Chicago", "America/Chicago"),  # chosen on the map
+                ("en_US.UTF-8", "US", "", "America/New_York", "America/New_York"),
+                ("en_US.UTF-8", "US", "America/New_York", "", "America/New_York"),  # the network says so
+                ("en_US.UTF-8", "US", "Europe/Paris", "", "Europe/Paris"),
+                ("vi_VN", "VN", "", "", "Asia/Ho_Chi_Minh"),
+                ("en_AU.UTF-8", "AU", "", "", "Australia/Sydney"),  # a country that somebody named themselves
+                ("es_US.UTF-8", "US", "", "", "America/New_York")):
+            with self.subTest(locale=locale, network=network, chosen=chosen):
+                shown: list[str] = []
+                installer = names["Page"]()
+                installer.db = mock.MagicMock()
+                answers = {"debian-installer/locale": locale, "debian-installer/country": country,
+                           "time/zone": network or ("" if country in first else "Asia/Ho_Chi_Minh")}
+                installer.db.get.side_effect = answers.get
+                installer.db.reset.side_effect = lambda name, answers=answers, country=country: answers.update({name: first[country]})
+                installer.preseed = lambda name, value, answers=answers: answers.update({name: value})
+                installer.tzdb = mock.Mock(**{"get_loc.side_effect": lambda place: mock.Mock(country=places[place])})
+                installer.ui = types.SimpleNamespace(set_timezone=shown.append, get_timezone=lambda shown=shown, chosen=chosen: chosen or shown[-1])
+                installer.automatic_page, installer.multiple = False, country in first
+                installer.run("high", "tzsetup/detected" if network else "time/zone")
+                installer.ok_handler()
+                # the formats (date, money, paper) follow the country
+                self.assertEqual((answers["time/zone"], answers["debian-installer/country"]), (zone, places[zone]))
 
     def test_a_click_on_the_map_leaves_only_the_name_of_the_city(self) -> None:
         """The input method hands over the word that is being typed when the page writes the city: "Ho Chi MinhMinh"."""
@@ -1795,6 +1833,200 @@ cat {fake}/$file
                 found = names["calculate_operating_systems"](page, {"=dev=sda": [part(device=system) for system in systems]})
                 self.assertEqual(names["calculate_autopartitioning_options"](page, *found), wanted)
 
+    def disk_page(self):
+        """The first page about the disk, as the hook leaves it, without its window. page.fill(...): partman asks (again) and offers these."""
+        tree = ast.parse(self.files()["ubi-partman.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "PageGtk")
+        page.bases = []
+        page.body = [n for n in page.body if not isinstance(n, ast.FunctionDef) or n.name in (
+            "set_autopartition_options", "plugin_on_next_clicked", "plugin_on_back_clicked", "get_autopartition_choice") or n.name.startswith("caramos_")]
+        names = {"os": os, "PartitioningOption": lambda title, desc: types.SimpleNamespace(title=title, desc=desc), "caramos_go_on_beside": lambda *a: True,
+                 "misc": types.SimpleNamespace(get_release=lambda: types.SimpleNamespace(name="CaramOS"), utf8=lambda text, errors="": text, format_size=str)}
+        exec(compile(ast.Module([page], []), "ubi-partman.py", "exec"), names)  # pylint: disable=exec-used
+
+        class Radio(mock.MagicMock):
+            """One of a group: when it goes on, the others go off."""
+
+            def get_active(self) -> bool:
+                return self.group[0] is self
+
+            def set_active(self, on: bool) -> None:
+                self.group[0] = self if on else self.group[0]
+
+            def get_sensitive(self) -> bool:
+                return True
+
+        class Row(list):
+            """A row as GTK gives it: its place is row.iter."""
+
+            iter = 0
+
+        class Rows(list):
+            """The model below the list of disks."""
+
+            def append(self, values):
+                super().append(Row(values))
+                self[-1].iter = len(self) - 1
+
+            def get_value(self, place, column):
+                return self[place][column]
+
+        class Disks(mock.MagicMock):
+            """The list of disks."""
+
+            def get_model(self):
+                return self.rows
+
+            def set_active(self, row: int) -> None:
+                self.row[0] = row
+
+            def set_active_iter(self, row: int) -> None:
+                self.row[0] = row
+
+            def get_active_iter(self):
+                return self.row[0] if self.rows else None
+
+        class PageUnderTest(names["PageGtk"]):  # type: ignore[misc]
+            def __getattr__(self, name: str) -> mock.MagicMock:  # every other widget and method
+                if name.startswith(("caramos_", "__")):
+                    raise AttributeError(name)
+                self.__dict__[name] = mock.MagicMock()
+                return self.__dict__[name]
+
+        ui = PageUnderTest()
+        group: list = [None]
+        for name in ("resize_use_free", "reuse_partition", "replace_partition", "use_device", "custom_partitioning"):
+            setattr(ui, name, Radio(group=group))
+        kind, extra = [None], [None]
+        ui.use_lvm, ui.use_zfs, ui.advanced_features_radio_none = Radio(group=kind), Radio(group=kind), Radio(group=kind)
+        ui.use_crypto = Radio(group=extra)
+        kind[0] = ui.advanced_features_radio_none
+        group[0] = ui.resize_use_free
+        ui.part_auto_select_drive = Disks(rows=Rows(), row=[None])
+        ui.recovery_key_location.get_text.return_value = ""
+        ui.should_show_bitlocker_page = lambda: False
+        ui.get_current_disk_partman_id = lambda: "=sda"
+        ui.resizewidget.get_size.return_value = 30
+        ui.get_crypto_keys = lambda: "matkhau123"
+        ui.show_crypto_page = lambda: setattr(ui, "current_page", ui.page_crypto)
+
+        def fill(*offered: str, disks: tuple[str, ...] = ("sda",)) -> str:
+            """partman asks; what the page stands on."""
+            extra_options = {"use_device": ("whole", {disk: (f"/x/={disk}", 100) for disk in disks}), "manual": "by hand", "replace": ["old"],
+                             "some_device_lvm": "lvm", "some_device_crypto": "crypto", "reuse": [("keep", "x")],
+                             "resize": {f"={disk}": ("beside", 1, 2, 3, "p", 50, "ext4") for disk in disks}}
+            ui.set_autopartition_options({name: types.SimpleNamespace(title=name, desc=name) for name in offered}, extra_options)
+            return next(name for name, widget in ui.radios.items() if widget.get_active())
+
+        ui.radios = {"resize": ui.resize_use_free, "reuse": ui.reuse_partition, "replace": ui.replace_partition, "use_device": ui.use_device,
+                     "manual": ui.custom_partitioning}
+        ui.fill = fill
+        return ui
+
+    ALL = ("resize", "reuse", "replace", "use_device", "manual")
+
+    def test_the_page_stands_on_what_was_chosen_after_going_back(self) -> None:
+        """"Quay lại" at the last question left the page on "beside it", whatever had been chosen, 27 December 2026."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        self.assertEqual(self.disk_page().fill(*self.ALL), "resize")  # at first: what erases nothing
+        for chosen in self.ALL:
+            for encrypted in (False, True):
+                with self.subTest(chosen=chosen, encrypted=encrypted):
+                    page = self.disk_page()
+                    page.fill(*self.ALL)
+                    page.radios[chosen].set_active(True)
+                    if encrypted:
+                        page.use_lvm.set_active(True)
+                        page.use_crypto.set_active(True)
+                    answers = []
+                    for _ in range(3):  # on to the last question, "Go back", and so again
+                        for _press in range(4):
+                            if not page.plugin_on_next_clicked():
+                                break
+                        else:
+                            self.fail("the installer does not go on")
+                        answers.append(page.get_autopartition_choice())
+                        self.assertEqual(page.fill(*self.ALL), chosen)
+                        self.assertEqual((page.use_lvm.get_active(), page.use_crypto.get_active()), (encrypted, encrypted))
+                    self.assertEqual(answers, answers[:1] * 3)
+
+    def test_the_page_changes_with_the_person_and_with_the_disk(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        page = self.disk_page()
+        page.fill(*self.ALL)
+        page.radios["replace"].set_active(True)
+        page.plugin_on_next_clicked()
+        self.assertEqual(page.fill(*self.ALL), "replace")
+        page.radios["use_device"].set_active(True)  # another choice, and then to the page before instead of on
+        self.assertFalse(page.plugin_on_back_clicked())
+        self.assertEqual(page.fill(*self.ALL), "use_device")
+        self.assertEqual(page.fill("resize", "manual"), "resize")  # it is no longer offered: what erases nothing
+        # Nobody pressed anything while only the whole disk was offered: once there is something beside it, that comes first.
+        page = self.disk_page()
+        self.assertEqual(page.fill("use_device", "manual"), "use_device")
+        self.assertEqual(page.fill(*self.ALL), "resize")
+
+    def test_the_chosen_disk_stays_too(self) -> None:
+        """With two disks the page after it names the disk; it stood on the first one again."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        page, disks = self.disk_page(), ("sda", "sdb")
+        page.fill(*self.ALL, disks=disks)
+        page.radios["use_device"].set_active(True)
+        self.assertTrue(page.plugin_on_next_clicked())
+        self.assertEqual(page.get_autopartition_choice()[1], "sda")
+        page.part_auto_select_drive.set_active(1)
+        for _ in range(2):
+            self.assertFalse(page.plugin_on_next_clicked())
+            self.assertEqual(page.get_autopartition_choice()[1], "sdb")
+            page.fill(*self.ALL, disks=disks)
+            self.assertTrue(page.plugin_on_next_clicked())
+            self.assertEqual(page.get_autopartition_choice()[1], "sdb")
+        page.plugin_on_back_clicked()
+        page.radios["resize"].set_active(True)  # the disk to erase says nothing about the disk to share
+        self.assertTrue(page.plugin_on_next_clicked())
+        self.assertEqual(page.part_auto_select_drive.get_active_iter(), 0)
+
+    def test_the_way_from_the_shared_disk_to_own_partitions_names_no_disk_to_erase(self) -> None:
+        """The link below the divider goes on to "Something else"; the disk that stood there was taken for the one to erase."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        page, disks = self.disk_page(), ("sda", "sdb")
+        page.fill(*self.ALL, disks=disks)
+        self.assertTrue(page.plugin_on_next_clicked())
+        page.part_auto_select_drive.set_active(1)  # the disk with Windows, to share
+        page.custom_partitioning.set_active(True)  # part_auto_hidden_label_activate_link
+        self.assertFalse(page.plugin_on_next_clicked())
+        self.assertEqual(page.fill(*self.ALL, disks=disks), "manual")
+        page.radios["use_device"].set_active(True)
+        self.assertTrue(page.plugin_on_next_clicked())
+        self.assertEqual(page.get_autopartition_choice()[1], "sda")
+
+    def test_another_set_of_disks_is_a_first_visit(self) -> None:
+        """The disk that was to be erased is unplugged: "Erase" would mean the one that is left."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        for before, after in ((("sda", "sdb"), ("sda",)), (("sda",), ("sda", "sdb"))):
+            with self.subTest(before=before, after=after):
+                page = self.disk_page()
+                page.fill(*self.ALL, disks=before)
+                page.radios["use_device"].set_active(True)
+                page.plugin_on_next_clicked()
+                page.part_auto_select_drive.set_active(len(before) - 1)
+                page.plugin_on_next_clicked()
+                self.assertEqual(page.fill(*self.ALL, disks=before), "use_device")
+                self.assertEqual(page.fill(*self.ALL, disks=after), "resize")
+                self.assertEqual(page.fill(*self.ALL, disks=before), "resize")
+                page.radios["use_device"].set_active(True)
+                page.plugin_on_next_clicked()
+                self.assertEqual(page.get_autopartition_choice()[1], "sda")
+
+    def test_a_choice_that_was_gone_does_not_come_back_by_itself(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        page = self.disk_page()
+        page.fill(*self.ALL)
+        page.radios["replace"].set_active(True)
+        page.plugin_on_next_clicked()
+        self.assertEqual(page.fill("resize", "use_device", "manual"), "resize")
+        self.assertEqual(page.fill(*self.ALL), "resize")
+
     def partman_page(self, answers: list[bool], *, locale: str = "vi_VN.UTF-8", automatic: bool = False, beforehand: tuple[str, ...] = ()):
         """The page of the disk as the hook leaves it, with a person who gives these answers. page.log: what happens, in order."""
         folder = self.root / "partman"
@@ -2041,6 +2273,8 @@ cat {fake}/$file
                            ("ubi-partman.py", "x.lower().find('linux mint') != -1]", "# CaramOS: an older CaramOS"),
                            ("ubi-partman.py", "self.extra_options['replace'].append(option[2])", "# CaramOS: an older CaramOS"),
                            ("ubi-partman.py", "question == 'partman-lvm/device_remove_lvm'):", "# CaramOS: asked before partman writes"),
+                           ("ubi-partman.py", "        ticked = False", "# CaramOS: the page stands on"),
+                           ("ubi-timezone.py", "zone = choices_c[0]", "# CaramOS: English says nothing"),
                            ("30parted", "installation_medium_block=/dev/$(basename $(dirname $i))"),
                            ("25replace/choices", '[ -e "$path" ] || continue'),
                            ("25replace/choices", '= "LinuxMint" ]; then')):

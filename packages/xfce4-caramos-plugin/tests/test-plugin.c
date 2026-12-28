@@ -2118,7 +2118,7 @@ body_bluetooth_off_offers_no_search (void)
   stop_bus ();
 }
 
-#define UNSAVED "An app is busy or has unsaved work. What is not saved will be lost."
+#define UNSAVED "An app is busy or has unsaved work. Anything unsaved will be lost."
 static gboolean has_unsaved;
 
 static void
@@ -2343,7 +2343,7 @@ body_power_menu_fits_a_low_screen (void)
       g_assert_cmpint (gtk_widget_get_allocated_height (GTK_WIDGET (popup)), ==, before.height);
       shut_down = button_with_label (card, "Shut down…");
       g_assert_true (gtk_widget_get_mapped (shut_down));
-      g_assert_true (gtk_widget_get_mapped (button_with_label (card, "Suspend")));
+      g_assert_true (gtk_widget_get_mapped (button_with_label (card, "Sleep")));
       g_assert_true (gtk_widget_translate_coordinates (shut_down, GTK_WIDGET (popup), 0, 0, &x, &y));
       g_assert_cmpint (y + gtk_widget_get_allocated_height (shut_down), <, before.height);
       for (i = 0, gone = 0; i < shown->len; i++)

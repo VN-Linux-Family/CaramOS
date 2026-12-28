@@ -397,6 +397,18 @@ class RealTests(unittest.TestCase):
         self.assertEqual(policy, POLICY.read_bytes() if POLICY.exists() else None)
         self.end(process)
 
+    def test_a_profile_of_apparmor(self) -> None:
+        """pgAdmin's package loads one and fails when that does not work, which it never does in the copy."""
+        program = Path("/usr/sbin/apparmor_parser")
+        if not program.exists():
+            program.write_text("#!/bin/sh\necho Access denied. You need policy admin privileges to manage profiles. >&2\nexit 4\n", encoding="utf-8")
+            program.chmod(0o755)
+            self.addCleanup(program.unlink)
+        process, said = self.begin("apparmor_parser -r /etc/apparmor.d/pgadmin4; echo $?")
+        self.assertEqual("0", said["out"].split()[-1], said["err"])
+        self.assertEqual([f"{program} -r /etc/apparmor.d/pgadmin4"], said["calls"])
+        self.end(process)
+
     def test_reaches_a_home(self) -> None:
         subprocess.run(["mount", "-t", "ramfs", "x", str(self.home)], check=True)
         self.addCleanup(subprocess.run, ["umount", str(self.home)], check=True)

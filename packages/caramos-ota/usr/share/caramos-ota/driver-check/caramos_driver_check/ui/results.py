@@ -151,7 +151,8 @@ class ResultsView(Gtk.Box):
             sentence = _("Everything else works. Follow the steps below to finish setting up this computer.")
         elif report.live:
             title = _("This computer works well with CaramOS")
-            sentence = _("CaramOS found drivers for all the hardware it checked. You can install it with confidence.")
+            sentence = _("CaramOS found drivers for all the hardware it checked. You can install CaramOS with "
+                         "confidence.")
         else:
             title = _("All drivers are installed")
             sentence = _("CaramOS found drivers for all the hardware it checked.")
@@ -202,7 +203,7 @@ class ResultsView(Gtk.Box):
             listbox.append(text_row(box))
         waiting = Gtk.Box(spacing=14)
         waiting.append(Gtk.Spinner(spinning=True))
-        waiting.append(secondary(_("Waiting for a connection… This page updates by itself.")))
+        waiting.append(secondary(_("Waiting for a connection… This page updates automatically.")))
         listbox.append(text_row(waiting))
         return section(_("How to get online"), listbox)
 

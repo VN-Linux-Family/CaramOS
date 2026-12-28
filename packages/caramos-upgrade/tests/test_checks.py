@@ -18,7 +18,7 @@ from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import Simulation, ViewError
-from caramos_upgrade import checks, computer, finding, kernel, packages, rehearse, room, sources
+from caramos_upgrade import checks, computer, finding, finish, kernel, packages, rehearse, room, sources
 
 GIB = 1024 * MIB
 
@@ -217,6 +217,31 @@ class ComputerTests(CheckCase):
         self.machine.new[UBUNTU].add("broadcom-sta-dkms", "6.30.223.271-33")
         self.assertEqual(self.found(), [])
 
+    def test_virtualbox_of_oracle(self) -> None:
+        """Its modules lie among those of the kernel, and no package has them. The version for 26.04 builds them at the first
+        start: the computer goes up, and the trial run does not ask for them. Without that version it stops, and names the
+        program that a person knows."""
+        self.machine.write("/proc/sys/kernel/osrelease", "6.8.0-90-generic\n")
+        for name in ("vboxdrv", "vboxnetflt", "vboxnetadp"):
+            self.machine.write(f"/usr/lib/modules/6.8.0-90-generic/misc/{name}.ko", "x")
+        self.machine.installed("virtualbox-7.2", "7.2.24-175303~Ubuntu~noble")
+        self.assertIn(("dkms", "virtualbox-7.2"), self.found())
+        self.machine.new[UBUNTU].add("virtualbox-7.2", "7.2.24-175303~Ubuntu~resolute")
+        # Removed and not purged: dpkg still has a list of it.
+        self.machine.installed("virtualbox-7.0", "7.0.20-163906~Ubuntu~noble", status="deinstall ok config-files")
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        view = self.machine.view()
+        view.point_at_target()
+        view.update()
+        self.assertEqual(finish.Before.of(view, "cinnamon", result.simulation).modules, {})
+        # 7.1 does not build for the new kernel. A later one may.
+        self.machine.installed("virtualbox-7.2", status="deinstall ok config-files")
+        self.machine.installed("virtualbox-7.1", "7.1.18-173720~Ubuntu~noble")
+        for version, said in (("7.1.18-173720", [("dkms-kernel", "virtualbox-7.1")]), ("7.1.20-180000", [])):
+            self.machine.new[UBUNTU].add("virtualbox-7.1", f"{version}~Ubuntu~resolute")
+            self.assertEqual(self.found(), said)
+
     def test_encrypted_home(self) -> None:
         people = {1000: ("lan", "/home/lan", 1000), 1001: ("minh", "/home/minh", 1001)}
         with mock.patch.object(computer.accounts, "people_at_home", return_value=people), \
@@ -404,6 +429,50 @@ class SourceTests(CheckCase):
         self.foreign(new=False)
         self.assertEqual(self.found(), [("foreign-src", FOREIGN), ("foreign-pkg", f"{FOREIGN} tool")])
 
+    def test_a_package_that_its_successor_has_in_itself(self) -> None:
+        """WineHQ has wine-stable in three packages for 24.04 and in one for 26.04, which says Replaces and Conflicts and no
+        Provides. Nothing is lost, and the computer goes up."""
+        self.foreign(new=True)
+        self.machine.write("/etc/apt/apt.conf.d/98i386", 'APT::Architectures { "amd64"; "i386"; };\n')
+        self.machine.write("/var/lib/dpkg/arch", "amd64\ni386\n")
+        parts = ("wine-stable-amd64", "wine-stable-i386:i386")
+        old = self.machine.repositories[FOREIGN]
+        for name in parts:
+            plain, _, kind = name.partition(":")
+            old.add(plain, fields="Multi-Arch: foreign\n")
+            # Repository makes packages for all architectures.
+            old.stanzas[plain, "1"] = old.stanzas[plain, "1"].replace("Architecture: all\n", f"Architecture: {kind or 'amd64'}\n")
+            self.machine.installed(plain, architecture=kind or "amd64", fields="Multi-Arch: foreign\n")
+        self.machine.repositories[FOREIGN].add("wine-stable", depends="wine-stable-amd64, wine-stable-i386")
+        self.machine.installed("wine-stable", depends="wine-stable-amd64, wine-stable-i386")
+        new = self.machine.repositories["foreign new"]
+        takes = "wine-stable-amd64, wine-stable-i386"
+        for fields, good in ((f"Conflicts: {takes}\nReplaces: {takes}\n", True), (f"Conflicts: {takes}\n", False)):
+            new.stanzas.pop(("wine-stable", "2"), None)
+            new.add("wine-stable", "2", fields=fields)
+            self.machine.publish()
+            self.machine.read_own_lists()
+            result = self.examine()
+            with self.subTest(fields=fields):
+                self.assertEqual(set(result.simulation.removals), set(parts))
+                self.assertIn("wine-stable", result.simulation.upgrades)
+                self.assertEqual([one.code for one in result.problems], [] if good else ["foreign-pkg", "removes"])
+
+    def test_held_from_a_source_of_the_person(self) -> None:
+        """Chrome that somebody keeps at its version: it stays, and the computer goes up. Only when apt finds no way with it
+        does the hold have to go."""
+        self.foreign(new=True)
+        status = self.machine.root / "var/lib/dpkg/status"
+        status.write_text(status.read_text(encoding="utf-8").replace(
+            "Package: tool\nStatus: install ok installed", "Package: tool\nStatus: hold ok installed"), encoding="utf-8")
+        self.assertEqual(self.found(), [("stays", "tool")])
+        self.assertFalse(self.examine().stops)
+        with mock.patch.object(checks.UpgradeView, "plan", return_value=checks.Simulation(error="no way")):
+            self.assertEqual(self.found(), [("held", "tool")])
+            # The hold is not the reason while a release comes out: that ends by itself.
+            with mock.patch.object(checks.UpgradeView, "not_out_yet", return_value=["caramos-ota"]):
+                self.assertEqual(self.found(), [("missing", "caramos-ota")])
+
     def test_broadcom_under_another_name(self) -> None:
         """Ubuntu 26.04 has Broadcom's driver in another package. With it the computer goes up, without a reason to stop. In a
         version that does not build, or in no source, it stops as before."""
@@ -547,6 +616,27 @@ class PackageTests(CheckCase):
         main.write_text("[client]\nssl\n[mysqld]\n!include /srv/db/own.cnf\nold\n!includedir /srv/none\n", encoding="utf-8")
         self.assertEqual(self.found(), [("mysql", ""), ("mysql-setting", "/srv/db/own.cnf:4 ssl\n/etc/mysql/my.cnf:5 old")])
 
+    def test_settings_that_the_new_mariadb_refuses(self) -> None:
+        """MariaDB 11.8 does not start with them either, and its package does not even say so: a dead server after the upgrade, found
+        with the packages in a container. MySQL's list is none of its business, and the other way round."""
+        self.machine.installed("mariadb-server", "1:10.11")
+        self.machine.new[UBUNTU].add("mariadb-server", "1:11.8")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.machine.write("/etc/mysql/my.cnf", "[client-server]\n!includedir /etc/mysql/conf.d/\n!includedir /etc/mysql/mariadb.conf.d/\n")
+        path = self.machine.write("/etc/mysql/mariadb.conf.d/50-server.cnf", "[mysqld]\n# max_tmp_tables = 10\nloose_max_tmp_tables=1\nexpire_logs_days = 10\n"
+                                  "innodb_doublewrite = ON  # as it was\nskip-innodb_doublewrite\noptimizer_switch='mrr=on'\nlarge_pages=1\nloose-innodb_doublewrite=TRUE\n"
+                                  "optimizer_adjust_secondary_key_costs=10M\ninnodb_file_format=Barracuda\n[mysqld-10.11]\nmax_tmp_tables=1\n[mariadb-dump]\nold_alter_table\n")
+        self.assertEqual(self.found(), [("mariadb", "")])
+        self.machine.write("/etc/mysql/conf.d/cũ.cnf", "[mariadb]\nMAX_TMP_TABLES=5\nskip-old-alter-table\n[mariadbd-11.8]\ninnodb-change-buffer-max-size = 25\n")
+        path.write_text(path.read_text() + "[server]\ninnodb_doublewrite = 'TRUE'\noptimizer_switch=mrr=on,engine_condition_pushdown=off\n"
+                        "optimizer_adjust_secondary_key_costs=fix_card_multiplier\n", encoding="utf-8")
+        lines = ["/etc/mysql/conf.d/cũ.cnf:2 MAX_TMP_TABLES", "/etc/mysql/conf.d/cũ.cnf:3 skip-old-alter-table", "/etc/mysql/conf.d/cũ.cnf:5 innodb-change-buffer-max-size",
+                 *(f"/etc/mysql/mariadb.conf.d/50-server.cnf:{number} {name}" for number, name in
+                   ((17, "innodb_doublewrite"), (18, "optimizer_switch"), (19, "optimizer_adjust_secondary_key_costs")))]
+        self.assertEqual(self.found(), [("mariadb", ""), ("mariadb-setting", "\n".join(lines))])
+        self.assertTrue(self.examine().stops)
+
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
         self.assertEqual(self.found(), [("held", "fcitx5"), ("behind", "fcitx5-lotus")])
@@ -591,6 +681,30 @@ class PackageTests(CheckCase):
             self.machine.new[PPA].stanzas.pop((name, "2.0.0"))
             self.machine.new[PPA].add(name, "1.7.0")
         self.assertEqual(self.found(), [("missing", "caramos-desktop-cinnamon caramos-settings-common")])
+
+    def test_a_release_that_is_halfway_out(self) -> None:
+        """caramos-desktop is on the PPA some hours before its caramos-ota: at the first release for resolute, when only this
+        computer has one, and at every later one. It ends by itself, so nobody is sent to write to us."""
+        ppa = self.machine.new[PPA]
+        for version in ("2.0.0", "2.0.1"):
+            for name in ("caramos-desktop-cinnamon", "caramos-settings-common"):
+                ppa.add(name, version, depends=f"caramos-ota (>= {version}~)")
+            if version == "2.0.0":
+                ppa.stanzas.pop(("caramos-ota", "2.0.0"))
+            with self.subTest(version=version):
+                self.assertEqual(self.found(), [("missing", "caramos-ota")])
+            ppa.add("caramos-ota", version)
+            with self.subTest(version=version, out=True):
+                self.assertEqual(self.found(), [])
+
+    def test_a_pin_is_no_release_that_comes_out(self) -> None:
+        """No waiting helps this computer, so the person is told to write to us."""
+        ppa = self.machine.new[PPA]
+        for name in ("caramos-desktop-cinnamon", "caramos-settings-common"):
+            ppa.add(name, "2.0.0", depends="caramos-ota (>= 2.0.0~)")
+        self.machine.write("/etc/apt/preferences.d/mine", "Package: caramos-ota\nPin: version 2*\nPin-Priority: -1\n")
+        self.assertIn("solver", [code for code, _ in self.found()])
+        self.assertNotIn("missing", [code for code, _ in self.found()])
 
     def test_mint_is_the_old_one(self) -> None:
         self.machine.new[MINT].stanzas.pop(("base-files", NEW_BASE))

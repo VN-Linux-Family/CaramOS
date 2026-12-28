@@ -624,8 +624,8 @@ def build_window(app, folder: Path | None = None):
                 else:
                     text = _("These fonts were on this computer already.")
                 if report.extra:
-                    left_out = ngettext("{count} font of Microsoft left out.",
-                                        "{count} fonts of Microsoft left out.", report.extra)
+                    left_out = ngettext("{count} Microsoft font was left out.",
+                                        "{count} Microsoft fonts were left out.", report.extra)
                     text += " " + left_out.format(count=report.extra)
             else:
                 text = ""
@@ -644,7 +644,7 @@ def build_window(app, folder: Path | None = None):
         def on_close(self, *_args) -> bool:
             if self.copier is not None:
                 dialog = Adw.MessageDialog(transient_for=self, heading=_("Stop copying?"),
-                                           body=_("What is copied so far is kept."))
+                                           body=_("What has been copied so far is kept."))
                 dialog.add_response("continue", _("Keep copying"))
                 dialog.add_response("stop", _("Stop"))
                 dialog.set_response_appearance("stop", Adw.ResponseAppearance.DESTRUCTIVE)

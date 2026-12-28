@@ -86,7 +86,7 @@ Mọi thay đổi chỉ có hiệu lực khi bấm **Lưu và gửi** ở thanh 
 
 **Hình nền.** Một ảnh cho ngày thường, ảnh riêng cho ngày lễ (ghi ngày/tháng, lặp lại mỗi năm; Tết Âm lịch nhớ sửa ngày mỗi năm), và có thể không cho nhân viên đổi.
 
-**Thư mục.** Desktop và Tài liệu của mỗi nhân viên nằm trong thư mục của họ trên máy chủ hoặc NAS (SMB), ví dụ `smb://nas.congty.local/nhanvien/%u`; `%u` là tên đăng nhập. Trên NAS, tạo cho mỗi nhân viên một thư mục mang đúng tên đăng nhập và một tài khoản. Tệp còn trên máy được chuyển vào `Chưa sắp xếp/<ngày>` trên máy chủ, **không tệp nào bị xóa**.
+**Thư mục.** Màn hình nền và Tài liệu của mỗi nhân viên nằm trong thư mục của họ trên máy chủ hoặc NAS (SMB), ví dụ `smb://nas.congty.local/nhanvien/%u`; `%u` là tên đăng nhập. Trên NAS, tạo cho mỗi nhân viên một thư mục mang đúng tên đăng nhập và một tài khoản. Tệp còn trên máy được chuyển vào `Chưa sắp xếp/<ngày>` trên máy chủ, **không tệp nào bị xóa**.
 
 **Ổ dùng chung.** Các thư mục chung (ví dụ `smb://nas/ketoan`) hiện sẵn ở cột bên của trình quản lý tệp.
 
@@ -194,9 +194,9 @@ Trang **Báo cáo an toàn** cho biết, theo lần báo gần nhất của từ
 ## 14. Bỏ một máy
 
 - **Trên máy quản lý**: ở trang của máy, bấm **Gỡ khỏi công ty**. Máy nhận một thông báo có chữ ký của máy quản lý, tự trả lại mọi thứ như trước khi ghép (kể cả tường lửa), rồi thôi nhận thiết lập. Cửa sổ trên máy đó ghi: "Công ty đã gỡ máy bạn khỏi máy quản lý … lúc … ngày …". Máy đang tắt sẽ nhận thông báo khi bật lên (trong vòng một năm).
-- **Trên máy nhân viên**: bấm **Rời máy quản lý của công ty**. Desktop và Tài liệu trở về máy, tệp trên máy chủ vẫn ở đó.
+- **Trên máy nhân viên**: bấm **Rời máy quản lý của công ty**. Thư mục Màn hình nền và Tài liệu trở về máy, tệp trên máy chủ vẫn ở đó.
 - **Máy đang đóng băng**: khi rời hay bị gỡ, máy cần **khởi động lại một lần** để gỡ hẳn thiết lập của công ty; cửa sổ sẽ nhắc.
-- **Máy được sao ổ đĩa từ một máy đã ghép** (nhân bản, không qua **Chuẩn bị tạo ảnh đĩa**): máy mới không làm gì cho công ty (Desktop và Tài liệu của người dùng trở về thư mục trên máy), và cửa sổ CaramOS Doanh nghiệp trên đó báo là bản sao, với nút **Ghép lại**: bấm rồi ghép như một máy mới. Nếu bản sao giống hệt đến từng byte, máy nhân viên không tự nhận ra được, nhưng máy quản lý báo **có thể là máy nhân bản**: gỡ máy đó khỏi công ty, rồi trên từng máy bấm **Rời máy quản lý của công ty** và ghép lại. Lần sau, hãy nhân ổ đĩa theo mục 4.
+- **Máy được sao ổ đĩa từ một máy đã ghép** (nhân bản, không qua **Chuẩn bị tạo ảnh đĩa**): máy mới không làm gì cho công ty (Màn hình nền và Tài liệu của người dùng trở về thư mục trên máy), và cửa sổ CaramOS Doanh nghiệp trên đó báo là bản sao, với nút **Ghép lại**: bấm rồi ghép như một máy mới. Nếu bản sao giống hệt đến từng byte, máy nhân viên không tự nhận ra được, nhưng máy quản lý báo **có thể là máy nhân bản**: gỡ máy đó khỏi công ty, rồi trên từng máy bấm **Rời máy quản lý của công ty** và ghép lại. Lần sau, hãy nhân ổ đĩa theo mục 4.
 
 ## 15. An toàn
 

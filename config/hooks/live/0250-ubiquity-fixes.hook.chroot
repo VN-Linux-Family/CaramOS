@@ -110,14 +110,14 @@ PATCHES = {
             if lang.startswith('vi') and too_small:
                 text = (
                     'Phân vùng %s quá nhỏ để cài CaramOS bên cạnh: CaramOS cần khoảng %s, '
-                    'phân vùng này chỉ nhường được %s, và xoá bớt dữ liệu trên đó cũng không '
+                    'phân vùng này chỉ nhường được %s, và xóa bớt dữ liệu trên đó cũng không '
                     'thêm được chỗ. Bấm "Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ, hoặc cài '
                     'CaramOS lên ổ khác.' % (resize_path, wanted, spare))
             elif lang.startswith('vi'):
                 text = (
                     'Phân vùng %s còn quá ít chỗ trống để cài CaramOS bên cạnh: cần dọn '
-                    'thêm khoảng %s. Bạn xoá bớt dữ liệu trên phân vùng này (trong Windows: '
-                    'xoá tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
+                    'thêm khoảng %s. Bạn xóa bớt dữ liệu trên phân vùng này (trong Windows: '
+                    'xóa tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
                     '"Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ.' % (resize_path, need))
             elif too_small:
                 text = (
@@ -251,6 +251,9 @@ fi
 # phím lại; trang web nó hỏi không còn trả lời gì; danh sách sẵn trong máy thì chỉ có tên nước. Sửa: một danh sách riêng ngay trên ô, tìm trong các thành phố có
 # sẵn trên máy, theo tên thành phố hay tên nước, có dấu hay không dấu, tính cả chữ bộ gõ đang giữ; Enter chọn thành phố đầu tiên. Không hỏi trang web nữa.
 # Tên thành phố lấy từ mã múi giờ nên không có dấu: "Ho Chi Minh". Sửa: viết "Hồ Chí Minh".
+# Cài bằng tiếng Anh mà không có mạng: ubiquity coi "English" là nước Mỹ và chọn sẵn New York. Bấm tiếp thì máy chạy lệch 12 tiếng, giờ lấy từ Windows cũng
+# lệch, ngày tháng và khổ giấy theo kiểu Mỹ. Sửa: không ai cho biết máy ở đâu thì chọn sẵn Việt Nam, như khi cài bằng tiếng Việt; có mạng thì vẫn theo mạng.
+# Vẫn chọn được nơi khác trên bản đồ.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -263,6 +266,7 @@ word = "# CaramOS: a word still being typed"
 twice = "# CaramOS: the word typed last stands there twice"
 cities = "# CaramOS: the list of cities"
 marks = "# CaramOS: this city has its Vietnamese marks"
+nowhere = "# CaramOS: English says nothing about the country"
 question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
@@ -434,6 +438,16 @@ fixes = {bangkok: ((question, question + f"""            {bangkok}
             if loc.zone == 'Asia/Ho_Chi_Minh':
                 loc.human_zone = 'Hồ Chí Minh'
         self.tzmap = TimezoneMap.TimezoneMap()
+"""),
+), nowhere: (
+    ("""                    zone = choices_c[0]
+            self.ui.set_timezone(zone)
+""", f"""                    zone = choices_c[0]
+            {nowhere}, and the installer takes it for the United States
+            if (self.multiple and self.db.get('debian-installer/country') == 'US' and
+                    self.db.get('debian-installer/locale').startswith('en')):
+                zone = 'Asia/Ho_Chi_Minh'
+            self.ui.set_timezone(zone)
 """),
 )}
 for marker, changes in fixes.items():
@@ -1901,6 +1915,80 @@ elif all(source.count(old) == 1 for old, _new in changes):
     print("[OK] ubi-partman.py: hỏi trước khi partman ghi vào ổ đĩa")
 else:
     sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được: không thấy chỗ partman ghi trước câu hỏi lần cuối")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# Bấm "Quay lại" ở câu hỏi cuối: trang chọn cách cài được điền lại từ đầu và luôn đứng ở mục đầu tiên, thường là "Cài bên cạnh". Ai đã chọn "Xóa CaramOS cũ" hay
+# "Xóa sạch ổ đĩa" mà bấm tiếp thì cài theo kiểu khác hẳn. Sửa: mục người dùng đã chọn mà vẫn còn thì trang đứng ở đúng mục đó. Lần đầu vào trang vẫn như cũ:
+# mục đầu tiên. Máy có nhiều ổ thì ổ đã chọn ở trang sau cũng được giữ, riêng cho "xóa sạch" và cho "bên cạnh". Cắm thêm hay rút bớt một ổ, hoặc mục đã chọn
+# không còn nữa, thì trang quên hết và đứng ở mục đầu tiên như lần đầu: cũng mục "Xóa sạch ổ đĩa" đó, nhưng nay có thể là ổ khác.
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the page stands on what the person chose"
+next_old = "    def plugin_on_next_clicked(self):\n        reuse = self.reuse_partition.get_active()\n"
+next_new = f"""    {marker}, also when partman asks again
+    caramos_choice = caramos_stood = caramos_offered = None
+    caramos_pressed = False
+    caramos_disks = {{}}
+
+    def caramos_same_disk(self, use):
+        for row in self.part_auto_select_drive.get_model():
+            if row[0] == self.caramos_disks.get(use):
+                self.part_auto_select_drive.set_active_iter(row.iter)
+
+    def plugin_on_next_clicked(self):
+        self.caramos_pressed = True
+        row = self.part_auto_select_drive.get_active_iter()
+        if row is not None and self.current_page == self.page_auto:
+            use = 'resize' if self.resize_use_free.get_active() else 'erase' if self.use_device.get_active() else 'neither'
+            self.caramos_disks = {{**self.caramos_disks, use: self.part_auto_select_drive.get_model().get_value(row, 0)}}
+        reuse = self.reuse_partition.get_active()
+"""
+erase_old = """                    m.append([disk, ''])
+                self.part_auto_select_drive.set_active(0)
+"""
+beside_old = """                self.part_auto_select_drive.set_active(0)
+                self.initialize_resize_mode()
+"""
+first_old = "        ticked = False\n        for option, name in option_to_widget:\n"
+first_new = """        # What the page stood on by itself counts only when the person went on with it.
+        choices = [(option, getattr(self, name)) for option, name in option_to_widget[:5]]
+        stands = next((option for option, widget in choices if widget.get_active()), None)
+        if self.caramos_pressed or self.caramos_stood not in (None, stands):
+            self.caramos_choice = stands
+        self.caramos_pressed = False
+        # A disk came or went, or the choice is not there any more: as on the first visit. It may erase something else now.
+        offered = dict(extra_options['use_device'][1]) if 'use_device' in extra_options else {}
+        if offered != self.caramos_offered:
+            self.caramos_disks = {}
+        if offered != self.caramos_offered or self.caramos_choice not in options:
+            self.caramos_choice = None
+        self.caramos_offered = offered
+
+""" + first_old
+default_old = "        # Process the default selection\n"
+default_new = """        for option, widget in choices:
+            if option == self.caramos_choice and option in options and widget.get_sensitive():
+                widget.set_active(True)
+        self.caramos_stood = next((option for option, widget in choices if widget.get_active()), None)
+
+""" + default_old
+changes = ((next_old, next_new), (erase_old, erase_old + "                self.caramos_same_disk('erase')\n"),
+           (beside_old, beside_old.replace("set_active(0)\n", "set_active(0)\n                self.caramos_same_disk('resize')\n")),
+           (first_old, first_new), (default_old, default_new))
+if marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước: giữ cách cài đã chọn")
+elif all(source.count(old) == 1 for old, _new in changes):
+    for old, new in changes:
+        source = source.replace(old, new)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] ubi-partman.py: quay lại thì trang vẫn đứng ở cách cài đã chọn")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được: không thấy chỗ chọn sẵn cách cài")
 PY
 python3 -m py_compile "$PARTMAN"
 

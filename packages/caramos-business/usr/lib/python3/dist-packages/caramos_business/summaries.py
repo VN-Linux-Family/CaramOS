@@ -253,7 +253,7 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
             if step == "open":
                 return _("Handing over to another machine opened for 10 minutes.")
             if step == "closed":
-                return _("Handing over stopped by itself after 20 wrong codes.") if details.get("reason") else \
+                return _("Handing over stopped automatically after 20 wrong codes.") if details.get("reason") else \
                     _("Handing over to another machine closed.")
             if step == "took over":
                 return _("Took over as the admin machine from %s.") % details["old"]
@@ -261,7 +261,7 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
         if action == "approve":
             return _("%s was approved and joined the company.") % details["name"]
         if action == "reject":
-            return _("%s was turned away.") % details["name"]
+            return _("%s was rejected.") % details["name"]
         if action == "enroll-token":
             if details["token"] == "created":
                 return _("An enrolment file was made: %(uses)d machines, until %(until)s.") % {
@@ -290,7 +290,7 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
             return _("Ticket %s was changed.") % ticket
         if action == "pairing":
             if details.get("reason") == "wrong codes":
-                return _("Adding machines stopped by itself after 20 wrong codes.")
+                return _("Adding machines stopped automatically after 20 wrong codes.")
             return _("Adding machines opened for 10 minutes.") if details["pairing"] == "open" else \
                 _("Adding machines closed.")
         if action == "settings":
@@ -316,7 +316,7 @@ def audit_text(line: dict[str, Any], department_name: Callable[[str], str],
                 title = f"{title} “{details['args']['title']}”"
             return f"{title}: {targets_text(details['targets'], department_name, details.get('names') or [])}."
         if action == "forget":
-            return _("%s was taken out of the company.") % details["name"]
+            return _("%s was removed from the company.") % details["name"]
         if action == "asset":
             if details.get("event") == "handover":
                 return _("A handover document was printed for %s.") % details["name"]

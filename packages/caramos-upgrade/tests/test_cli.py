@@ -47,7 +47,8 @@ class CliTests(unittest.TestCase):
     def test_it_can(self) -> None:
         code, text = self.check_changes_nothing()
         self.assertEqual(code, cli.CAN, text)
-        self.assertIn("This computer can go to CaramOS 2.\nThis was only a look; nothing has been changed.\n", text)
+        self.assertIn("This computer can be upgraded to CaramOS 2.\nThis was only a check; nothing has been "
+                      "changed.\n", text)
         self.assertRegex(text, r"\d+ .*\d+ ")
         code, text = self.check_changes_nothing(lang="vi_VN.UTF-8")
         self.assertEqual(code, cli.CAN, text)
@@ -61,14 +62,14 @@ class CliTests(unittest.TestCase):
         self.assertIn("    sudo apt-mark unhold fcitx5\n", text)
         self.assertIn(FOREIGN.split("/")[2], text)
         self.assertNotIn("secret", text)
-        self.assertIn("cannot go to CaramOS 2 yet.", text)
+        self.assertIn("cannot be upgraded to CaramOS 2 yet.", text)
 
     def test_an_edition_that_nobody_has_tried(self) -> None:
         with mock.patch.object(rehearse, "UNTRIED", ("cinnamon",)):
             code, text = self.check_changes_nothing()
             self.assertEqual(code, cli.CANNOT, text)
             self.assertIn("the upgrade of the Cinnamon edition", text)
-            self.assertIn("cannot go to CaramOS 2 yet.", text)
+            self.assertIn("cannot be upgraded to CaramOS 2 yet.", text)
             # Whoever goes on all the same reads it before the first file comes.
             said, before = io.StringIO(), []
             with mock.patch.object(stages.fetch, "run", side_effect=lambda *_, **__: before.append(said.getvalue()) or stages.fetch.End("fetch-offline")):

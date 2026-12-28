@@ -2,7 +2,7 @@
 Type=Application
 Name=Restore CaramOS Look
 Name[vi]=Khôi phục giao diện CaramOS
-Comment=Put the taskbar and the Start menu back as a new install has them
+Comment=Put the taskbar and the Start menu back to how they are on a new install
 Comment[vi]=Đưa thanh tác vụ và menu Start về như lúc mới cài CaramOS
 Exec=/usr/share/caramos-ota/xfce/caramos-restore-look
 Icon=caramos-restore-look

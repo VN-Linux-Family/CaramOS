@@ -1920,7 +1920,8 @@ python3 -m py_compile "$PARTMAN"
 
 # Bấm "Quay lại" ở câu hỏi cuối: trang chọn cách cài được điền lại từ đầu và luôn đứng ở mục đầu tiên, thường là "Cài bên cạnh". Ai đã chọn "Xóa CaramOS cũ" hay
 # "Xóa sạch ổ đĩa" mà bấm tiếp thì cài theo kiểu khác hẳn. Sửa: mục người dùng đã chọn mà vẫn còn thì trang đứng ở đúng mục đó. Lần đầu vào trang vẫn như cũ:
-# mục đầu tiên. Máy có nhiều ổ thì ổ đã chọn ở trang sau cũng được giữ, riêng cho "xóa sạch" và cho "bên cạnh".
+# mục đầu tiên. Máy có nhiều ổ thì ổ đã chọn ở trang sau cũng được giữ, riêng cho "xóa sạch" và cho "bên cạnh". Cắm thêm hay rút bớt một ổ, hoặc mục đã chọn
+# không còn nữa, thì trang quên hết và đứng ở mục đầu tiên như lần đầu: cũng mục "Xóa sạch ổ đĩa" đó, nhưng nay có thể là ổ khác.
 python3 - "$PARTMAN" <<'PY'
 import sys
 from pathlib import Path
@@ -1930,7 +1931,7 @@ source = path.read_text(encoding="utf-8")
 marker = "# CaramOS: the page stands on what the person chose"
 next_old = "    def plugin_on_next_clicked(self):\n        reuse = self.reuse_partition.get_active()\n"
 next_new = f"""    {marker}, also when partman asks again
-    caramos_choice = caramos_stood = None
+    caramos_choice = caramos_stood = caramos_offered = None
     caramos_pressed = False
     caramos_disks = {{}}
 
@@ -1943,7 +1944,7 @@ next_new = f"""    {marker}, also when partman asks again
         self.caramos_pressed = True
         row = self.part_auto_select_drive.get_active_iter()
         if row is not None and self.current_page == self.page_auto:
-            use = 'resize' if self.resize_use_free.get_active() else 'erase'
+            use = 'resize' if self.resize_use_free.get_active() else 'erase' if self.use_device.get_active() else 'neither'
             self.caramos_disks = {{**self.caramos_disks, use: self.part_auto_select_drive.get_model().get_value(row, 0)}}
         reuse = self.reuse_partition.get_active()
 """
@@ -1960,6 +1961,13 @@ first_new = """        # What the page stood on by itself counts only when the p
         if self.caramos_pressed or self.caramos_stood not in (None, stands):
             self.caramos_choice = stands
         self.caramos_pressed = False
+        # A disk came or went, or the choice is not there any more: as on the first visit. It may erase something else now.
+        offered = dict(extra_options['use_device'][1]) if 'use_device' in extra_options else {}
+        if offered != self.caramos_offered:
+            self.caramos_disks = {}
+        if offered != self.caramos_offered or self.caramos_choice not in options:
+            self.caramos_choice = None
+        self.caramos_offered = offered
 
 """ + first_old
 default_old = "        # Process the default selection\n"

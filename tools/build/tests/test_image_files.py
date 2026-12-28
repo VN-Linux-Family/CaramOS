@@ -1986,6 +1986,47 @@ cat {fake}/$file
         self.assertTrue(page.plugin_on_next_clicked())
         self.assertEqual(page.part_auto_select_drive.get_active_iter(), 0)
 
+    def test_the_way_from_the_shared_disk_to_own_partitions_names_no_disk_to_erase(self) -> None:
+        """The link below the divider goes on to "Something else"; the disk that stood there was taken for the one to erase."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        page, disks = self.disk_page(), ("sda", "sdb")
+        page.fill(*self.ALL, disks=disks)
+        self.assertTrue(page.plugin_on_next_clicked())
+        page.part_auto_select_drive.set_active(1)  # the disk with Windows, to share
+        page.custom_partitioning.set_active(True)  # part_auto_hidden_label_activate_link
+        self.assertFalse(page.plugin_on_next_clicked())
+        self.assertEqual(page.fill(*self.ALL, disks=disks), "manual")
+        page.radios["use_device"].set_active(True)
+        self.assertTrue(page.plugin_on_next_clicked())
+        self.assertEqual(page.get_autopartition_choice()[1], "sda")
+
+    def test_another_set_of_disks_is_a_first_visit(self) -> None:
+        """The disk that was to be erased is unplugged: "Erase" would mean the one that is left."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        for before, after in ((("sda", "sdb"), ("sda",)), (("sda",), ("sda", "sdb"))):
+            with self.subTest(before=before, after=after):
+                page = self.disk_page()
+                page.fill(*self.ALL, disks=before)
+                page.radios["use_device"].set_active(True)
+                page.plugin_on_next_clicked()
+                page.part_auto_select_drive.set_active(len(before) - 1)
+                page.plugin_on_next_clicked()
+                self.assertEqual(page.fill(*self.ALL, disks=before), "use_device")
+                self.assertEqual(page.fill(*self.ALL, disks=after), "resize")
+                self.assertEqual(page.fill(*self.ALL, disks=before), "resize")
+                page.radios["use_device"].set_active(True)
+                page.plugin_on_next_clicked()
+                self.assertEqual(page.get_autopartition_choice()[1], "sda")
+
+    def test_a_choice_that_was_gone_does_not_come_back_by_itself(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        page = self.disk_page()
+        page.fill(*self.ALL)
+        page.radios["replace"].set_active(True)
+        page.plugin_on_next_clicked()
+        self.assertEqual(page.fill("resize", "use_device", "manual"), "resize")
+        self.assertEqual(page.fill(*self.ALL), "resize")
+
     def partman_page(self, answers: list[bool], *, locale: str = "vi_VN.UTF-8", automatic: bool = False, beforehand: tuple[str, ...] = ()):
         """The page of the disk as the hook leaves it, with a person who gives these answers. page.log: what happens, in order."""
         folder = self.root / "partman"
